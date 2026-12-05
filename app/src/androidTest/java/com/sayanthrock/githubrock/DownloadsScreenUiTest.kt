@@ -30,8 +30,8 @@ class DownloadsScreenUiTest {
 
         compose.onNodeWithText("All").assertIsDisplayed()
         compose.onNodeWithText("No downloads yet").assertIsDisplayed()
+        compose.onNodeWithText("Downloads").assertIsDisplayed()
 
-        compose.onNodeWithText("Downloads").assertDoesNotExist()
         compose.onNodeWithText("Applications, build artifacts, images, and files in one clean workspace").assertDoesNotExist()
         compose.onNodeWithText("Download source").assertDoesNotExist()
         compose.onNodeWithText("Direct GitHub").assertDoesNotExist()
