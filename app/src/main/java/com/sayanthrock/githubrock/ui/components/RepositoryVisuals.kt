@@ -74,7 +74,7 @@ fun RepositoryGalleryCard(
                     Text(
                         repository.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -243,7 +243,7 @@ private fun AvatarFallback(fallbackText: String) {
             fallbackText.trim().take(2).uppercase().ifBlank { "GH" },
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold
+            fontWeight = FontWeight.Bold
         )
     }
 }

@@ -65,7 +65,7 @@ fun ExploreScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Explore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text("Explore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("Discover what the GitHub community is building.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -144,7 +144,7 @@ private fun ExploreRepositoryCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(repository.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(repository.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("@${repository.owner.login}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 2.dp))
                 }
                 Icon(RockIcon.ArrowForward.vector(), contentDescription = "Open repository")

@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 
@@ -38,11 +39,22 @@ private fun FontWeightStyle.weights(): WeightSet = when (this) {
         label = FontWeight.Medium
     )
     FontWeightStyle.Bold -> WeightSet(
-        display = FontWeight.ExtraBold,
+        // Bold is the ceiling for the whole app. Heavy display weights make
+        // long repository names feel shouty on small screens, so the "Bold"
+        // preference strengthens body and label weights without exceeding 700.
+        display = FontWeight.Bold,
         title = FontWeight.Bold,
         body = FontWeight.Medium,
         label = FontWeight.SemiBold
     )
+}
+
+/** Slightly tighter tracking gives large titles the calm, compact iOS feel. */
+private fun trackingFor(size: Int): TextUnit = when {
+    size >= 30 -> (-0.6).sp
+    size >= 24 -> (-0.3).sp
+    size >= 20 -> (-0.15).sp
+    else -> 0.sp
 }
 
 fun rockTypography(
@@ -52,11 +64,11 @@ fun rockTypography(
     val family = familyStyle.composeFamily()
     val weights = weightStyle.weights()
     return Typography(
-        displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 36.sp, lineHeight = 44.sp),
-        headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 30.sp, lineHeight = 38.sp),
-        headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 26.sp, lineHeight = 34.sp),
-        headlineSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 22.sp, lineHeight = 29.sp),
-        titleLarge = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 20.sp, lineHeight = 27.sp),
+        displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = trackingFor(34)),
+        headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = trackingFor(28)),
+        headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = trackingFor(24)),
+        headlineSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 21.sp, lineHeight = 28.sp, letterSpacing = trackingFor(21)),
+        titleLarge = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 20.sp, lineHeight = 27.sp, letterSpacing = trackingFor(20)),
         titleMedium = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 16.sp, lineHeight = 23.sp),
         titleSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 14.sp, lineHeight = 20.sp),
         bodyLarge = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 16.sp, lineHeight = 24.sp),

@@ -87,6 +87,7 @@ import com.sayanthrock.githubrock.ui.components.RepositoryOperationLoader
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 internal enum class ReleaseFilter(val label: String) {
     Stable("Stable"),
@@ -146,8 +147,13 @@ fun RepositoryHubContent(
     LazyColumn(
         state = contentListState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(
+            start = RockSpacing.screen,
+            top = RockSpacing.sm,
+            end = RockSpacing.screen,
+            bottom = RockSpacing.xxl + RockSpacing.md
+        ),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
     ) {
         if (loading && repository == null) {
             item(key = "loading") {
@@ -329,7 +335,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
                         Text(
                             repository.name,
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -456,7 +462,7 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
         Triple("Releases", Icons.Default.Download, "$base/releases")
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Repository tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+        Text("Repository tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -525,7 +531,7 @@ private fun RepositoryReleasePanel(
 
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Get the app", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            Text("Get the app", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 "Choose a platform, version, and file from the publisher's GitHub Release.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -610,7 +616,7 @@ private fun RepositoryReleasePanel(
                             Text(
                                 selectedAsset?.let { "Download for ${selectedPlatform.label}" }
                                     ?: "No ${selectedPlatform.label} download",
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 selectedAsset?.let { asset ->
@@ -659,7 +665,7 @@ private fun ReleasePickerHeader(release: Release) {
             Text(
                 release.name?.takeIf(String::isNotBlank) ?: release.tagName,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -962,7 +968,7 @@ private fun ReleaseDropdown(
 private fun RepositoryStats(repository: GitHubRepositoryModel, releases: List<Release>) {
     val assetCount = releases.sumOf { it.assets.size }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Stats", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+        Text("Stats", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("Forks", compactCount(repository.forks), Modifier.weight(1f))
             StatTile("Stars", compactCount(repository.stars), Modifier.weight(1.25f))
@@ -991,7 +997,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
             Text(
                 value,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1042,7 +1048,7 @@ private fun WhatsNewCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("What’s New", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            Text("What’s New", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
@@ -1063,7 +1069,7 @@ private fun WhatsNewCard(
                         Text(
                             translatedTitle ?: (release.name?.takeIf(String::isNotBlank) ?: release.tagName),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             release.tagName,
@@ -1204,7 +1210,7 @@ private fun ReadmeTitle(
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("README.md", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text("README.md", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Project documentation", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 @Composable
 fun StandardScreenHeader(
@@ -40,11 +41,11 @@ fun StandardScreenHeader(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold
         )
         subtitle?.let {
@@ -64,8 +65,8 @@ fun StandardSectionHeader(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxWidth().padding(top = RockSpacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -106,7 +107,7 @@ fun StandardSettingsGroup(
 @Composable
 fun StandardSettingsDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 68.dp),
+        modifier = Modifier.padding(start = RockSpacing.md + 40.dp + RockSpacing.sm),
         color = MaterialTheme.colorScheme.outlineVariant
     )
 }
@@ -137,8 +138,8 @@ fun StandardSettingsRow(
             .then(interactionModifier)
             .rockPressScale(enabled = onClick != null)
             .then(if (isTv && onClick != null && focusedState.value) Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), MaterialTheme.shapes.medium) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
@@ -178,4 +179,9 @@ fun StandardSettingsRow(
     }
 }
 
-val StandardScreenPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 32.dp)
+val StandardScreenPadding = PaddingValues(
+    start = RockSpacing.screen,
+    top = RockSpacing.lg,
+    end = RockSpacing.screen,
+    bottom = RockSpacing.xxl
+)

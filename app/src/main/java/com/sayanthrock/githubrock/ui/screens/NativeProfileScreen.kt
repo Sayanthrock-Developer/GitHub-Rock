@@ -56,6 +56,7 @@ import com.sayanthrock.githubrock.data.repository.GitHubProfileDetailsResolver
 import com.sayanthrock.githubrock.data.repository.NativeProfileRepository
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -280,7 +281,7 @@ fun NativeProfileScreen(
                         state.profile?.login ?: "GitHub profile",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
@@ -312,8 +313,13 @@ fun NativeProfileScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(
+                start = RockSpacing.screen,
+                end = RockSpacing.screen,
+                top = RockSpacing.sm,
+                bottom = RockSpacing.xxl + RockSpacing.xxs
+            ),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
             item {
                 RockReveal(0) {

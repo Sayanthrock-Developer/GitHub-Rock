@@ -214,7 +214,7 @@ private fun ModernNavigationRail(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("GR", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    Text("GR", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
             modernTopDestinations.forEach { destination ->

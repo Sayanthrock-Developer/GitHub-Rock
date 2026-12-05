@@ -167,7 +167,7 @@ private fun AndroidCapabilityCenterContent(
                             Text(
                                 "${state.readyCount} of 4 ready",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 "GitHub Rock requests only capabilities that are connected to implemented features.",

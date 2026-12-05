@@ -93,6 +93,8 @@ import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.ui.components.GitHubAvatar
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
@@ -289,8 +291,13 @@ fun RepositoriesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(
+            start = RockSpacing.screen,
+            end = RockSpacing.screen,
+            top = RockSpacing.lg,
+            bottom = RockSpacing.xxl + RockSpacing.xs
+        ),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
     ) {
         item {
             RockReveal(0) {
@@ -477,16 +484,10 @@ private fun RepositoryChartsHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = "Repositories",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black
-            )
-            Text(
-                text = "$repositoryCount project${if (repositoryCount == 1) "" else "s"} available",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            StandardScreenHeader(
+                title = "Repositories",
+                subtitle = "$repositoryCount project${if (repositoryCount == 1) "" else "s"} available"
             )
         }
 
@@ -736,7 +737,7 @@ private fun RepositoryChartCard(
                             text = repository.name,
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1017,7 +1018,7 @@ private fun RepositoryFilterMainPanel(
                 text = "Filter results",
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.Bold
             )
             TextButton(onClick = onReset) {
                 Text("Reset all", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -1125,7 +1126,7 @@ private fun RepositoryFilterSectionTitle(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Black,
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -1305,7 +1306,7 @@ private fun RepositoryNestedPanelHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Black
+            fontWeight = FontWeight.Bold
         )
     }
 }

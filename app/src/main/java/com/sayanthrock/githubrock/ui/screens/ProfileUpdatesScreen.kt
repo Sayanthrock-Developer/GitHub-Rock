@@ -79,7 +79,7 @@ fun ProfileUpdatesScreen(
                     Column {
                         Text(
                             translationState.translatedTitle ?: sourceTitle,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             translationState.translatedSubtitle ?: sourceSubtitle,
@@ -136,7 +136,7 @@ fun ProfileUpdatesScreen(
                             Text(
                                 translationState.translatedTitle ?: "GitHub Rock",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 translationState.translatedDescription ?: sourceDescription,
@@ -189,7 +189,7 @@ private fun WhatsNewTranslationCard(
                     )
                 }
                 Column {
-                    Text("Translate", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("Translate", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         "Translate the What's New content without changing the original English source.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -282,7 +282,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Column { Text("Notifications", fontWeight = FontWeight.Black); Text(if (state.unreadCount == 0) "All caught up" else "${state.unreadCount} unread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                title = { Column { Text("Notifications", fontWeight = FontWeight.Bold); Text(if (state.unreadCount == 0) "All caught up" else "${state.unreadCount} unread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = "Back") } },
                 actions = { IconButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), contentDescription = "Refresh") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -301,7 +301,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                 Row(Modifier.fillMaxWidth().padding(32.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
             } else if (state.visibleItems.isEmpty()) {
                 Surface(Modifier.fillMaxWidth().padding(16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("No notifications", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black); Text("GitHub has nothing matching this filter.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("No notifications", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("GitHub has nothing matching this filter.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -323,7 +323,7 @@ private fun NotificationCard(notification: GitHubNotification, onRead: () -> Uni
                 Surface(Modifier.size(10.dp), shape = MaterialTheme.shapes.small, color = if (notification.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant) {}
                 Column(Modifier.weight(1f)) {
                     Text(notification.subject.type.replace('_', ' '), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    Text(notification.subject.title, style = MaterialTheme.typography.titleMedium, fontWeight = if (notification.unread) FontWeight.Black else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(notification.subject.title, style = MaterialTheme.typography.titleMedium, fontWeight = if (notification.unread) FontWeight.Bold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (notification.unread) IconButton(onClick = onRead) { Icon(RockIcon.Check.vector(), contentDescription = "Mark as read") }
             }

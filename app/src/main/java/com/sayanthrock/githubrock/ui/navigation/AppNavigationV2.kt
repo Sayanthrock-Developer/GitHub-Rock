@@ -178,7 +178,7 @@ fun MainNavigationV2(
             popEnterTransition = { rockNavPopEnter(motion) },
             popExitTransition = { rockNavPopExit(motion) },
         ) {
-            composable(TopDestinationV2.Home.route) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh) }
+            composable(TopDestinationV2.Home.route) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { navController.navigate(TopDestinationV2.Explore.route) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }) }
             composable(TopDestinationV2.Repositories.route) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login) }
             composable(TopDestinationV2.Builds.route) {

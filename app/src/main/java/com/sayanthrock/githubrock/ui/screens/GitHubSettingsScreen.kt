@@ -40,6 +40,7 @@ import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
 import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,8 +70,13 @@ fun GitHubSettingsScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(
+                start = RockSpacing.screen,
+                top = RockSpacing.sm,
+                end = RockSpacing.screen,
+                bottom = RockSpacing.xxl + RockSpacing.xxs
+            ),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
             item { ProfileHeader(profile = profile, onOpen = { profile?.login?.let(onOpenProfile) }) }
 
@@ -278,7 +284,7 @@ private fun ProfileHeader(profile: GitHubUser?, onOpen: () -> Unit) {
     GlassCard(onClick = onOpen) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(profile?.let { "@${it.login}" } ?: "Connect a GitHub account", color = MaterialTheme.colorScheme.primary)
                 profile?.bio?.takeIf(String::isNotBlank)?.let {
                     Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
