@@ -41,9 +41,16 @@ changing GitHub Rock's charcoal/accent identity or removing features.
 
 ## Details and settings
 
-- Repository hub content uses the shared screen gutters and section rhythm.
+- Repository hub content uses the shared screen gutters and section rhythm,
+  including the release picker, platform tiles, asset rows, protection card,
+  stats, README markdown blocks and the translation dialogs.
 - Native profile uses the same gutters and section spacing.
 - Account settings uses tokenised padding and keeps the existing settings groups.
+- Appearance settings now places its top-level list spacing, accent picker,
+  font family cards, color-mode preview, surface controls and typography preview
+  on the shared scale.
+- Build detail sheet, workflow code panel, run frame and status messages use the
+  same spacing tokens.
 - Detail top bars keep their opaque theme background for consistent contrast.
 
 ## Verification

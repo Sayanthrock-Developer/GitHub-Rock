@@ -192,13 +192,13 @@ fun GitHubSettingsScreen(
             item { StandardSectionHeader("Sign Out") }
             item {
                 GlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                         Text("Selected account", fontWeight = FontWeight.Bold)
                         Text(profile?.let { "@${it.login}" } ?: "No authenticated account", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Account sign-out is managed from the account switcher so other connected accounts can remain signed in.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(RockIcon.ChevronRight.vector(), null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.size(4.dp))
+                            Spacer(Modifier.size(RockSpacing.xxs))
                             Text("Open Accounts", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -250,7 +250,7 @@ private fun BuildSettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Builds & Actions") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 BuildSettingSwitch("Workflow preview", "Show workflow source and health information", workflowPreview, onWorkflowPreview)
                 BuildSettingSwitch("Job & step details", "Show jobs and expandable step information", workflowStepDetails, onWorkflowStepDetails)
                 BuildSettingSwitch("Status colors", "Use success, failure, and running status accents", statusColors, onStatusColors)
@@ -269,7 +269,7 @@ private fun BuildSettingSwitch(title: String, subtitle: String, checked: Boolean
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold)
@@ -283,7 +283,7 @@ private fun BuildSettingSwitch(title: String, subtitle: String, checked: Boolean
 private fun ProfileHeader(profile: GitHubUser?, onOpen: () -> Unit) {
     GlassCard(onClick = onOpen) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(profile?.let { "@${it.login}" } ?: "Connect a GitHub account", color = MaterialTheme.colorScheme.primary)
                 profile?.bio?.takeIf(String::isNotBlank)?.let {
