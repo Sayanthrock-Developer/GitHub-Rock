@@ -520,7 +520,7 @@ private fun RepositoryIdentityHero(repository: GitHubRepositoryModel) {
         Column {
             RepositoryArtwork(repository, compact = false)
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(repository.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                Text(repository.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Application", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }

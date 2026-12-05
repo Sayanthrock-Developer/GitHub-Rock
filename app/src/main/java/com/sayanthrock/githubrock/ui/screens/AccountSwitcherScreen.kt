@@ -285,7 +285,7 @@ fun AccountSwitcherScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Text(state.accounts.size.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                            Text(state.accounts.size.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Button(onClick = viewModel::startAddAccount, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             Icon(Icons.Default.Add, null)
@@ -297,7 +297,7 @@ fun AccountSwitcherScreen(
             }
 
             if (state.accounts.isNotEmpty()) {
-                item { Text("Saved accounts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black) }
+                item { Text("Saved accounts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(state.accounts, key = { it.id }) { account ->
                     AccountRow(
                         account = account,
@@ -331,7 +331,7 @@ fun AccountSwitcherScreen(
                 }
             }
 
-            item { Text("Organizations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black) }
+            item { Text("Organizations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             when {
                 state.loading -> item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
@@ -387,7 +387,7 @@ fun AccountSwitcherScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Open GitHub, enter the device code, approve the account, then return here.")
-                    Text(code.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text(code.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(code.verificationUri, color = MaterialTheme.colorScheme.primary)
                     state.auth.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     state.auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -480,7 +480,7 @@ private fun AccountContextCard(avatarUrl: String, title: String, subtitle: Strin
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
+            Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
     }
 }

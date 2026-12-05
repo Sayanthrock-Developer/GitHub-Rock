@@ -119,7 +119,7 @@ fun AccountSwitcherHubScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("What do you want to do?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                    Text("What do you want to do?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
                         "Choose one task, or manage everything from one place.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -195,7 +195,7 @@ fun AccountSwitcherHubScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Open GitHub, enter the device code, approve the account, then return here.")
-                    Text(code.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text(code.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(code.verificationUri, color = MaterialTheme.colorScheme.primary)
                     state.auth.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     state.auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -530,7 +530,7 @@ private fun PanelTitle(icon: RockIcon, title: String, subtitle: String) {
         Icon(icon.vector(), null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -568,7 +568,7 @@ private fun CurrentAccountHero(profile: GitHubUser, organization: String?, onOpe
             AccountHubAvatar(profile.avatarUrl, profile.login, size = 68.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(profile.name ?: profile.login, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text(profile.name ?: profile.login, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("@${profile.login}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     organization?.let { "Organization: @$it" } ?: "Personal account · Current workspace",
@@ -586,7 +586,7 @@ private fun CurrentAccountHero(profile: GitHubUser, organization: String?, onOpe
 private fun EmptyAccountHero() {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("No GitHub account connected", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            Text("No GitHub account connected", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Choose Add account below to connect GitHub Rock.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

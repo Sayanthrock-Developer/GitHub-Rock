@@ -79,7 +79,7 @@ fun LogoutConfirmationSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             if (!displayName.isNullOrBlank() || !login.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(

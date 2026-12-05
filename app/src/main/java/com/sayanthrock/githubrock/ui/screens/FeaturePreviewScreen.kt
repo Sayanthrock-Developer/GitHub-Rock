@@ -179,7 +179,7 @@ fun FeaturePreviewScreen(
                         Text(
                             "Native product coverage",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             "See which workflows are native today, require a connected account, or remain on the native roadmap.",
@@ -290,13 +290,13 @@ private fun FeaturePreviewHero(
                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.Bold
             )
         }
         Text(
             text = "Native tools plus the complete GitHub website",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Black
+            fontWeight = FontWeight.Bold
         )
         Text(
             text = "Use GitHub Rock's native developer workflows, then open any remaining GitHub service securely on its official website without hunting through browser menus.",
@@ -332,7 +332,7 @@ private fun PreviewMetric(value: String, label: String) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(value, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black)
+            Text(value, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -394,7 +394,7 @@ private fun GitHubWebSectionCard(
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(section.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text(section.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         section.description,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -405,7 +405,7 @@ private fun GitHubWebSectionCard(
                     section.destinations.size.toString(),
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
             }
 
@@ -525,7 +525,7 @@ private fun FeatureCategoryCard(category: FeatureCategory, features: List<GitHub
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(category.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text(category.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         category.subtitle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -536,7 +536,7 @@ private fun FeatureCategoryCard(category: FeatureCategory, features: List<GitHub
                     "${features.size}",
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.Bold
                 )
             }
 
@@ -613,7 +613,7 @@ private fun availabilityColor(availability: FeatureAvailability): Color = when (
 private fun CustomerWorkflowSection() {
     val workflows = customerWorkflows
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Text("Customer workflows", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+        Text("Customer workflows", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
             "Designed to serve individual developers, open-source maintainers, teams, and Android release managers.",
             color = MaterialTheme.colorScheme.onSurfaceVariant

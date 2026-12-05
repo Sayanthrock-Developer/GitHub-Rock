@@ -178,7 +178,7 @@ private fun RockLogoHeader() {
                 Icon(RockIcon.Code.vector(), contentDescription = "GitHub Rock", tint = colors.primary, modifier = Modifier.size(36.dp))
             }
         }
-        Text("GitHub Rock", color = colors.onBackground, fontSize = 29.sp, fontWeight = FontWeight.Black)
+        Text("GitHub Rock", color = colors.onBackground, fontSize = 29.sp, fontWeight = FontWeight.Bold)
         Text("Your GitHub. Your style.", color = colors.onSurfaceVariant, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
 }
@@ -193,7 +193,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
     ) {
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Application Login", color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Application Login", color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Sign in to GitHub Rock from the app. GitHub Rock starts the secure Device Flow and never asks for your GitHub password.",
                 color = colors.onSurfaceVariant,
@@ -211,7 +211,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                 else Icon(RockIcon.Security.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
-                Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Black)
+                Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
             Surface(
                 modifier = Modifier.fillMaxWidth().height(56.dp)
@@ -330,7 +330,7 @@ private fun BrowserAuthorizationCard(
                     Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
                 }
             }
-            Text("Waiting for GitHub", color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Waiting for GitHub", color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(
                 status ?: "Approve GitHub Rock in your browser. Return to the app when authorization is complete.",
                 color = colors.onSurfaceVariant,
@@ -359,7 +359,7 @@ private fun BrowserAuthorizationCard(
             ) {
                 Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
-                Text("Open GitHub authorization", fontWeight = FontWeight.Black)
+                Text("Open GitHub authorization", fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onRestart, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Start over", color = colors.onSurfaceVariant)
@@ -389,7 +389,7 @@ private fun AuthorizationCard(
         border = BorderStroke(1.dp, colors.primary.copy(alpha = .18f))
     ) {
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Authorize GitHub Rock", color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Authorize GitHub Rock", color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(status ?: "Complete the one-time authorization in GitHub.", color = colors.onSurfaceVariant, fontSize = 14.sp)
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -402,7 +402,7 @@ private fun AuthorizationCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("ONE-TIME CODE", color = colors.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text(code.userCode, color = colors.onSurface, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Text(code.userCode, color = colors.onSurface, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     val minutes = remainingSeconds / 60
                     val seconds = remainingSeconds % 60
                     Text(
@@ -432,7 +432,7 @@ private fun AuthorizationCard(
             ) {
                 Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
-                Text("Open GitHub authorization", fontWeight = FontWeight.Black)
+                Text("Open GitHub authorization", fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onCheckAuthorization,
@@ -478,7 +478,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                     Icon(RockIcon.Error.vector(), contentDescription = null, tint = colors.error, modifier = Modifier.size(30.dp))
                 }
             }
-            Text("Authorization needs another try", color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Authorization needs another try", color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(message, color = colors.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center)
             Button(
                 onClick = onRetry,
@@ -486,7 +486,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
-                Text("Try again", fontWeight = FontWeight.Black)
+                Text("Try again", fontWeight = FontWeight.Bold)
             }
         }
     }

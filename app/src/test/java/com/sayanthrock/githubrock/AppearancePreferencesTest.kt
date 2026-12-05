@@ -9,6 +9,7 @@ import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
+import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import org.junit.Assert.assertEquals
@@ -55,6 +56,13 @@ class AppearancePreferencesTest {
         assertEquals("", preferences.customAccentHex)
         assertTrue(preferences.recentAccentColors.isEmpty())
         assertTrue(preferences.dynamicColor)
+    }
+
+    @Test fun freshInstallsUseTheSoftIosNavigationAndKeepSavedStyles() {
+        assertEquals(NavigationBarStyle.Ios, AppearancePreferences().navigationBarStyle)
+        assertEquals(NavigationBarStyle.Ios, NavigationBarStyle.fromStored(null))
+        assertEquals(NavigationBarStyle.Classic, NavigationBarStyle.fromStored("Classic"))
+        assertEquals(NavigationBarStyle.Ios, NavigationBarStyle.fromStored("unknown"))
     }
 
     @Test fun accentHexValidationAcceptsSixAndEightDigitHex() {
