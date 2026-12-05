@@ -137,7 +137,7 @@ internal fun ProfileDashboardHeader(
                             Text(
                                 profile?.login?.take(2)?.uppercase(Locale.getDefault()) ?: "GH",
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
@@ -148,7 +148,7 @@ internal fun ProfileDashboardHeader(
                     Text(
                         profile?.name ?: profile?.login ?: "GitHub profile",
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -238,7 +238,7 @@ private fun ProfileMetric(
             modifier = Modifier.padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -255,7 +255,7 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Contribution activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("Contribution activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     "$total this year",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -487,7 +487,7 @@ internal fun ProfileRepositoryCard(repository: GitHubRepositoryModel, onClick: (
                     repository.name,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -501,7 +501,7 @@ internal fun ProfileRepositoryCard(repository: GitHubRepositoryModel, onClick: (
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -553,7 +553,7 @@ internal fun ProfilePersonCard(person: GitHubUser, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(person.name ?: person.login, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                Text(person.name ?: person.login, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("@${person.login}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 person.bio?.takeIf(String::isNotBlank)?.let {
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

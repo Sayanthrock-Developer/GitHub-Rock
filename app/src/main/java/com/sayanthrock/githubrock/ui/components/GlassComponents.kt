@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.BorderStroke
 import com.sayanthrock.githubrock.ui.theme.RockShapes
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
@@ -36,7 +37,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    contentPadding: PaddingValues = PaddingValues(RockSpacing.md),
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {

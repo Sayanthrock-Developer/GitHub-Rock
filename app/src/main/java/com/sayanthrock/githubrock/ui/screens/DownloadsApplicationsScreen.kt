@@ -124,7 +124,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Tap an application name to open its repository inside GitHub Rock.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -282,7 +282,7 @@ private fun ApplicationDownloadCard(
                         text = state?.label ?: item.fileName.substringBeforeLast('.'),
                         modifier = Modifier.then(if (repository != null) Modifier.clickable { onOpenRepository(repository.first, repository.second) } else Modifier),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = if (repository != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface

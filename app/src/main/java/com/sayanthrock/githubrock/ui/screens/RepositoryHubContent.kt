@@ -87,6 +87,7 @@ import com.sayanthrock.githubrock.ui.components.RepositoryOperationLoader
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 internal enum class ReleaseFilter(val label: String) {
     Stable("Stable"),
@@ -146,8 +147,13 @@ fun RepositoryHubContent(
     LazyColumn(
         state = contentListState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(
+            start = RockSpacing.screen,
+            top = RockSpacing.sm,
+            end = RockSpacing.screen,
+            bottom = RockSpacing.xxl + RockSpacing.md
+        ),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
     ) {
         if (loading && repository == null) {
             item(key = "loading") {
@@ -204,7 +210,7 @@ fun RepositoryHubContent(
             }
             translationError?.let { message ->
                 GlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         Text("Translation unavailable", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -222,7 +228,7 @@ fun RepositoryHubContent(
                 readmeError != null -> {
                     GlassCard {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.Folder, contentDescription = null)
@@ -273,7 +279,7 @@ private fun TranslationPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text("Translate README") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Text(
                     "Google translation runs on-device after the language model is downloaded.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -281,7 +287,7 @@ private fun TranslationPickerDialog(
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
                     item {
                         TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) {
@@ -315,21 +321,21 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
                         .offset(x = 18.dp, y = 34.dp)
                 )
             }
-            Spacer(Modifier.height(42.dp))
+            Spacer(Modifier.height(RockSpacing.xxl + RockSpacing.xs))
             Column(
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(start = RockSpacing.md, end = RockSpacing.md, bottom = RockSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             repository.name,
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -349,7 +355,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
                 )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                 ) {
                     MiniPill(if (repository.private) "Private" else "Public")
                     repository.language?.let { MiniPill(it) }
@@ -422,7 +428,7 @@ private fun RepositoryKindPill(repository: GitHubRepositoryModel) {
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
@@ -438,7 +444,7 @@ private fun MiniPill(text: String) {
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = RockSpacing.xs, vertical = RockSpacing.xxs),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -455,11 +461,11 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
         Triple("Actions", Icons.Default.Build, "$base/actions"),
         Triple("Releases", Icons.Default.Download, "$base/releases")
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Repository tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        Text("Repository tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             tools.forEach { (label, icon, url) ->
                 Surface(
@@ -469,8 +475,8 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .42f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -523,9 +529,9 @@ private fun RepositoryReleasePanel(
         ?: ReleaseAssetClassifier.preferredAsset(releaseAssets, selectedPlatform)
     val selectedAssetInfo = selectedAsset?.let { ReleaseAssetClassifier.classify(it.name) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Get the app", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            Text("Get the app", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 "Choose a platform, version, and file from the publisher's GitHub Release.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -534,7 +540,7 @@ private fun RepositoryReleasePanel(
         }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             ReleaseFilter.entries.forEach { item ->
                 FilterChip(
@@ -547,13 +553,13 @@ private fun RepositoryReleasePanel(
 
         when {
             loading -> GlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                     Text("Loading releases…")
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
             visibleReleases.isEmpty() -> GlassCard {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                     Text("No ${filter.label.lowercase()} release found", fontWeight = FontWeight.Bold)
                     Text(
                         error ?: "This repository has no matching published release assets.",
@@ -563,7 +569,7 @@ private fun RepositoryReleasePanel(
             }
             else -> GlassCard {
                 val activeRelease = requireNotNull(selectedRelease)
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
                     ReleasePickerHeader(activeRelease)
                     ReleaseDropdown(
                         label = "Version",
@@ -577,7 +583,7 @@ private fun RepositoryReleasePanel(
                         selected = selectedPlatform,
                         onSelected = { selectedPlatformName = it.name }
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         Text(
                             "Choose a file",
                             style = MaterialTheme.typography.titleMedium,
@@ -605,12 +611,12 @@ private fun RepositoryReleasePanel(
                         shape = RoundedCornerShape(22.dp)
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null)
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(RockSpacing.sm))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 selectedAsset?.let { "Download for ${selectedPlatform.label}" }
                                     ?: "No ${selectedPlatform.label} download",
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 selectedAsset?.let { asset ->
@@ -639,7 +645,7 @@ private fun RepositoryReleasePanel(
 private fun ReleasePickerHeader(release: Release) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
@@ -655,11 +661,11 @@ private fun ReleasePickerHeader(release: Release) {
                 )
             }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
             Text(
                 release.name?.takeIf(String::isNotBlank) ?: release.tagName,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -679,7 +685,7 @@ private fun ReleasePickerHeader(release: Release) {
         ) {
             Text(
                 if (release.prerelease) "Pre-release" else "Stable",
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs),
                 color = if (release.prerelease) {
                     MaterialTheme.colorScheme.secondary
                 } else {
@@ -702,7 +708,7 @@ private fun ReleasePlatformSelector(
         platform != ReleasePlatform.Other ||
             ReleaseAssetClassifier.assetsForPlatform(assets, ReleasePlatform.Other).isNotEmpty()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
         Text("Choose your platform", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
             "Available files are detected from the release asset names.",
@@ -711,7 +717,7 @@ private fun ReleasePlatformSelector(
         )
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             visiblePlatforms.forEach { platform ->
                 val count = ReleaseAssetClassifier.assetsForPlatform(assets, platform).size
@@ -752,8 +758,8 @@ private fun ReleasePlatformTile(
         )
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -789,8 +795,8 @@ private fun EmptyPlatformDownload(platform: ReleasePlatform) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .36f))
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(RockSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
         ) {
             Text("No ${platform.label} file in this release", fontWeight = FontWeight.Bold)
             Text(
@@ -825,8 +831,8 @@ private fun ReleaseAssetOption(
         )
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(RockSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -835,7 +841,7 @@ private fun ReleaseAssetOption(
                 tint = if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Text(
                     asset.name,
                     fontWeight = FontWeight.SemiBold,
@@ -844,7 +850,7 @@ private fun ReleaseAssetOption(
                 )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                 ) {
                     MiniPill(info.format)
                     MiniPill(info.architecture)
@@ -879,12 +885,12 @@ private fun ReleaseProtectionCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .24f))
     ) {
         Row(
-            modifier = Modifier.padding(15.dp),
-            horizontalArrangement = Arrangement.spacedBy(11.dp),
+            modifier = Modifier.padding(RockSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.Top
         ) {
             Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 Text("Standard download protection", fontWeight = FontWeight.Bold)
                 Text(
                     explanation,
@@ -919,7 +925,7 @@ private fun ReleaseDropdown(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Box {
             Surface(
@@ -930,7 +936,7 @@ private fun ReleaseDropdown(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .54f))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
+                    modifier = Modifier.padding(horizontal = RockSpacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -961,14 +967,14 @@ private fun ReleaseDropdown(
 @Composable
 private fun RepositoryStats(repository: GitHubRepositoryModel, releases: List<Release>) {
     val assetCount = releases.sumOf { it.assets.size }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Stats", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        Text("Stats", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             StatTile("Forks", compactCount(repository.forks), Modifier.weight(1f))
             StatTile("Stars", compactCount(repository.stars), Modifier.weight(1.25f))
             StatTile("Issues", compactCount(repository.openIssues), Modifier.weight(.85f))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             StatTile("Release assets", assetCount.toString(), Modifier.weight(1f))
             StatTile("Language", repository.language ?: "Not detected", Modifier.weight(1f))
         }
@@ -984,14 +990,14 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .52f))
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(RockSpacing.md),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 value,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1002,14 +1008,14 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl: (String) -> Unit) {
     val base = repository.htmlUrl.trimEnd('/')
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Button(
             onClick = { onOpenUrl("$base/issues") },
             modifier = Modifier.weight(1f).height(54.dp),
             shape = RoundedCornerShape(18.dp)
         ) {
             Icon(Icons.Default.Description, contentDescription = null)
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(RockSpacing.xs))
             Text("Issues")
         }
         OutlinedButton(
@@ -1018,7 +1024,7 @@ private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl
             shape = RoundedCornerShape(18.dp)
         ) {
             Icon(Icons.Default.Security, contentDescription = null)
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(RockSpacing.xs))
             Text("Security")
         }
     }
@@ -1036,13 +1042,13 @@ private fun WhatsNewCard(
     translationError: String?,
     onTranslateClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("What’s New", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            Text("What’s New", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
@@ -1053,7 +1059,7 @@ private fun WhatsNewCard(
             }
         }
         GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1063,7 +1069,7 @@ private fun WhatsNewCard(
                         Text(
                             translatedTitle ?: (release.name?.takeIf(String::isNotBlank) ?: release.tagName),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             release.tagName,
@@ -1125,7 +1131,7 @@ private fun WhatsNewTranslationPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text("Translate What’s New") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Text(
                     "Translate the release title and notes on-device. The original English source stays unchanged.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1138,7 +1144,7 @@ private fun WhatsNewTranslationPickerDialog(
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
                     items(GoogleTranslationService.supportedLanguages, key = { it.code }) { language ->
                         TextButton(
@@ -1200,11 +1206,11 @@ private fun ReadmeTitle(
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.padding(RockSpacing.sm), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(RockSpacing.md))
             Column {
-                Text("README.md", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text("README.md", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Project documentation", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1231,7 +1237,7 @@ private fun RepositoryMarkdownCard(
 ) {
     val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
 
         }
@@ -1257,11 +1263,11 @@ private fun MarkdownBlockView(
                 else -> MaterialTheme.typography.titleMedium
             }
             if (match != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                         Text(
                             text = match.groupValues[1],
-                            modifier = Modifier.padding(10.dp),
+                            modifier = Modifier.padding(RockSpacing.sm),
                             style = style,
                             fontWeight = FontWeight.Bold
                         )
@@ -1277,11 +1283,11 @@ private fun MarkdownBlockView(
                 InlineMarkdownText(text, style.copy(fontWeight = FontWeight.Bold), onOpenUrl)
             }
         }
-        MarkdownBlockKind.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MarkdownBlockKind.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f))
         }
-        MarkdownBlockKind.Task -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        MarkdownBlockKind.Task -> Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.Top) {
             Text(if (block.checked) "☑" else "☐", color = MaterialTheme.colorScheme.primary)
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f))
         }
@@ -1290,14 +1296,14 @@ private fun MarkdownBlockView(
             color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
         ) {
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.padding(12.dp))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.padding(RockSpacing.sm))
         }
         MarkdownBlockKind.Quote -> Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
         ) {
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), onOpenUrl, Modifier.padding(12.dp))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), onOpenUrl, Modifier.padding(RockSpacing.sm))
         }
         MarkdownBlockKind.Code -> {
             val scrollState = rememberSaveable(
@@ -1310,7 +1316,7 @@ private fun MarkdownBlockView(
             ) {
                 Text(
                     block.text,
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).padding(RockSpacing.sm),
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall,
                     softWrap = false
@@ -1334,14 +1340,14 @@ private fun MarkdownBlockView(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .4f))
             ) {
                 Column(Modifier.horizontalScroll(scrollState)) {
-                    Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                         table.headers.forEach {
                             InlineMarkdownText(it, MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), onOpenUrl, Modifier.width(120.dp))
                         }
                     }
                     table.rows.forEach { row ->
                         HorizontalDivider()
-                        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                             row.forEach {
                                 InlineMarkdownText(it, MaterialTheme.typography.bodySmall, onOpenUrl, Modifier.width(120.dp))
                             }
@@ -1370,12 +1376,12 @@ private fun MarkdownBlockView(
 @Composable
 private fun RepositoryErrorCard(message: String, onRetry: () -> Unit) {
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
             Text(message, color = MaterialTheme.colorScheme.error)
             OutlinedButton(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(RockSpacing.xs))
                 Text("Try again")
             }
         }

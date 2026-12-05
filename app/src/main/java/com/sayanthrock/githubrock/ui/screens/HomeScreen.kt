@@ -59,8 +59,10 @@ import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import androidx.hilt.navigation.compose.hiltViewModel
 import java.time.Duration
 import java.time.Instant
@@ -148,6 +150,7 @@ fun HomeScreen(
     isLoading: Boolean = false,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    onOpenExplore: (() -> Unit)? = null,
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel(),
 ) {
     var selectedPlatformName by rememberSaveable { mutableStateOf(HomePlatform.All.name) }
@@ -192,15 +195,26 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = StandardScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.lg),
         ) {
             item {
                 RockReveal(0) {
-                    Text(
-                        text = "GitHub Rock",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Black,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                    ) {
+                        StandardScreenHeader(
+                            title = "GitHub Rock",
+                            subtitle = "Discover public repositories, releases and tools.",
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onOpenExplore != null) {
+                            TextButton(onClick = onOpenExplore) {
+                                Text("Explore", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -259,7 +273,7 @@ fun HomeScreen(
             }
 
             itemsIndexed(
-                items = visibleRepositories.take(30),
+                items = visibleRepositories,
                 key = { _, item -> item.id },
             ) { index, repository ->
                 RockReveal(index + 4, modifier = Modifier.animateItem()) {
@@ -314,13 +328,13 @@ private fun HomeBrowsingHeader(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "Browsing",
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Bold,
         )
         Surface(
             onClick = onSelectPlatform,
@@ -329,8 +343,8 @@ private fun HomeBrowsingHeader(
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -359,8 +373,8 @@ private fun HomeCategoryRow(
     onSelected: (HomeCategory) -> Unit,
 ) {
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = RockSpacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         items(HomeCategory.entries, key = { it.name }) { category ->
             FilterChip(
@@ -393,7 +407,7 @@ private fun HomeResultsHeader(
             Text(
                 text = category.label,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
             )
             Text(
                 text = "$repositoryCount repositor${if (repositoryCount == 1) "y" else "ies"}",
@@ -409,7 +423,7 @@ private fun HomeResultsHeader(
         ) {
             Text(
                 text = selectedSort.label,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -531,7 +545,7 @@ private fun DiscoveryRepositoryCard(
                             Text(
                                 text = repository.name.take(2).uppercase(Locale.US),
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -547,13 +561,13 @@ private fun DiscoveryRepositoryCard(
                                 text = "#$it",
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                         Text(
                             text = repository.name,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -729,7 +743,7 @@ private fun HomePlatformPickerSheet(
             Text(
                 text = "Choose your OS",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
             )
 
             HomePlatform.entries.forEach { platform ->

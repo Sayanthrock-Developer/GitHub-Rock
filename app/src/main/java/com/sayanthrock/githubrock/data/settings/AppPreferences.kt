@@ -29,7 +29,7 @@ enum class LoadingStyle { Spinner, Linear, Pulse, Skeleton, Liquid, Orbit, Shimm
 enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, Dynamic, RockFlow; companion object { fun fromStored(value: String?): AnimationStyle = entries.firstOrNull { it.name == value } ?: Spring } }
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
-enum class NavigationBarStyle { FloatingCapsule, Classic, Minimal, Glass, Compact, Ios; companion object { fun fromStored(value: String?): NavigationBarStyle = entries.firstOrNull { it.name == value } ?: FloatingCapsule } }
+enum class NavigationBarStyle { FloatingCapsule, Classic, Minimal, Glass, Compact, Ios; companion object { fun fromStored(value: String?): NavigationBarStyle = entries.firstOrNull { it.name == value } ?: Ios } }
 
 data class AppearancePreferences(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -55,7 +55,9 @@ data class AppearancePreferences(
     val animationStyle: AnimationStyle = AnimationStyle.Spring,
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
-    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.FloatingCapsule,
+    // Fresh installs start with the quiet, iOS-style bar. Anyone who has already
+    // picked a navigation style keeps their saved choice.
+    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Ios,
     val dynamicColor: Boolean = true,
     val trueBlack: Boolean = false,
     val showImages: Boolean = true,

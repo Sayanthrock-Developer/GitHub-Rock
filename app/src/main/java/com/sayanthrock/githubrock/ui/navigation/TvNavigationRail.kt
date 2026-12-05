@@ -68,7 +68,7 @@ internal fun TvNavigationRail(
                     "GITHUB ROCK",
                     modifier = Modifier.padding(bottom = 10.dp),
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
                 )
                 rockNavigationDestinations.forEach { destination ->
                     val selected = selectedRoute == destination.route
