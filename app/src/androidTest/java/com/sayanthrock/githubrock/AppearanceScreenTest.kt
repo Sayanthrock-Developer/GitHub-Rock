@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performScrollTo
 import com.sayanthrock.githubrock.data.settings.AccentColor
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
-import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.ui.screens.AppearanceContent
@@ -28,7 +27,6 @@ class AppearanceScreenTest {
         var dynamicColor = false
         var trueBlack = false
         var showImages = true
-        var logDisplayStyle: LogDisplayStyle? = null
         var selectedRefreshRate: DisplayRefreshRate? = null
 
         compose.setContent {
@@ -42,7 +40,6 @@ class AppearanceScreenTest {
                     onDynamicColor = { dynamicColor = it },
                     onTrueBlack = { trueBlack = it },
                     onShowImages = { showImages = it },
-                    onLogDisplayStyle = { logDisplayStyle = it },
                     onRefreshRate = { selectedRefreshRate = it }
                 )
             }
@@ -59,7 +56,6 @@ class AppearanceScreenTest {
         compose.onNodeWithContentDescription("Toggle Show remote images").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Toggle System dynamic color").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Toggle True black").performScrollTo().performClick()
-        compose.onNodeWithText("Popup dialog").performScrollTo().performClick()
 
         compose.onNodeWithText("Feature controls").assertDoesNotExist()
         compose.onNodeWithText("Bulk feature controls").assertDoesNotExist()
@@ -76,7 +72,6 @@ class AppearanceScreenTest {
             assertEquals(false, showImages)
             assertEquals(true, dynamicColor)
             assertEquals(true, trueBlack)
-            assertEquals(LogDisplayStyle.Dialog, logDisplayStyle)
             assertEquals(DisplayRefreshRate.Automatic, selectedRefreshRate)
         }
     }

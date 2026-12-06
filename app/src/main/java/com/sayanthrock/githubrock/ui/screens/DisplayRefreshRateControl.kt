@@ -32,20 +32,11 @@ fun DisplayRefreshRateControl(
     onSelected: (DisplayRefreshRate) -> Unit,
 ) {
     val context = LocalContext.current
-    val displayInfo = remember(context) {
+    val supportedRates = remember(context) {
         val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-        val currentMode = display.mode
-        val width = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val height = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val supportedRates = display.supportedModes
-            .filter { mode ->
-                minOf(mode.physicalWidth, mode.physicalHeight) == width &&
-                    maxOf(mode.physicalWidth, mode.physicalHeight) == height
-            }
-            .map { it.refreshRate }
-        Triple(width, height, supportedRates)
+        // Include every advertised mode. Android can match the requested rate across modes.
+        display.supportedModes.map { it.refreshRate }
     }
-    val (displayWidth, displayHeight, supportedRates) = displayInfo
 
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -91,7 +82,7 @@ fun DisplayRefreshRateControl(
                             Text(
                                 when (option) {
                                     DisplayRefreshRate.Automatic -> "Automatic"
-                                    else -> "$displayWidth × $displayHeight · ${option.hz} Hz"
+                                    else -> "${option.hz} Hz"
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -112,7 +103,7 @@ fun DisplayRefreshRateControl(
                 }
             }
             Text(
-                "Only refresh rates supported at ${displayWidth} × ${displayHeight} are selectable. This affects GitHub Rock only, not the whole device.",
+                "Android selects the closest supported mode for GitHub Rock. Rates the device does not advertise may be ignored; this does not change the phone-wide setting.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
