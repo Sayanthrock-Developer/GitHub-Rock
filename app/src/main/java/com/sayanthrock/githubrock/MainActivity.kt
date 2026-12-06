@@ -143,10 +143,14 @@ class MainActivity : ComponentActivity() {
         }
         val targetHz = selection.hz ?: return
         val display = (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
+        val currentMode = display.mode
+        val targetWidth = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
+        val targetHeight = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
         val matchingMode = display.supportedModes.firstOrNull { mode ->
             val width = minOf(mode.physicalWidth, mode.physicalHeight)
             val height = maxOf(mode.physicalWidth, mode.physicalHeight)
-            width == 1080 && height == 2400 && kotlin.math.abs(mode.refreshRate - targetHz) < 0.6f
+            width == targetWidth && height == targetHeight &&
+                kotlin.math.abs(mode.refreshRate - targetHz) <= 1.0f
         }
         window.attributes = window.attributes.apply {
             preferredDisplayModeId = matchingMode?.modeId ?: 0
