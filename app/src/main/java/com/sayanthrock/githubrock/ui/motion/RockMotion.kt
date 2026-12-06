@@ -28,6 +28,7 @@ data class RockMotionConfig(
     val reduceMotion: Boolean = false,
     val style: AnimationStyle = AnimationStyle.Spring,
     val lowPerformance: Boolean = false,
+    val speed: Float = 1f,
 ) {
     val enabled: Boolean get() = !reduceMotion
     val animateReveals: Boolean get() = enabled && !lowPerformance
@@ -36,13 +37,18 @@ data class RockMotionConfig(
     /** Style-aware duration. Reduced motion always collapses to 0 ms. */
     fun duration(baseMillis: Int): Int = when {
         reduceMotion -> 0
-        lowPerformance -> minOf(baseMillis, 110)
-        style == AnimationStyle.RockFlow -> (baseMillis * 0.85f).toInt()
-        style == AnimationStyle.Cinematic -> (baseMillis * 1.15f).toInt().coerceAtMost(220)
-        style == AnimationStyle.Liquid -> (baseMillis * 0.9f).toInt()
-        style == AnimationStyle.Magnetic -> (baseMillis * 0.8f).toInt()
-        style == AnimationStyle.Dynamic -> (baseMillis * 0.95f).toInt()
-        else -> baseMillis
+        lowPerformance -> minOf((baseMillis / speed.coerceIn(0.5f, 1.5f)).toInt(), 110)
+        else -> {
+            val styleAdjusted = when (style) {
+                AnimationStyle.RockFlow -> baseMillis * 0.85f
+                AnimationStyle.Cinematic -> baseMillis * 1.15f
+                AnimationStyle.Liquid -> baseMillis * 0.9f
+                AnimationStyle.Magnetic -> baseMillis * 0.8f
+                AnimationStyle.Dynamic -> baseMillis * 0.95f
+                else -> baseMillis.toFloat()
+            }
+            (styleAdjusted / speed.coerceIn(0.5f, 1.5f)).toInt().coerceAtLeast(0)
+        }
     }
 
     /** Small capped stagger so long lists stay responsive. */
@@ -87,14 +93,15 @@ fun detectMotionCapabilities(context: Context): MotionCapabilities {
 
 /** Resolves motion tokens against the user preference and the current device. */
 @Composable
-fun rememberRockMotionConfig(reduceMotion: Boolean, style: AnimationStyle): RockMotionConfig {
+fun rememberRockMotionConfig(reduceMotion: Boolean, style: AnimationStyle, speed: Float = 1f): RockMotionConfig {
     val context = LocalContext.current
     val capabilities = remember(context) { detectMotionCapabilities(context) }
-    return remember(reduceMotion, style, capabilities) {
+    return remember(reduceMotion, style, speed, capabilities) {
         RockMotionConfig(
             reduceMotion = reduceMotion || capabilities.animationsDisabled,
             style = style,
             lowPerformance = capabilities.lowPerformance,
+            speed = speed.coerceIn(0.5f, 1.5f),
         )
     }
 }
