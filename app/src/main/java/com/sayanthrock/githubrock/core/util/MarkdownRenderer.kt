@@ -133,14 +133,21 @@ object MarkdownRenderer {
                 index++; continue
             }
 
-            val images = imageRegex.findAll(line).toList()
+            // GitHub READMEs commonly wrap badge images in links:
+            // [![Build](badge.svg)](workflow-url). Unwrap the outer link before
+            // image classification so badges render as images instead of raw Markdown.
+            val markdownImageLine = line.replace(
+                Regex("\\[(!\\[[^]]*\\]\\([^)]+\\))\\]\\([^)]+\\)"),
+                "$1"
+            )
+            val images = imageRegex.findAll(markdownImageLine).toList()
             if (images.size > 1) {
                 flushTable(); flushParagraph()
                 blocks += MarkdownBlock(MarkdownBlockKind.ImageRow, "", images.map { ImageMetadata(it.groupValues[2], it.groupValues[2], it.groupValues[2], it.groupValues[1]) })
                 index++; continue
             }
             val image = images.singleOrNull()
-            if (image != null && image.range.first == 0 && image.range.last == line.lastIndex) {
+            if (image != null && image.range.first == 0 && image.range.last == markdownImageLine.lastIndex) {
                 flushTable(); flushParagraph()
                 blocks += MarkdownBlock(MarkdownBlockKind.Image, image.groupValues[1], ImageMetadata(image.groupValues[2], image.groupValues[2], image.groupValues[2], image.groupValues[1]))
                 index++; continue

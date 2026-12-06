@@ -453,11 +453,19 @@ internal fun InlineMarkdownText(
     modifier: Modifier = Modifier
 ) {
     val linkColor = MaterialTheme.colorScheme.primary
+    // ClickableText does not consistently inherit Material's LocalContentColor.
+    // Resolve an explicit foreground so README and release Markdown remain
+    // readable in dark, light, dynamic, and custom themes.
+    val resolvedStyle = if (style.color == Color.Unspecified) {
+        style.copy(color = MaterialTheme.colorScheme.onSurface)
+    } else {
+        style
+    }
     val annotated = remember(text, linkColor) { buildMarkdownAnnotatedString(text, linkColor) }
     ClickableText(
         text = annotated,
         modifier = modifier,
-        style = style,
+        style = resolvedStyle,
         onClick = { offset -> annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { onOpenLink(it.item) } }
     )
 }
