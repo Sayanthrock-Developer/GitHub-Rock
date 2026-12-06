@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -572,12 +574,40 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
     val styles = AnimationStyle.entries
     var styleIndex by remember(selected) { mutableFloatStateOf(styles.indexOf(selected).coerceAtLeast(0).toFloat()) }
     val current = styles[styleIndex.toInt().coerceIn(0, styles.lastIndex)]
+<<<<<<< HEAD
+=======
+    var previewExpanded by remember { mutableStateOf(false) }
+    val previewSize by animateDpAsState(
+        targetValue = if (previewExpanded) 76.dp else 44.dp,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else (260f / speed).toInt()),
+        label = "animation-settings-preview",
+    )
+>>>>>>> origin/main
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Text("Motion style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(current.displayName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             Slider(value = styleIndex, onValueChange = { styleIndex = it }, onValueChangeFinished = { onSelected(styles[styleIndex.toInt().coerceIn(0, styles.lastIndex)]) }, valueRange = 0f..styles.lastIndex.toFloat(), steps = (styles.size - 2).coerceAtLeast(0), enabled = !reduceMotion)
             Text("Choose how screens, cards, and navigation transition.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+<<<<<<< HEAD
+=======
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.weight(1f).height(88.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        Modifier.size(previewSize),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Animation preview", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { previewExpanded = !previewExpanded }) {
+                    Text(if (previewExpanded) "Reset preview" else "Play preview")
+                }
+            }
+>>>>>>> origin/main
             StandardSettingsDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
