@@ -8,6 +8,7 @@ import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplaySize
+import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
@@ -51,6 +52,7 @@ class AppearanceViewModel @Inject constructor(
     fun setSystemDynamicAccent() = viewModelScope.launch { preferences.setSystemDynamicAccent() }
     fun setCustomAccentHex(hex: String) = viewModelScope.launch { preferences.setCustomAccentHex(hex) }
     fun setDisplaySize(size: DisplaySize) = viewModelScope.launch { preferences.setDisplaySize(size) }
+    fun setRefreshRate(rate: DisplayRefreshRate) = viewModelScope.launch { preferences.setRefreshRate(rate) }
     fun setFontSize(size: FontSize) = viewModelScope.launch { preferences.setFontSize(size) }
     fun setFontWeight(weight: FontWeightStyle) = viewModelScope.launch { preferences.setFontWeight(weight) }
     fun setFontFamily(family: AppFontFamily) = viewModelScope.launch { preferences.setFontFamily(family) }

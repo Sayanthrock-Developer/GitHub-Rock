@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.sayanthrock.githubrock.data.settings.AccentColor
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
@@ -28,6 +29,7 @@ class AppearanceScreenTest {
         var trueBlack = false
         var showImages = true
         var logDisplayStyle: LogDisplayStyle? = null
+        var selectedRefreshRate: DisplayRefreshRate? = null
 
         compose.setContent {
             GitHubRockTheme(dynamicColor = false) {
@@ -40,12 +42,17 @@ class AppearanceScreenTest {
                     onDynamicColor = { dynamicColor = it },
                     onTrueBlack = { trueBlack = it },
                     onShowImages = { showImages = it },
-                    onLogDisplayStyle = { logDisplayStyle = it }
+                    onLogDisplayStyle = { logDisplayStyle = it },
+                    onRefreshRate = { selectedRefreshRate = it }
                 )
             }
         }
 
         compose.onNodeWithText("Customize your experience").assertIsDisplayed()
+        compose.onNodeWithText("Refresh rate").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Automatic").performScrollTo().performClick()
+        compose.onNodeWithText("1080 × 2400 · 120 Hz").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1080 × 2400 · 45 Hz").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Liquid glass").performScrollTo().performClick()
         compose.onNodeWithText("Dark").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Use Violet accent").performScrollTo().performClick()
@@ -70,6 +77,7 @@ class AppearanceScreenTest {
             assertEquals(true, dynamicColor)
             assertEquals(true, trueBlack)
             assertEquals(LogDisplayStyle.Dialog, logDisplayStyle)
+            assertEquals(DisplayRefreshRate.Automatic, selectedRefreshRate)
         }
     }
 }

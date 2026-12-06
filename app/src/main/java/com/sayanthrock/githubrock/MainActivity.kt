@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +21,7 @@ import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.ui.GitHubRockRoot
 import com.sayanthrock.githubrock.ui.MainViewModel
@@ -30,6 +32,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -60,6 +63,9 @@ class MainActivity : ComponentActivity() {
         if (redirectNonRepositoryGitHubUrl(intent)) {
             finish()
             return
+        }
+        lifecycleScope.launch {
+            appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect(::applyRefreshRate)
         }
         lifecycleScope.launch {
             val initialLanguageTag = appPreferences.appLanguageTag.first()
@@ -126,6 +132,28 @@ class MainActivity : ComponentActivity() {
                 }
                 GitHubRockRoot(viewModel)
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyRefreshRate(selection: DisplayRefreshRate) {
+        if (selection == DisplayRefreshRate.Automatic) {
+            window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
+            return
+        }
+        val targetHz = selection.hz ?: return
+        val display = (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
+        val currentMode = display.mode
+        val targetWidth = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
+        val targetHeight = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
+        val matchingMode = display.supportedModes.firstOrNull { mode ->
+            val width = minOf(mode.physicalWidth, mode.physicalHeight)
+            val height = maxOf(mode.physicalWidth, mode.physicalHeight)
+            width == targetWidth && height == targetHeight &&
+                kotlin.math.abs(mode.refreshRate - targetHz) <= 1.0f
+        }
+        window.attributes = window.attributes.apply {
+            preferredDisplayModeId = matchingMode?.modeId ?: 0
         }
     }
 
