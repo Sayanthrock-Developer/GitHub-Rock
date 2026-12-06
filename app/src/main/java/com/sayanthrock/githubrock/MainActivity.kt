@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.sayanthrock.githubrock.core.diagnostics.DiagnosticLogStore
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.data.settings.AppPreferences
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagnosticLogStore.record(this, "MainActivity created")
         enableEdgeToEdge()
         // Window/activity transitions are handled by Compose navigation. Removing
         // the platform animation avoids a double animation and the black/white
