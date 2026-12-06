@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
@@ -93,6 +95,7 @@ import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
+import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 import com.sayanthrock.githubrock.data.settings.RockShapePreset
 import com.sayanthrock.githubrock.data.settings.ThemeMode
@@ -104,6 +107,8 @@ import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
 import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
+import com.sayanthrock.githubrock.ui.navigation.TopDestinationV2
+import com.sayanthrock.githubrock.ui.navigation.customizableTopDestinations
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
 import com.sayanthrock.githubrock.ui.theme.RockDarkText
 import com.sayanthrock.githubrock.ui.theme.RockLightText
@@ -144,6 +149,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onLogDisplayStyle = viewModel::setLogDisplayStyle,
         onShowImages = viewModel::setShowImages,
         onNavigationBarStyle = viewModel::setNavigationBarStyle,
+        onNavigationItems = viewModel::setNavigationItems,
+        onResetNavigation = viewModel::resetNavigation,
         onReset = viewModel::resetAppearance,
     )
 }
@@ -180,6 +187,8 @@ fun AppearanceContent(
     onLogDisplayStyle: (LogDisplayStyle) -> Unit = {},
     onShowImages: (Boolean) -> Unit = {},
     onNavigationBarStyle: (NavigationBarStyle) -> Unit = {},
+    onNavigationItems: (List<String>) -> Unit = {},
+    onResetNavigation: () -> Unit = {},
     onReset: () -> Unit = {},
 ) {
     var confirmReset by remember { mutableStateOf(false) }
@@ -221,6 +230,7 @@ fun AppearanceContent(
             item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
             item { StandardSectionHeader("Navigation") }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
+            item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
             item { StandardSectionHeader("Display size") }
             item { ChoiceCard("Interface scale", "Changes controls, cards, spacing, and navigation app-wide", Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }
             item { StandardSectionHeader("Fonts") }
@@ -401,7 +411,115 @@ private fun AppFontFamily.composeFamily(): FontFamily = when (this) {
     AppFontFamily.Monospace -> FontFamily.Monospace
 }
 
-@Composable private fun NavigationBarStyleControl(selected: NavigationBarStyle, onSelected: (NavigationBarStyle) -> Unit) = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Icon(Icons.Default.ViewCompact, null, tint = MaterialTheme.colorScheme.primary); Column(Modifier.weight(1f)) { Text("Navigation Bar Style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text("Choose how the five main destinations are presented.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }; Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { NavigationBarStyle.entries.forEach { style -> FilterChip(selected == style, { onSelected(style) }, label = { Text(style.displayName) }, leadingIcon = if (selected == style) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null) } } } }
+@Composable
+private fun NavigationBarStyleControl(
+    @Suppress("UNUSED_PARAMETER") selected: NavigationBarStyle,
+    @Suppress("UNUSED_PARAMETER") onSelected: (NavigationBarStyle) -> Unit
+) = GlassCard {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Icon(Icons.Default.ViewCompact, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text("Navigation bar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Premium bottom bar with a sliding indicator and smooth motion. The old navigation styles were removed.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Premium (active)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationBarItemsControl(selectedRoutes: List<String>, onRoutesChanged: (List<String>) -> Unit, onReset: () -> Unit) {
+    val visible = selectedRoutes.mapNotNull { route -> customizableTopDestinations.firstOrNull { it.route == route } }
+    val hidden = customizableTopDestinations.filter { destination -> destination.route !in selectedRoutes }
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                Icon(Icons.Default.ViewCompact, null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    Text("Navigation tabs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Show ${NavigationItems.MIN}–${NavigationItems.MAX} destinations, reorder them, or hide the ones you never open.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            visible.forEachIndexed { index, destination ->
+                NavigationTabRow(
+                    destination = destination,
+                    visible = true,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < visible.lastIndex,
+                    canToggle = visible.size > NavigationItems.MIN,
+                    onMoveUp = { onRoutesChanged(selectedRoutes.swap(index, index - 1)) },
+                    onMoveDown = { onRoutesChanged(selectedRoutes.swap(index, index + 1)) },
+                    onToggle = { onRoutesChanged(selectedRoutes - destination.route) },
+                )
+            }
+            if (hidden.isNotEmpty()) {
+                Text("Hidden", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                hidden.forEach { destination ->
+                    NavigationTabRow(
+                        destination = destination,
+                        visible = false,
+                        canMoveUp = false,
+                        canMoveDown = false,
+                        canToggle = visible.size < NavigationItems.MAX,
+                        onToggle = { onRoutesChanged(selectedRoutes + destination.route) },
+                    )
+                }
+            }
+            TextButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.RestartAlt, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(RockSpacing.xxs))
+                Text("Reset navigation")
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationTabRow(
+    destination: TopDestinationV2,
+    visible: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    canToggle: Boolean,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
+    onToggle: () -> Unit,
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = if (visible) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xxs),
+        ) {
+            Icon(destination.icon, null, tint = if (visible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            Text(destination.accessibilityLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (visible) {
+                IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Move ${destination.accessibilityLabel} up") }
+                IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Move ${destination.accessibilityLabel} down") }
+            }
+            Switch(checked = visible, onCheckedChange = { onToggle() }, enabled = canToggle)
+        }
+    }
+}
+
+private fun List<String>.swap(from: Int, to: Int): List<String> {
+    if (from !in indices || to !in indices) return this
+    return toMutableList().also { list -> val item = list[from]; list[from] = list[to]; list[to] = item }
+}
 
 @Composable private fun AnimationStyleControl(selected: AnimationStyle, reduceMotion: Boolean, onSelected: (AnimationStyle) -> Unit) { val styles = AnimationStyle.entries; var value by remember(selected) { mutableFloatStateOf(styles.indexOf(selected).coerceAtLeast(0).toFloat()) }; val current = styles[value.toInt().coerceIn(0, styles.lastIndex)]; GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Text("Animation style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(current.displayName, style = MaterialTheme.typography.titleSmall); Slider(value = value, onValueChange = { value = it }, onValueChangeFinished = { onSelected(styles[value.toInt().coerceIn(0, styles.lastIndex)]) }, valueRange = 0f..styles.lastIndex.toFloat(), steps = (styles.size - 2).coerceAtLeast(0), enabled = !reduceMotion); Text(if (reduceMotion) "Reduced motion is enabled." else "Liquid · Spring · Cinematic · Magnetic · Dynamic · Rock Flow", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
 
@@ -834,6 +952,6 @@ private val AnimationStyle.displayName: String get() = when (this) { AnimationSt
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace" }
 private val CodeColorStyle.displayName: String get() = when (this) { CodeColorStyle.Classic -> "Classic"; CodeColorStyle.Ocean -> "Ocean"; CodeColorStyle.Sunset -> "Sunset"; CodeColorStyle.Monochrome -> "Mono"; CodeColorStyle.GitHub -> "GitHub" }
-private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.FloatingCapsule -> "Floating Capsule"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Minimal -> "Minimal"; NavigationBarStyle.Glass -> "Glass"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.Ios -> "iOS" }
+private val NavigationBarStyle.displayName: String get() = "Premium"
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }

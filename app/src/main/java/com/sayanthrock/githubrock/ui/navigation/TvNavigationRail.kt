@@ -43,6 +43,7 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
 @Composable
 internal fun TvNavigationRail(
     selectedRoute: String?,
+    destinations: List<TopDestinationV2> = rockNavigationDestinations,
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,7 +71,7 @@ internal fun TvNavigationRail(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
-                rockNavigationDestinations.forEach { destination ->
+                destinations.forEach { destination ->
                     val selected = selectedRoute == destination.route
                     var focused by remember { mutableStateOf(false) }
                     Surface(

@@ -10,6 +10,7 @@ import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
+import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import org.junit.Assert.assertEquals
@@ -58,11 +59,25 @@ class AppearancePreferencesTest {
         assertTrue(preferences.dynamicColor)
     }
 
-    @Test fun freshInstallsUseTheSoftIosNavigationAndKeepSavedStyles() {
-        assertEquals(NavigationBarStyle.Ios, AppearancePreferences().navigationBarStyle)
-        assertEquals(NavigationBarStyle.Ios, NavigationBarStyle.fromStored(null))
-        assertEquals(NavigationBarStyle.Classic, NavigationBarStyle.fromStored("Classic"))
-        assertEquals(NavigationBarStyle.Ios, NavigationBarStyle.fromStored("unknown"))
+    @Test fun navigationUsesTheNewPremiumBarAndMapsLegacyStylesSafely() {
+        assertEquals(NavigationBarStyle.Premium, AppearancePreferences().navigationBarStyle)
+        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored(null))
+        // Legacy saved styles are migrated to the single premium bar.
+        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("Classic"))
+        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("Rock"))
+        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("unknown"))
+    }
+
+    @Test fun navigationItemsKeepOrderDropUnknownRoutesAndRespectLimits() {
+        assertEquals(NavigationItems.default, AppearancePreferences().navigationItems)
+        assertEquals(NavigationItems.default, NavigationItems.decode(null))
+        assertEquals(listOf("profile", "home", "builds"), NavigationItems.decode("profile,home,builds"))
+        assertEquals(listOf("home", "builds", "profile"), NavigationItems.decode("home,builds,bogus,home,profile"))
+        assertEquals(5, NavigationItems.normalize(listOf("home", "explore", "repositories", "builds", "downloads", "profile", "settings")).size)
+        val single = NavigationItems.normalize(listOf("downloads"))
+        assertEquals(3, single.size)
+        assertTrue("downloads" in single)
+        assertEquals(NavigationItems.default, NavigationItems.normalize(emptyList()))
     }
 
     @Test fun accentHexValidationAcceptsSixAndEightDigitHex() {

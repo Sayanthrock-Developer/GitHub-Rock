@@ -29,7 +29,33 @@ enum class LoadingStyle { Spinner, Linear, Pulse, Skeleton, Liquid, Orbit, Shimm
 enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, Dynamic, RockFlow; companion object { fun fromStored(value: String?): AnimationStyle = entries.firstOrNull { it.name == value } ?: Spring } }
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
-enum class NavigationBarStyle { FloatingCapsule, Classic, Minimal, Glass, Compact, Ios; companion object { fun fromStored(value: String?): NavigationBarStyle = entries.firstOrNull { it.name == value } ?: Ios } }
+enum class NavigationBarStyle { Premium; companion object { fun fromStored(value: String?): NavigationBarStyle = Premium } }
+
+/**
+ * Navigation bar destinations, persisted as their stable route names.
+ * The bar always shows between [MIN] and [MAX] destinations in the user's order.
+ */
+object NavigationItems {
+    const val MIN = 3
+    const val MAX = 5
+    private const val SEPARATOR = ","
+
+    val available: List<String> = listOf("home", "explore", "repositories", "builds", "downloads", "profile", "settings")
+    val default: List<String> = listOf("home", "repositories", "builds", "downloads", "profile")
+
+    /** Drops unknown or duplicate routes, caps the list, and tops it up to the minimum. */
+    fun normalize(values: Iterable<String>): List<String> {
+        val unique = values.map(String::trim).filter { it in available }.distinct().take(MAX).toMutableList()
+        if (unique.isEmpty()) return default
+        default.forEach { route -> if (unique.size < MIN && route !in unique) unique += route }
+        return unique.take(MAX)
+    }
+
+    fun encode(values: Iterable<String>): String = normalize(values).joinToString(SEPARATOR)
+
+    fun decode(value: String?): List<String> =
+        if (value.isNullOrBlank()) default else normalize(value.split(SEPARATOR))
+}
 
 data class AppearancePreferences(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -55,9 +81,9 @@ data class AppearancePreferences(
     val animationStyle: AnimationStyle = AnimationStyle.Spring,
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
-    // Fresh installs start with the quiet, iOS-style bar. Anyone who has already
-    // picked a navigation style keeps their saved choice.
-    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Ios,
+    // Single premium navigation bar style.
+    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Premium,
+    val navigationItems: List<String> = NavigationItems.default,
     val dynamicColor: Boolean = true,
     val trueBlack: Boolean = false,
     val showImages: Boolean = true,
@@ -100,6 +126,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             codeColorStyle = CodeColorStyle.fromStored(preferences[CODE_COLOR_STYLE]),
             logDisplayStyle = LogDisplayStyle.fromStored(preferences[LOG_DISPLAY_STYLE]),
             navigationBarStyle = NavigationBarStyle.fromStored(preferences[NAVIGATION_BAR_STYLE]),
+            navigationItems = NavigationItems.decode(preferences[NAVIGATION_ITEMS]),
             dynamicColor = preferences[DYNAMIC_COLOR] ?: true,
             trueBlack = preferences[TRUE_BLACK] ?: false,
             showImages = preferences[SHOW_IMAGES] ?: true,
@@ -165,6 +192,8 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setCodeColorStyle(style: CodeColorStyle) = context.dataStore.edit { it[CODE_COLOR_STYLE] = style.name }
     suspend fun setLogDisplayStyle(style: LogDisplayStyle) = context.dataStore.edit { it[LOG_DISPLAY_STYLE] = style.name }
     suspend fun setNavigationBarStyle(style: NavigationBarStyle) = context.dataStore.edit { it[NAVIGATION_BAR_STYLE] = style.name }
+    suspend fun setNavigationItems(routes: List<String>) = context.dataStore.edit { it[NAVIGATION_ITEMS] = NavigationItems.encode(routes) }
+    suspend fun resetNavigation() = context.dataStore.edit { it.remove(NAVIGATION_ITEMS); it.remove(NAVIGATION_BAR_STYLE) }
     suspend fun setTrueBlack(enabled: Boolean) = context.dataStore.edit { it[TRUE_BLACK] = enabled }
     suspend fun setShowImages(enabled: Boolean) = context.dataStore.edit { it[SHOW_IMAGES] = enabled; it[REMOTE_IMAGES_ALL] = enabled }
     suspend fun setRemoteImagesEnabled(enabled: Boolean) = context.dataStore.edit { it[REMOTE_IMAGES_ALL] = enabled; it[SHOW_IMAGES] = enabled }
@@ -199,7 +228,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         else preferences[WHATS_NEW_TRANSLATION_LANGUAGE] = language
     }
     suspend fun resetAppearance() = context.dataStore.edit { preferences ->
-        preferences.remove(APP_LANGUAGE_TAG); preferences.remove(THEME_MODE); preferences.remove(SURFACE_STYLE); preferences.remove(SHAPE_PRESET); preferences.remove(SHAPE_SCALE); preferences.remove(SURFACE_OPACITY); preferences.remove(SURFACE_BORDER); preferences.remove(SURFACE_ELEVATION); preferences.remove(SURFACE_BLUR); preferences.remove(SURFACE_CONTRAST); preferences.remove(BACKGROUND_DEPTH); preferences.remove(THEME_STYLE); preferences.remove(ACCENT_COLOR); preferences.remove(CUSTOM_ACCENT_HEX); preferences.remove(RECENT_ACCENT_COLORS); preferences.remove(DISPLAY_SIZE); preferences.remove(FONT_SIZE); preferences.remove(FONT_WEIGHT); preferences.remove(FONT_FAMILY); preferences.remove(LOADING_STYLE); preferences.remove(ANIMATION_STYLE); preferences.remove(CODE_COLOR_STYLE); preferences.remove(LOG_DISPLAY_STYLE); preferences.remove(NAVIGATION_BAR_STYLE); preferences.remove(DYNAMIC_COLOR); preferences.remove(TRUE_BLACK); preferences.remove(SHOW_IMAGES); preferences.remove(REMOTE_IMAGES_ALL); preferences.remove(REMOTE_IMAGES_AVATARS); preferences.remove(REMOTE_IMAGES_REPOSITORY_ARTWORK); preferences.remove(REMOTE_IMAGES_PROFILE_REPOSITORY); preferences.remove(REMOTE_IMAGES_NETWORK); preferences.remove(REMOTE_IMAGES_QUALITY); preferences.remove(REMOTE_IMAGES_CACHE); preferences.remove(REMOTE_IMAGES_SHAPE); preferences.remove(REMOTE_IMAGES_SIZE); preferences.remove(REMOTE_IMAGES_PLACEHOLDER); preferences.remove(REMOTE_IMAGES_ANIMATION); preferences.remove(WORKFLOW_PREVIEW); preferences.remove(WORKFLOW_STEP_DETAILS); preferences.remove(STATUS_COLORS); preferences.remove(ACTIONS_CONTROLS); preferences.remove(REPOSITORY_MANAGER); preferences.remove(FILE_TOOLS); preferences.remove(COMPACT_CARDS); preferences.remove(REDUCE_MOTION)
+        preferences.remove(APP_LANGUAGE_TAG); preferences.remove(THEME_MODE); preferences.remove(SURFACE_STYLE); preferences.remove(SHAPE_PRESET); preferences.remove(SHAPE_SCALE); preferences.remove(SURFACE_OPACITY); preferences.remove(SURFACE_BORDER); preferences.remove(SURFACE_ELEVATION); preferences.remove(SURFACE_BLUR); preferences.remove(SURFACE_CONTRAST); preferences.remove(BACKGROUND_DEPTH); preferences.remove(THEME_STYLE); preferences.remove(ACCENT_COLOR); preferences.remove(CUSTOM_ACCENT_HEX); preferences.remove(RECENT_ACCENT_COLORS); preferences.remove(DISPLAY_SIZE); preferences.remove(FONT_SIZE); preferences.remove(FONT_WEIGHT); preferences.remove(FONT_FAMILY); preferences.remove(LOADING_STYLE); preferences.remove(ANIMATION_STYLE); preferences.remove(CODE_COLOR_STYLE); preferences.remove(LOG_DISPLAY_STYLE); preferences.remove(NAVIGATION_BAR_STYLE); preferences.remove(NAVIGATION_ITEMS); preferences.remove(DYNAMIC_COLOR); preferences.remove(TRUE_BLACK); preferences.remove(SHOW_IMAGES); preferences.remove(REMOTE_IMAGES_ALL); preferences.remove(REMOTE_IMAGES_AVATARS); preferences.remove(REMOTE_IMAGES_REPOSITORY_ARTWORK); preferences.remove(REMOTE_IMAGES_PROFILE_REPOSITORY); preferences.remove(REMOTE_IMAGES_NETWORK); preferences.remove(REMOTE_IMAGES_QUALITY); preferences.remove(REMOTE_IMAGES_CACHE); preferences.remove(REMOTE_IMAGES_SHAPE); preferences.remove(REMOTE_IMAGES_SIZE); preferences.remove(REMOTE_IMAGES_PLACEHOLDER); preferences.remove(REMOTE_IMAGES_ANIMATION); preferences.remove(WORKFLOW_PREVIEW); preferences.remove(WORKFLOW_STEP_DETAILS); preferences.remove(STATUS_COLORS); preferences.remove(ACTIONS_CONTROLS); preferences.remove(REPOSITORY_MANAGER); preferences.remove(FILE_TOOLS); preferences.remove(COMPACT_CARDS); preferences.remove(REDUCE_MOTION)
     }
     suspend fun toggleFavoriteRepository(fullName: String) {
         val normalized = fullName.trim().takeIf { it.count { character -> character == '/' } == 1 } ?: return
@@ -227,7 +256,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         const val HISTORY_SEPARATOR = "\u001F"
         const val MAX_SEARCH_HISTORY = 8
         const val MAX_ACCENT_HISTORY = 8
-        val APP_LANGUAGE_TAG = stringPreferencesKey("app_language_tag"); val THEME_MODE = stringPreferencesKey("theme_mode"); val SURFACE_STYLE = stringPreferencesKey("surface_style"); val SHAPE_PRESET = stringPreferencesKey("shape_preset"); val SHAPE_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("shape_scale"); val SURFACE_OPACITY = androidx.datastore.preferences.core.floatPreferencesKey("surface_opacity"); val SURFACE_BORDER = androidx.datastore.preferences.core.floatPreferencesKey("surface_border"); val SURFACE_ELEVATION = androidx.datastore.preferences.core.floatPreferencesKey("surface_elevation"); val SURFACE_BLUR = androidx.datastore.preferences.core.floatPreferencesKey("surface_blur"); val SURFACE_CONTRAST = androidx.datastore.preferences.core.floatPreferencesKey("surface_contrast"); val BACKGROUND_DEPTH = androidx.datastore.preferences.core.floatPreferencesKey("background_depth"); val THEME_STYLE = stringPreferencesKey("theme_style"); val ACCENT_COLOR = stringPreferencesKey("accent_color"); val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex"); val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors"); val DISPLAY_SIZE = stringPreferencesKey("display_size"); val FONT_SIZE = stringPreferencesKey("font_size"); val FONT_WEIGHT = stringPreferencesKey("font_weight"); val FONT_FAMILY = stringPreferencesKey("font_family"); val LOADING_STYLE = stringPreferencesKey("loading_style"); val ANIMATION_STYLE = stringPreferencesKey("animation_style"); val CODE_COLOR_STYLE = stringPreferencesKey("code_color_style"); val LOG_DISPLAY_STYLE = stringPreferencesKey("log_display_style"); val NAVIGATION_BAR_STYLE = stringPreferencesKey("navigation_bar_style"); val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val TRUE_BLACK = booleanPreferencesKey("true_black"); val SHOW_IMAGES = booleanPreferencesKey("show_images")
+        val APP_LANGUAGE_TAG = stringPreferencesKey("app_language_tag"); val THEME_MODE = stringPreferencesKey("theme_mode"); val SURFACE_STYLE = stringPreferencesKey("surface_style"); val SHAPE_PRESET = stringPreferencesKey("shape_preset"); val SHAPE_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("shape_scale"); val SURFACE_OPACITY = androidx.datastore.preferences.core.floatPreferencesKey("surface_opacity"); val SURFACE_BORDER = androidx.datastore.preferences.core.floatPreferencesKey("surface_border"); val SURFACE_ELEVATION = androidx.datastore.preferences.core.floatPreferencesKey("surface_elevation"); val SURFACE_BLUR = androidx.datastore.preferences.core.floatPreferencesKey("surface_blur"); val SURFACE_CONTRAST = androidx.datastore.preferences.core.floatPreferencesKey("surface_contrast"); val BACKGROUND_DEPTH = androidx.datastore.preferences.core.floatPreferencesKey("background_depth"); val THEME_STYLE = stringPreferencesKey("theme_style"); val ACCENT_COLOR = stringPreferencesKey("accent_color"); val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex"); val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors"); val DISPLAY_SIZE = stringPreferencesKey("display_size"); val FONT_SIZE = stringPreferencesKey("font_size"); val FONT_WEIGHT = stringPreferencesKey("font_weight"); val FONT_FAMILY = stringPreferencesKey("font_family"); val LOADING_STYLE = stringPreferencesKey("loading_style"); val ANIMATION_STYLE = stringPreferencesKey("animation_style"); val CODE_COLOR_STYLE = stringPreferencesKey("code_color_style"); val LOG_DISPLAY_STYLE = stringPreferencesKey("log_display_style"); val NAVIGATION_BAR_STYLE = stringPreferencesKey("navigation_bar_style"); val NAVIGATION_ITEMS = stringPreferencesKey("navigation_items"); val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val TRUE_BLACK = booleanPreferencesKey("true_black"); val SHOW_IMAGES = booleanPreferencesKey("show_images")
         val HIDDEN_REPOSITORIES = stringSetPreferencesKey("hidden_repositories"); val REMOTE_IMAGES_ALL = booleanPreferencesKey("remote_images_all"); val REMOTE_IMAGES_AVATARS = stringPreferencesKey("remote_images_avatars"); val REMOTE_IMAGES_REPOSITORY_ARTWORK = stringPreferencesKey("remote_images_repository_artwork"); val REMOTE_IMAGES_PROFILE_REPOSITORY = stringPreferencesKey("remote_images_profile_repository"); val REMOTE_IMAGES_NETWORK = stringPreferencesKey("remote_images_network"); val REMOTE_IMAGES_QUALITY = stringPreferencesKey("remote_images_quality"); val REMOTE_IMAGES_CACHE = booleanPreferencesKey("remote_images_cache"); val REMOTE_IMAGES_SHAPE = stringPreferencesKey("remote_images_shape"); val REMOTE_IMAGES_SIZE = stringPreferencesKey("remote_images_size"); val REMOTE_IMAGES_PLACEHOLDER = stringPreferencesKey("remote_images_placeholder"); val REMOTE_IMAGES_ANIMATION = stringPreferencesKey("remote_images_animation")
         val WHATS_NEW_TRANSLATION_LANGUAGE = stringPreferencesKey("whats_new_translation_language")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")
