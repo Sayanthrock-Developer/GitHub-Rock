@@ -59,12 +59,12 @@ class AppearancePreferencesTest {
         assertTrue(preferences.dynamicColor)
     }
 
-    @Test fun navigationUsesTheNewPremiumBarAndMapsLegacyStylesSafely() {
+    @Test fun navigationStylesPersistAndUnknownValuesFallBackSafely() {
         assertEquals(NavigationBarStyle.Premium, AppearancePreferences().navigationBarStyle)
         assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored(null))
-        // Legacy saved styles are migrated to the single premium bar.
-        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("Classic"))
-        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("Rock"))
+        assertEquals(NavigationBarStyle.Classic, NavigationBarStyle.fromStored("Classic"))
+        assertEquals(NavigationBarStyle.Compact, NavigationBarStyle.fromStored("Compact"))
+        assertEquals(NavigationBarStyle.IconOnly, NavigationBarStyle.fromStored("IconOnly"))
         assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("unknown"))
     }
 
