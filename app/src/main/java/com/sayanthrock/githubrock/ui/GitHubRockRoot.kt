@@ -21,6 +21,7 @@ import com.sayanthrock.githubrock.core.navigation.NativeProfileSection
 import com.sayanthrock.githubrock.ui.components.LocalOpenGitHubProfile
 import com.sayanthrock.githubrock.ui.navigation.MainNavigationV2
 import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
+import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
 import com.sayanthrock.githubrock.ui.motion.ProvideRockMotion
 import com.sayanthrock.githubrock.ui.motion.rememberRockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.AppearanceViewModel
@@ -57,6 +58,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     val navigationContentBottomPadding = if (isTv) 0.dp else navigationContentInset(appearanceState.navigationBarStyle, navigationBarPadding)
+    val navigationDestinations = remember(appearanceState.navigationItems) { navigationDestinationsFor(appearanceState.navigationItems) }
     // Browser authorization is user-initiated. Do not launch an external browser merely
     // because the backend returned an authorization URL; this keeps login inside the app
     // until the user explicitly chooses "Open GitHub authorization".
@@ -91,7 +93,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
                         NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
                             MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
                         }
-                        RockNavigationChrome(navController = navController, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion)
+                        RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion)
                     }
                 }
             }
@@ -101,15 +103,12 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
 }
 
 /** Reserve the exact bottom footprint of the overlay navigation plus the system navigation inset. */
-private fun navigationContentInset(style: NavigationBarStyle, systemBottomInset: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
-    val chromeFootprint = when (style) {
-        NavigationBarStyle.FloatingCapsule -> 92.dp
-        NavigationBarStyle.Classic -> 92.dp
-        NavigationBarStyle.Glass -> 90.dp
-        NavigationBarStyle.Minimal -> 72.dp
-        NavigationBarStyle.Compact -> 74.dp
-        NavigationBarStyle.Ios -> 96.dp
-    }
+private fun navigationContentInset(
+    @Suppress("UNUSED_PARAMETER") style: NavigationBarStyle,
+    systemBottomInset: androidx.compose.ui.unit.Dp
+): androidx.compose.ui.unit.Dp {
+    // Premium floating dock: bar (68dp) + outer vertical padding (20dp) + nav bars inset.
+    val chromeFootprint = 88.dp
     return chromeFootprint + systemBottomInset
 }
 

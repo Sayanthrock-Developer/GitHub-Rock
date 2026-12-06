@@ -62,6 +62,8 @@ class AppearanceViewModel @Inject constructor(
     fun setCodeColorStyle(style: CodeColorStyle) = viewModelScope.launch { preferences.setCodeColorStyle(style) }
     fun setLogDisplayStyle(style: LogDisplayStyle) = viewModelScope.launch { preferences.setLogDisplayStyle(style) }
     fun setNavigationBarStyle(style: NavigationBarStyle) = viewModelScope.launch { preferences.setNavigationBarStyle(style) }
+    fun setNavigationItems(routes: List<String>) = viewModelScope.launch { preferences.setNavigationItems(routes) }
+    fun resetNavigation() = viewModelScope.launch { preferences.resetNavigation() }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { preferences.setDynamicColor(enabled) }
     fun setTrueBlack(enabled: Boolean) = viewModelScope.launch { preferences.setTrueBlack(enabled) }
     fun setShowImages(enabled: Boolean) = viewModelScope.launch { preferences.setShowImages(enabled) }

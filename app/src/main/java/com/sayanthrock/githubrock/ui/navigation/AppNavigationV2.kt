@@ -49,7 +49,7 @@ sealed class TopDestinationV2(
     data object Builds : TopDestinationV2("builds", "Builds", RockIcon.Builds)
     data object Downloads : TopDestinationV2("downloads", "Downloads", RockIcon.Downloads)
     data object Profile : TopDestinationV2("profile", "Profile", RockIcon.Profile)
-    data object Options : TopDestinationV2("settings", "Options", RockIcon.Settings)
+    data object Options : TopDestinationV2("settings", "Settings", RockIcon.Settings)
 }
 
 private const val FEATURES_PREVIEW_ROUTE = "features-preview"
