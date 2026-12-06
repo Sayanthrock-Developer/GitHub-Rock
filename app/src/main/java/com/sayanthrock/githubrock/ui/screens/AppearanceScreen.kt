@@ -92,6 +92,7 @@ import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplaySize
+import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
@@ -131,6 +132,7 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onSystemDynamicAccent = viewModel::setSystemDynamicAccent,
         onThemeStyle = viewModel::setThemeStyle,
         onDisplaySize = viewModel::setDisplaySize,
+        onRefreshRate = viewModel::setRefreshRate,
         onFontSize = viewModel::setFontSize,
         onFontWeight = viewModel::setFontWeight,
         onFontFamily = viewModel::setFontFamily,
@@ -169,6 +171,7 @@ fun AppearanceContent(
     onSystemDynamicAccent: () -> Unit = {},
     onThemeStyle: (ThemeStyle) -> Unit = {},
     onDisplaySize: (DisplaySize) -> Unit = {},
+    onRefreshRate: (DisplayRefreshRate) -> Unit = {},
     onFontSize: (FontSize) -> Unit = {},
     onFontWeight: (FontWeightStyle) -> Unit = {},
     onFontFamily: (AppFontFamily) -> Unit = {},
@@ -223,6 +226,8 @@ fun AppearanceContent(
             item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
             item { StandardSectionHeader("Display size") }
             item { ChoiceCard("Interface scale", "Changes controls, cards, spacing, and navigation app-wide", Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }
+            item { StandardSectionHeader("Refresh rate") }
+            item { DisplayRefreshRateControl(state.refreshRate, onRefreshRate) }
             item { StandardSectionHeader("Fonts") }
             item { FontFamilyControl(state.fontFamily, onFontFamily) }
             item { ChoiceCard("Font size", "Readable text scale", Icons.Default.FormatSize, listOf(FontSize.Small to "Small", FontSize.Default to "Default", FontSize.Large to "Large"), state.fontSize, onFontSize) }
