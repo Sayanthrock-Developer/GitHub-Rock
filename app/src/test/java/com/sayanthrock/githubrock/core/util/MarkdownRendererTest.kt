@@ -100,6 +100,21 @@ class MarkdownRendererTest {
         assertEquals("Logo", result[0].text)
     }
 
+    @Test fun `render linked GitHub badge images without exposing Markdown syntax`() {
+        val markdown = "[![Android 15](https://img.shields.io/badge/Android-15-green)](docs/ANDROID_SUPPORT.md) [![Systemless](https://img.shields.io/badge/Systemless-supported-blue)](docs/ROOTLESS.md)"
+        val result = MarkdownRenderer.render(markdown)
+        assertEquals(1, result.size)
+        assertEquals(MarkdownBlockKind.ImageRow, result.single().kind)
+        assertEquals(
+            listOf(
+                "https://img.shields.io/badge/Android-15-green",
+                "https://img.shields.io/badge/Systemless-supported-blue"
+            ),
+            result.single().imageRow.map { it.fallbackUrl }
+        )
+        assertEquals(listOf("Android 15", "Systemless"), result.single().imageRow.map { it.alt })
+    }
+
     @Test fun `render html image alt text`() {
         val result = MarkdownRenderer.render("<img src=\"https://example.com/logo.png\" alt=\"GitHub Rock\">")
         assertEquals(1, result.size)
