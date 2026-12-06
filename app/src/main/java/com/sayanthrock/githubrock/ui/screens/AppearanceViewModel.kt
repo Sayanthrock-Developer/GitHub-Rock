@@ -59,6 +59,7 @@ class AppearanceViewModel @Inject constructor(
     fun setAppLanguage(tag: String?) = viewModelScope.launch { preferences.setAppLanguage(tag) }
     fun setLoadingStyle(style: LoadingStyle) = viewModelScope.launch { preferences.setLoadingStyle(style) }
     fun setAnimationStyle(style: AnimationStyle) = viewModelScope.launch { preferences.setAnimationStyle(style) }
+    fun setAnimationSpeed(speed: Float) = viewModelScope.launch { preferences.setAnimationSpeed(speed) }
     fun setCodeColorStyle(style: CodeColorStyle) = viewModelScope.launch { preferences.setCodeColorStyle(style) }
     fun setLogDisplayStyle(style: LogDisplayStyle) = viewModelScope.launch { preferences.setLogDisplayStyle(style) }
     fun setNavigationBarStyle(style: NavigationBarStyle) = viewModelScope.launch { preferences.setNavigationBarStyle(style) }
