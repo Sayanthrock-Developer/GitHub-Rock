@@ -58,7 +58,6 @@ import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.WorkflowLogViewer
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
-import com.sayanthrock.githubrock.ui.theme.LocalLogDisplayStyle
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,7 +67,6 @@ fun RepositoryDetailScreen(
     viewModel: RepositoryDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val logDisplayStyle = LocalLogDisplayStyle.current
     val context = LocalContext.current
     val downloadsViewModel: DownloadsViewModel = hiltViewModel()
     var mergePull by remember { mutableStateOf<PullRequestSummary?>(null) }
@@ -318,7 +316,7 @@ fun RepositoryDetailScreen(
         WorkflowLogViewer(
             title = "Logs • ${job.name}",
             log = state.jobLog,
-            style = logDisplayStyle,
+            style = com.sayanthrock.githubrock.data.settings.LogDisplayStyle.Terminal,
             onDismiss = { logJob = null }
         )
     }
