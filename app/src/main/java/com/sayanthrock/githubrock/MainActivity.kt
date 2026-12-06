@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -39,6 +38,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appPreferences: AppPreferences
     private val viewModel: MainViewModel by viewModels()
+    private var selectedRefreshRate: DisplayRefreshRate = DisplayRefreshRate.Automatic
+    private var refreshRateLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +66,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect(::applyRefreshRate)
+            appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect { selection ->
+                selectedRefreshRate = selection
+                refreshRateLoaded = true
+                applyRefreshRate(selection)
+            }
         }
         lifecycleScope.launch {
             val initialLanguageTag = appPreferences.appLanguageTag.first()
@@ -135,26 +140,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
+    /** Requests a refresh rate for this activity window; Android may choose another supported mode. */
     private fun applyRefreshRate(selection: DisplayRefreshRate) {
-        if (selection == DisplayRefreshRate.Automatic) {
-            window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
-            return
-        }
-        val targetHz = selection.hz ?: return
-        val display = (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
-        val currentMode = display.mode
-        val targetWidth = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val targetHeight = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val matchingMode = display.supportedModes.firstOrNull { mode ->
-            val width = minOf(mode.physicalWidth, mode.physicalHeight)
-            val height = maxOf(mode.physicalWidth, mode.physicalHeight)
-            width == targetWidth && height == targetHeight &&
-                kotlin.math.abs(mode.refreshRate - targetHz) <= 1.0f
-        }
+        val requestedHz = selection.hz?.toFloat() ?: 0f
         window.attributes = window.attributes.apply {
-            preferredDisplayModeId = matchingMode?.modeId ?: 0
+            // Do not pin a mode ID: let Android select the best matching supported mode.
+            preferredDisplayModeId = 0
+            preferredRefreshRate = requestedHz
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The first DataStore value is applied by the collector. Avoid overriding it
+        // with the default Automatic value during initial activity startup.
+        if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
     }
 
     private fun applyAppLanguage(tag: String?) {
