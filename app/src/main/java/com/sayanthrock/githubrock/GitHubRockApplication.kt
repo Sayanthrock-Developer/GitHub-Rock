@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.sayanthrock.githubrock.build.BuildNotificationManager
+import com.sayanthrock.githubrock.core.diagnostics.DiagnosticLogStore
 import dagger.hilt.android.HiltAndroidApp
 import coil.Coil
 import coil.ImageLoader
@@ -19,6 +20,7 @@ class GitHubRockApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        DiagnosticLogStore.initialize(this)
         buildNotifications.createChannel()
         Coil.setImageLoader(
             ImageLoader.Builder(this)
