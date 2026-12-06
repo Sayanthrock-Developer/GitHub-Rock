@@ -58,7 +58,7 @@ object DiagnosticLogStore {
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine()
             appendLine("Recent app session events and crash details")
-            appendLine("Note: this report contains app lifecycle/crash metadata only. It excludes GitHub tokens, API responses, and user content.")
+            appendLine("Note: this report contains app lifecycle/crash metadata only. It excludes GitHub tokens, API responses, and user content. Crash traces and device metadata may still contain app-related details; review before sharing.")
             appendLine()
             append(session.ifBlank { "No session events have been recorded yet." })
         })
