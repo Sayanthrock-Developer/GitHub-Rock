@@ -113,6 +113,8 @@ class MainActivity : ComponentActivity() {
                 codeColorStyle = appearance.codeColorStyle,
                 logDisplayStyle = appearance.logDisplayStyle,
                 reduceMotion = appearance.reduceMotion || motionCapabilities.animationsDisabled,
+                animationStyle = appearance.animationStyle,
+                animationSpeed = appearance.animationSpeed,
                 showImages = appearance.showImages
             ) {
                 SideEffect {
