@@ -227,7 +227,7 @@ private fun ExploreRepositoryCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Metric(RockIcon.Star.vector(), formatCompact(repository.stars), "Stars")
-                    Metric(RockIcon.Fork.vector(), formatCompact(repository.forks), "Forks")
+                    Metric(RockIcon.CallSplit.vector(), formatCompact(repository.forks), "Forks")
                     repository.language?.takeIf { it.isNotBlank() }?.let { language ->
                         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
                             Text(language, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
