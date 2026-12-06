@@ -206,8 +206,6 @@ internal fun DownloadsRedesignContent(
 
 @Composable
 private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, selectedFilter: DownloadListFilter) {
-    val active = downloads.count { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.RETRYING }
-    val apps = downloads.count { it.isApkDownload() }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -228,21 +226,6 @@ private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, 
                     Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.padding(RockSpacing.sm), tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                DownloadMetric("Visible", visibleCount.toString(), Modifier.weight(1f))
-                DownloadMetric("Active", active.toString(), Modifier.weight(1f))
-                DownloadMetric("Apps", apps.toString(), Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DownloadMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
