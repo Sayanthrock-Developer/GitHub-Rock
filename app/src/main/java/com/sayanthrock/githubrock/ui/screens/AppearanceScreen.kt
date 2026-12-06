@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -413,25 +414,66 @@ private fun AppFontFamily.composeFamily(): FontFamily = when (this) {
 
 @Composable
 private fun NavigationBarStyleControl(
-    @Suppress("UNUSED_PARAMETER") selected: NavigationBarStyle,
-    @Suppress("UNUSED_PARAMETER") onSelected: (NavigationBarStyle) -> Unit
+    selected: NavigationBarStyle,
+    onSelected: (NavigationBarStyle) -> Unit
 ) = GlassCard {
+    val descriptions = mapOf(
+        NavigationBarStyle.Premium to "Floating dock with a sliding active indicator",
+        NavigationBarStyle.Classic to "Traditional full-width bar with clear labels",
+        NavigationBarStyle.Compact to "Smaller dock that gives content more room",
+        NavigationBarStyle.IconOnly to "Minimal icons; labels remain available to screen readers",
+    )
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Icon(Icons.Default.ViewCompact, null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
-                Text("Navigation bar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Premium bottom bar with a sliding indicator and smooth motion. The old navigation styles were removed.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("Navigation style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Choose how the app's main destinations appear. Your tab order and visibility are kept.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Premium (active)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        NavigationBarStyle.entries.forEach { style ->
+            val active = selected == style
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { onSelected(style) },
+                shape = MaterialTheme.shapes.large,
+                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                    NavigationStyleMiniPreview(style)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(style.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(descriptions.getValue(style), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (active) Icon(Icons.Default.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
+    Surface(
+        Modifier.width(76.dp).height(if (style == NavigationBarStyle.Compact) 34.dp else 42.dp),
+        shape = when (style) {
+            NavigationBarStyle.Classic -> MaterialTheme.shapes.medium
+            NavigationBarStyle.Compact -> RoundedCornerShape(12.dp)
+            NavigationBarStyle.IconOnly -> CircleShape
+            NavigationBarStyle.Premium -> RoundedCornerShape(18.dp)
+        },
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+            repeat(3) { index ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Surface(Modifier.size(if (index == 1) 8.dp else 6.dp), shape = CircleShape, color = if (index == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)) {}
+                    if (style != NavigationBarStyle.IconOnly && style != NavigationBarStyle.Compact) {
+                        Spacer(Modifier.height(3.dp))
+                        Surface(Modifier.width(10.dp).height(2.dp), shape = CircleShape, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)) {}
+                    }
+                }
             }
         }
     }
@@ -952,6 +994,6 @@ private val AnimationStyle.displayName: String get() = when (this) { AnimationSt
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace" }
 private val CodeColorStyle.displayName: String get() = when (this) { CodeColorStyle.Classic -> "Classic"; CodeColorStyle.Ocean -> "Ocean"; CodeColorStyle.Sunset -> "Sunset"; CodeColorStyle.Monochrome -> "Mono"; CodeColorStyle.GitHub -> "GitHub" }
-private val NavigationBarStyle.displayName: String get() = "Premium"
+private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }

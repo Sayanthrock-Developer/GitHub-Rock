@@ -29,7 +29,13 @@ enum class LoadingStyle { Spinner, Linear, Pulse, Skeleton, Liquid, Orbit, Shimm
 enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, Dynamic, RockFlow; companion object { fun fromStored(value: String?): AnimationStyle = entries.firstOrNull { it.name == value } ?: Spring } }
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
-enum class NavigationBarStyle { Premium; companion object { fun fromStored(value: String?): NavigationBarStyle = Premium } }
+enum class NavigationBarStyle {
+    Premium, Classic, Compact, IconOnly;
+    companion object {
+        fun fromStored(value: String?): NavigationBarStyle =
+            entries.firstOrNull { it.name == value } ?: Premium
+    }
+}
 
 /**
  * Navigation bar destinations, persisted as their stable route names.
@@ -81,7 +87,7 @@ data class AppearancePreferences(
     val animationStyle: AnimationStyle = AnimationStyle.Spring,
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
-    // Single premium navigation bar style.
+    // User-selectable navigation presentation; Premium remains the migration-safe default.
     val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Premium,
     val navigationItems: List<String> = NavigationItems.default,
     val dynamicColor: Boolean = true,

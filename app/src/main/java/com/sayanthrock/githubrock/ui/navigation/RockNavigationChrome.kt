@@ -96,6 +96,7 @@ fun RockNavigationChrome(
         PremiumBottomBar(
             selectedRoute = selectedRoute,
             destinations = destinations,
+            style = style,
             animationStyle = animationStyle,
             reduceMotion = reduceMotion,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
@@ -141,6 +142,7 @@ private fun selectedNavigationRoute(route: String?, destinations: List<TopDestin
 private fun PremiumBottomBar(
     selectedRoute: String?,
     destinations: List<TopDestinationV2>,
+    style: NavigationBarStyle,
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
     onDestinationSelected: (TopDestinationV2) -> Unit,
@@ -149,18 +151,23 @@ private fun PremiumBottomBar(
     val view = LocalView.current
     val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
+    val compact = style == NavigationBarStyle.Compact || style == NavigationBarStyle.IconOnly
+    val barHeight = if (compact) 56.dp else if (style == NavigationBarStyle.Classic) 64.dp else 68.dp
+    val horizontalInset = if (style == NavigationBarStyle.Classic) 0.dp else if (compact) 12.dp else 16.dp
+    val verticalInset = if (compact) 6.dp else 10.dp
+    val barShape = if (style == NavigationBarStyle.Classic) RoundedCornerShape(20.dp) else RoundedCornerShape(RockShapes.Navigation)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = horizontalInset, vertical = verticalInset)
             .zIndex(100f)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(RockShapes.Navigation),
+            shape = barShape,
             color = rockSurfaceColor(RockSurfaceRole.Navigation),
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = rockSurfaceBorder(RockSurfaceRole.Navigation),
@@ -170,8 +177,8 @@ private fun PremiumBottomBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .height(barHeight)
+                    .padding(horizontal = if (style == NavigationBarStyle.Classic) 4.dp else 8.dp, vertical = 6.dp)
                     .then(navigationSlideGesture(view, destinations, onDestinationSelected))
             ) {
                 val itemWidth = maxWidth / destinations.size
@@ -195,6 +202,7 @@ private fun PremiumBottomBar(
                         PremiumNavItem(
                             destination = destination,
                             selected = destination.route == selectedRoute,
+                            style = style,
                             animationStyle = animationStyle,
                             reduceMotion = reduceMotion,
                             duration = duration,
@@ -212,6 +220,7 @@ private fun PremiumBottomBar(
 private fun PremiumNavItem(
     destination: TopDestinationV2,
     selected: Boolean,
+    style: NavigationBarStyle,
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
     duration: Int,
@@ -267,16 +276,18 @@ private fun PremiumNavItem(
                 modifier = Modifier.size(iconSize.dp),
                 tint = iconTint
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = destination.accessibilityLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = labelTint,
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                lineHeight = 12.sp
-            )
+            if (style != NavigationBarStyle.IconOnly) {
+                if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
+                Text(
+                    text = destination.accessibilityLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = labelTint,
+                    fontSize = if (style == NavigationBarStyle.Compact) 10.sp else 11.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    lineHeight = 12.sp
+                )
+            }
         }
     }
 }
