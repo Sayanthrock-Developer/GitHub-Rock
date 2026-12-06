@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -224,6 +225,11 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         backgroundDepth = safeBackgroundDepth
     )
     CompositionLocalProvider(
+        // Plain Compose Text defaults to LocalContentColor. Without a root value,
+        // text outside Material Surface can fall back to black in dark mode.
+        // Publish the resolved semantic ink once so every screen and custom card
+        // inherits the correct foreground for the active theme.
+        LocalContentColor provides colors.onBackground,
         LocalRemoteImagesEnabled provides showImages,
         LocalLoadingStyle provides loadingStyle,
         LocalReduceMotion provides reduceMotion,
