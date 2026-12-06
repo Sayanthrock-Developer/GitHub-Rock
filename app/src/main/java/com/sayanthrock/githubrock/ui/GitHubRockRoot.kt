@@ -42,6 +42,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     val motionConfig = rememberRockMotionConfig(
         reduceMotion = appearanceState.reduceMotion,
         style = appearanceState.animationStyle,
+        speed = appearanceState.animationSpeed,
     )
     if (!setupComplete) {
         PremiumSetupScreen(

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -146,6 +148,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onAppLanguage = viewModel::setAppLanguage,
         onLoadingStyle = viewModel::setLoadingStyle,
         onAnimationStyle = viewModel::setAnimationStyle,
+        onAnimationSpeed = viewModel::setAnimationSpeed,
+        onReduceMotion = viewModel::setReduceMotion,
         onCodeColorStyle = viewModel::setCodeColorStyle,
         onLogDisplayStyle = viewModel::setLogDisplayStyle,
         onShowImages = viewModel::setShowImages,
@@ -184,6 +188,8 @@ fun AppearanceContent(
     onAppLanguage: (String?) -> Unit = {},
     onLoadingStyle: (LoadingStyle) -> Unit = {},
     onAnimationStyle: (AnimationStyle) -> Unit = {},
+    onAnimationSpeed: (Float) -> Unit = {},
+    onReduceMotion: (Boolean) -> Unit = {},
     onCodeColorStyle: (CodeColorStyle) -> Unit = {},
     onLogDisplayStyle: (LogDisplayStyle) -> Unit = {},
     onShowImages: (Boolean) -> Unit = {},
@@ -240,7 +246,7 @@ fun AppearanceContent(
             item { ChoiceCard("Font weight", "Light, default, or stronger text", Icons.Default.FormatSize, listOf(FontWeightStyle.Light to "Light", FontWeightStyle.Default to "Default", FontWeightStyle.Bold to "Bold"), state.fontWeight, onFontWeight) }
             item { TypographyPreview() }
             item { StandardSectionHeader("Animation") }
-            item { AnimationStyleControl(state.animationStyle, state.reduceMotion, onAnimationStyle) }
+            item { AnimationStyleControl(state.animationStyle, state.animationSpeed, state.reduceMotion, onAnimationStyle, onAnimationSpeed, onReduceMotion) }
             item { StandardSectionHeader("Loading and code") }
             item { ChoiceCard("Loading animation", "Applied to repository operations", Icons.Default.PlayArrow, LoadingStyle.entries.map { it to if (it == LoadingStyle.RockRing) "Rock Ring" else it.name }, state.loadingStyle, onLoadingStyle) }
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text("Live loading preview", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
@@ -563,7 +569,60 @@ private fun List<String>.swap(from: Int, to: Int): List<String> {
     return toMutableList().also { list -> val item = list[from]; list[from] = list[to]; list[to] = item }
 }
 
-@Composable private fun AnimationStyleControl(selected: AnimationStyle, reduceMotion: Boolean, onSelected: (AnimationStyle) -> Unit) { val styles = AnimationStyle.entries; var value by remember(selected) { mutableFloatStateOf(styles.indexOf(selected).coerceAtLeast(0).toFloat()) }; val current = styles[value.toInt().coerceIn(0, styles.lastIndex)]; GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Text("Animation style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(current.displayName, style = MaterialTheme.typography.titleSmall); Slider(value = value, onValueChange = { value = it }, onValueChangeFinished = { onSelected(styles[value.toInt().coerceIn(0, styles.lastIndex)]) }, valueRange = 0f..styles.lastIndex.toFloat(), steps = (styles.size - 2).coerceAtLeast(0), enabled = !reduceMotion); Text(if (reduceMotion) "Reduced motion is enabled." else "Liquid · Spring · Cinematic · Magnetic · Dynamic · Rock Flow", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
+@Composable
+private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduceMotion: Boolean, onSelected: (AnimationStyle) -> Unit, onSpeed: (Float) -> Unit, onReduceMotion: (Boolean) -> Unit) {
+    val styles = AnimationStyle.entries
+    var styleIndex by remember(selected) { mutableFloatStateOf(styles.indexOf(selected).coerceAtLeast(0).toFloat()) }
+    val current = styles[styleIndex.toInt().coerceIn(0, styles.lastIndex)]
+    var previewExpanded by remember { mutableStateOf(false) }
+    val previewSize by animateDpAsState(
+        targetValue = if (previewExpanded) 76.dp else 44.dp,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else (260f / speed).toInt()),
+        label = "animation-settings-preview",
+    )
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Text("Motion style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(current.displayName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Slider(value = styleIndex, onValueChange = { styleIndex = it }, onValueChangeFinished = { onSelected(styles[styleIndex.toInt().coerceIn(0, styles.lastIndex)]) }, valueRange = 0f..styles.lastIndex.toFloat(), steps = (styles.size - 2).coerceAtLeast(0), enabled = !reduceMotion)
+            Text("Choose how screens, cards, and navigation transition.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.weight(1f).height(88.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        Modifier.size(previewSize),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Animation preview", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { previewExpanded = !previewExpanded }) {
+                    Text(if (previewExpanded) "Reset preview" else "Play preview")
+                }
+            }
+            StandardSettingsDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Animation speed", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(if (speed < 0.85f) "Slow" else if (speed > 1.15f) "Fast" else "Normal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("${(speed * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+            }
+            Slider(value = speed, onValueChange = onSpeed, valueRange = 0.5f..1.5f, enabled = !reduceMotion)
+            StandardSettingsDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Reduce motion", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Minimize movement and transition effects throughout the app", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = reduceMotion, onCheckedChange = onReduceMotion)
+            }
+            Text(if (reduceMotion) "Motion effects are minimized. Style and speed are temporarily inactive." else "Settings save automatically and apply across the interface.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
 
 @Composable private fun ThemePreview(state: AppearancePreferences) = GlassCard { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Surface(Modifier.size(52.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) } }; Column(Modifier.weight(1f)) { Text(state.themeStyle.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${state.themeMode.name} mode · ${state.displaySize.name} display · ${state.fontSize.name} text", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }; Icon(Icons.Default.Check, "Selected theme", tint = MaterialTheme.colorScheme.primary) } }
 
