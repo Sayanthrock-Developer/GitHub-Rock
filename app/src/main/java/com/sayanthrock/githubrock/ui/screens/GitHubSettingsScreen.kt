@@ -234,7 +234,7 @@ fun GitHubSettingsScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        "Logs stay on this device. Nothing is uploaded automatically. Review the report before choosing an app to share it.",
+                        "Logs stay on this device. Nothing is uploaded automatically. Crash traces and device details may contain app data, so review the report before sharing.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
