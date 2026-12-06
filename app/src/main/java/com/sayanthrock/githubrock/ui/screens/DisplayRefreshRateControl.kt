@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.ui.components.GlassCard
 
@@ -39,7 +40,7 @@ fun DisplayRefreshRateControl(
                 minOf(mode.physicalWidth, mode.physicalHeight) == 1080 &&
                     maxOf(mode.physicalWidth, mode.physicalHeight) == 2400
             }
-            .map { it.refreshRate.toInt() }
+            .map { it.refreshRate.roundToInt() }
             .toSet()
     }
 
@@ -65,7 +66,7 @@ fun DisplayRefreshRateControl(
                 }
             }
             DisplayRefreshRate.entries.forEach { option ->
-                val available = option == DisplayRefreshRate.Automatic || option.hz in supportedRates
+                val available = option == DisplayRefreshRate.Automatic || option.hz?.let { it in supportedRates } == true
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(enabled = available) {
                         onSelected(option)
