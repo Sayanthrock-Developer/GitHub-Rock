@@ -93,7 +93,7 @@ class DownloadRepository @Inject constructor(
             val resumed = existing.copy(
                 fileName = fileName,
                 sourceUrl = resolvedUrl,
-                fallbackUrl = null,
+                fallbackUrl = resolvedFallbackUrl,
                 checksumUrl = resolvedChecksumUrl,
                 status = DownloadState.QUEUED.wireValue,
                 expectedSha256 = expectedSha256 ?: existing.expectedSha256,
@@ -112,7 +112,7 @@ class DownloadRepository @Inject constructor(
         val queued = DownloadEntity(
             fileName = fileName,
             sourceUrl = resolvedUrl,
-            fallbackUrl = null,
+            fallbackUrl = resolvedFallbackUrl,
             checksumUrl = resolvedChecksumUrl,
             status = DownloadState.QUEUED.wireValue,
             expectedSha256 = expectedSha256,
@@ -313,7 +313,7 @@ class DownloadRepository @Inject constructor(
      * GitHub uses different media types for different binary endpoints:
      * release assets use application/octet-stream, Actions artifacts use the
      * GitHub JSON media type and redirect to the archive, while browser URLs
-     * should be requested with */*.
+     * should be requested with a wildcard Accept header.
      *
      * Retry a 415 once with a permissive Accept header, then try the alternate
      * release-asset URL when one is available.
