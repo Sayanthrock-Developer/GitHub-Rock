@@ -37,12 +37,9 @@ fun DisplayRefreshRateControl(
         val currentMode = display.mode
         val width = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
         val height = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val supportedRates = display.supportedModes
-            .filter { mode ->
-                minOf(mode.physicalWidth, mode.physicalHeight) == width &&
-                    maxOf(mode.physicalWidth, mode.physicalHeight) == height
-            }
-            .map { it.refreshRate }
+        // preferredRefreshRate lets Android choose a matching display mode even
+        // when the same refresh rate is exposed at a different physical resolution.
+        val supportedRates = display.supportedModes.map { it.refreshRate }
         Triple(width, height, supportedRates)
     }
     val (displayWidth, displayHeight, supportedRates) = displayInfo
@@ -112,7 +109,7 @@ fun DisplayRefreshRateControl(
                 }
             }
             Text(
-                "Only refresh rates supported at ${displayWidth} × ${displayHeight} are selectable. This affects GitHub Rock only, not the whole device.",
+                "Android chooses the closest supported display mode for this app. Unsupported rates may be ignored by the device. This does not change the phone's system-wide setting.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
