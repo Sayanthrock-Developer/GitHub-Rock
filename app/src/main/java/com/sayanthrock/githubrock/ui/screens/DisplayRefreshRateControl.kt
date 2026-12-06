@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.ui.components.GlassCard
 
@@ -33,16 +32,20 @@ fun DisplayRefreshRateControl(
     onSelected: (DisplayRefreshRate) -> Unit,
 ) {
     val context = LocalContext.current
-    val supportedRates = remember(context) {
+    val displayInfo = remember(context) {
         val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-        display.supportedModes
+        val currentMode = display.mode
+        val width = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
+        val height = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
+        val supportedRates = display.supportedModes
             .filter { mode ->
-                minOf(mode.physicalWidth, mode.physicalHeight) == 1080 &&
-                    maxOf(mode.physicalWidth, mode.physicalHeight) == 2400
+                minOf(mode.physicalWidth, mode.physicalHeight) == width &&
+                    maxOf(mode.physicalWidth, mode.physicalHeight) == height
             }
-            .map { it.refreshRate.roundToInt() }
-            .toSet()
+            .map { it.refreshRate }
+        Triple(width, height, supportedRates)
     }
+    val (displayWidth, displayHeight, supportedRates) = displayInfo
 
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -66,7 +69,7 @@ fun DisplayRefreshRateControl(
                 }
             }
             DisplayRefreshRate.entries.forEach { option ->
-                val available = option == DisplayRefreshRate.Automatic || option.hz?.let { it in supportedRates } == true
+                val available = option == DisplayRefreshRate.Automatic || option.hz?.let { target -> supportedRates.any { kotlin.math.abs(it - target) <= 1.0f } } == true
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable(enabled = available) {
                         onSelected(option)
@@ -88,7 +91,7 @@ fun DisplayRefreshRateControl(
                             Text(
                                 when (option) {
                                     DisplayRefreshRate.Automatic -> "Automatic"
-                                    else -> "1080 × 2400 · ${option.hz} Hz"
+                                    else -> "$displayWidth × $displayHeight · ${option.hz} Hz"
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -109,7 +112,7 @@ fun DisplayRefreshRateControl(
                 }
             }
             Text(
-                "Only modes reported by Android for this display can be selected. The setting affects GitHub Rock, not the whole device.",
+                "Only refresh rates supported at ${displayWidth} × ${displayHeight} are selectable. This affects GitHub Rock only, not the whole device.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
