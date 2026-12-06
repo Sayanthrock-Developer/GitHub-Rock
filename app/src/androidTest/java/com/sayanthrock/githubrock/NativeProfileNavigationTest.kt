@@ -23,6 +23,15 @@ class NativeProfileNavigationTest {
 
     @Test
     fun followerCardNavigatesToThatUsersNativeProfileRoute() {
+        assertPersonCardNavigatesToNativeProfile(startDestination = "followers")
+    }
+
+    @Test
+    fun followingCardNavigatesToThatUsersNativeProfileRoute() {
+        assertPersonCardNavigatesToNativeProfile(startDestination = "following")
+    }
+
+    private fun assertPersonCardNavigatesToNativeProfile(startDestination: String) {
         val person = GitHubUser(login = "octocat", id = 583231, name = "The Octocat")
         var currentLogin: String? = null
         var currentSection: String? = null
@@ -30,8 +39,15 @@ class NativeProfileNavigationTest {
         compose.setContent {
             GitHubRockTheme(dynamicColor = false) {
                 val navController = rememberNavController()
-                NavHost(navController = navController, startDestination = "followers") {
+                NavHost(navController = navController, startDestination = startDestination) {
                     composable("followers") {
+                        ProfilePersonCard(person) {
+                            navController.navigate(
+                                NativeProfileDestination(person.login, NativeProfileSection.Repositories).route
+                            )
+                        }
+                    }
+                    composable("following") {
                         ProfilePersonCard(person) {
                             navController.navigate(
                                 NativeProfileDestination(person.login, NativeProfileSection.Repositories).route
