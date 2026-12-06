@@ -124,17 +124,19 @@ private fun topLevelNavigationRoute(route: String?): String? {
         route == TopDestinationV2.Profile.route -> TopDestinationV2.Profile.route
         route.startsWith("repo/") || route.startsWith("release/") -> TopDestinationV2.Repositories.route
         route.startsWith("build/") || route.startsWith("builds/") -> TopDestinationV2.Builds.route
+        route == TopDestinationV2.Options.route || route == "app-customization" -> TopDestinationV2.Options.route
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
-            route == "settings" || route == "app-customization" ||
             route == "app-information" || route == "features-preview" -> TopDestinationV2.Profile.route
         else -> null
     }
 }
 
-private fun selectedNavigationRoute(route: String?, destinations: List<TopDestinationV2>): String? {
+internal fun selectedNavigationRoute(route: String?, destinations: List<TopDestinationV2>): String? {
     if (route == null) return null
     if (destinations.any { it.route == route }) return route
-    return topLevelNavigationRoute(route)
+    return topLevelNavigationRoute(route)?.takeIf { parentRoute ->
+        destinations.any { it.route == parentRoute }
+    }
 }
 
 @Composable
