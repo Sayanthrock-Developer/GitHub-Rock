@@ -126,15 +126,6 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         state = state,
         onBack = onBack,
         onThemeMode = viewModel::setThemeMode,
-        onSurfaceStyle = viewModel::setSurfaceStyle,
-        onShapePreset = viewModel::setShapePreset,
-        onShapeScale = viewModel::setShapeScale,
-        onSurfaceOpacity = viewModel::setSurfaceOpacity,
-        onSurfaceBorder = viewModel::setSurfaceBorder,
-        onSurfaceElevation = viewModel::setSurfaceElevation,
-        onSurfaceBlur = viewModel::setSurfaceBlur,
-        onSurfaceContrast = viewModel::setSurfaceContrast,
-        onBackgroundDepth = viewModel::setBackgroundDepth,
         onAccentColor = viewModel::setAccentColor,
         onDynamicColor = viewModel::setDynamicColor,
         onTrueBlack = viewModel::setTrueBlack,
@@ -236,8 +227,6 @@ fun AppearanceContent(
             item { StandardSectionHeader("Navigation") }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
             item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
-            item { StandardSectionHeader("Surface") }
-            item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
             item { StandardSectionHeader("Display size") }
             item { ChoiceCard("Interface scale", "Changes controls, cards, spacing, and navigation app-wide", Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }
             item { StandardSectionHeader("Fonts") }
