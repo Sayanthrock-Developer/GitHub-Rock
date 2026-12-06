@@ -107,8 +107,12 @@ private fun navigationContentInset(
     @Suppress("UNUSED_PARAMETER") style: NavigationBarStyle,
     systemBottomInset: androidx.compose.ui.unit.Dp
 ): androidx.compose.ui.unit.Dp {
-    // Premium floating dock: bar (68dp) + outer vertical padding (20dp) + nav bars inset.
-    val chromeFootprint = 88.dp
+    // Keep content clear of the selected dock height plus its outer spacing.
+    val chromeFootprint = when (style) {
+        NavigationBarStyle.Premium -> 88.dp
+        NavigationBarStyle.Classic -> 84.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
+    }
     return chromeFootprint + systemBottomInset
 }
 
