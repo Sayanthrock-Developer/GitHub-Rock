@@ -36,7 +36,7 @@ class GitHubSettingsScreenTest {
         compose.onNodeWithText("Account settings").assertIsDisplayed()
         compose.onNodeWithText("Share diagnostic logs").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Share diagnostic logs").performClick()
-        compose.onNodeWithText("Logs stay on this device. Nothing is uploaded automatically. Review the report before choosing an app to share it.").assertIsDisplayed()
+        compose.onNodeWithText("Logs stay on this device. Nothing is uploaded automatically. Crash traces and device details may contain app data, so review the report before sharing.").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         assertTextDoesNotExist("Mobile settings experience")
         assertTextDoesNotExist("45 GitHub tools available in the app")
