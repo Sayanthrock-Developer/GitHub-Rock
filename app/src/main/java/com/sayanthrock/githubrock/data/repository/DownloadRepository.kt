@@ -64,8 +64,22 @@ class DownloadRepository @Inject constructor(
         val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
         val resolvedAsset = resolveReleaseAsset(requestedUrl, fileName, repositoryName, assetId)
         val resolvedAssetId = assetId ?: resolvedAsset?.id
-        val releaseAssetUrl = resolvedAsset?.downloadUrl?.trim()?.takeIf(String::isNotBlank)
-        val resolvedUrl = releaseAssetUrl ?: requestedUrl
+        // Keep the URL type selected by the caller: public releases use the
+        // browser download URL, while private releases use the authenticated API
+        // asset endpoint. Previously every asset was silently rewritten to the API
+        // URL, which can return HTTP 415 for browser-download flows.
+        val apiAssetUrl = resolvedAsset?.downloadUrl?.trim()?.takeIf(String::isNotBlank)
+        val browserAssetUrl = resolvedAsset?.browserDownloadUrl?.trim()?.takeIf(String::isNotBlank)
+        val requestedHost = runCatching { URI(requestedUrl).host.orEmpty().lowercase() }.getOrDefault("")
+        val preferApi = requestedHost == "api.github.com"
+        val resolvedUrl = when {
+            preferApi -> apiAssetUrl ?: requestedUrl
+            else -> browserAssetUrl ?: requestedUrl
+        }
+        val resolvedFallbackUrl = when {
+            preferApi -> browserAssetUrl
+            else -> apiAssetUrl?.takeIf { it != resolvedUrl }
+        }
         val resolvedChecksumUrl = checksumUrl?.trim()?.takeIf(String::isNotBlank)
             ?: resolveReleaseChecksumUrl(resolvedUrl, fileName, repositoryName, resolvedAssetId)
 
@@ -220,15 +234,8 @@ class DownloadRepository @Inject constructor(
             val existing = partial.takeIf(File::isFile)?.length() ?: 0L
             if (existing > 0L) partial.delete()
 
-            val request = Request.Builder()
-                .url(download.sourceUrl)
-                .header("User-Agent", "GitHub-Rock/1.0")
-                .header("Accept", "application/octet-stream")
-                .header("Accept-Encoding", "identity")
-                .build()
-
             download.updateQueuedPath(partial)
-            downloadClient.newCall(request).execute().use { response ->
+            executeDownloadWithFallback(download).use { response ->
                 if (!response.isSuccessful) error("Download failed: HTTP ${response.code}")
                 val body = response.body ?: error("Empty download response")
                 val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
@@ -300,6 +307,56 @@ class DownloadRepository @Inject constructor(
             partial.delete()
             updateProgress(download.id, DownloadState.FAILED, 0L, knownTotal, null, download.expectedSha256, 0L, null, error.message ?: "Download failed")
         }
+    }
+
+    /**
+     * GitHub uses different media types for different binary endpoints:
+     * release assets use application/octet-stream, Actions artifacts use the
+     * GitHub JSON media type and redirect to the archive, while browser URLs
+     * should be requested with */*.
+     *
+     * Retry a 415 once with a permissive Accept header, then try the alternate
+     * release-asset URL when one is available.
+     */
+    private fun executeDownloadWithFallback(download: DownloadEntity): okhttp3.Response {
+        val urls = buildList {
+            add(download.sourceUrl)
+            download.fallbackUrl?.takeIf { it.isNotBlank() && it != download.sourceUrl }?.let(::add)
+        }
+        var lastResponse: okhttp3.Response? = null
+        for (url in urls) {
+            val path = runCatching { URI(url).path.orEmpty() }.getOrDefault("")
+            val preferredAccept = when {
+                path.contains("/actions/artifacts/") -> "application/vnd.github+json"
+                path.contains("/releases/assets/") -> "application/octet-stream"
+                else -> "*/*"
+            }
+            val accepts = if (preferredAccept == "*/*") listOf("*/*", "application/octet-stream")
+                else listOf(preferredAccept, "*/*")
+            for (accept in accepts) {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "GitHub-Rock/1.0")
+                    .header("Accept", accept)
+                    .header("Accept-Encoding", "identity")
+                    .build()
+                val response = downloadClient.newCall(request).execute()
+                if (response.code == 415 && accept != accepts.last()) {
+                    response.close()
+                    continue
+                }
+                lastResponse?.close()
+                lastResponse = response
+                if (response.isSuccessful) return response
+                if (url != urls.last() && response.code in setOf(404, 406, 415)) {
+                    response.close()
+                    lastResponse = null
+                    break
+                }
+                return response
+            }
+        }
+        return lastResponse ?: throw IOException("Download failed: no compatible GitHub download response")
     }
 
     private fun DownloadEntity.updateQueuedPath(partial: File) {
