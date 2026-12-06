@@ -151,6 +151,16 @@ class MainActivity : ComponentActivity() {
         resources.updateConfiguration(configuration, resources.displayMetrics)
     }
 
+    override fun onResume() {
+        super.onResume()
+        DiagnosticLogStore.record(this, "MainActivity resumed")
+    }
+
+    override fun onPause() {
+        DiagnosticLogStore.record(this, "MainActivity paused")
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (consumeOAuthCallback(intent)) setIntent(Intent()) else if (!redirectNonRepositoryGitHubUrl(intent)) setIntent(intent)
