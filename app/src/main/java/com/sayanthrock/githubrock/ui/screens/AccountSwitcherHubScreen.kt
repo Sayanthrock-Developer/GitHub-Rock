@@ -595,7 +595,7 @@ private fun EmptyAccountHero() {
 @Composable
 private fun AccountHubAvatar(url: String?, fallback: String, size: androidx.compose.ui.unit.Dp = 48.dp) {
     if (!url.isNullOrBlank()) {
-        coil.compose.AsyncImage(
+        coil3.compose.AsyncImage(
             model = url,
             contentDescription = "$fallback avatar",
             modifier = Modifier.size(size).clip(MaterialTheme.shapes.extraLarge)
