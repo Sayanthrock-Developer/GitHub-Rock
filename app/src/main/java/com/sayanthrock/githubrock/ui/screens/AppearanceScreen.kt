@@ -91,12 +91,10 @@ import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
-import com.sayanthrock.githubrock.data.settings.CodeColorStyle
 import com.sayanthrock.githubrock.data.settings.DisplaySize
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
-import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
@@ -141,8 +139,6 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onAnimationStyle = viewModel::setAnimationStyle,
         onAnimationSpeed = viewModel::setAnimationSpeed,
         onReduceMotion = viewModel::setReduceMotion,
-        onCodeColorStyle = viewModel::setCodeColorStyle,
-        onLogDisplayStyle = viewModel::setLogDisplayStyle,
         onShowImages = viewModel::setShowImages,
         onNavigationBarStyle = viewModel::setNavigationBarStyle,
         onNavigationItems = viewModel::setNavigationItems,
@@ -181,8 +177,6 @@ fun AppearanceContent(
     onAnimationStyle: (AnimationStyle) -> Unit = {},
     onAnimationSpeed: (Float) -> Unit = {},
     onReduceMotion: (Boolean) -> Unit = {},
-    onCodeColorStyle: (CodeColorStyle) -> Unit = {},
-    onLogDisplayStyle: (LogDisplayStyle) -> Unit = {},
     onShowImages: (Boolean) -> Unit = {},
     onNavigationBarStyle: (NavigationBarStyle) -> Unit = {},
     onNavigationItems: (List<String>) -> Unit = {},
