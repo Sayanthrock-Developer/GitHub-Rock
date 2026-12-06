@@ -488,7 +488,7 @@ private fun AccountContextCard(avatarUrl: String, title: String, subtitle: Strin
 @Composable
 private fun Avatar(url: String?, fallback: String) {
     if (!url.isNullOrBlank()) {
-        coil.compose.AsyncImage(
+        coil3.compose.AsyncImage(
             model = url,
             contentDescription = "$fallback avatar",
             modifier = Modifier.size(52.dp).clip(MaterialTheme.shapes.extraLarge)
