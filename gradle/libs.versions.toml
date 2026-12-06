@@ -16,7 +16,7 @@ room = "2.7.2"
 paging = "3.3.6"
 datastore = "1.1.7"
 work = "2.10.2"
-coil = "2.7.0"
+coil = "3.3.0"
 security = "1.1.0-alpha06"
 browser = "1.10.0"
 composeIcons = "2.2.1"
@@ -64,8 +64,9 @@ androidx-paging-runtime = { module = "androidx.paging:paging-runtime-ktx", versi
 androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
 androidx-datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
-coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
-coil-svg = { module = "io.coil-kt:coil-svg", version.ref = "coil" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 androidx-security = { module = "androidx.security:security-crypto", version.ref = "security" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 junit = { module = "junit:junit", version.ref = "junit" }

@@ -1,18 +1,20 @@
 package com.sayanthrock.githubrock
 
 import android.app.Application
+import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.sayanthrock.githubrock.build.BuildNotificationManager
 import dagger.hilt.android.HiltAndroidApp
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.SvgDecoder
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 @HiltAndroidApp
-class GitHubRockApplication : Application(), Configuration.Provider {
+class GitHubRockApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var buildNotifications: BuildNotificationManager
     @Inject lateinit var githubClient: OkHttpClient
@@ -20,20 +22,34 @@ class GitHubRockApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         buildNotifications.createChannel()
-        Coil.setImageLoader(
-            ImageLoader.Builder(this)
-                .okHttpClient(githubClient.newBuilder().addInterceptor { chain ->
-                    chain.proceed(
-                        chain.request().newBuilder()
-                            .header("User-Agent", "GitHub-Rock/1.0 (Android; +https://github.com/Sayanthrock-Developer/GitHub-Rock)")
-                            .header("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
-                            .build()
-                    )
-                }.build())
-                .components { add(SvgDecoder.Factory()) }
-                .build()
-        )
     }
+
+    /**
+     * A single app-wide image loader shared by every Compose image component.
+     * Reuses GitHub's OkHttp connection pool and applies consistent request headers.
+     */
+    override fun newImageLoader(context: Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(SvgDecoder.Factory())
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = {
+                            githubClient.newBuilder()
+                                .addInterceptor { chain ->
+                                    chain.proceed(
+                                        chain.request().newBuilder()
+                                            .header("User-Agent", "GitHub-Rock/1.0 (Android; +https://github.com/Sayanthrock-Developer/GitHub-Rock)")
+                                            .header("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
+                                            .build()
+                                    )
+                                }
+                                .build()
+                        }
+                    )
+                )
+            }
+            .build()
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

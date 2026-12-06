@@ -113,6 +113,7 @@ dependencies {
     implementation(libs.androidx.work)
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.security)
     implementation(libs.androidx.browser)
     implementation(libs.mlkit.translate)
