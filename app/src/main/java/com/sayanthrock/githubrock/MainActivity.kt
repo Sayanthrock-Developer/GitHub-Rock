@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appPreferences: AppPreferences
     private val viewModel: MainViewModel by viewModels()
+    private var selectedRefreshRate: DisplayRefreshRate = DisplayRefreshRate.Automatic
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +66,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect(::applyRefreshRate)
+            appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect { selection ->
+                selectedRefreshRate = selection
+                applyRefreshRate(selection)
+            }
         }
         lifecycleScope.launch {
             val initialLanguageTag = appPreferences.appLanguageTag.first()
@@ -135,26 +139,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
+    /**
+     * Requests a refresh rate for this activity's window. Android and the device
+     * vendor retain final control and may choose a supported mode instead.
+     */
     private fun applyRefreshRate(selection: DisplayRefreshRate) {
-        if (selection == DisplayRefreshRate.Automatic) {
-            window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
-            return
-        }
-        val targetHz = selection.hz ?: return
-        val display = (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
-        val currentMode = display.mode
-        val targetWidth = minOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val targetHeight = maxOf(currentMode.physicalWidth, currentMode.physicalHeight)
-        val matchingMode = display.supportedModes.firstOrNull { mode ->
-            val width = minOf(mode.physicalWidth, mode.physicalHeight)
-            val height = maxOf(mode.physicalWidth, mode.physicalHeight)
-            width == targetWidth && height == targetHeight &&
-                kotlin.math.abs(mode.refreshRate - targetHz) <= 1.0f
-        }
+        val requestedHz = selection.hz?.toFloat() ?: 0f
         window.attributes = window.attributes.apply {
-            preferredDisplayModeId = matchingMode?.modeId ?: 0
+            // Clear an exact mode lock so the platform can select the best mode
+            // for the requested rate instead of being pinned to an old mode ID.
+            preferredDisplayModeId = 0
+            preferredRefreshRate = requestedHz
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-apply after returning from Settings or another app because some
+        // Android builds reset a window's preferred mode while it is backgrounded.
+        applyRefreshRate(selectedRefreshRate)
     }
 
     private fun applyAppLanguage(tag: String?) {
