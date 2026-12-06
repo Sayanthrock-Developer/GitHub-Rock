@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import android.content.Intent
+import androidx.core.content.FileProvider
+import androidx.compose.ui.platform.LocalContext
+import com.sayanthrock.githubrock.core.diagnostics.DiagnosticLogStore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -57,6 +61,8 @@ fun GitHubSettingsScreen(
 ) {
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     var showBuildSettings by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -119,6 +125,15 @@ fun GitHubSettingsScreen(
                         "Builds & Actions",
                         "Workflow preview, job details, status colors, controls, and repository selection"
                     ) { showBuildSettings = true }
+                }
+            }
+
+            item { StandardSectionHeader("Developer & diagnostics") }
+            item {
+                StandardSettingsGroup {
+                    SettingsRow(RockIcon.Code, "Share diagnostic logs", "Review recent session events and crash details before sharing") {
+                        showDiagnostics = true
+                    }
                 }
             }
 
@@ -205,6 +220,43 @@ fun GitHubSettingsScreen(
                 }
             }
         }
+    }
+
+    if (showDiagnostics) {
+        val preview = remember(showDiagnostics) { DiagnosticLogStore.preview(context) }
+        AlertDialog(
+            onDismissRequest = { showDiagnostics = false },
+            title = { Text("Share diagnostic logs") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                    Text(
+                        "Combines recent app session events, crash details, app version, and Android device information.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "Logs stay on this device. Nothing is uploaded automatically. Review the report before choosing an app to share it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(preview, style = MaterialTheme.typography.bodySmall, maxLines = 12, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val file = DiagnosticLogStore.createReport(context)
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "GitHub Rock diagnostic logs")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share diagnostic logs"))
+                    showDiagnostics = false
+                }) { Text("Share") }
+            },
+            dismissButton = { TextButton(onClick = { showDiagnostics = false }) { Text("Cancel") } }
+        )
     }
 
     if (showBuildSettings) {
