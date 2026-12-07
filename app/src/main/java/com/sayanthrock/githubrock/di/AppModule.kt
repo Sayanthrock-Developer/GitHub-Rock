@@ -13,10 +13,12 @@ import com.sayanthrock.githubrock.core.network.RepositoryCreationApi
 import com.sayanthrock.githubrock.core.security.KeystoreTokenStore
 import com.sayanthrock.githubrock.core.security.TokenStore
 import com.sayanthrock.githubrock.data.local.AppDatabase
+import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.local.DownloadDao
 import com.sayanthrock.githubrock.data.local.MIGRATION_1_4
 import com.sayanthrock.githubrock.data.local.MIGRATION_4_5
 import com.sayanthrock.githubrock.data.local.MIGRATION_5_6
+import com.sayanthrock.githubrock.data.local.MIGRATION_6_7
 import com.sayanthrock.githubrock.data.local.RepositoryDao
 import dagger.Binds
 import dagger.Module
@@ -138,10 +140,11 @@ object AppModule {
         AppDatabase::class.java,
         "github-rock.db"
     )
-        .addMigrations(MIGRATION_1_4, MIGRATION_4_5, MIGRATION_5_6)
+        .addMigrations(MIGRATION_1_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
         .fallbackToDestructiveMigration()
         .build()
 
     @Provides fun repositoryDao(database: AppDatabase): RepositoryDao = database.repositoryDao()
     @Provides fun downloadDao(database: AppDatabase): DownloadDao = database.downloadDao()
+    @Provides fun trackedAppDao(database: AppDatabase): TrackedAppDao = database.trackedAppDao()
 }

@@ -1,0 +1,63 @@
+package com.sayanthrock.githubrock.data.local
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * A user-tracked third-party Android app and the GitHub release source used to check it.
+ * This record never grants permission to install an APK automatically.
+ */
+@Entity(tableName = "tracked_apps")
+data class TrackedAppEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sourceUrl: String,
+    val owner: String,
+    val repository: String,
+    val packageName: String? = null,
+    val installedVersionName: String? = null,
+    val installedVersionCode: Long? = null,
+    val latestVersionName: String? = null,
+    val latestVersionCode: Long? = null,
+    val latestReleaseUrl: String? = null,
+    val latestApkUrl: String? = null,
+    val releaseNotes: String? = null,
+    val ignoredVersion: String? = null,
+    val lastCheckedAt: Long? = null,
+    val enabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface TrackedAppDao {
+    @Query("SELECT * FROM tracked_apps ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<TrackedAppEntity>>
+
+    @Query("SELECT * FROM tracked_apps WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): TrackedAppEntity?
+
+    @Query("SELECT * FROM tracked_apps WHERE owner = :owner AND repository = :repository COLLATE NOCASE LIMIT 1")
+    suspend fun findBySource(owner: String, repository: String): TrackedAppEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(app: TrackedAppEntity): Long
+
+    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt WHERE id = :id")
+    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, apkUrl: String?, notes: String?, checkedAt: Long)
+
+    @Query("UPDATE tracked_apps SET installedVersionName = :versionName, installedVersionCode = :versionCode, packageName = :packageName WHERE id = :id")
+    suspend fun updateInstalledVersion(id: Long, packageName: String, versionName: String?, versionCode: Long?)
+
+    @Query("UPDATE tracked_apps SET ignoredVersion = :version WHERE id = :id")
+    suspend fun ignoreVersion(id: Long, version: String?)
+
+    @Query("UPDATE tracked_apps SET enabled = :enabled WHERE id = :id")
+    suspend fun setEnabled(id: Long, enabled: Boolean)
+
+    @Query("DELETE FROM tracked_apps WHERE id = :id")
+    suspend fun delete(id: Long)
+}
