@@ -251,7 +251,7 @@ fun TrackedAppsScreen(
                         onRemove = { viewModel.remove(app) },
                         onOpen = {
                             app.packageName?.let { pkg ->
-                                packageManager.getLaunchIntentForPackage(pkg)?.let(context::startActivity)
+                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
                             }
                         },
                         onUninstall = {
