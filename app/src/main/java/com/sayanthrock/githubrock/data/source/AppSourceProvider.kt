@@ -71,7 +71,6 @@ object AppSourceProviders {
         return candidate.toHttpUrlOrNullCompat()
     }
 
-}
 
 private fun String.toHttpUrlOrNullCompat(): HttpUrl? =
     runCatching { okhttp3.HttpUrl.get(this) }.getOrNull()
@@ -90,7 +89,7 @@ private suspend fun requestJson(client: OkHttpClient, endpoint: String): JSONObj
         }
         val body = response.body?.string().orEmpty()
         require(body.isNotBlank()) { "The source returned an empty response." }
-        return JSONObject(body)
+        JSONObject(body)
     }
 }
 
