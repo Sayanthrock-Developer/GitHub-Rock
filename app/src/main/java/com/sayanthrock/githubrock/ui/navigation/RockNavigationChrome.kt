@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -152,10 +155,32 @@ private fun PremiumBottomBar(
     val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val compact = style == NavigationBarStyle.Compact || style == NavigationBarStyle.IconOnly
-    val barHeight = if (compact) 56.dp else if (style == NavigationBarStyle.Classic) 64.dp else 68.dp
-    val horizontalInset = if (style == NavigationBarStyle.Classic) 0.dp else if (compact) 12.dp else 16.dp
-    val verticalInset = if (compact) 6.dp else 10.dp
-    val barShape = if (style == NavigationBarStyle.Classic) RoundedCornerShape(20.dp) else RoundedCornerShape(RockShapes.Navigation)
+    val barHeight = when (style) {
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 56.dp
+        NavigationBarStyle.DotIndicator -> 60.dp
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 64.dp
+        else -> 68.dp
+    }
+    val horizontalInset = when (style) {
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 0.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 12.dp
+        NavigationBarStyle.GlassDock -> 20.dp
+        NavigationBarStyle.DotIndicator -> 24.dp
+        else -> 16.dp
+    }
+    val verticalInset = when (style) {
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 6.dp
+        NavigationBarStyle.DotIndicator -> 8.dp
+        else -> 10.dp
+    }
+    val barShape = when (style) {
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(20.dp)
+        NavigationBarStyle.GlassDock -> RoundedCornerShape(28.dp)
+        NavigationBarStyle.NeonGlow -> RoundedCornerShape(24.dp)
+        NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
+        NavigationBarStyle.DotIndicator -> RoundedCornerShape(32.dp)
+        else -> RoundedCornerShape(RockShapes.Navigation)
+    }
 
     Box(
         modifier = modifier
@@ -168,21 +193,47 @@ private fun PremiumBottomBar(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = barShape,
-            color = rockSurfaceColor(RockSurfaceRole.Navigation),
+            color = when (style) {
+                NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh
+                NavigationBarStyle.GradientBar -> Color.Transparent
+                else -> rockSurfaceColor(RockSurfaceRole.Navigation)
+            },
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = rockSurfaceBorder(RockSurfaceRole.Navigation),
+            border = when (style) {
+                NavigationBarStyle.GlassDock -> BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
+                NavigationBarStyle.NeonGlow -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+                else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
+            },
             tonalElevation = 2.dp,
-            shadowElevation = 12.dp
+            shadowElevation = when (style) {
+                NavigationBarStyle.NeonGlow -> 18.dp
+                NavigationBarStyle.GlassDock -> 8.dp
+                else -> 12.dp
+            }
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(barHeight)
+                    .then(
+                        if (style == NavigationBarStyle.GradientBar) {
+                            Modifier.background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    )
+                                ),
+                                barShape
+                            )
+                        } else Modifier
+                    )
                     .padding(horizontal = if (style == NavigationBarStyle.Classic) 4.dp else 8.dp, vertical = 6.dp)
                     .then(navigationSlideGesture(view, destinations, onDestinationSelected))
             ) {
                 val itemWidth = maxWidth / destinations.size
-                val indicatorWidth = (itemWidth - 10.dp).coerceIn(44.dp, 72.dp)
+                val indicatorWidth = if (style == NavigationBarStyle.DotIndicator) 6.dp else (itemWidth - 10.dp).coerceIn(44.dp, 72.dp)
                 val indicatorOffset by animateDpAsState(
                     targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
                     animationSpec = indicatorSpec(animationStyle, reduceMotion, duration),
@@ -191,11 +242,28 @@ private fun PremiumBottomBar(
                 // Sliding active indicator.
                 Box(
                     Modifier
-                        .offset(x = indicatorOffset)
+                        .offset(
+                            x = indicatorOffset,
+                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 20.dp else 0.dp
+                        )
                         .width(indicatorWidth)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .then(
+                            if (style == NavigationBarStyle.DotIndicator) Modifier.height(6.dp)
+                            else Modifier.fillMaxHeight()
+                        )
+                        .clip(
+                            if (style == NavigationBarStyle.DotIndicator) CircleShape
+                            else RoundedCornerShape(18.dp)
+                        )
+                        .background(
+                            when (style) {
+                                NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                                NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+                                NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.secondaryContainer
+                            }
+                        )
                 )
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     destinations.forEach { destination ->
@@ -228,7 +296,7 @@ private fun PremiumNavItem(
     onClick: () -> Unit
 ) {
     val view = LocalView.current
-    val activeIcon = MaterialTheme.colorScheme.onSecondaryContainer
+    val activeIcon = if (style == NavigationBarStyle.NeonGlow || style == NavigationBarStyle.GradientBar) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer
     val activeLabel = MaterialTheme.colorScheme.onSurface
     val inactive = MaterialTheme.colorScheme.onSurfaceVariant
     val iconTint by animateColorAsState(
@@ -242,7 +310,7 @@ private fun PremiumNavItem(
         label = "nav-label-tint"
     )
     val iconSize by animateFloatAsState(
-        targetValue = if (selected) 24f else 22f,
+        targetValue = if (selected && style == NavigationBarStyle.NeonGlow) 26f else if (selected) 24f else 22f,
         animationSpec = scaleSpec(animationStyle, reduceMotion),
         label = "nav-icon-size"
     )
@@ -276,7 +344,7 @@ private fun PremiumNavItem(
                 modifier = Modifier.size(iconSize.dp),
                 tint = iconTint
             )
-            if (style != NavigationBarStyle.IconOnly) {
+            if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
                 if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
                 Text(
                     text = destination.accessibilityLabel,
