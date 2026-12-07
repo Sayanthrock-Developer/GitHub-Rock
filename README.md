@@ -2,238 +2,221 @@
 
 # GitHub Rock
 
-### GitHub, redesigned for Android.
+### Your GitHub workspace, built for Android.
 
-**Native · Fast · GitHub-native · Verification-first**
+Browse repositories, manage issues and pull requests, follow GitHub Actions, and work with release files in a native Android app.
 
-Manage GitHub from your phone: browse repositories, review issues and pull requests, monitor Actions runs, build APKs, and download files with SHA-256 verification. Open source, built with Kotlin and Jetpack Compose.
-
-> Unofficial app. Not affiliated with or endorsed by GitHub, Inc.
+**Kotlin · Jetpack Compose · Material 3 · Open source**
 
 <p>
-  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/releases">Releases</a> ·
-  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/issues">Issues</a> ·
-  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/actions">CI</a> ·
-  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/blob/main/LICENSE">Apache-2.0</a>
+  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/releases">Get releases</a> ·
+  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/issues">Report a problem</a> ·
+  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/actions">Build status</a> ·
+  <a href="LICENSE">License</a>
 </p>
 
 <p>
-  <img src="https://img.shields.io/github/v/release/Sayanthrock-Developer/GitHub-Rock?style=flat-square&label=release" alt="Latest release" />
-  <img src="https://img.shields.io/github/actions/workflow/status/Sayanthrock-Developer/GitHub-Rock/cross-platform-build.yml?style=flat-square&label=CI" alt="CI status" />
-  <img src="https://img.shields.io/github/license/Sayanthrock-Developer/GitHub-Rock?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/github/v/release/Sayanthrock-Developer/GitHub-Rock?style=for-the-badge&label=Latest%20release" alt="Latest release" />
+  <img src="https://img.shields.io/github/actions/workflow/status/Sayanthrock-Developer/GitHub-Rock/cross-platform-build.yml?style=for-the-badge&label=CI" alt="Continuous integration status" />
+  <img src="https://img.shields.io/github/license/Sayanthrock-Developer/GitHub-Rock?style=for-the-badge" alt="License" />
 </p>
+
+> GitHub Rock is an independent, unofficial project. It is not affiliated with or endorsed by GitHub, Inc.
 
 </div>
 
 ---
 
-## 01 — What's new
+## About the project
 
-This release focuses on how the app **feels**: faster to open, smoother to move through, and readable in every theme.
+GitHub Rock brings GitHub workflows into a native Android experience. It is built with Kotlin and Jetpack Compose, and connects to real GitHub data rather than presenting simulated activity.
 
-| Improvement | What changed |
+The goal is straightforward: make everyday GitHub work easier to follow on a phone, while keeping the interface clear, responsive, and honest about what is supported.
+
+## Contents
+
+- [Features](#features)
+- [Navigation](#navigation)
+- [Design and experience](#design-and-experience)
+- [README translation](#readme-translation)
+- [Architecture and technology](#architecture-and-technology)
+- [Security and reliability](#security-and-reliability)
+- [Android requirements](#android-requirements)
+- [Download and distribution](#download-and-distribution)
+- [Build the project](#build-the-project)
+- [Project documentation](#project-documentation)
+- [Development approach](#development-approach)
+- [Project status](#project-status)
+
+---
+
+## Features
+
+GitHub Rock brings several GitHub areas together in one app.
+
+| Area | What it is used for |
 |---|---|
-| **Premium motion** | An app-wide Rock Flow motion system: quick reveals, staggered lists, press feedback, cross-fading navigation and a fast detail slide |
-| **Faster launch** | Platform window animations removed, launch canvas matched to the Compose theme, and returning sessions resolve synchronously — no login-screen flash |
-| **Faster close** | App open/close transitions are owned by Compose, eliminating the slow double animation |
-| **Light / dark color audit** | WCAG-aware text contrast, theme-aware status and warning colors, theme-correct README artwork, and fixed appearance previews |
-| **Reduced motion** | Motion automatically softens when Android animations are disabled or the device is low on resources |
+| **Home** | View account information, activity, recent repositories, issues, pull requests, builds, downloads, and releases. |
+| **Repositories** | Browse repositories, files, README content, branches, commits, releases, issues, pull requests, and Actions. |
+| **Issues** | Review issue details, labels, assignees, comments, and supported actions. |
+| **Pull requests** | Inspect pull requests, changed files, diffs, reviews, comments, reactions, and supported actions. |
+| **Actions and builds** | View workflows, runs, jobs, steps, logs, and artifacts; use supported dispatch, cancel, and rerun actions. |
+| **Releases** | Explore releases and assets, with platform classification and supported download flows. |
+| **Search** | Find repositories and use supported content, issue, and pull-request searches. |
+| **Profile** | View connected-account information, repositories, organizations, and supported profile data. |
 
-Motion is subtle by design: short durations, gentle offsets, and no effect used as a substitute for functionality.
+**Important:** Feature availability can depend on GitHub permissions, API support, network access, and the current app implementation. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the implementation details.
 
----
+## Navigation
 
-## 02 — Project documentation
-
-GitHub Rock's README is the **project-facing documentation entry point**. It explains what the app is, how it is built, which GitHub workflows it supports, and how problems are handled during development.
-
-The app is intended to solve real GitHub workflow problems inside a native Android experience — not hide them behind mock data or simulated success.
-
-### Problem-solving principle
-
-When a problem is found, the project follows:
-
-**Identify → Reproduce → Audit → Find the root cause → Fix → Build/Test → Verify → Commit → CI → Document**
-
-This applies to UI/UX bugs, authentication, GitHub API integration, README rendering, search, Actions/builds, downloads, releases, networking, permissions, accessibility and other supported features.
-
-If a problem cannot be solved because of GitHub permissions, API limits, network conditions, platform restrictions or missing backend support, GitHub Rock should show a clear actionable state instead of pretending the operation succeeded.
-
----
-
-## 03 — The idea
-
-GitHub Rock brings core GitHub workflows into a **native Jetpack Compose experience** instead of wrapping the GitHub website.
-
-The product is built around three rules:
-
-> **Native UI. Real GitHub data. Honest product status.**
-
-If a capability is unavailable because of permissions, API limits, platform restrictions, or missing backend support, the app should expose that state rather than simulate success.
-
----
-
-## 04 — What you can do
-
-| Surface | GitHub Rock |
-|---|---|
-| **Home** | Account overview, activity, recent repositories, issues, PRs, builds, downloads and releases |
-| **Repositories** | Search, browse, files, README, translation, branches, releases, issues, PRs, commits and Actions |
-| **Issues** | States, labels, assignees, comments, metadata and supported actions |
-| **Pull requests** | Diffs, changed files, reviews, comments, reactions and supported actions |
-| **Actions / Builds** | Workflows, runs, jobs, steps, logs, artifacts, dispatch, cancellation and reruns |
-| **Releases** | Releases, assets, platform classification and supported downloads |
-| **Search** | Repository, content and supported issue / pull-request search |
-| **Profile** | Connected GitHub account, repositories, organizations and supported profile data |
-
-### Main navigation
+The main app destinations are:
 
 **Home · Repositories · Builds · Downloads · Profile**
 
-The primary navigation stays focused on GitHub work. Explore and Settings are not promoted to primary bottom-navigation destinations.
+The navigation is designed to keep common GitHub tasks easy to reach. Explore and Settings are separate from the primary bottom-navigation destinations.
 
 ---
 
-## 05 — Design direction
+## Design and experience
 
-GitHub Rock follows a **Liquid GitHub Luxury** direction:
+GitHub Rock is designed around a clean, modern interface that remains practical for everyday use.
 
-- Dark-first charcoal surfaces with a matching light foundation
-- Native Material 3 foundations
-- Rounded, structured surfaces
-- Subtle glass/transparency treatment where useful
-- Clear typography and information hierarchy
-- Responsive phone, tablet and landscape layouts
-- Light, dark and true-black appearance modes
-- Reduced-motion aware transitions
-- Accessible controls and contrast-checked text
-- No visual effect used as a substitute for functionality
-
-The visual system can evolve independently from the product contract.
+- Dark and light themes, including true-black appearance.
+- Material 3 components and consistent spacing.
+- Clear typography and readable information hierarchy.
+- Rounded surfaces and restrained transparency effects.
+- Layouts designed for phones, tablets, and landscape screens.
+- Accessible controls and contrast-aware colors.
+- Reduced-motion behavior when Android animations are disabled or device resources are limited.
 
 ### Rock Flow motion
 
-Motion is part of the navigation model, not a collection of unrelated screen animations.
+Rock Flow provides a consistent motion language across the app. Transitions are intended to help users understand navigation and state changes—not distract from the task.
 
-**Micro → Quick → Standard → Smooth**
+Examples include repository-to-detail transitions, navigation changes, expanding search, build-detail movement, and download progress feedback. Motion is kept short and is reduced when appropriate.
 
-- Repository cards transition into repository details
-- Navigation selection travels with the destination
-- Search expands from its toolbar context
-- Build state carries into build details
-- Download progress resolves into completion
-- Account switching preserves visual continuity
+### Launch and performance
 
-Animations stay short, useful and predictable, and are capped automatically on low-performance devices.
-
-### README translation
-
-Repository README content can be translated directly inside the native README viewer:
-
-- Language picker with the supported Google ML Kit on-device translation languages
-- Automatic source-language detection, including README-context fallback for short headings and labels
-- Translated headings, paragraphs, bullets, tasks, quotes and supported alerts
-- Code blocks, images and tables remain unchanged
-- The original README is never replaced by translated content
-- Model download, loading, error and retry states are surfaced honestly
-- Switching back to **Original** restores the source README immediately
-
-Translation is performed with the existing Google ML Kit integration; GitHub Rock does not use hard-coded or simulated translations.
+The app aims for a predictable launch and responsive navigation. Theme-aware launch presentation, reduced duplicate transitions, and careful handling of returning sessions help avoid unnecessary visual delays.
 
 ---
 
-## 06 — Architecture
+## README translation
 
-[![Architecture diagram of sayanthrock-developer/github-rock](https://gitdiagram.com/sayanthrock-developer/github-rock/diagram.png)](https://gitdiagram.com/sayanthrock-developer/github-rock?utm_source=readme&utm_medium=picture)
+The native README viewer supports translation using the existing Google ML Kit on-device translation integration.
 
-### Core stack
+- Choose from supported translation languages.
+- Detect the source language automatically, with README-context fallback for short headings and labels.
+- Translate supported headings, paragraphs, lists, task lists, quotes, and alerts.
+- Keep code blocks, images, and tables unchanged.
+- Preserve the original README; translated text does not replace it.
+- Show model download, loading, error, and retry states.
+- Switch back to **Original** to restore the source content.
 
-- **Kotlin**
-- **Jetpack Compose**
-- **Material 3**
-- **Retrofit**
-- **Room**
-- **DataStore**
-- **WorkManager**
-- **Android Keystore**
-- **GitHub REST APIs**
-- **GitHub GraphQL APIs where supported**
-- **GitHub Actions**
-
-The Android app reuses its authenticated networking/data layers. Feature work must not create duplicate Retrofit/API clients or parallel implementations of an existing capability.
+Translation availability depends on the relevant on-device language model being available. The app should show the actual model state rather than displaying a pretend translation.
 
 ---
 
-## 07 — Security & reliability
+## Architecture and technology
 
-GitHub Rock uses a verification-first approach to sensitive operations.
+[![Project architecture diagram](https://gitdiagram.com/sayanthrock-developer/github-rock/diagram.png)](https://gitdiagram.com/sayanthrock-developer/github-rock?utm_source=readme&utm_medium=picture)
 
-- Android Keystore-backed authentication storage
-- Explicit authentication and permission states
-- Redacted network logging
-- SHA-256 verification where supported
-- Rate-limit and network failure states
-- Offline and recovery states
-- No fake success for unavailable operations
-- No OAuth client secret in the Android application
-- No tokens, signing keys, keystores, passwords or `local.properties` in source control
+### Technology stack
 
-See [`SECURITY.md`](SECURITY.md) and [`BUILD.md`](BUILD.md) for project-specific guidance.
+| Technology | Role |
+|---|---|
+| Kotlin | Main application language |
+| Jetpack Compose | Native UI |
+| Material 3 | UI components and design foundation |
+| Retrofit | Network/API communication |
+| Room | Local database |
+| DataStore | Persistent app settings and data |
+| WorkManager | Background work |
+| Android Keystore | Protected authentication storage |
+| GitHub REST API | GitHub data and operations |
+| GitHub GraphQL API | Supported GitHub queries |
+| GitHub Actions | Build and CI workflows |
+
+The app should reuse its existing authenticated networking and data layers. New features should not introduce duplicate API clients or competing implementations of existing functionality.
 
 ---
 
-## 08 — Android
+## Security and reliability
+
+Security and accurate status reporting are core project requirements.
+
+- Store protected authentication data using Android Keystore-backed mechanisms.
+- Show authentication and permission states clearly.
+- Redact sensitive information from network logs.
+- Verify downloaded files with SHA-256 where supported.
+- Handle API rate limits, network failures, offline states, and recovery paths.
+- Never report an operation as successful when it has not succeeded.
+- Never include an OAuth client secret in the Android application.
+- Keep tokens, signing keys, keystores, passwords, and `local.properties` out of source control.
+
+Read [SECURITY.md](SECURITY.md) for security guidance and [BUILD.md](BUILD.md) for build and signing configuration.
+
+---
+
+## Android requirements
 
 | Requirement | Version |
 |---|---|
-| Minimum Android | **10 / API 29** |
-| Current project range | **API 29–36** |
-| Primary platform | **Android** |
-| Build JDK | **17** |
-| Android SDK | **36** |
+| Minimum Android version | Android 10 (API 29) |
+| Current project API range | API 29–36 |
+| Build JDK | 17 |
+| Android SDK | 36 |
+| Primary platform | Android |
 
-The repository also contains companion/web and desktop-oriented components. Their capabilities are kept separate from the native Android product surface.
-
----
-
-## 09 — Downloads & distribution
-
-GitHub Rock follows a simple rule:
-
-> **Only real, compatible, verifiable artifacts are documented as installable.**
-
-Supported download flows can include GitHub release assets and GitHub Actions artifacts where the current build supports them.
-
-The companion distribution repositories are maintained for future verified artifacts:
-
-- [Scoop](https://github.com/Sayanthrock-Developer/GitHub-Rock-scoop-bucket)
-- [WinGet](https://github.com/Sayanthrock-Developer/winget-pkgs-GitHub-Rock-)
-- [Homebrew](https://github.com/Sayanthrock-Developer/homebrew-github-rock)
-
-No guessed version, URL, checksum or platform artifact is treated as a release.
+The repository may also contain companion, web, or desktop-oriented components. Their availability and capabilities are separate from the native Android app.
 
 ---
 
-## 10 — Build
+## Download and distribution
 
-### Requirements
+Use the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page for published release information.
+
+GitHub Rock follows one distribution rule:
+
+> Only real, compatible, and verifiable artifacts should be presented as installable downloads.
+
+Supported download flows may include GitHub release assets and GitHub Actions artifacts, depending on the current build.
+
+Companion distribution repositories:
+
+- [Scoop bucket](https://github.com/Sayanthrock-Developer/GitHub-Rock-scoop-bucket)
+- [WinGet packages](https://github.com/Sayanthrock-Developer/winget-pkgs-GitHub-Rock-)
+- [Homebrew tap](https://github.com/Sayanthrock-Developer/homebrew-github-rock)
+
+A version, download URL, checksum, or platform package should never be guessed or shown as verified when it has not been verified.
+
+---
+
+## Build the project
+
+### Prerequisites
 
 - Android Studio
 - JDK 17
 - Android SDK 36
 - Git
 
-### Clone
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Sayanthrock-Developer/GitHub-Rock.git
 cd GitHub-Rock
+```
+
+### 2. Configure your local environment
+
+```bash
 cp local.properties.example local.properties
 ```
 
-Configure the local SDK path and follow [`BUILD.md`](BUILD.md) for authentication and release configuration.
+Set the Android SDK path in `local.properties`. Follow [BUILD.md](BUILD.md) for the remaining configuration, authentication, and release-signing instructions.
 
-### Verify
+### 3. Run verification tasks
 
 ```bash
 ./gradlew --version
@@ -244,7 +227,7 @@ Configure the local SDK path and follow [`BUILD.md`](BUILD.md) for authenticatio
 ./gradlew assembleDebugAndroidTest
 ```
 
-Debug artifacts are produced under:
+A debug APK is generated under:
 
 ```text
 app/build/outputs/apk/debug/
@@ -252,60 +235,56 @@ app/build/outputs/apk/debug/
 
 ---
 
-## 11 — Documentation
+## Project documentation
 
-| Document | Purpose |
+Use these documents for more detailed information.
+
+| Document | What you will find |
 |---|---|
-| [`BUILD.md`](BUILD.md) | Build, configuration, signing and release |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Technical architecture |
-| [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) | Authoritative implementation state |
-| [`PRIVACY.md`](PRIVACY.md) | Privacy information |
-| [`SECURITY.md`](SECURITY.md) | Security reporting |
-| [`SUPPORT.md`](SUPPORT.md) | Support |
-| [`TERMS.md`](TERMS.md) | Terms |
+| [BUILD.md](BUILD.md) | Build setup, configuration, signing, and release steps |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Project architecture and technical structure |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Detailed implementation status |
+| [PRIVACY.md](PRIVACY.md) | Privacy information |
+| [SECURITY.md](SECURITY.md) | Security policy and reporting |
+| [SUPPORT.md](SUPPORT.md) | Help and support |
+| [TERMS.md](TERMS.md) | Terms |
 
 ---
 
-## 12 — Development contract
+## Development approach
 
-GitHub Rock uses:
+Changes should follow a repeatable process:
 
-**Audit → Root Cause → Fix → Build/Test → Verify → Commit → CI → Next issue**
+**Understand → Reproduce → Inspect → Find the root cause → Fix → Build and test → Verify → Commit → CI**
 
-A screen, button, route, API method, mockup or roadmap entry is not proof that a capability works.
+This applies to interface issues, navigation, authentication, GitHub API integration, search, Actions, downloads, releases, networking, permissions, accessibility, and documentation.
 
 Every substantial change should preserve:
 
-- Real GitHub integration
-- Correct authentication and permissions
-- Loading, success, empty, error and recovery states
-- Accessibility
-- Security
-- Existing working functionality
-- Appropriate tests
-- CI verification
+- Real GitHub integration and correct permission handling.
+- Loading, success, empty, error, and recovery states.
+- Existing working features.
+- Accessibility and theme support.
+- Security and privacy protections.
+- Appropriate tests and CI checks.
 
-Detailed implementation state belongs in [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
+A visible button, screen, route, API method, or roadmap item is not proof that the feature works. If an operation is blocked by permissions, API limits, platform restrictions, or missing support, the app should explain the limitation clearly.
 
 ---
 
-## 13 — Project status
+## Project status
 
-GitHub Rock is actively developed.
+GitHub Rock is actively developed. This README introduces the project and its design goals; it does not claim that every listed workflow is available in every build or account.
 
-This README is the **project documentation and product-facing overview**. It intentionally avoids presenting every planned or platform-dependent capability as universally available.
+For the most detailed implementation information, see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
-For the implementation truth, use:
+Useful links:
 
-**[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)**
-
-Useful project links:
-
-- [Repository](https://github.com/Sayanthrock-Developer/GitHub-Rock)
+- [Source code](https://github.com/Sayanthrock-Developer/GitHub-Rock)
 - [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases)
-- [Issues](https://github.com/Sayanthrock-Developer/GitHub-Rock/issues)
+- [Issues and bug reports](https://github.com/Sayanthrock-Developer/GitHub-Rock/issues)
 - [Pull requests](https://github.com/Sayanthrock-Developer/GitHub-Rock/pulls)
-- [Actions](https://github.com/Sayanthrock-Developer/GitHub-Rock/actions)
+- [GitHub Actions](https://github.com/Sayanthrock-Developer/GitHub-Rock/actions)
 
 ---
 
@@ -315,10 +294,10 @@ Useful project links:
 
 **Your GitHub. Your style.**
 
-Native Android · Real GitHub data · Built for 2026
+Native Android · Real GitHub data · Built with Kotlin
 
-Copyright © 2026 **Sayanth Rock**
+Copyright © 2026 Sayanth Rock
 
-Licensed under the **Apache License 2.0**.
+Licensed under the Apache License 2.0.
 
 </div>
