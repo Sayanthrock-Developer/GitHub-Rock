@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.ui.screens
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Cancel
@@ -63,6 +65,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -206,24 +210,39 @@ internal fun DownloadsRedesignContent(
 
 @Composable
 private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, selectedFilter: DownloadListFilter) {
+    val active = downloads.count { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.RETRYING || it.state == DownloadState.QUEUED }
+    val completed = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
-        Column(Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    Text("Downloads", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (selectedFilter == DownloadListFilter.All) "Files from GitHub, ready when you are." else selectedFilter.label + " downloads",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .75f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .55f))))) {
+            Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
+            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                            Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                            Text("LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Text("Downloads", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (selectedFilter == DownloadListFilter.All) "Files from GitHub, ready when you are." else selectedFilter.label + " downloads",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(Modifier.size(52.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    }
                 }
-                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)) {
-                    Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.padding(RockSpacing.sm), tint = MaterialTheme.colorScheme.primary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    DownloadStatTile("Total", downloads.size.toString(), Modifier.weight(1f))
+                    DownloadStatTile("Active", active.toString(), Modifier.weight(1f))
+                    DownloadStatTile("Completed", completed.toString(), Modifier.weight(1f))
+                    DownloadStatTile("Showing", visibleCount.toString(), Modifier.weight(1f))
                 }
             }
         }
@@ -231,8 +250,20 @@ private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, 
 }
 
 @Composable
+private fun DownloadStatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier.heightIn(min = 58.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .62f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun DownloadFilterRow(selected: DownloadListFilter, downloads: List<DownloadEntity>, onSelect: (DownloadListFilter) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { items(DownloadListFilter.entries, key = { it.name }) { filter -> FilterChip(selected = filter == selected, onClick = { onSelect(filter) }, label = { Text("${filter.label} · ${filterDownloads(downloads, filter).size}") }) } }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+        LazyRow(Modifier.padding(RockSpacing.xs), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { items(DownloadListFilter.entries, key = { it.name }) { filter -> FilterChip(selected = filter == selected, onClick = { onSelect(filter) }, label = { Text("${filter.label} · ${filterDownloads(downloads, filter).size}") }) } }
+    }
 }
 
 @Composable
@@ -240,7 +271,7 @@ private fun EmptyDownloadsCard(filter: DownloadListFilter) {
     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = RockSpacing.lg, vertical = RockSpacing.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Surface(Modifier.size(64.dp), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.primary.copy(alpha = .12f)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } }
-            Text(if (filter == DownloadListFilter.All) "No downloads yet" else "No ${filter.label.lowercase()} downloads", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(if (filter == DownloadListFilter.All) "No downloads yet" else "No ${filter.label.lowercase(Locale.ROOT)} downloads", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(if (filter == DownloadListFilter.All) "Repository files, release assets, APKs, and build artifacts will appear here automatically." else "Downloads matching this filter will appear here automatically.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -269,7 +300,7 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
                         }
                     }
                     val release = item.releaseName?.takeIf { it.isNotBlank() }
-                    Text(listOfNotNull(release, "${downloadTypeLabel(item.fileName)} · ${item.fileName.substringAfterLast('.', "FILE").uppercase()}").joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(release, "${downloadTypeLabel(item.fileName)} · ${item.fileName.substringAfterLast('.', "FILE").uppercase(Locale.ROOT)}").joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 StatusBadge(downloadStatusLabel(state), accent)
             }
@@ -322,7 +353,7 @@ private fun downloadStatusLabel(state: DownloadState): String = when (state) { D
 private fun primaryActionLabel(item: DownloadEntity): String = when (item.state) { DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.RETRYING -> "Pause"; DownloadState.PAUSED -> "Resume"; DownloadState.FAILED, DownloadState.CANCELLED -> "Retry"; DownloadState.INSTALLABLE -> "Install"; DownloadState.COMPLETED -> if (item.isApkDownload()) "Open" else "Share"; DownloadState.VERIFYING -> "Verifying" }
 private fun primaryActionIcon(item: DownloadEntity): ImageVector = when (item.state) { DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.RETRYING -> Icons.Default.Pause; DownloadState.PAUSED -> Icons.Default.PlayArrow; DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Default.Refresh; DownloadState.INSTALLABLE -> Icons.Default.InstallMobile; DownloadState.COMPLETED -> if (item.isApkDownload()) Icons.Default.OpenInNew else Icons.Default.Share; DownloadState.VERIFYING -> Icons.Default.Security }
 private fun downloadProgressPercent(item: DownloadEntity): Int = when { item.state == DownloadState.COMPLETED || item.state == DownloadState.INSTALLABLE -> 100; item.totalBytes <= 0L -> 0; else -> ((item.downloadedBytes.coerceAtLeast(0L) * 100L) / item.totalBytes.coerceAtLeast(1L)).coerceIn(0L, 100L).toInt() }
-private fun downloadTypeLabel(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) { "apk", "aab" -> "Application"; "png", "jpg", "jpeg", "webp", "gif", "svg" -> "Image"; "zip", "tar", "gz", "7z", "rar" -> "Archive"; "pdf", "doc", "docx", "txt", "md" -> "Document"; else -> "File" }
+private fun downloadTypeLabel(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) { "apk", "aab" -> "Application"; "png", "jpg", "jpeg", "webp", "gif", "svg" -> "Image"; "zip", "tar", "gz", "7z", "rar" -> "Archive"; "pdf", "doc", "docx", "txt", "md" -> "Document"; else -> "File" }
 private fun DownloadEntity.isApkDownload(): Boolean = fileName.endsWith(".apk", ignoreCase = true)
 private fun formatDownloadBytes(bytes: Long): String { val safe = bytes.coerceAtLeast(0L).toDouble(); return when { safe >= 1024 * 1024 * 1024 -> String.format(Locale.US, "%.1f GB", safe / (1024 * 1024 * 1024)); safe >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", safe / (1024 * 1024)); safe >= 1024 -> String.format(Locale.US, "%.1f KB", safe / 1024); else -> "${safe.toLong()} B" } }
 private fun formatEta(seconds: Long): String = when { seconds < 60 -> "${seconds}s"; seconds < 3600 -> "${seconds / 60}m ${seconds % 60}s"; else -> "${seconds / 3600}h ${(seconds % 3600) / 60}m" }

@@ -1,6 +1,9 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,12 +33,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubUser
+import java.util.Locale
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
@@ -281,16 +289,33 @@ private fun BuildSettingSwitch(title: String, subtitle: String, checked: Boolean
 
 @Composable
 private fun ProfileHeader(profile: GitHubUser?, onOpen: () -> Unit) {
-    GlassCard(onClick = onOpen) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(profile?.let { "@${it.login}" } ?: "Connect a GitHub account", color = MaterialTheme.colorScheme.primary)
-                profile?.bio?.takeIf(String::isNotBlank)?.let {
-                    Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+    ) {
+        Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .75f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .55f))))) {
+            Box(Modifier.align(Alignment.TopEnd).size(130.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
+            Row(Modifier.fillMaxWidth().padding(RockSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                Surface(Modifier.size(64.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .16f), border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = .45f))) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text((profile?.login ?: "GR").take(2).uppercase(Locale.ROOT), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                    Text("ACCOUNT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(profile?.let { "@${it.login}" } ?: "Connect a GitHub account", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    profile?.bio?.takeIf(String::isNotBlank)?.let {
+                        Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Surface(Modifier.size(34.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = .65f)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(RockIcon.ChevronRight.vector(), "Open profile", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                 }
             }
-            Icon(RockIcon.ChevronRight.vector(), "Open profile", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -298,7 +323,9 @@ private fun ProfileHeader(profile: GitHubUser?, onOpen: () -> Unit) {
 @Composable
 private fun SettingsRow(icon: RockIcon, title: String, subtitle: String, onClick: () -> Unit) {
     StandardSettingsRow(icon = icon.vector(), title = title, subtitle = subtitle, onClick = onClick, trailing = {
-        Icon(RockIcon.ChevronRight.vector(), "Open $title", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Surface(Modifier.size(30.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+            Box(contentAlignment = Alignment.Center) { Icon(RockIcon.ChevronRight.vector(), "Open $title", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp)) }
+        }
     })
 }
 
