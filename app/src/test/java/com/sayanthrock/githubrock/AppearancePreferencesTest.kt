@@ -65,6 +65,12 @@ class AppearancePreferencesTest {
         assertEquals(NavigationBarStyle.Classic, NavigationBarStyle.fromStored("Classic"))
         assertEquals(NavigationBarStyle.Compact, NavigationBarStyle.fromStored("Compact"))
         assertEquals(NavigationBarStyle.IconOnly, NavigationBarStyle.fromStored("IconOnly"))
+        assertEquals(NavigationBarStyle.GlassDock, NavigationBarStyle.fromStored("GlassDock"))
+        assertEquals(NavigationBarStyle.NeonGlow, NavigationBarStyle.fromStored("NeonGlow"))
+        assertEquals(NavigationBarStyle.PillLabel, NavigationBarStyle.fromStored("PillLabel"))
+        assertEquals(NavigationBarStyle.DotIndicator, NavigationBarStyle.fromStored("DotIndicator"))
+        assertEquals(NavigationBarStyle.GradientBar, NavigationBarStyle.fromStored("GradientBar"))
+        assertEquals(9, NavigationBarStyle.entries.size)
         assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("unknown"))
     }
 
