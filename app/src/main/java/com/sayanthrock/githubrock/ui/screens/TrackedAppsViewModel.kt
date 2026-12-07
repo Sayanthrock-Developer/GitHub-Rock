@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
@@ -14,12 +15,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 @HiltViewModel
 class TrackedAppsViewModel @Inject constructor(
-    dao: TrackedAppDao,
+    private val dao: TrackedAppDao,
     private val updates: GitHubAppUpdateRepository,
-    private val downloads: DownloadRepository
+    private val downloads: DownloadRepository,
+    private val api: GitHubRestApi
 ) : ViewModel() {
     val apps: StateFlow<List<TrackedAppEntity>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -52,6 +58,70 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    fun checkAll() {
+        viewModelScope.launch {
+            val current = apps.value
+            current.forEach { app ->
+                _busyIds.value = _busyIds.value + app.id
+                runCatching { updates.checkForUpdate(app.id) }
+                _busyIds.value = _busyIds.value - app.id
+            }
+            _message.value = "Finished checking ${current.size} tracked apps."
+        }
+    }
+
+    fun addFromStarred() {
+        viewModelScope.launch {
+            runCatching {
+                val starred = withContext(Dispatchers.IO) { api.starredRepositories(perPage = 100) }
+                var added = 0
+                starred.forEach { repository ->
+                    if (repository.htmlUrl.isNotBlank()) {
+                        val app = updates.addRepository(repository.htmlUrl)
+                        runCatching { updates.checkForUpdate(app.id) }
+                        added++
+                    }
+                }
+                added
+            }.onSuccess { _message.value = "Checked $it starred repositories. Sources without releases can be removed from the library." }
+                .onFailure { _message.value = it.message ?: "Could not load starred repositories. Sign in to GitHub and try again." }
+        }
+    }
+
+    fun exportLibrary(): String {
+        val array = JSONArray()
+        apps.value.forEach { app ->
+            array.put(JSONObject().apply {
+                put("sourceUrl", app.sourceUrl)
+                put("packageName", app.packageName ?: JSONObject.NULL)
+                put("installedVersionName", app.installedVersionName ?: JSONObject.NULL)
+            })
+        }
+        return JSONObject().put("format", "github-rock-app-library").put("version", 1).put("apps", array).toString(2)
+    }
+
+    fun importLibrary(json: String) {
+        viewModelScope.launch {
+            runCatching {
+                val root = JSONObject(json)
+                require(root.optString("format") == "github-rock-app-library") { "This is not a GitHub Rock app library file." }
+                val entries = root.optJSONArray("apps") ?: JSONArray()
+                var imported = 0
+                for (index in 0 until entries.length()) {
+                    val item = entries.optJSONObject(index) ?: continue
+                    val url = item.optString("sourceUrl").takeIf(String::isNotBlank) ?: continue
+                    val app = updates.addRepository(url)
+                    val pkg = item.optString("packageName").takeIf { it.isNotBlank() && it != "null" }
+                    val version = item.optString("installedVersionName").takeIf { it.isNotBlank() && it != "null" }
+                    if (pkg != null) updates.setInstalledVersion(app.id, pkg, version)
+                    imported++
+                }
+                imported
+            }.onSuccess { _message.value = "Imported $it app sources." }
+                .onFailure { _message.value = it.message ?: "Could not import this library file." }
+        }
+    }
+
     fun download(app: TrackedAppEntity) {
         val url = app.latestApkUrl ?: run { _message.value = "This release has no APK asset."; return }
         viewModelScope.launch {
@@ -70,7 +140,7 @@ class TrackedAppsViewModel @Inject constructor(
     }
 
     fun remove(app: TrackedAppEntity) {
-        viewModelScope.launch { updates.remove(app.id); _message.value = "App source removed." }
+        viewModelScope.launch { updates.remove(app.id); _message.value = "App source unlinked." }
     }
 
     fun dismissMessage() { _message.value = null }
