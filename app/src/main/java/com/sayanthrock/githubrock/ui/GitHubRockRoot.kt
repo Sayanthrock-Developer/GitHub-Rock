@@ -110,8 +110,10 @@ private fun navigationContentInset(
 ): androidx.compose.ui.unit.Dp {
     // Keep content clear of the selected dock height plus its outer spacing.
     val chromeFootprint = when (style) {
-        NavigationBarStyle.Premium -> 88.dp
-        NavigationBarStyle.Classic -> 84.dp
+        NavigationBarStyle.Premium, NavigationBarStyle.GlassDock,
+        NavigationBarStyle.NeonGlow, NavigationBarStyle.PillLabel -> 88.dp
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 84.dp
+        NavigationBarStyle.DotIndicator -> 76.dp
         NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
     }
     return chromeFootprint + systemBottomInset

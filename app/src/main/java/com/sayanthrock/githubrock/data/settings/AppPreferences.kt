@@ -31,7 +31,7 @@ enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, RockFlow; compa
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
 enum class NavigationBarStyle {
-    Premium, Classic, Compact, IconOnly;
+    Premium, Classic, Compact, IconOnly, GlassDock, NeonGlow, PillLabel, DotIndicator, GradientBar;
     companion object {
         fun fromStored(value: String?): NavigationBarStyle =
             entries.firstOrNull { it.name == value } ?: Premium
