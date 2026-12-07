@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -15,6 +16,7 @@ import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 // platform default. The named styles use downloadable Google Fonts, so they
 // add no bundled font files to the APK and fall back to the platform font
 // while a download is unavailable.
+@OptIn(ExperimentalTextApi::class)
 private fun googleFontFamily(name: String): FontFamily = FontFamily(
     Font(googleFont = GoogleFont(name), weight = FontWeight.Light),
     Font(googleFont = GoogleFont(name), weight = FontWeight.Normal),
