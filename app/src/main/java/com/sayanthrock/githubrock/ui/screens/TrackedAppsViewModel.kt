@@ -88,6 +88,26 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    fun scanGitHubApps() {
+        viewModelScope.launch {
+            runCatching {
+                val results = withContext(Dispatchers.IO) {
+                    api.searchRepositories(query = "topic:android apk in:readme", perPage = 30)
+                }
+                var checked = 0
+                results.items.forEach { repository ->
+                    if (repository.htmlUrl.isNotBlank()) {
+                        val app = updates.addRepository(repository.htmlUrl)
+                        runCatching { updates.checkForUpdate(app.id) }
+                        checked++
+                    }
+                }
+                checked
+            }.onSuccess { _message.value = "Scanned and checked $it Android repositories. Review the library and remove unrelated sources." }
+                .onFailure { _message.value = it.message ?: "GitHub app scan failed." }
+        }
+    }
+
     fun exportLibrary(): String {
         val array = JSONArray()
         apps.value.forEach { app ->
