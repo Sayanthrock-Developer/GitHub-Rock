@@ -567,7 +567,7 @@ private fun AuroraWaveLoader(compact: Boolean, reduceMotion: Boolean) {
 
 @Composable
 private fun CometTrailLoader(compact: Boolean, reduceMotion: Boolean) {
-    val size = if (compact) 30.dp else 42.dp
+    val loaderSize = if (compact) 30.dp else 42.dp
     val primary = MaterialTheme.colorScheme.primary
     val rotation = if (reduceMotion) 0f else {
         val transition = rememberInfiniteTransition(label = "app-loading-comet")
@@ -579,7 +579,7 @@ private fun CometTrailLoader(compact: Boolean, reduceMotion: Boolean) {
         )
         value
     }
-    Canvas(Modifier.size(size).graphicsLayer { rotationZ = rotation }) {
+    Canvas(Modifier.size(loaderSize).graphicsLayer { rotationZ = rotation }) {
         val radius = size.minDimension / 2f
         repeat(7) { index ->
             val angle = Math.toRadians((-index * 24).toDouble())
@@ -598,7 +598,7 @@ private fun CometTrailLoader(compact: Boolean, reduceMotion: Boolean) {
 
 @Composable
 private fun RippleLoader(compact: Boolean, reduceMotion: Boolean) {
-    val size = if (compact) 32.dp else 44.dp
+    val loaderSize = if (compact) 32.dp else 44.dp
     val primary = MaterialTheme.colorScheme.primary
     val progress = if (reduceMotion) .45f else {
         val transition = rememberInfiniteTransition(label = "app-loading-ripple")
@@ -610,7 +610,7 @@ private fun RippleLoader(compact: Boolean, reduceMotion: Boolean) {
         )
         value
     }
-    Canvas(Modifier.size(size)) {
+    Canvas(Modifier.size(loaderSize)) {
         repeat(3) { index ->
             val ring = (progress + index / 3f) % 1f
             drawCircle(
