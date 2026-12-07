@@ -126,7 +126,33 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class], version = 6, exportSchema = false)
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS tracked_apps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                sourceUrl TEXT NOT NULL,
+                owner TEXT NOT NULL,
+                repository TEXT NOT NULL,
+                packageName TEXT,
+                installedVersionName TEXT,
+                installedVersionCode INTEGER,
+                latestVersionName TEXT,
+                latestVersionCode INTEGER,
+                latestReleaseUrl TEXT,
+                latestApkUrl TEXT,
+                releaseNotes TEXT,
+                ignoredVersion TEXT,
+                lastCheckedAt INTEGER,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                createdAt INTEGER NOT NULL
+            )
+        """.trimIndent())
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_tracked_apps_owner_repository ON tracked_apps(owner, repository)")
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao
