@@ -32,14 +32,10 @@ fun DownloadsHubScreen(
     } else {
         Column(Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Downloads", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Files, APKs and build artifacts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 Button(onClick = { showAppUpdates = true }) { Text("App updates") }
             }
             DownloadsRedesignScreen(viewModel = viewModel, onOpenProfile = onOpenProfile)
