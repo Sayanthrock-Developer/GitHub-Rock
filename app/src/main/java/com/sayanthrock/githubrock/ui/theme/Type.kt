@@ -1,21 +1,53 @@
 package com.sayanthrock.githubrock.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.googlefonts.Font
+import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
+import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 
 // GitHub Rock uses Jetpack Compose for UI. The system option follows Compose's
-// platform default; bundled custom fonts belong in res/font and are loaded with
-// FontFamily(Font(R.font.<name>)) rather than through XML TextView APIs.
-private fun AppFontFamily.composeFamily(): FontFamily = when (this) {
+// platform default. The named styles use downloadable Google Fonts, so they
+// add no bundled font files to the APK and fall back to the platform font
+// while a download is unavailable.
+@OptIn(ExperimentalTextApi::class)
+private val googleFontProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs
+)
+
+@OptIn(ExperimentalTextApi::class)
+private fun googleFontFamily(name: String): FontFamily = FontFamily(
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Light),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Normal),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Medium),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Bold)
+)
+
+private val interFamily by lazy { googleFontFamily("Inter") }
+private val poppinsFamily by lazy { googleFontFamily("Poppins") }
+private val spaceGroteskFamily by lazy { googleFontFamily("Space Grotesk") }
+private val playfairDisplayFamily by lazy { googleFontFamily("Playfair Display") }
+private val jetBrainsMonoFamily by lazy { googleFontFamily("JetBrains Mono") }
+
+internal fun AppFontFamily.composeFamily(): FontFamily = when (this) {
     AppFontFamily.SystemSans -> FontFamily.Default
     AppFontFamily.Serif -> FontFamily.Serif
     AppFontFamily.Monospace -> FontFamily.Monospace
+    AppFontFamily.Inter -> interFamily
+    AppFontFamily.Poppins -> poppinsFamily
+    AppFontFamily.SpaceGrotesk -> spaceGroteskFamily
+    AppFontFamily.PlayfairDisplay -> playfairDisplayFamily
+    AppFontFamily.JetBrainsMono -> jetBrainsMonoFamily
 }
 
 private data class WeightSet(

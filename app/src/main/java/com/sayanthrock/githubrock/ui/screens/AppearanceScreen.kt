@@ -82,7 +82,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -114,6 +113,7 @@ import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
 import com.sayanthrock.githubrock.ui.navigation.TopDestinationV2
 import com.sayanthrock.githubrock.ui.navigation.customizableTopDestinations
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
+import com.sayanthrock.githubrock.ui.theme.composeFamily
 import com.sayanthrock.githubrock.ui.theme.RockDarkText
 import com.sayanthrock.githubrock.ui.theme.RockLightText
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
@@ -368,6 +368,11 @@ private fun FontFamilyControl(selected: AppFontFamily, onSelected: (AppFontFamil
         Triple(AppFontFamily.SystemSans, "System Sans", "Native Android interface typography"),
         Triple(AppFontFamily.Serif, "Serif", "Editorial and reading-focused typography"),
         Triple(AppFontFamily.Monospace, "Developer Mono", "Developer-focused fixed-width typography"),
+        Triple(AppFontFamily.Inter, "Inter", "Clean, highly readable modern interface typography"),
+        Triple(AppFontFamily.Poppins, "Poppins", "Rounded geometric style with a friendly feel"),
+        Triple(AppFontFamily.SpaceGrotesk, "Space Grotesk", "Distinctive tech style for a futuristic look"),
+        Triple(AppFontFamily.PlayfairDisplay, "Playfair Display", "Premium editorial serif with elegant headlines"),
+        Triple(AppFontFamily.JetBrainsMono, "JetBrains Mono", "Developer mono designed for code and data"),
     )
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
@@ -397,12 +402,6 @@ private fun FontFamilyControl(selected: AppFontFamily, onSelected: (AppFontFamil
             }
         }
     }
-}
-
-private fun AppFontFamily.composeFamily(): FontFamily = when (this) {
-    AppFontFamily.SystemSans -> FontFamily.SansSerif
-    AppFontFamily.Serif -> FontFamily.Serif
-    AppFontFamily.Monospace -> FontFamily.Monospace
 }
 
 @Composable
@@ -1081,7 +1080,7 @@ private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
 
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian" }
-private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace" }
+private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace"; AppFontFamily.Inter -> "Inter"; AppFontFamily.Poppins -> "Poppins"; AppFontFamily.SpaceGrotesk -> "Space Grotesk"; AppFontFamily.PlayfairDisplay -> "Playfair Display"; AppFontFamily.JetBrainsMono -> "JetBrains Mono" }
 private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }
