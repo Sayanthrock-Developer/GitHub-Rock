@@ -415,6 +415,11 @@ private fun NavigationBarStyleControl(
         NavigationBarStyle.Classic to "Traditional full-width bar with clear labels",
         NavigationBarStyle.Compact to "Smaller dock that gives content more room",
         NavigationBarStyle.IconOnly to "Minimal icons; labels remain available to screen readers",
+        NavigationBarStyle.GlassDock to "Translucent floating dock with a soft glass surface",
+        NavigationBarStyle.NeonGlow to "Dark dock with a glowing accent outline and indicator",
+        NavigationBarStyle.PillLabel to "Rounded pill bar that labels only the selected tab",
+        NavigationBarStyle.DotIndicator to "Clean bar with a small dot under the selected tab",
+        NavigationBarStyle.GradientBar to "Full-width bar with a gradient accent surface",
     )
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
@@ -454,6 +459,11 @@ private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
             NavigationBarStyle.Compact -> RoundedCornerShape(12.dp)
             NavigationBarStyle.IconOnly -> CircleShape
             NavigationBarStyle.Premium -> RoundedCornerShape(18.dp)
+            NavigationBarStyle.GlassDock -> RoundedCornerShape(20.dp)
+            NavigationBarStyle.NeonGlow -> RoundedCornerShape(16.dp)
+            NavigationBarStyle.PillLabel -> CircleShape
+            NavigationBarStyle.DotIndicator -> RoundedCornerShape(24.dp)
+            NavigationBarStyle.GradientBar -> MaterialTheme.shapes.medium
         },
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -1072,6 +1082,6 @@ private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace" }
-private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only" }
+private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }
