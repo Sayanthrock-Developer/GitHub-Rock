@@ -120,19 +120,43 @@ class TrackedAppsViewModel @Inject constructor(
         return JSONObject().put("format", "github-rock-app-library").put("version", 1).put("apps", array).toString(2)
     }
 
+    fun exportObtainiumLibrary(): String {
+        val exportedApps = JSONArray()
+        apps.value.forEach { app ->
+            exportedApps.put(JSONObject().apply {
+                put("id", app.packageName ?: "${app.owner}_${app.repository}")
+                put("url", app.sourceUrl)
+                put("author", app.owner)
+                put("name", app.repository)
+            })
+        }
+        return JSONObject().apply {
+            put("schemaVersion", 1)
+            put("exportedAt", java.time.Instant.now().toString())
+            put("appVersion", "GitHub Rock")
+            put("apps", exportedApps)
+            put("settings", JSONObject.NULL)
+        }.toString(2)
+    }
+
     fun importLibrary(json: String) {
         viewModelScope.launch {
             runCatching {
                 val root = JSONObject(json)
-                require(root.optString("format") == "github-rock-app-library") { "This is not a GitHub Rock app library file." }
+                val isGitHubRock = root.optString("format") == "github-rock-app-library"
+                require(isGitHubRock || root.has("apps")) { "This is not a supported GitHub Rock or Obtainium export." }
                 val entries = root.optJSONArray("apps") ?: JSONArray()
                 var imported = 0
                 for (index in 0 until entries.length()) {
                     val item = entries.optJSONObject(index) ?: continue
-                    val url = item.optString("sourceUrl").takeIf(String::isNotBlank) ?: continue
+                    val url = (if (isGitHubRock) item.optString("sourceUrl") else item.optString("url"))
+                        .takeIf(String::isNotBlank) ?: continue
                     val app = updates.addRepository(url)
-                    val pkg = item.optString("packageName").takeIf { it.isNotBlank() && it != "null" }
-                    val version = item.optString("installedVersionName").takeIf { it.isNotBlank() && it != "null" }
+                    val importedId = item.optString("id")
+                    val pkg = (if (isGitHubRock) item.optString("packageName") else importedId)
+                        .takeIf { it.isNotBlank() && it != "null" && it.contains('.') }
+                    val version = item.optString("installedVersionName")
+                        .takeIf { it.isNotBlank() && it != "null" }
                     if (pkg != null) updates.setInstalledVersion(app.id, pkg, version)
                     imported++
                 }
