@@ -148,7 +148,6 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
                 createdAt INTEGER NOT NULL
             )
         """.trimIndent())
-        database.execSQL("CREATE INDEX IF NOT EXISTS index_tracked_apps_owner_repository ON tracked_apps(owner, repository)")
     }
 }
 
