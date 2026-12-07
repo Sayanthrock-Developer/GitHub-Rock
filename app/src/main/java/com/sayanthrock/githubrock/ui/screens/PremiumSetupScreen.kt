@@ -8,10 +8,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,11 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,8 +50,7 @@ import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 
-private val LuxuryShape = RoundedCornerShape(26.dp)
-private val LuxuryCardShape = RoundedCornerShape(22.dp)
+private val SetupCardShape = RoundedCornerShape(20.dp)
 
 @Composable
 fun PremiumSetupScreen(
@@ -67,7 +61,6 @@ fun PremiumSetupScreen(
     onSetupComplete: () -> Unit
 ) {
     val context = LocalContext.current
-    var page by remember { mutableIntStateOf(0) }
     var notificationGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -81,268 +74,195 @@ fun PremiumSetupScreen(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notificationGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        notificationGranted =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        canInstallPackages =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
     }
 
-    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        notificationGranted = it
-    }
-    val permissionsReady = notificationGranted && canInstallPackages
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { notificationGranted = it }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    modifier = Modifier.size(44.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    modifier = Modifier.size(46.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Icon(
-                        imageVector = RockIcon.Palette.vector(),
+                        imageVector = RockIcon.Code.vector(),
                         contentDescription = null,
-                        modifier = Modifier.padding(10.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        modifier = Modifier.padding(11.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("GitHub Rock", fontWeight = FontWeight.Bold)
-                }
-                if (page < 2) {
                     Text(
-                        "Skip",
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onSetupComplete)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge
+                        "GitHub Rock",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Quick setup",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(3) { index ->
-                    Box(
-                        modifier = Modifier
-                            .height(4.dp)
-                            .weight(if (index == page) 1.8f else 1f)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(
-                                if (index <= page) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                    )
-                }
-            }
-
-            AnimatedContent(
-                targetState = page,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "setup-page"
-            ) { currentPage ->
-                when (currentPage) {
-                    0 -> WelcomePage()
-                    1 -> AppearancePage(
-                        appearance = appearance,
-                        onThemeMode = onThemeMode,
-                        onThemeStyle = onThemeStyle,
-                        onTrueBlack = onTrueBlack
-                    )
-                    else -> PermissionsPage(
-                        notificationGranted = notificationGranted,
-                        canInstallPackages = canInstallPackages,
-                        onNotification = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        },
-                        onInstallPermission = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:${context.packageName}")
-                                    )
-                                )
-                            }
-                        }
-                    )
-                }
-            }
-
-            if (page == 0) {
-                Button(
-                    onClick = { page = 1 },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = LuxuryShape
-                ) { Text("Continue  →") }
-            } else if (page == 1) {
-                Button(
-                    onClick = { page = 2 },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = LuxuryShape
-                ) { Text("Continue  →") }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "Change anytime in Appearance.",
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Ready in a moment.",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
                 )
-            } else {
-                Button(
-                    onClick = onSetupComplete,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = LuxuryShape,
-                    enabled = permissionsReady
-                ) { Text("Start GitHub Rock  →") }
-                OutlinedButton(
-                    onClick = onSetupComplete,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = LuxuryShape
-                ) { Text("Continue without permissions") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WelcomePage() {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Make it yours.",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "A clean, native GitHub experience.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = LuxuryShape,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            tonalElevation = 3.dp
-        ) {
-            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Premium by default", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Quiet surfaces. Clear type. Native motion.",
+                    "Choose how the app looks, review optional permissions, and get started.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Pick a starting look. You can change it anytime in Settings.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ThemeCard("System", "Follow your device settings", appearance.themeMode == ThemeMode.System) {
+                    onThemeMode(ThemeMode.System)
+                    onTrueBlack(false)
+                }
+                ThemeCard("Light", "Bright and minimal", appearance.themeMode == ThemeMode.Light) {
+                    onThemeMode(ThemeMode.Light)
+                    onTrueBlack(false)
+                }
+                ThemeCard("Dark", "Comfortable dark surfaces", appearance.themeMode == ThemeMode.Dark && !appearance.trueBlack) {
+                    onThemeMode(ThemeMode.Dark)
+                    onTrueBlack(false)
+                }
+                ThemeCard("AMOLED", "Pure black background", appearance.themeMode == ThemeMode.Dark && appearance.trueBlack) {
+                    onThemeMode(ThemeMode.Dark)
+                    onTrueBlack(true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StyleChip("Liquid Glass", ThemeStyle.LiquidGlass, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
+                    StyleChip("Clean", ThemeStyle.Clean, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Optional permissions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Only allow what you need. You can also do this later when a feature needs it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                PermissionCard(
+                    icon = RockIcon.Notifications.vector(),
+                    title = "Notifications",
+                    description = "Get updates about builds and downloads.",
+                    granted = notificationGranted,
+                    action = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    actionLabel = "Allow"
+                )
+                PermissionCard(
+                    icon = RockIcon.Download.vector(),
+                    title = "Install downloaded apps",
+                    description = "Allow Android to install APKs downloaded by GitHub Rock.",
+                    granted = canInstallPackages,
+                    action = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                            )
+                        }
+                    },
+                    actionLabel = "Set up"
+                )
+            }
+
+            Button(
+                onClick = onSetupComplete,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Get started")
+            }
+            Text(
+                "You can finish permissions and personalize everything later in Settings.",
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun AppearancePage(
-    appearance: AppearancePreferences,
-    onThemeMode: (ThemeMode) -> Unit,
-    onThemeStyle: (ThemeStyle) -> Unit,
-    onTrueBlack: (Boolean) -> Unit
+private fun ThemeCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Appearance", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Choose a base. Change it anytime.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        ThemeCard("System", "Follows Android", appearance.themeMode == ThemeMode.System) {
-            onThemeMode(ThemeMode.System); onTrueBlack(false)
-        }
-        ThemeCard("Light", "Bright, clean and native", appearance.themeMode == ThemeMode.Light) {
-            onThemeMode(ThemeMode.Light); onTrueBlack(false)
-        }
-        ThemeCard("Dark", "Graphite · Glass · GitHub", appearance.themeMode == ThemeMode.Dark && !appearance.trueBlack) {
-            onThemeMode(ThemeMode.Dark); onTrueBlack(false)
-        }
-        ThemeCard("AMOLED", "True black · #000000 foundation", appearance.themeMode == ThemeMode.Dark && appearance.trueBlack) {
-            onThemeMode(ThemeMode.Dark); onTrueBlack(true)
-        }
-
-        Text("Finish", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StyleChip("Liquid Glass", ThemeStyle.LiquidGlass, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
-            StyleChip("Clean", ThemeStyle.Clean, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun PermissionsPage(
-    notificationGranted: Boolean,
-    canInstallPackages: Boolean,
-    onNotification: () -> Unit,
-    onInstallPermission: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("One last step", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Allow the capabilities you want. You can change Android permissions later.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        PermissionCard(
-            icon = RockIcon.Notifications.vector(),
-            title = "Notifications",
-            description = "Builds, downloads and important activity.",
-            granted = notificationGranted,
-            action = onNotification,
-            actionLabel = "Allow"
-        )
-        PermissionCard(
-            icon = RockIcon.Download.vector(),
-            title = "Install downloaded apps",
-            description = "Allow Android to install APKs downloaded by GitHub Rock.",
-            granted = canInstallPackages,
-            action = onInstallPermission,
-            actionLabel = "Open settings"
-        )
-    }
-}
-
-@Composable
-private fun ThemeCard(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
+    val shape = SetupCardShape
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(LuxuryCardShape)
-            .border(1.dp, borderColor, LuxuryCardShape)
-            .clickable(onClick = onClick),
-        shape = LuxuryCardShape,
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-    ) {
-        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+            .clip(shape)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape = shape
             )
-            Spacer(Modifier.size(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            .clickable(onClick = onClick),
+        shape = shape,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
+        else MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (selected) {
+                Icon(
+                    imageVector = RockIcon.Check.vector(),
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -356,15 +276,26 @@ private fun StyleChip(
     onSelected: (ThemeStyle) -> Unit,
     modifier: Modifier
 ) {
+    val shape = RoundedCornerShape(14.dp)
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .border(1.dp, if (selected == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+            .clip(shape)
+            .border(
+                1.dp,
+                if (selected == value) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape
+            )
             .clickable { onSelected(value) },
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected == value) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+        shape = shape,
+        color = if (selected == value) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
+        else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Text(label, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
 
@@ -379,29 +310,26 @@ private fun PermissionCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = LuxuryCardShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-        tonalElevation = 2.dp
+        shape = SetupCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.size(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (granted) {
-                Icon(RockIcon.Check.vector(), contentDescription = "Ready", tint = MaterialTheme.colorScheme.primary)
+                Icon(RockIcon.Check.vector(), contentDescription = "Allowed", tint = MaterialTheme.colorScheme.primary)
             } else {
-                OutlinedButton(onClick = action, shape = RoundedCornerShape(14.dp)) { Text(actionLabel) }
+                OutlinedButton(onClick = action, shape = RoundedCornerShape(12.dp)) {
+                    Text(actionLabel)
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun LuxuryPill(label: String) {
-    Surface(shape = RoundedCornerShape(99.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)) {
-        Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
     }
 }
