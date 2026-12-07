@@ -40,7 +40,7 @@ interface TrackedAppDao {
     @Query("SELECT * FROM tracked_apps WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): TrackedAppEntity?
 
-    @Query("SELECT * FROM tracked_apps WHERE owner = :owner AND repository = :repository COLLATE NOCASE LIMIT 1")
+    @Query("SELECT * FROM tracked_apps WHERE owner COLLATE NOCASE = :owner COLLATE NOCASE AND repository COLLATE NOCASE = :repository COLLATE NOCASE LIMIT 1")
     suspend fun findBySource(owner: String, repository: String): TrackedAppEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
