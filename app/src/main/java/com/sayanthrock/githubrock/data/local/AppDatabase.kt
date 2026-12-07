@@ -155,4 +155,5 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao
+    abstract fun trackedAppDao(): TrackedAppDao
 }
