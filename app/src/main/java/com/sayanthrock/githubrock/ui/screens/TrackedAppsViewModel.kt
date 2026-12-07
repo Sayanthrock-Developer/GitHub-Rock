@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 
 @HiltViewModel
 class TrackedAppsViewModel @Inject constructor(
@@ -28,6 +30,8 @@ class TrackedAppsViewModel @Inject constructor(
     val message = _message.asStateFlow()
     private val _busyIds = MutableStateFlow<Set<Long>>(emptySet())
     val busyIds = _busyIds.asStateFlow()
+    private val _refreshingAll = MutableStateFlow(false)
+    val refreshingAll = _refreshingAll.asStateFlow()
 
     fun addRepository(url: String, packageName: String, installedVersion: String) {
         viewModelScope.launch {
@@ -49,6 +53,25 @@ class TrackedAppsViewModel @Inject constructor(
                 .onSuccess { _message.value = "Checked ${app.owner}/${app.repository}." }
                 .onFailure { _message.value = it.message ?: "Update check failed." }
             _busyIds.value = _busyIds.value - app.id
+        }
+    }
+
+    fun checkAll() {
+        if (_refreshingAll.value) return
+        viewModelScope.launch {
+            _refreshingAll.value = true
+            val snapshot = apps.value
+            _busyIds.value = _busyIds.value + snapshot.map { it.id }
+            val failures = snapshot.map { app ->
+                async { runCatching { updates.checkForUpdate(app.id) }.exceptionOrNull() }
+            }.awaitAll().count { it != null }
+            _busyIds.value = emptySet()
+            _refreshingAll.value = false
+            _message.value = if (failures == 0) {
+                "Checked all ${snapshot.size} tracked apps."
+            } else {
+                "Checked ${snapshot.size} apps; $failures failed. Try refreshing those apps again."
+            }
         }
     }
 
