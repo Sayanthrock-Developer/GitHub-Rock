@@ -9,6 +9,7 @@ import androidx.compose.ui.text.googlefonts.Font
 import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
+import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 
@@ -17,12 +18,19 @@ import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 // add no bundled font files to the APK and fall back to the platform font
 // while a download is unavailable.
 @OptIn(ExperimentalTextApi::class)
+private val googleFontProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs
+)
+
+@OptIn(ExperimentalTextApi::class)
 private fun googleFontFamily(name: String): FontFamily = FontFamily(
-    Font(googleFont = GoogleFont(name), weight = FontWeight.Light),
-    Font(googleFont = GoogleFont(name), weight = FontWeight.Normal),
-    Font(googleFont = GoogleFont(name), weight = FontWeight.Medium),
-    Font(googleFont = GoogleFont(name), weight = FontWeight.SemiBold),
-    Font(googleFont = GoogleFont(name), weight = FontWeight.Bold)
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Light),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Normal),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Medium),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = GoogleFont(name), fontProvider = googleFontProvider, weight = FontWeight.Bold)
 )
 
 private val interFamily by lazy { googleFontFamily("Inter") }
