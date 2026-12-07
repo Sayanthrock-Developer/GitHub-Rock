@@ -298,7 +298,6 @@ private fun indicatorSpec(style: AnimationStyle, reduceMotion: Boolean, duration
     style == AnimationStyle.Cinematic -> tween(240)
     style == AnimationStyle.Liquid -> spring(stiffness = 320f, dampingRatio = 0.82f)
     style == AnimationStyle.Magnetic -> spring(stiffness = 650f, dampingRatio = 0.78f)
-    style == AnimationStyle.Dynamic -> spring(stiffness = 500f, dampingRatio = 0.80f)
     else -> spring(stiffness = 420f, dampingRatio = 0.78f)
 }
 
@@ -308,7 +307,6 @@ private fun scaleSpec(style: AnimationStyle, reduceMotion: Boolean): androidx.co
     style == AnimationStyle.Cinematic -> tween(210)
     style == AnimationStyle.Liquid -> spring(stiffness = 340f, dampingRatio = 0.88f)
     style == AnimationStyle.Magnetic -> spring(stiffness = 680f, dampingRatio = 0.76f)
-    style == AnimationStyle.Dynamic -> spring(stiffness = 520f, dampingRatio = 0.82f)
     else -> spring(stiffness = 480f, dampingRatio = 0.80f)
 }
 
@@ -318,7 +316,6 @@ private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: In
     style == AnimationStyle.Cinematic -> tween(210)
     style == AnimationStyle.Liquid -> tween(200)
     style == AnimationStyle.Magnetic -> spring(stiffness = 680f, dampingRatio = 0.82f)
-    style == AnimationStyle.Dynamic -> spring(stiffness = 520f, dampingRatio = 0.84f)
     else -> spring(stiffness = 480f, dampingRatio = 0.82f)
 }
 
