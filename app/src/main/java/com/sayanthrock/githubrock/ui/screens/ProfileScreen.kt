@@ -135,8 +135,8 @@ fun ProfileScreen(
         ProfileMenuItem(RockIcon.AccountCircle.vector(), "Accounts & organizations", "Connected account, organizations, and public profiles", onOpenAccounts),
         ProfileMenuItem(
             RockIcon.Logout.vector(),
-            if (mode == AppMode.Connected) "Logout" else "Exit ${mode.name.lowercase()}",
-            if (mode == AppMode.Connected) "Sign out safely from this device" else "Close the current ${mode.name.lowercase()} session",
+            if (mode == AppMode.Connected) "Logout" else "Exit ${mode.name.lowercase(Locale.ROOT)}",
+            if (mode == AppMode.Connected) "Sign out safely from this device" else "Close the current ${mode.name.lowercase(Locale.ROOT)} session",
             { showLogoutSheet = true },
             destructive = true
         )
@@ -250,7 +250,7 @@ private fun CompactProfileCard(
                         } else {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    profile?.login?.take(2)?.uppercase(Locale.getDefault()) ?: "GR",
+                                    profile?.login?.take(2)?.uppercase(Locale.ROOT) ?: "GR",
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.primary
@@ -261,7 +261,7 @@ private fun CompactProfileCard(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary) {
                             Text(
-                                mode.name.uppercase(Locale.getDefault()),
+                                mode.name.uppercase(Locale.ROOT),
                                 modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
