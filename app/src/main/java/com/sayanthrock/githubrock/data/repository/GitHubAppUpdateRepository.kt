@@ -73,6 +73,9 @@ class GitHubAppUpdateRepository @Inject constructor(
         )
     }
 
+    suspend fun setInstalledVersion(id: Long, packageName: String, versionName: String?) =
+        trackedApps.updateInstalledVersion(id, packageName, versionName, null)
+
     suspend fun remove(id: Long) = trackedApps.delete(id)
 
     companion object {
