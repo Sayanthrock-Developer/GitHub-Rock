@@ -1,7 +1,9 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,14 +12,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -29,18 +33,32 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
+
+private enum class ExploreCategory(val title: String, val keywords: Set<String>) {
+    All("All", emptySet()),
+    AI("AI", setOf("ai", "artificial intelligence", "machine learning", "llm", "gpt", "neural")),
+    Privacy("Privacy", setOf("privacy", "encryption", "encrypted", "vpn", "password", "security")),
+    Networking("Networking", setOf("network", "server", "ssh", "proxy", "http", "socket")),
+    Media("Media", setOf("photo", "image", "video", "camera", "audio", "music")),
+    Developer("Developer", setOf("developer", "github", "git", "android", "kotlin", "compose", "sdk", "build")),
+    Utilities("Utilities", setOf("utility", "tool", "manager", "battery", "screen", "qr")),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,8 +70,26 @@ fun ExploreScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var query by remember(state.query) { mutableStateOf(state.query) }
+    var selectedCategory by remember { mutableStateOf(ExploreCategory.All) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+
+    val visibleRepositories = remember(state.repositories, selectedCategory) {
+        state.repositories.filter { repository ->
+            selectedCategory == ExploreCategory.All ||
+                buildString {
+                    append(repository.name)
+                    append(' ')
+                    append(repository.description.orEmpty())
+                    append(' ')
+                    append(repository.language.orEmpty())
+                    append(' ')
+                    append(repository.topics.joinToString(" "))
+                }.lowercase(Locale.ROOT).let { searchable ->
+                    selectedCategory.keywords.any { keyword -> searchable.contains(keyword) }
+                }
+        }
+    }
 
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -63,23 +99,37 @@ fun ExploreScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = StandardScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(RockIcon.Back.vector(), contentDescription = "Back")
+                    Surface(
+                        onClick = onBack,
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Icon(
+                            RockIcon.Back.vector(),
+                            contentDescription = "Back",
+                            modifier = Modifier.padding(11.dp).size(20.dp),
+                        )
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Explore", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("Discover what the GitHub community is building.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Discover projects from the GitHub community",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
             }
+
             item {
                 OutlinedTextField(
                     value = query,
@@ -93,51 +143,117 @@ fun ExploreScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    leadingIcon = { Icon(RockIcon.Search.vector(), null) },
-                    placeholder = { Text("Search repositories, topics, or languages") },
-                    label = { Text("Search GitHub") },
+                    leadingIcon = { Icon(RockIcon.Search.vector(), contentDescription = null) },
+                    placeholder = { Text("Search repositories, topics…") },
+                    shape = MaterialTheme.shapes.extraLarge,
                 )
             }
+
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExploreViewModel.ExploreMode.entries.forEach { mode ->
-                        FilterChip(selected = state.mode == mode, onClick = { viewModel.load(mode, query) }, label = { Text(mode.title) })
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ExploreCategory.entries) { category ->
+                        FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category },
+                            label = { Text(category.title) },
+                        )
                     }
                 }
             }
-            item { Text(state.mode.description, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = when (state.mode) {
+                                ExploreViewModel.ExploreMode.Trending -> "Trending projects"
+                                ExploreViewModel.ExploreMode.Popular -> "Popular projects"
+                                ExploreViewModel.ExploreMode.New -> "Recently created"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "${visibleRepositories.size} repositories",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    TextButton(onClick = { viewModel.load(ExploreViewModel.ExploreMode.Trending, query) }) {
+                        Text("Refresh")
+                    }
+                }
+            }
+
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ExploreViewModel.ExploreMode.entries) { mode ->
+                        FilterChip(
+                            selected = state.mode == mode,
+                            onClick = { viewModel.load(mode, query) },
+                            label = {
+                                Text(
+                                    when (mode) {
+                                        ExploreViewModel.ExploreMode.Trending -> "Trending"
+                                        ExploreViewModel.ExploreMode.Popular -> "Popular"
+                                        ExploreViewModel.ExploreMode.New -> "New"
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
             if (state.loading) {
                 item {
                     GlassCard {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                            Text("Finding repositories…", fontWeight = FontWeight.Bold)
+                            Text("Finding repositories…", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
+
             state.error?.let { message ->
                 item {
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(RockIcon.Error.vector(), null)
+                            Icon(RockIcon.Error.vector(), contentDescription = null)
                             Text(message)
-                            TextButton(onClick = { viewModel.clearError(); viewModel.load() }) { Text("Retry") }
+                            TextButton(onClick = { viewModel.clearError(); viewModel.load() }) { Text("Try again") }
                         }
                     }
                 }
             }
-            if (!state.loading && state.repositories.isEmpty() && state.error == null) {
+
+            if (!state.loading && visibleRepositories.isEmpty() && state.error == null) {
                 item {
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Nothing found", fontWeight = FontWeight.Bold)
-                            Text("Try a different search or discovery category.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("No repositories found", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Try another category or search term.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = { selectedCategory = ExploreCategory.All; query = ""; viewModel.search("") }) {
+                                Text("Clear filters")
+                            }
                         }
                     }
                 }
             }
-            items(state.repositories.take(50), key = { it.id }) { repository ->
+
+            items(visibleRepositories.take(50), key = { it.id }) { repository ->
                 ExploreRepositoryCard(repository, onOpenRepo, onOpenProfile)
             }
             item { Spacer(Modifier.height(8.dp)) }
@@ -151,29 +267,139 @@ private fun ExploreRepositoryCard(
     onOpenRepo: (GitHubRepositoryModel) -> Unit,
     onOpenProfile: (String) -> Unit,
 ) {
+    val showImages = LocalRemoteImagesEnabled.current
     GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpenRepo(repository) }) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(repository.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("@${repository.owner.login}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 2.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    modifier = Modifier.size(58.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    if (showImages && repository.owner.avatarUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = repository.owner.avatarUrl,
+                            contentDescription = "${repository.owner.login} avatar",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                repository.name.take(2).uppercase(Locale.ROOT),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
-                Icon(RockIcon.ArrowForward.vector(), contentDescription = "Open repository")
-            }
-            Text(repository.description ?: "No repository description provided.", maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(RockIcon.Star.vector(), null, Modifier.size(17.dp))
-                    Text(formatCompact(repository.stars))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        repository.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "@${repository.owner.login}" + (repository.language?.takeIf(String::isNotBlank)?.let { "  •  $it" } ?: ""),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text("Forks ${formatCompact(repository.forks)}")
-                repository.language?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        if (repository.updatedAt.isNotBlank()) "Open" else "Project",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
+
+            Text(
+                repository.description?.takeIf(String::isNotBlank) ?: "No repository description provided.",
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+
             if (repository.topics.isNotEmpty()) {
-                Text(repository.topics.take(5).joinToString("  •  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    repository.topics.take(4).forEach { topic ->
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text(
+                                topic,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
-            TextButton(onClick = { onOpenProfile(repository.owner.login) }) { Text("View developer") }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExploreMetric(RockIcon.Star.vector(), formatCompact(repository.stars))
+                ExploreMetric(RockIcon.CallSplit.vector(), formatCompact(repository.forks))
+                ExploreMetric(RockIcon.Schedule.vector(), relativeRepositoryTime(repository.updatedAt))
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { onOpenProfile(repository.owner.login) }) {
+                    Text("Developer")
+                }
+                Icon(
+                    RockIcon.ChevronRight.vector(),
+                    contentDescription = "Open ${repository.name}",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ExploreMetric(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
