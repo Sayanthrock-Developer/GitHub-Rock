@@ -40,6 +40,8 @@ import androidx.compose.material.icons.filled.FolderOpen
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.ui.theme.LocalLoadingStyle
 import com.sayanthrock.githubrock.ui.theme.LocalReduceMotion
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Consistent loader used by production screens and the customization preview. */
 @Composable
@@ -144,6 +146,26 @@ fun AppLoadingIndicator(
 
             LoadingStyle.RockRing -> {
                 RockRingLoader(compact = compact, reduceMotion = reduceMotion)
+            }
+
+            LoadingStyle.AuroraWave -> {
+                AuroraWaveLoader(compact = compact, reduceMotion = reduceMotion)
+            }
+
+            LoadingStyle.CometTrail -> {
+                CometTrailLoader(compact = compact, reduceMotion = reduceMotion)
+            }
+
+            LoadingStyle.Ripple -> {
+                RippleLoader(compact = compact, reduceMotion = reduceMotion)
+            }
+
+            LoadingStyle.Helix -> {
+                HelixLoader(compact = compact, reduceMotion = reduceMotion)
+            }
+
+            LoadingStyle.Prism -> {
+                PrismLoader(compact = compact, reduceMotion = reduceMotion)
             }
         }
     }
@@ -509,6 +531,165 @@ private fun RockRingLoader(compact: Boolean, reduceMotion: Boolean) {
             )
         )
     }
+}
+
+
+@Composable
+private fun AuroraWaveLoader(compact: Boolean, reduceMotion: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val colors = listOf(primary, secondary, tertiary, secondary, primary)
+    val phase = if (reduceMotion) 0f else {
+        val transition = rememberInfiniteTransition(label = "app-loading-aurora-wave")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(1100), repeatMode = RepeatMode.Restart),
+            label = "app-loading-aurora-wave-phase"
+        )
+        value
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        colors.forEachIndexed { index, color ->
+            val wave = (sin(phase + index * .85f) + 1f) / 2f
+            Box(
+                Modifier
+                    .size(width = if (compact) 5.dp else 7.dp, height = ((if (compact) 10f else 14f) + wave * (if (compact) 12f else 18f)).dp)
+                    .background(color.copy(alpha = .55f + wave * .45f), RoundedCornerShape(50))
+            )
+        }
+    }
+}
+
+@Composable
+private fun CometTrailLoader(compact: Boolean, reduceMotion: Boolean) {
+    val size = if (compact) 30.dp else 42.dp
+    val primary = MaterialTheme.colorScheme.primary
+    val rotation = if (reduceMotion) 0f else {
+        val transition = rememberInfiniteTransition(label = "app-loading-comet")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1050), repeatMode = RepeatMode.Restart),
+            label = "app-loading-comet-rotation"
+        )
+        value
+    }
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = rotation }) {
+        val radius = size.minDimension / 2f
+        repeat(7) { index ->
+            val angle = Math.toRadians((-index * 24).toDouble())
+            val dotRadius = (if (compact) 4.5f else 6f) * (1f - index * .11f)
+            drawCircle(
+                color = primary.copy(alpha = 1f - index * .13f),
+                radius = dotRadius,
+                center = androidx.compose.ui.geometry.Offset(
+                    x = center.x + (cos(angle) * radius * .78f).toFloat(),
+                    y = center.y + (sin(angle) * radius * .78f).toFloat()
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun RippleLoader(compact: Boolean, reduceMotion: Boolean) {
+    val size = if (compact) 32.dp else 44.dp
+    val primary = MaterialTheme.colorScheme.primary
+    val progress = if (reduceMotion) .45f else {
+        val transition = rememberInfiniteTransition(label = "app-loading-ripple")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Restart),
+            label = "app-loading-ripple-progress"
+        )
+        value
+    }
+    Canvas(Modifier.size(size)) {
+        repeat(3) { index ->
+            val ring = (progress + index / 3f) % 1f
+            drawCircle(
+                color = primary.copy(alpha = (1f - ring) * .75f),
+                radius = size.minDimension / 2f * (.18f + ring * .82f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (compact) 2f else 3f)
+            )
+        }
+        drawCircle(color = primary, radius = if (compact) 4f else 5.5f)
+    }
+}
+
+@Composable
+private fun HelixLoader(compact: Boolean, reduceMotion: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val phase = if (reduceMotion) 0f else {
+        val transition = rememberInfiniteTransition(label = "app-loading-helix")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(1200), repeatMode = RepeatMode.Restart),
+            label = "app-loading-helix-phase"
+        )
+        value
+    }
+    Canvas(Modifier.size(width = if (compact) 58.dp else 82.dp, height = if (compact) 26.dp else 36.dp)) {
+        repeat(7) { index ->
+            val x = size.width * (index + .5f) / 7f
+            val offset = sin(phase + index * .9f) * size.height * .32f
+            val depth = (cos(phase + index * .9f) + 1f) / 2f
+            drawCircle(
+                color = primary.copy(alpha = .45f + depth * .55f),
+                radius = (if (compact) 3.5f else 5f) * (.7f + depth * .5f),
+                center = androidx.compose.ui.geometry.Offset(x, center.y + offset)
+            )
+            drawCircle(
+                color = tertiary.copy(alpha = .45f + (1f - depth) * .55f),
+                radius = (if (compact) 3.5f else 5f) * (1.2f - depth * .5f),
+                center = androidx.compose.ui.geometry.Offset(x, center.y - offset)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrismLoader(compact: Boolean, reduceMotion: Boolean) {
+    val baseSize = if (compact) 20.dp else 28.dp
+    val brush = Brush.linearGradient(
+        listOf(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.tertiary,
+            MaterialTheme.colorScheme.secondary
+        )
+    )
+    if (reduceMotion) {
+        Box(Modifier.size(baseSize).graphicsLayer { rotationZ = 45f }.background(brush, RoundedCornerShape(28)))
+        return
+    }
+    val transition = rememberInfiniteTransition(label = "app-loading-prism")
+    val rotation by transition.animateFloat(
+        initialValue = 45f,
+        targetValue = 405f,
+        animationSpec = infiniteRepeatable(tween(1500), repeatMode = RepeatMode.Restart),
+        label = "app-loading-prism-rotation"
+    )
+    val scale by transition.animateFloat(
+        initialValue = .82f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(750), repeatMode = RepeatMode.Reverse),
+        label = "app-loading-prism-scale"
+    )
+    Box(
+        Modifier.size(baseSize).graphicsLayer {
+            rotationZ = rotation
+            scaleX = scale
+            scaleY = scale
+        }.background(brush, RoundedCornerShape(28))
+    )
 }
 
 @Composable
