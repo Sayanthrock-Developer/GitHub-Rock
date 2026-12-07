@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,8 +79,9 @@ fun AccountSwitcherHubScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var selectedAction by remember { mutableStateOf<AccountHubAction?>(null) }
     var accountToRemove by remember { mutableStateOf<StoredAccount?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
     val connected = mode == AppMode.Connected
-    val showAll = selectedAction == null || selectedAction == AccountHubAction.Switch && false
+    val normalizedQuery = searchQuery.trim()
 
     LaunchedEffect(connected) { viewModel.load(connected) }
 
@@ -107,6 +109,17 @@ fun AccountSwitcherHubScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search accounts and organizations") },
+                    placeholder = { Text("Username, account name, or organization") }
+                )
+            }
+
             item {
                 connectedProfile?.let { profile ->
                     CurrentAccountHero(
@@ -174,6 +187,7 @@ fun AccountSwitcherHubScreen(
                         action = selectedAction,
                         state = state,
                         connected = connected,
+                        searchQuery = normalizedQuery,
                         onSwitch = { id -> viewModel.switchAccount(id, onContextChanged) },
                         onAdd = viewModel::startAddAccount,
                         onSelectOrganization = { login -> viewModel.selectOrganization(login, onContextChanged) },
@@ -330,6 +344,7 @@ private fun ActionPanel(
     action: AccountHubAction?,
     state: AccountSwitcherUiState,
     connected: Boolean,
+    searchQuery: String,
     onSwitch: (String) -> Unit,
     onAdd: () -> Unit,
     onSelectOrganization: (String?) -> Unit,
@@ -340,25 +355,30 @@ private fun ActionPanel(
     onRetry: () -> Unit
 ) {
     when (action) {
-        AccountHubAction.Switch -> AccountSwitchPanel(state, onSwitch)
+        AccountHubAction.Switch -> AccountSwitchPanel(state, searchQuery, onSwitch)
         AccountHubAction.Add -> AddAccountPanel(onAdd, state)
         AccountHubAction.SignUp -> SignUpPanel(onOpenGitHubUrl, onAdd)
-        AccountHubAction.Organizations -> OrganizationPanel(state, onSelectOrganization, onOpenProfile, onRetry)
+        AccountHubAction.Organizations -> OrganizationPanel(state, searchQuery, onSelectOrganization, onOpenProfile, onRetry)
         AccountHubAction.Access -> AccessPanel(onOpenGitHubUrl)
-        AccountHubAction.Remove -> RemoveAccountPanel(state, connected, onRemove, onLogout)
+        AccountHubAction.Remove -> RemoveAccountPanel(state, searchQuery, connected, onRemove, onLogout)
         null -> Unit
     }
 }
 
 @Composable
-private fun AccountSwitchPanel(state: AccountSwitcherUiState, onSwitch: (String) -> Unit) {
+private fun AccountSwitchPanel(state: AccountSwitcherUiState, searchQuery: String, onSwitch: (String) -> Unit) {
+    val accounts = state.accounts.filter { account ->
+        searchQuery.isBlank() || listOfNotNull(account.login, account.name, account.id).any { it.contains(searchQuery, ignoreCase = true) }
+    }
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PanelTitle(RockIcon.Person, "Switch account", "Tap an account to make it the active workspace.")
             if (state.accounts.isEmpty()) {
                 Text("No saved accounts are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (accounts.isEmpty()) {
+                Text("No accounts match ‘$searchQuery’. Try another username or account name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                state.accounts.forEach { account ->
+                accounts.forEach { account ->
                     AccountManagementRow(
                         avatarUrl = account.avatarUrl,
                         title = account.name ?: account.login ?: "GitHub account",
@@ -427,6 +447,7 @@ private fun SignUpPanel(onOpenGitHubUrl: (String) -> Unit, onSignIn: () -> Unit)
 @Composable
 private fun OrganizationPanel(
     state: AccountSwitcherUiState,
+    searchQuery: String,
     onSelect: (String?) -> Unit,
     onOpenProfile: (String) -> Unit,
     onRetry: () -> Unit
@@ -434,7 +455,8 @@ private fun OrganizationPanel(
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PanelTitle(RockIcon.Repositories, "Manage organizations", "Choose which GitHub workspace Repositories and Builds should use.")
-            AccountManagementRow(
+            Text("${state.organizations.count { organization -> searchQuery.isBlank() || listOfNotNull(organization.login, organization.description).any { it.contains(searchQuery, ignoreCase = true) } }} / ${state.organizations.size} organizations", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (searchQuery.isBlank() || "personal account".contains(searchQuery, ignoreCase = true)) AccountManagementRow(
                 avatarUrl = null,
                 title = "Personal account",
                 subtitle = "Use your own repositories",
@@ -451,8 +473,10 @@ private fun OrganizationPanel(
                 OutlinedButton(onClick = onRetry) { Text("Retry") }
             } else if (state.organizations.isEmpty()) {
                 Text("No organization memberships were returned for this account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (state.organizations.none { organization -> listOfNotNull(organization.login, organization.description).any { it.contains(searchQuery, ignoreCase = true) } }) {
+                Text("No organizations match ‘$searchQuery’. Try another name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                state.organizations.forEach { organization ->
+                state.organizations.filter { organization -> searchQuery.isBlank() || listOfNotNull(organization.login, organization.description).any { it.contains(searchQuery, ignoreCase = true) } }.forEach { organization ->
                     AccountManagementRow(
                         avatarUrl = organization.avatarUrl,
                         title = organization.login,
@@ -492,6 +516,7 @@ private fun AccessPanel(onOpenGitHubUrl: (String) -> Unit) {
 @Composable
 private fun RemoveAccountPanel(
     state: AccountSwitcherUiState,
+    searchQuery: String,
     connected: Boolean,
     onRemove: (StoredAccount) -> Unit,
     onLogout: () -> Unit
@@ -499,10 +524,13 @@ private fun RemoveAccountPanel(
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PanelTitle(RockIcon.PersonRemove, "Remove a saved account", "Remove only the local encrypted session from GitHub Rock.")
+            val accounts = state.accounts.filter { account -> searchQuery.isBlank() || listOfNotNull(account.login, account.name, account.id).any { it.contains(searchQuery, ignoreCase = true) } }
             if (state.accounts.isEmpty()) {
                 Text("No saved accounts are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (accounts.isEmpty()) {
+                Text("No accounts match ‘$searchQuery’. Try another username or account name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                state.accounts.forEach { account ->
+                accounts.forEach { account ->
                     AccountManagementRow(
                         avatarUrl = account.avatarUrl,
                         title = account.name ?: account.login ?: "GitHub account",
