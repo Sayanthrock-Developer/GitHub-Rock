@@ -144,7 +144,7 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
                 releaseNotes TEXT,
                 ignoredVersion TEXT,
                 lastCheckedAt INTEGER,
-                enabled INTEGER NOT NULL DEFAULT 1,
+                enabled INTEGER NOT NULL,
                 createdAt INTEGER NOT NULL
             )
         """.trimIndent())
