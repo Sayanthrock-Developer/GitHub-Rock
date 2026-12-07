@@ -262,6 +262,7 @@ fun ExploreScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExploreRepositoryCard(
     repository: GitHubRepositoryModel,
