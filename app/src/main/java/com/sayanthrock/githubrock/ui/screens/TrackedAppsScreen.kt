@@ -78,9 +78,10 @@ fun TrackedAppsScreen(
     var installedSearch by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
     var showLibraryMenu by remember { mutableStateOf(false) }
+    var obtainiumExport by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(viewModel.exportLibrary()) }
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(if (obtainiumExport) viewModel.exportObtainiumLibrary() else viewModel.exportLibrary()) }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -152,11 +153,13 @@ fun TrackedAppsScreen(
             DropdownMenu(expanded = showLibraryMenu, onDismissRequest = { showLibraryMenu = false }) {
                 DropdownMenuItem(text = { Text("Export library") }, onClick = {
                     showLibraryMenu = false
+                    obtainiumExport = false
                     exportLauncher.launch("github-rock-app-library.json")
                 })
                 DropdownMenuItem(text = { Text("Export for Obtainium") }, onClick = {
                     showLibraryMenu = false
-                    exportLauncher.launch("github-rock-obtainium-export.json")
+                    obtainiumExport = true
+                    exportLauncher.launch("obtainium-export.json")
                 })
                 DropdownMenuItem(text = { Text("Import from file") }, onClick = {
                     showLibraryMenu = false
