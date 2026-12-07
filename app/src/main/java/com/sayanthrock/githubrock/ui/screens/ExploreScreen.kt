@@ -87,7 +87,10 @@ fun ExploreScreen(
                     append(' ')
                     append(repository.topics.joinToString(" "))
                 }.lowercase(Locale.ROOT).let { searchable ->
-                    selectedCategory.keywords.any { keyword ->\n                        if (keyword.length <= 2) searchable.split(Regex("\\\\s+")).any { it == keyword }\n                        else searchable.contains(keyword)\n                    }
+                    selectedCategory.keywords.any { keyword ->
+                        if (keyword.length <= 2) searchable.split(" ").any { it == keyword }
+                        else searchable.contains(keyword)
+                    }
                 }
         }
     }
