@@ -6,6 +6,8 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Native source adapters inspired by Obtainium's provider model.
@@ -19,7 +21,6 @@ enum class AppSourceKind {
     GITLAB_RELEASES,
     FORGEJO_RELEASES,
     DIRECT_APK,
-    FDROID,
     UNSUPPORTED
 }
 
@@ -51,13 +52,13 @@ object AppSourceProviders {
     fun detect(rawUrl: String): AppSourceKind {
         val url = parseHttpsUrl(rawUrl) ?: return AppSourceKind.UNSUPPORTED
         return providers.firstOrNull { it.supports(url) }?.kind
-            ?: if (isFdroidUrl(url)) AppSourceKind.FDROID else AppSourceKind.UNSUPPORTED
+            ?: AppSourceKind.UNSUPPORTED
     }
 
     fun normalize(rawUrl: String): String? {
         val url = parseHttpsUrl(rawUrl) ?: return null
         return providers.firstOrNull { it.supports(url) }?.normalize(url)
-            ?: if (isFdroidUrl(url)) url.toString().trimEnd('/') else null
+            ?: null
     }
 
     fun provider(rawUrl: String): AppSourceProvider? {
@@ -70,16 +71,12 @@ object AppSourceProviders {
         return candidate.toHttpUrlOrNullCompat()
     }
 
-    private fun isFdroidUrl(url: HttpUrl): Boolean =
-        url.host.equals("f-droid.org", true) ||
-            url.host.equals("www.f-droid.org", true) ||
-            url.host.equals("repo.f-droid.org", true)
 }
 
 private fun String.toHttpUrlOrNullCompat(): HttpUrl? =
     runCatching { okhttp3.HttpUrl.get(this) }.getOrNull()
 
-private fun requestJson(client: OkHttpClient, endpoint: String): JSONObject {
+private suspend fun requestJson(client: OkHttpClient, endpoint: String): JSONObject = withContext(Dispatchers.IO) {
     val url = HttpUrl.get(endpoint)
     require(url.isHttps) { "Update providers must use HTTPS." }
     val request = Request.Builder()
@@ -130,7 +127,7 @@ private object GitHubReleaseSource : AppSourceProvider {
 private object GitLabReleaseSource : AppSourceProvider {
     override val kind = AppSourceKind.GITLAB_RELEASES
     override fun supports(url: HttpUrl) =
-        (url.host.equals("gitlab.com", true) || url.host.endsWith(".gitlab.com")) &&
+        (url.host.equals("gitlab.com", true)) &&
             url.pathSegments.size >= 2
     override fun normalize(url: HttpUrl) =
         "https://${url.host}/${url.encodedPathSegments.takeWhile { it != "-" }.joinToString("/")}".trimEnd('/')
@@ -145,7 +142,7 @@ private object GitLabReleaseSource : AppSourceProvider {
             (0 until array.length()).mapNotNull { array.optJSONObject(it)?.firstString("direct_asset_url", "url") }
                 .firstOrNull { it.substringBefore('?').endsWith(".apk", true) }
         }
-        return SourceRelease(json.firstString("tag_name", "name"), json.firstString("_links") ?: normalized, apk, json.firstString("description"))
+        return SourceRelease(json.firstString("tag_name", "name"), "$normalized/-/releases/${json.firstString("tag_name").orEmpty()}", apk, json.firstString("description"))
     }
 }
 
