@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +35,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +77,17 @@ fun TrackedAppsScreen(
     var showInstalledPicker by rememberSaveable { mutableStateOf(false) }
     var installedSearch by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showLibraryMenu by remember { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(viewModel.exportLibrary()) }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { viewModel.importLibrary(it.readText()) }
+        }
+    }
 
     val installedApps = remember(packageManager, showInstalledPicker) {
         if (!showInstalledPicker) emptyList() else runCatching {
@@ -129,8 +143,33 @@ fun TrackedAppsScreen(
                 Text("App updates", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Manage apps linked to GitHub releases", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = { apps.forEach(viewModel::check) }, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
+            IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
                 Icon(Icons.Default.Refresh, contentDescription = "Check all apps")
+            }
+            IconButton(onClick = { showLibraryMenu = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Library actions")
+            }
+            DropdownMenu(expanded = showLibraryMenu, onDismissRequest = { showLibraryMenu = false }) {
+                DropdownMenuItem(text = { Text("Export library") }, onClick = {
+                    showLibraryMenu = false
+                    exportLauncher.launch("github-rock-app-library.json")
+                })
+                DropdownMenuItem(text = { Text("Export for Obtainium") }, onClick = {
+                    showLibraryMenu = false
+                    exportLauncher.launch("github-rock-obtainium-export.json")
+                })
+                DropdownMenuItem(text = { Text("Import from file") }, onClick = {
+                    showLibraryMenu = false
+                    importLauncher.launch(arrayOf("application/json", "text/*"))
+                })
+                DropdownMenuItem(text = { Text("Scan for GitHub apps") }, onClick = {
+                    showLibraryMenu = false
+                    viewModel.scanGitHubApps()
+                })
+                DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
+                    showLibraryMenu = false
+                    viewModel.addFromStarred()
+                })
             }
         }
 
