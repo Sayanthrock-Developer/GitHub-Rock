@@ -68,7 +68,7 @@ object AppSourceProviders {
 
     private fun parseHttpsUrl(raw: String): HttpUrl? {
         val candidate = raw.trim().let { if ("://" in it) it else "https://$it" }
-        return candidate.toHttpUrlOrNullCompat()
+        return candidate.toHttpUrlOrNullCompat()?.takeIf { it.isHttps }
     }
 
 
