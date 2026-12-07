@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -227,19 +226,7 @@ fun AccountSwitcherScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var accountToRemove by remember { mutableStateOf<StoredAccount?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
     val connected = mode == AppMode.Connected
-    val normalizedQuery = searchQuery.trim()
-    val filteredAccounts = remember(state.accounts, normalizedQuery) {
-        if (normalizedQuery.isBlank()) state.accounts else state.accounts.filter { account ->
-            listOfNotNull(account.login, account.name, account.id).any { it.contains(normalizedQuery, ignoreCase = true) }
-        }
-    }
-    val filteredOrganizations = remember(state.organizations, normalizedQuery) {
-        if (normalizedQuery.isBlank()) state.organizations else state.organizations.filter { organization ->
-            listOfNotNull(organization.login, organization.description).any { it.contains(normalizedQuery, ignoreCase = true) }
-        }
-    }
 
     LaunchedEffect(connected) { viewModel.load(connected) }
 
@@ -272,17 +259,6 @@ fun AccountSwitcherScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search accounts and organizations") },
-                    placeholder = { Text("Username, account name, or organization") }
-                )
-            }
-
             connectedProfile?.let { profile ->
                 item {
                     AccountContextCard(
@@ -322,7 +298,7 @@ fun AccountSwitcherScreen(
 
             if (state.accounts.isNotEmpty()) {
                 item { Text("Saved accounts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-                items(filteredAccounts, key = { it.id }) { account ->
+                items(state.accounts, key = { it.id }) { account ->
                     AccountRow(
                         account = account,
                         active = account.id == state.activeAccountId,
@@ -355,12 +331,7 @@ fun AccountSwitcherScreen(
                 }
             }
 
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Organizations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text("${filteredOrganizations.size} / ${state.organizations.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            item { Text("Organizations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             when {
                 state.loading -> item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
@@ -387,7 +358,7 @@ fun AccountSwitcherScreen(
                         )
                     }
                 }
-                else -> items(filteredOrganizations, key = { it.id }) { organization ->
+                else -> items(state.organizations, key = { it.id }) { organization ->
                     OrganizationRow(
                         organization = organization,
                         active = organization.login.equals(state.activeOrganization, ignoreCase = true),
