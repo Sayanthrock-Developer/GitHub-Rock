@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -86,7 +87,7 @@ fun ExploreScreen(
                     append(' ')
                     append(repository.topics.joinToString(" "))
                 }.lowercase(Locale.ROOT).let { searchable ->
-                    selectedCategory.keywords.any { keyword -> searchable.contains(keyword) }
+                    selectedCategory.keywords.any { keyword ->\n                        if (keyword.length <= 2) searchable.split(Regex("\\\\s+")).any { it == keyword }\n                        else searchable.contains(keyword)\n                    }
                 }
         }
     }
@@ -319,7 +320,7 @@ private fun ExploreRepositoryCard(
                     color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
-                        if (repository.updatedAt.isNotBlank()) "Open" else "Project",
+                        "Public",
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         style = MaterialTheme.typography.labelLarge,
