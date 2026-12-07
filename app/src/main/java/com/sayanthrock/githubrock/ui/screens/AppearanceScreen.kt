@@ -556,34 +556,68 @@ private fun List<String>.swap(from: Int, to: Int): List<String> {
 
 @Composable
 private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduceMotion: Boolean, onSelected: (AnimationStyle) -> Unit, onSpeed: (Float) -> Unit, onReduceMotion: (Boolean) -> Unit) {
-    val styles = AnimationStyle.entries
-    var styleIndex by remember(selected) { mutableFloatStateOf(styles.indexOf(selected).coerceAtLeast(0).toFloat()) }
-    val current = styles[styleIndex.toInt().coerceIn(0, styles.lastIndex)]
+    val styles = listOf(
+        AnimationStyle.Spring,
+        AnimationStyle.Liquid,
+        AnimationStyle.Cinematic,
+        AnimationStyle.Magnetic,
+        AnimationStyle.RockFlow,
+    )
     var previewExpanded by remember { mutableStateOf(false) }
     val previewSize by animateDpAsState(
         targetValue = if (previewExpanded) 76.dp else 44.dp,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else (260f / speed).toInt()),
+        animationSpec = when (selected) {
+            AnimationStyle.Liquid, AnimationStyle.Magnetic -> spring(stiffness = 360f, dampingRatio = 0.78f)
+            AnimationStyle.Cinematic -> tween(durationMillis = if (reduceMotion) 0 else (340f / speed).toInt())
+            AnimationStyle.RockFlow -> tween(durationMillis = if (reduceMotion) 0 else (180f / speed).toInt())
+            AnimationStyle.Spring -> spring(stiffness = 500f, dampingRatio = 0.82f)
+        },
         label = "animation-settings-preview",
+    )
+    val descriptions = mapOf(
+        AnimationStyle.Spring to "Balanced, natural movement for everyday use",
+        AnimationStyle.Liquid to "Fluid transitions with soft, flowing motion",
+        AnimationStyle.Cinematic to "Smooth, deliberate transitions between screens",
+        AnimationStyle.Magnetic to "Quick, precise movement with a crisp settle",
+        AnimationStyle.RockFlow to "Lightweight, fast transitions with minimal delay",
     )
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Text("Motion style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(current.displayName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Slider(value = styleIndex, onValueChange = { styleIndex = it }, onValueChangeFinished = { onSelected(styles[styleIndex.toInt().coerceIn(0, styles.lastIndex)]) }, valueRange = 0f..styles.lastIndex.toFloat(), steps = (styles.size - 2).coerceAtLeast(0), enabled = !reduceMotion)
-            Text("Choose how screens, cards, and navigation transition.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text("Choose your animation style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Select one of five motion styles. Your choice applies across navigation and supported screen transitions.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            styles.forEach { style ->
+                val isSelected = selected == style
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = isSelected, enabled = !reduceMotion, role = Role.RadioButton) { onSelected(style) },
+                    shape = MaterialTheme.shapes.large,
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                    ) {
+                        RadioButton(selected = isSelected, onClick = { onSelected(style) }, enabled = !reduceMotion)
+                        Column(Modifier.weight(1f)) {
+                            Text(style.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(descriptions.getValue(style), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (isSelected) Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.weight(1f).height(88.dp), contentAlignment = Alignment.Center) {
-                    Surface(
-                        Modifier.size(previewSize),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
+                    Surface(Modifier.size(previewSize), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.PlayArrow, contentDescription = "Animation preview", tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
-                OutlinedButton(onClick = { previewExpanded = !previewExpanded }) {
+                OutlinedButton(onClick = { previewExpanded = !previewExpanded }, enabled = !reduceMotion) {
                     Text(if (previewExpanded) "Reset preview" else "Play preview")
                 }
             }
@@ -604,7 +638,7 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
                 }
                 Switch(checked = reduceMotion, onCheckedChange = onReduceMotion)
             }
-            Text(if (reduceMotion) "Motion effects are minimized. Style and speed are temporarily inactive." else "Settings save automatically and apply across the interface.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(if (reduceMotion) "Motion is minimized. Style, preview, and speed are temporarily inactive." else "Settings save automatically and apply across the interface.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -1033,7 +1067,7 @@ private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
 @Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text("Interface preview", style = MaterialTheme.typography.headlineSmall); Text("Clean typography preview", style = MaterialTheme.typography.titleMedium); Text("Repositories, workflows, releases, and code remain readable at every selected size.", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { Switch(checked, onCheckedChange) } }
 
-private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.Dynamic -> "Dynamic"; AnimationStyle.RockFlow -> "Rock Flow" }
+private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace" }
 private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only" }
