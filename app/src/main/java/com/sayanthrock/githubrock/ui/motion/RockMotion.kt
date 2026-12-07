@@ -44,7 +44,6 @@ data class RockMotionConfig(
                 AnimationStyle.Cinematic -> baseMillis * 1.15f
                 AnimationStyle.Liquid -> baseMillis * 0.9f
                 AnimationStyle.Magnetic -> baseMillis * 0.8f
-                AnimationStyle.Dynamic -> baseMillis * 0.95f
                 else -> baseMillis.toFloat()
             }
             (styleAdjusted / speed.coerceIn(0.5f, 1.5f)).toInt().coerceAtLeast(0)
@@ -161,7 +160,6 @@ object RockMotion {
                 stiffness = when (config.style) {
                     AnimationStyle.Liquid -> 320f
                     AnimationStyle.Magnetic -> 620f
-                    AnimationStyle.Dynamic -> 480f
                     else -> 460f
                 },
             )
