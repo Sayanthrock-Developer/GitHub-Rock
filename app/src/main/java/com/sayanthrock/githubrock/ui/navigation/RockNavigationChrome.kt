@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
 import android.content.res.Configuration
+import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.animateColorAsState
@@ -9,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -62,6 +67,12 @@ import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
+
+val LocalRockNavigationBottomPadding = staticCompositionLocalOf { 0.dp }
 
 internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Home,
@@ -78,7 +89,8 @@ fun RockNavigationChrome(
     style: NavigationBarStyle = NavigationBarStyle.Premium,
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val selectedRoute = selectedNavigationRoute(entry?.destination?.route, destinations) ?: destinations.first().route
@@ -99,6 +111,7 @@ fun RockNavigationChrome(
             style = style,
             animationStyle = animationStyle,
             reduceMotion = reduceMotion,
+            hazeState = hazeState,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
             modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f)
         )
@@ -146,7 +159,8 @@ private fun PremiumBottomBar(
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
     onDestinationSelected: (TopDestinationV2) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null
 ) {
     val view = LocalView.current
     val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
@@ -156,6 +170,13 @@ private fun PremiumBottomBar(
     val horizontalInset = if (style == NavigationBarStyle.Classic) 0.dp else if (compact) 12.dp else 16.dp
     val verticalInset = if (compact) 6.dp else 10.dp
     val barShape = if (style == NavigationBarStyle.Classic) RoundedCornerShape(20.dp) else RoundedCornerShape(RockShapes.Navigation)
+    val supportsGlass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hazeState != null
+    val glassStyle = remember(barShape) {
+        GlassStyle.regular.then {
+            shape(barShape)
+            tint(Color(0xFF10101A).copy(alpha = 0.20f))
+        }
+    }
 
     Box(
         modifier = modifier
@@ -166,12 +187,17 @@ private fun PremiumBottomBar(
             .zIndex(100f)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(
+                if (supportsGlass) Modifier.hazeGlass(
+                    input = HazeInput.Sources(requireNotNull(hazeState)),
+                    style = glassStyle
+                ) else Modifier
+            ),
             shape = barShape,
-            color = rockSurfaceColor(RockSurfaceRole.Navigation),
+            color = if (supportsGlass) Color.Transparent else rockSurfaceColor(RockSurfaceRole.Navigation),
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = rockSurfaceBorder(RockSurfaceRole.Navigation),
-            tonalElevation = 2.dp,
+            tonalElevation = if (supportsGlass) 0.dp else 2.dp,
             shadowElevation = 12.dp
         ) {
             BoxWithConstraints(
@@ -195,7 +221,20 @@ private fun PremiumBottomBar(
                         .width(indicatorWidth)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.42f),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
+                                )
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.58f), MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))),
+                            RoundedCornerShape(18.dp)
+                        )
                 )
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     destinations.forEach { destination ->
