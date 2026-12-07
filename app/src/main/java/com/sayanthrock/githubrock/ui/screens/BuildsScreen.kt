@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +26,8 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -54,10 +57,10 @@ import com.sayanthrock.githubrock.core.util.WorkflowPreviewInspector
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
-import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.motion.RockReveal
+import java.util.Locale
 
 @Composable
 fun BuildsScreen(
@@ -113,7 +116,7 @@ fun BuildsScreen(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) 7.dp else 10.dp)
         ) {
-            item { RockReveal(0) { StandardScreenHeader(title = "Builds", subtitle = "GitHub Actions · Workflows, runs and artifacts") } }
+            item { RockReveal(0) { BuildsHeader() } }
             item { RockReveal(1) { BuildSummary(health, preferences) } }
             item { RockReveal(2) { BuildFilterRow(filter) { filter = it } } }
             item {
@@ -169,7 +172,7 @@ fun BuildsScreen(
                     )
                 }
             }
-            item { RockReveal(8) { Text("Recent runs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
+            item { RockReveal(8) { BuildsSectionHeader("Recent runs") } }
             if (visibleRuns.isEmpty()) {
                 item { RockReveal(8) { GlassCard { Text("No runs match this filter.", color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
             } else {
@@ -197,6 +200,26 @@ fun BuildsScreen(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun BuildsHeader() {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+            Text("GITHUB ACTIONS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        Text("Builds", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text("GitHub Actions · Workflows, runs and artifacts", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun BuildsSectionHeader(title: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -242,7 +265,7 @@ private fun buildHealthSummary(runs: List<WorkflowRun>, artifactCount: Int): Bui
         WorkflowDisplayState.Failed -> "Failed"
         WorkflowDisplayState.Cancelled -> "Cancelled"
         null -> "No recent build"
-        else -> latestState.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+        else -> latestState.name.replace('_', ' ').lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
     }
     val ciChecks = when (latestState) {
         WorkflowDisplayState.Success -> "Passing"
@@ -262,55 +285,69 @@ private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePref
         health.successful > 0 -> statusColor(false, true, preferences)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    GlassCard(contentPadding = PaddingValues(RockSpacing.sm)) {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-            ) {
-                Surface(Modifier.size(7.dp), shape = RoundedCornerShape(50), color = statusAccent) {}
-                Text("Build health", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Text(health.status, style = MaterialTheme.typography.labelMedium, color = statusAccent, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-            ) {
-                CompactHealthMetric("Success", health.successRate?.let { "$it%" } ?: "—", statusAccent)
-                CompactHealthMetric("Failed", health.failed.toString(), if (health.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                CompactHealthMetric("Recent", health.recentBuilds, statusAccent)
-                CompactHealthMetric("CI", health.ciChecks, statusAccent)
-                CompactHealthMetric("Artifacts", if (health.artifacts > 0) "Available" else "None", if (health.artifacts > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+    ) {
+        Box(
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = .75f),
+                        MaterialTheme.colorScheme.surfaceContainerLow,
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .55f)
+                    )
+                )
+            )
+        ) {
+            Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(statusAccent.copy(alpha = .12f)))
+            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .4f))) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Build, null, tint = statusAccent) }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Build health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(health.status, style = MaterialTheme.typography.labelLarge, color = statusAccent, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    Surface(Modifier.size(10.dp), shape = RoundedCornerShape(50), color = statusAccent) {}
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    CompactHealthMetric("Success", health.successRate?.let { "$it%" } ?: "—", statusAccent, Modifier.weight(1f))
+                    CompactHealthMetric("Failed", health.failed.toString(), if (health.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+                    CompactHealthMetric("CI", health.ciChecks, statusAccent, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    CompactHealthMetric("Recent", health.recentBuilds, statusAccent, Modifier.weight(1.4f))
+                    CompactHealthMetric("Artifacts", if (health.artifacts > 0) "Available" else "None", if (health.artifacts > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CompactHealthMetric(label: String, value: String, accent: Color) {
+private fun CompactHealthMetric(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
     Surface(
-        Modifier.heightIn(min = 32.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
+        modifier.heightIn(min = 58.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .62f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
     ) {
-        Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
-        ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
 private fun BuildFilterRow(selected: BuildFilter, onFilter: (BuildFilter) -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(RockSpacing.xs),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         BuildFilter.values().forEach { filter ->
@@ -322,12 +359,13 @@ private fun BuildFilterRow(selected: BuildFilter, onFilter: (BuildFilter) -> Uni
             )
         }
     }
+    }
 }
 
 @Composable
 private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected: GitHubRepositoryModel?, onSelect: (GitHubRepositoryModel) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        Text("Repository", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        BuildsSectionHeader("Repository")
         if (repositories.isEmpty()) {
             GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
                 Text("No repositories are available in this workspace.", style = MaterialTheme.typography.bodySmall)
@@ -616,15 +654,25 @@ private fun LoadingRow(text: String) {
 private fun RecentRunCard(run: WorkflowRun, preferences: AppearancePreferences, onClick: () -> Unit) {
     val state = run.displayState()
     val accent = runColor(state, preferences)
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+    ) {
         Row(Modifier.padding(RockSpacing.sm).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            StatusIcon(state, accent)
-            Column(Modifier.weight(1f)) {
-                Text(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${run.event} • ${run.headBranch.orEmpty()} • Run ID ${run.id}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Surface(Modifier.size(44.dp), shape = RoundedCornerShape(14.dp), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) {
+                Box(contentAlignment = Alignment.Center) { StatusIcon(state, accent) }
             }
-            Text(state.name, color = accent, fontWeight = FontWeight.SemiBold)
-            Icon(Icons.Default.ChevronRight, "Open run details")
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${run.event} • ${run.headBranch.orEmpty()} • Run ID ${run.id}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.name, color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            Surface(Modifier.size(32.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ChevronRight, "Open run details", Modifier.size(18.dp)) }
+            }
         }
     }
 }
