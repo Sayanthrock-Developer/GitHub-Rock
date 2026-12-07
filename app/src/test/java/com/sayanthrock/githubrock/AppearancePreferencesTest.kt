@@ -29,6 +29,12 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
         assertEquals(ThemeStyle.Midnight, ThemeStyle.fromStored("Midnight"))
         assertEquals(ThemeStyle.Obsidian, ThemeStyle.fromStored("Obsidian"))
+        assertEquals(ThemeStyle.Nebula, ThemeStyle.fromStored("Nebula"))
+        assertEquals(ThemeStyle.SolarFlare, ThemeStyle.fromStored("SolarFlare"))
+        assertEquals(ThemeStyle.OceanDepth, ThemeStyle.fromStored("OceanDepth"))
+        assertEquals(ThemeStyle.Sakura, ThemeStyle.fromStored("Sakura"))
+        assertEquals(ThemeStyle.RoyalGold, ThemeStyle.fromStored("RoyalGold"))
+        assertEquals(12, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }
