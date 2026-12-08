@@ -5,12 +5,14 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -117,9 +121,11 @@ fun RepositoryDetailScreen(
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = .92f))
         )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            RepoSection.entries.forEach { section ->
-                FilterChip(selected = state.section == section, onClick = { viewModel.select(section) }, label = { Text(section.title) })
+        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RepoSection.entries.forEach { section ->
+                    FilterChip(selected = state.section == section, onClick = { viewModel.select(section) }, label = { Text(section.title) })
+                }
             }
         }
         if (state.loading) AppLoadingIndicator(Modifier.fillMaxWidth(), compact = true)
@@ -133,13 +139,19 @@ fun RepositoryDetailScreen(
         ) {
             when (state.section) {
                 RepoSection.Overview -> item {
-                    GlassCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+                    Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .52f))))) {
+                        Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                                Text("OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
                             RepositoryDetailSelectableText(repository)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }) { Text("Star") }
-                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }) { Text("Unstar") }
-                                OutlinedButton(onClick = { showForkConfirmation = true }) { Text("Fork") }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Star") }
+                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Unstar") }
+                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Fork") }
                             }
                             OutlinedButton(
                                 onClick = {
@@ -157,12 +169,14 @@ fun RepositoryDetailScreen(
                                     clipboard?.setPrimaryClip(ClipData.newPlainText("Repository details", details))
                                     Toast.makeText(context, "Repository details copied", Toast.LENGTH_SHORT).show()
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp)
                             ) {
                                 Text("Copy repository details")
                             }
                             if (repository?.private == true) Text("Private repository", color = MaterialTheme.colorScheme.primary)
                         }
+                    }
                     }
                 }
                 RepoSection.Code -> {
@@ -629,10 +643,13 @@ internal fun RepositoryDetailSelectableText(repository: GitHubRepositoryModel?) 
 
 @Composable
 private fun SummaryCard(title: String, subtitle: String) {
-    GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 4.dp, height = 36.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
