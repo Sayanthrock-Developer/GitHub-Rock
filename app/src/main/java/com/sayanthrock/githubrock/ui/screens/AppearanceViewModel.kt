@@ -36,6 +36,9 @@ class AppearanceViewModel @Inject constructor(
     private val preferences: AppPreferences
 ) : ViewModel() {
     val state: StateFlow<AppearancePreferences> = preferences.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppearancePreferences())
+    val forgeHosts: StateFlow<Set<String>> = preferences.forgeHosts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    fun addForgeHost(host: String) = viewModelScope.launch { preferences.addForgeHost(host) }
+    fun removeForgeHost(host: String) = viewModelScope.launch { preferences.removeForgeHost(host) }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
     fun setSurfaceStyle(style: RockSurfaceStyle) = viewModelScope.launch { preferences.setSurfaceStyle(style) }

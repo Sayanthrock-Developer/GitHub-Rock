@@ -1,6 +1,10 @@
 package com.sayanthrock.githubrock.data.repository
 
+import com.sayanthrock.githubrock.core.forge.ForgeApiClient
+import com.sayanthrock.githubrock.core.forge.ForgeUrlParser
 import com.sayanthrock.githubrock.core.model.Release
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import kotlinx.coroutines.flow.first
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
@@ -24,16 +28,24 @@ data class AppReleaseCheck(
 @Singleton
 class GitHubAppUpdateRepository @Inject constructor(
     private val api: GitHubRestApi,
-    private val trackedApps: TrackedAppDao
+    private val trackedApps: TrackedAppDao,
+    private val preferences: AppPreferences
 ) {
+    private val forgeApi = ForgeApiClient()
     private val checkMutex = Mutex()
     suspend fun addRepository(sourceUrl: String): TrackedAppEntity {
-        val parsed = parseGitHubRepository(sourceUrl)
-            ?: throw IllegalArgumentException("Enter a valid public GitHub repository URL.")
+        val selfHostedHosts = preferences.forgeHosts.first()
+        val forge = ForgeUrlParser.parse(sourceUrl, selfHostedHosts)
+        val parsed = forge?.let { it.owner to it.repository } ?: parseGitHubRepository(sourceUrl)
+            ?: throw IllegalArgumentException(
+                "Enter a valid public GitHub, Codeberg, Forgejo or Gitea repository URL. " +
+                    "For a self-hosted forge, add its host under Tweaks > Network first."
+            )
+        val canonicalUrl = forge?.sourceUrl ?: "https://github.com/${parsed.first}/${parsed.second}"
         val existing = trackedApps.findBySource(parsed.first, parsed.second)
-        if (existing != null) return existing
+        if (existing != null && existing.sourceUrl.equals(canonicalUrl, ignoreCase = true)) return existing
         val created = TrackedAppEntity(
-            sourceUrl = "https://github.com/${parsed.first}/${parsed.second}",
+            sourceUrl = canonicalUrl,
             owner = parsed.first,
             repository = parsed.second
         )
@@ -43,7 +55,13 @@ class GitHubAppUpdateRepository @Inject constructor(
 
     suspend fun checkForUpdate(id: Long): AppReleaseCheck = checkMutex.withLock {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
-        val release = api.latestRelease(app.owner, app.repository)
+        val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
+        val release = if (forge != null) {
+            forgeApi.latestStableRelease(forge)
+                ?: throw IllegalStateException("No stable release found on ${forge.host}.")
+        } else {
+            api.latestRelease(app.owner, app.repository)
+        }
         if (release.draft || release.prerelease) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
@@ -56,7 +74,8 @@ class GitHubAppUpdateRepository @Inject constructor(
             .maxByOrNull { it.size }
             ?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
-        val releaseUrl = "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
+        val releaseUrl = forge?.releaseUrl(release.tagName)
+            ?: "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
         val checkedAt = System.currentTimeMillis()
         trackedApps.updateRelease(app.id, version, releaseUrl, apk, release.body, checkedAt)
         val refreshed = app.copy(

@@ -198,7 +198,7 @@ fun TrackedAppsScreen(
                     }
                     Text("Link app to repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                Text("Choose an installed app, then add its public GitHub repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Choose an installed app, then add its public GitHub, Codeberg, Forgejo or Gitea repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { showInstalledPicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Android, contentDescription = null)
                     Text(if (packageName.isBlank()) "Scan installed apps" else "Selected: $packageName")
@@ -208,7 +208,7 @@ fun TrackedAppsScreen(
                     onValueChange = { sourceUrl = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("GitHub repository URL") },
+                    label = { Text("Repository URL (GitHub / Codeberg / Forgejo / Gitea)") },
                     placeholder = { Text("https://github.com/owner/repository") }
                 )
                 if (installedVersion.isNotBlank()) {
@@ -260,7 +260,7 @@ fun TrackedAppsScreen(
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Android, contentDescription = null)
                     Text(if (apps.isEmpty()) "No linked apps yet" else "No matching apps", style = MaterialTheme.typography.titleMedium)
-                    Text(if (apps.isEmpty()) "Scan installed apps and link a GitHub repository to begin." else "Change the search or filter to see more apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (apps.isEmpty()) "Scan installed apps and link a GitHub, Codeberg, Forgejo or Gitea repository to begin." else "Change the search or filter to see more apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
