@@ -11,4 +11,12 @@ object AccountContextRefreshBus {
     fun requestRefresh() {
         _events.tryEmit(Unit)
     }
+
+    private val _guestEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val guestEvents = _guestEvents.asSharedFlow()
+    fun requestGuest() { _guestEvents.tryEmit(Unit) }
+
+    private val _connectedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val connectedEvents = _connectedEvents.asSharedFlow()
+    fun requestConnected() { _connectedEvents.tryEmit(Unit) }
 }
