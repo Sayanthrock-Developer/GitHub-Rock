@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
+import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import java.util.Locale
 
 private data class InstalledLauncherApp(
@@ -125,9 +126,7 @@ fun TrackedAppsScreen(
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
                 app.packageName.orEmpty().contains(search, true)
-            val hasUpdate = app.latestVersionName != null &&
-                app.installedVersionName != null &&
-                app.latestVersionName != app.installedVersionName
+            val hasUpdate = GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
             matchesSearch && when (filter) {
                 "Updates" -> hasUpdate
                 "Up to date" -> !hasUpdate
@@ -346,7 +345,8 @@ private fun TrackedAppCard(
     onOpen: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val hasUpdate = app.latestVersionName != null && app.installedVersionName != null && app.latestVersionName != app.installedVersionName
+    val hasUpdate = GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+    val context = LocalContext.current
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -383,9 +383,23 @@ private fun TrackedAppCard(
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
-                    Icon(Icons.Default.Download, contentDescription = null)
-                    Text("Download")
+                if (hasUpdate) {
+                    Button(
+                        onClick = {
+                            app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            } ?: onDownload()
+                        },
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null)
+                        Text("Update")
+                    }
+                } else {
+                    Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Default.Download, contentDescription = null)
+                        Text("Download")
+                    }
                 }
                 if (app.packageName != null) {
                     TextButton(onClick = onOpen) { Text("Open") }
