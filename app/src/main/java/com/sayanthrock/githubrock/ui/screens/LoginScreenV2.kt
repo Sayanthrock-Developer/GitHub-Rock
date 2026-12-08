@@ -78,6 +78,7 @@ fun LoginScreenV2(
     onOpenGitHubUrl: (String) -> Unit,
     onCheckAuthorization: () -> Unit,
     onGuest: () -> Unit,
+    onBrowserLogin: () -> Unit = onLogin,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -143,7 +144,7 @@ fun LoginScreenV2(
                         context = context,
                         copied = copiedDeviceCode == code.deviceCode,
                         remainingSeconds = remainingSeconds,
-                        onRestart = onLogin,
+                        onRestart = onDeviceCodeLogin,
                         onGuest = onGuest
                     )
                 }
@@ -151,7 +152,7 @@ fun LoginScreenV2(
             AnimatedVisibility(visible = authorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
                     auth.error != null -> ErrorCard(auth.error, onLogin)
-                    else -> WelcomeCard(configured, loading, onLogin, onDeviceCodeLogin, onGuest)
+                    else -> WelcomeCard(configured, loading, onLogin, onDeviceCodeLogin, onGuest, onBrowserLogin)
                 }
             }
             Text(
@@ -184,7 +185,7 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Unit, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit) {
+private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Unit, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -195,7 +196,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Application Login", color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Sign in to GitHub Rock from the app. GitHub Rock starts the secure Device Flow and never asks for your GitHub password.",
+                "Sign in securely with GitHub using a one-time device code or browser authorization. GitHub Rock never asks for your GitHub password.",
                 color = colors.onSurfaceVariant,
                 fontSize = 14.sp
             )
@@ -233,6 +234,13 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
                     }
                     Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
+            }
+            TextButton(
+                onClick = onBrowserLogin,
+                enabled = configured && !loading,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Sign in with browser OAuth" }
+            ) {
+                Text("Use browser sign-in", color = colors.primary, fontWeight = FontWeight.SemiBold)
             }
             Surface(
                 modifier = Modifier.fillMaxWidth().height(52.dp)
