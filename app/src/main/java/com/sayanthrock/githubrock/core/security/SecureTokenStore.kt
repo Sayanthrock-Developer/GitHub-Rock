@@ -37,6 +37,8 @@ interface TokenStore {
     fun removeAccount(accountId: String): Boolean = false
     fun setActiveOrganization(login: String?) {}
     fun activeOrganization(): String? = null
+    fun guestMode(): Boolean = false
+    fun setGuestMode(guest: Boolean) {}
 }
 
 @Singleton
@@ -86,7 +88,7 @@ class KeystoreTokenStore internal constructor(
             preferences.edit().putInt(KEY_COUNT, count + 1).putString(KEY_ID_PREFIX + count, id).apply()
             writeAccount(account)
         }
-        if (activate) preferences.edit().putString(KEY_ACTIVE_ID, id).remove(KEY_ACTIVE_ORG).apply()
+        if (activate) preferences.edit().putString(KEY_ACTIVE_ID, id).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).apply()
         return id
     }
 
@@ -103,7 +105,7 @@ class KeystoreTokenStore internal constructor(
 
     override fun switchAccount(accountId: String): Boolean {
         if (accounts().none { it.id == accountId }) return false
-        preferences.edit().putString(KEY_ACTIVE_ID, accountId).remove(KEY_ACTIVE_ORG).apply()
+        preferences.edit().putString(KEY_ACTIVE_ID, accountId).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).apply()
         return true
     }
 
@@ -135,6 +137,8 @@ class KeystoreTokenStore internal constructor(
         preferences.edit().putString(KEY_ACTIVE_ORG, login?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }).apply()
     }
     override fun activeOrganization(): String? = preferences.getString(KEY_ACTIVE_ORG, null)
+    override fun guestMode(): Boolean = preferences.getBoolean(KEY_GUEST_MODE, false)
+    override fun setGuestMode(guest: Boolean) { preferences.edit().putBoolean(KEY_GUEST_MODE, guest).apply() }
 
     private fun activeAccount(): StoredAccount? = accounts().firstOrNull { it.id == activeAccountId() }
 
@@ -203,6 +207,7 @@ class KeystoreTokenStore internal constructor(
         const val KEY_COUNT = "account_count"
         const val KEY_ACTIVE_ID = "active_account_id"
         const val KEY_ACTIVE_ORG = "active_organization"
+        const val KEY_GUEST_MODE = "guest_mode"
         const val KEY_ID_PREFIX = "account_id_"
         const val KEY_ACCOUNT_PREFIX = "account_"
         const val SUFFIX_LOGIN = "_login"
