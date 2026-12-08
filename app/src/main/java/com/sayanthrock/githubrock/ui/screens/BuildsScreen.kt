@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -815,8 +816,12 @@ private fun RunDetailsDialog(
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(RockSpacing.lg), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Run details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                                    Text("ACTIONS RUN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                                Text("Run details", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh") }
@@ -827,8 +832,9 @@ private fun RunDetailsDialog(
                         }
                     }
                     item {
-                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = accent.copy(alpha = .12f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) {
-                            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, accent.copy(alpha = .4f))) {
+                            Box(Modifier.background(Brush.linearGradient(listOf(accent.copy(alpha = .2f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .42f))))) {
+                            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                                     StatusIcon(state, accent)
                                     Column(Modifier.weight(1f)) {
@@ -836,11 +842,16 @@ private fun RunDetailsDialog(
                                         Text(state.name, color = accent, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
-                                DetailRow("Branch", run.headBranch.orEmpty())
-                                DetailRow("Event", run.event)
-                                DetailRow("Started", run.runStartedAt.orEmpty())
-                                DetailRow("Duration", run.runTime()?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable")
-                                DetailRow("Run ID", run.id.toString())
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    DetailRow("Branch", run.headBranch.orEmpty(), Modifier.weight(1f))
+                                    DetailRow("Event", run.event, Modifier.weight(1f))
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    DetailRow("Started", run.runStartedAt.orEmpty(), Modifier.weight(1.4f))
+                                    DetailRow("Duration", run.runTime()?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable", Modifier.weight(1f))
+                                }
+                                DetailRow("Run ID", run.id.toString(), Modifier.fillMaxWidth())
+                            }
                             }
                         }
                     }
@@ -867,7 +878,7 @@ private fun RunDetailsDialog(
                             OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Refresh") }
                         }
                     }
-                    item { Text("Jobs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                    item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Jobs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
                     if (jobs.isEmpty()) {
                         item { Text("No jobs are available for this run.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else {
@@ -882,9 +893,11 @@ private fun RunDetailsDialog(
                                     val failed = job.conclusion in failureConclusions
                                     val passed = job.conclusion == "success"
                                     Icon(if (failed) Icons.Default.ErrorOutline else if (passed) Icons.Default.CheckCircle else Icons.Default.Sync, null, tint = if (failed) MaterialTheme.colorScheme.error else if (passed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(job.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${job.status} · ${job.conclusion ?: "in progress"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                                        Text(job.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+                                            Text("${job.status} · ${job.conclusion ?: "in progress"}", Modifier.padding(horizontal = RockSpacing.xs, vertical = 3.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
                                     Icon(if (selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Toggle job")
                                 }
@@ -901,15 +914,17 @@ private fun RunDetailsDialog(
                                         Text(job.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         Text("Steps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                         job.steps.forEachIndexed { index, step ->
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("${index + 1}", Modifier.width(28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text(step.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                                WorkflowStepTimer(step)
-                                                Text(
-                                                    step.conclusion ?: step.status,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                                Surface(Modifier.size(30.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+                                                    Box(contentAlignment = Alignment.Center) { Text("${index + 1}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                                                }
+                                                Text(step.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    WorkflowStepTimer(step)
+                                                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+                                                        Text(step.conclusion ?: step.status, Modifier.padding(horizontal = RockSpacing.xs, vertical = 3.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
                                             }
                                         }
                                         jobState.logs?.let { logs ->
@@ -923,7 +938,7 @@ private fun RunDetailsDialog(
                         }
                     }
                     if (artifacts.isNotEmpty()) {
-                        item { Text("Artifacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                        item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Artifacts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
                         items(artifacts, key = { it.id }) { artifact ->
                             OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Icon(Icons.Default.Download, null)
@@ -967,10 +982,12 @@ private fun WorkflowStepTimer(step: WorkflowStep) {
     }
 }
 
-@Composable private fun DetailRow(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge)
+@Composable private fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .66f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
+        Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
