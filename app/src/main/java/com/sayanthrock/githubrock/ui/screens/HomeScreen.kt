@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -42,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.onFocusChanged
@@ -59,7 +63,6 @@ import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
-import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
@@ -199,19 +202,36 @@ fun HomeScreen(
         ) {
             item {
                 RockReveal(0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
                     ) {
-                        StandardScreenHeader(
-                            title = "GitHub Rock",
-                            subtitle = "Discover public repositories, releases and tools.",
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (onOpenExplore != null) {
-                            TextButton(onClick = onOpenExplore) {
-                                Text("Explore", fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .78f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .58f))))) {
+                            Box(Modifier.align(Alignment.TopEnd).size(150.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .13f)))
+                            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                            Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                                            Text("DISCOVER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text("GitHub Rock", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                                        Text("Discover public repositories, releases and tools.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (onOpenExplore != null) {
+                                        Surface(onClick = onOpenExplore, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                                            Text("Explore", Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    HomeStatTile("Public", publicRepositoryCount.toString(), Modifier.weight(1f))
+                                    HomeStatTile("Showing", visibleRepositories.size.toString(), Modifier.weight(1f))
+                                    HomeStatTile("Platform", selectedPlatform.label, Modifier.weight(1.3f))
+                                    HomeStatTile("Category", selectedCategory.label, Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -322,6 +342,16 @@ fun HomeScreen(
 }
 
 @Composable
+private fun HomeStatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .62f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
 private fun HomeBrowsingHeader(
     selectedPlatform: HomePlatform,
     onSelectPlatform: () -> Unit,
@@ -331,10 +361,12 @@ private fun HomeBrowsingHeader(
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.size(width = 4.dp, height = 26.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
         Text(
             text = "Browsing",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
         )
         Surface(
             onClick = onSelectPlatform,
@@ -372,8 +404,9 @@ private fun HomeCategoryRow(
     selected: HomeCategory,
     onSelected: (HomeCategory) -> Unit,
 ) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = RockSpacing.xxs),
+        modifier = Modifier.padding(RockSpacing.xs),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         items(HomeCategory.entries, key = { it.name }) { category ->
@@ -389,6 +422,7 @@ private fun HomeCategoryRow(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -400,9 +434,10 @@ private fun HomeResultsHeader(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.size(width = 4.dp, height = 34.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
         Column(Modifier.weight(1f)) {
             Text(
                 text = category.label,
@@ -529,7 +564,7 @@ private fun DiscoveryRepositoryCard(
             ) {
                 Surface(
                     modifier = Modifier.size(58.dp),
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
@@ -557,12 +592,9 @@ private fun DiscoveryRepositoryCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         rank?.let {
-                            Text(
-                                text = "#$it",
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
+                                Text("#$it", Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
                         }
                         Text(
                             text = repository.name,
@@ -658,16 +690,12 @@ private fun DiscoveryRepositoryCard(
                     contentDescription = "Updated ${relativeRepositoryTime(repository.updatedAt)}",
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = "Open",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Icon(
-                    RockIcon.ChevronRight.vector(),
-                    contentDescription = "Open ${repository.name}",
-                    modifier = Modifier.size(18.dp),
-                )
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Open", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Icon(RockIcon.ChevronRight.vector(), contentDescription = "Open ${repository.name}", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         }
     }
@@ -679,7 +707,7 @@ private fun RepositoryPlatformChip(
     label: String,
 ) {
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -700,24 +728,16 @@ private fun RepositoryFooterMetric(
     value: String,
     contentDescription: String,
 ) {
-    Row(
+    Surface(
         modifier = Modifier.clearAndSetSemantics { this.contentDescription = contentDescription },
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
