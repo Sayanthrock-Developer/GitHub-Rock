@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
@@ -8,6 +9,7 @@ import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +24,7 @@ import org.json.JSONObject
 
 @HiltViewModel
 class TrackedAppsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dao: TrackedAppDao,
     private val updates: GitHubAppUpdateRepository,
     private val downloads: DownloadRepository,
@@ -147,21 +150,34 @@ class TrackedAppsViewModel @Inject constructor(
                 require(isGitHubRock || root.has("apps")) { "This is not a supported GitHub Rock or Obtainium export." }
                 val entries = root.optJSONArray("apps") ?: JSONArray()
                 var imported = 0
+                var skipped = 0
                 for (index in 0 until entries.length()) {
                     val item = entries.optJSONObject(index) ?: continue
                     val url = (if (isGitHubRock) item.optString("sourceUrl") else item.optString("url"))
                         .takeIf(String::isNotBlank) ?: continue
-                    val app = updates.addRepository(url)
                     val importedId = item.optString("id")
                     val pkg = (if (isGitHubRock) item.optString("packageName") else importedId)
                         .takeIf { it.isNotBlank() && it != "null" && it.contains('.') }
+                    // Skip backup entries for apps that are not installed on this phone,
+                    // instead of showing them as installed.
+                    if (pkg != null && runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isFailure) {
+                        skipped++
+                        continue
+                    }
+                    val app = updates.addRepository(url)
                     val version = item.optString("installedVersionName")
                         .takeIf { it.isNotBlank() && it != "null" }
                     if (pkg != null) updates.setInstalledVersion(app.id, pkg, version)
                     imported++
                 }
-                imported
-            }.onSuccess { _message.value = "Imported $it app sources." }
+                imported to skipped
+            }.onSuccess { (imported, skipped) ->
+                _message.value = if (skipped > 0) {
+                    "Imported $imported app sources. Skipped $skipped apps that are not installed on this phone."
+                } else {
+                    "Imported $imported app sources."
+                }
+            }
                 .onFailure { _message.value = it.message ?: "Could not import this library file." }
         }
     }

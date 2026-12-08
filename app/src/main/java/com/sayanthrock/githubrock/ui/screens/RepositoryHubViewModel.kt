@@ -114,6 +114,8 @@ class RepositoryHubViewModel @Inject constructor(
             )
         }
         viewModelScope.launch { appPreferences.setWhatsNewTranslationLanguage(targetLanguage) }
+        // Auto-translate release notes for the current release right away.
+        _state.value.releases.firstOrNull { !it.draft }?.let { translateWhatsNew(it, targetLanguage) }
     }
 
     fun clearWhatsNewTranslation() {
@@ -302,7 +304,14 @@ class RepositoryHubViewModel @Inject constructor(
                 }
             }
 
-            val releasesResult = releasesDeferred.await()
+            var releasesResult = releasesDeferred.await()
+            // An empty release list is checked on GitHub once more before the
+            // repository is shown as having no releases.
+            if (releasesResult.getOrNull()?.isEmpty() == true) {
+                releasesResult = runCatchingPreservingCancellation {
+                    githubRepository.releases(owner, repoName)
+                }
+            }
             val readmeResult = readmeDeferred.await()
             val readme = readmeResult.getOrNull()?.takeIf(String::isNotBlank)
 
@@ -321,6 +330,12 @@ class RepositoryHubViewModel @Inject constructor(
                         branch = resolvedRepository.defaultBranch
                     )
                 )
+            }
+            // Auto-translate release notes after loading, switching app/repository,
+            // or retrying, when a translation language is already chosen.
+            val target = _state.value.whatsNewTranslationTarget
+            if (!target.isNullOrBlank()) {
+                _state.value.releases.firstOrNull { !it.draft }?.let { translateWhatsNew(it, target) }
             }
         }
     }
