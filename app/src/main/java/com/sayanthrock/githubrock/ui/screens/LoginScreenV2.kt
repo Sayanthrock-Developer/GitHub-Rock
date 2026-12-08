@@ -152,7 +152,7 @@ fun LoginScreenV2(
             }
             AnimatedVisibility(visible = authorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
-                    auth.error != null -> ErrorCard(auth.error, onDeviceCodeLogin)
+                    auth.error != null -> ErrorCard(auth.error, if (auth.retryWithBrowser && browserLoginConfigured) onBrowserLogin else onDeviceCodeLogin)
                     else -> WelcomeCard(configured, loading, onLogin, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured)
                 }
             }
