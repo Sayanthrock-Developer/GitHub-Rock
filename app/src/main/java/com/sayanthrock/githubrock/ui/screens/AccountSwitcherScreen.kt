@@ -100,8 +100,14 @@ class AccountSwitcherViewModel @Inject constructor(
     private var job: Job? = null
 
     fun load(connected: Boolean) {
-        if (!connected) {
-            _state.value = AccountSwitcherUiState()
+        // Saved accounts and organizations stay switchable from Guest too:
+        // organizations load through the active saved session when one exists.
+        if (!authRepository.hasSession) {
+            _state.value = AccountSwitcherUiState(
+                accounts = authRepository.accounts,
+                activeAccountId = authRepository.activeAccountId,
+                activeOrganization = authRepository.activeOrganization
+            )
             return
         }
         job?.cancel()

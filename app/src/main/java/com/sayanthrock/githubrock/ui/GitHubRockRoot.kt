@@ -64,6 +64,8 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     // because the backend returned an authorization URL; this keeps login inside the app
     // until the user explicitly chooses "Open GitHub authorization".
     LaunchedEffect(Unit) { AccountContextRefreshBus.events.collect { viewModel.refresh() } }
+    LaunchedEffect(Unit) { AccountContextRefreshBus.guestEvents.collect { viewModel.switchToGuest() } }
+    LaunchedEffect(Unit) { AccountContextRefreshBus.connectedEvents.collect { viewModel.activateSavedAccount() } }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
         val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
         val opened = if (isAuthenticationUrl) {

@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubOrganizationAccount
 import com.sayanthrock.githubrock.core.model.GitHubUser
 import com.sayanthrock.githubrock.core.security.StoredAccount
+import com.sayanthrock.githubrock.ui.AccountContextRefreshBus
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.icons.RockIcon
@@ -74,6 +75,8 @@ fun AccountSwitcherHubScreen(
     onContextChanged: () -> Unit,
     onLogout: () -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
+    onSwitchToGuest: () -> Unit = AccountContextRefreshBus::requestGuest,
+    onSwitchToConnected: () -> Unit = AccountContextRefreshBus::requestConnected,
     viewModel: AccountSwitcherViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -121,7 +124,14 @@ fun AccountSwitcherHubScreen(
             }
 
             item {
-                connectedProfile?.let { profile ->
+                if (!connected) {
+                    GlassCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Guest", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Guest · Current workspace. Switch to a saved GitHub account or organization below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else connectedProfile?.let { profile ->
                     CurrentAccountHero(
                         profile = profile,
                         organization = state.activeOrganization,
@@ -188,9 +198,10 @@ fun AccountSwitcherHubScreen(
                         state = state,
                         connected = connected,
                         searchQuery = normalizedQuery,
-                        onSwitch = { id -> viewModel.switchAccount(id, onContextChanged) },
+                        onSwitch = { id -> viewModel.switchAccount(id, onSwitchToConnected) },
+                        onSwitchToGuest = onSwitchToGuest,
                         onAdd = viewModel::startAddAccount,
-                        onSelectOrganization = { login -> viewModel.selectOrganization(login, onContextChanged) },
+                        onSelectOrganization = { login -> viewModel.selectOrganization(login, onSwitchToConnected) },
                         onOpenProfile = onOpenProfile,
                         onRemove = { accountToRemove = it },
                         onLogout = onLogout,
@@ -216,7 +227,7 @@ fun AccountSwitcherHubScreen(
                 }
             },
             confirmButton = { Button(onClick = { onOpenGitHubUrl(code.verificationUri) }) { Text("Open GitHub") } },
-            dismissButton = { TextButton(onClick = { viewModel.checkAddAccount(onContextChanged) }) { Text("Check") } }
+            dismissButton = { TextButton(onClick = { viewModel.checkAddAccount(onSwitchToConnected) }) { Text("Check") } }
         )
     }
 
@@ -346,6 +357,7 @@ private fun ActionPanel(
     connected: Boolean,
     searchQuery: String,
     onSwitch: (String) -> Unit,
+    onSwitchToGuest: () -> Unit,
     onAdd: () -> Unit,
     onSelectOrganization: (String?) -> Unit,
     onOpenProfile: (String) -> Unit,
@@ -355,10 +367,10 @@ private fun ActionPanel(
     onRetry: () -> Unit
 ) {
     when (action) {
-        AccountHubAction.Switch -> AccountSwitchPanel(state, searchQuery, onSwitch)
+        AccountHubAction.Switch -> AccountSwitchPanel(state, searchQuery, connected, onSwitch, onSwitchToGuest)
         AccountHubAction.Add -> AddAccountPanel(onAdd, state)
         AccountHubAction.SignUp -> SignUpPanel(onOpenGitHubUrl, onAdd)
-        AccountHubAction.Organizations -> OrganizationPanel(state, searchQuery, onSelectOrganization, onOpenProfile, onRetry)
+        AccountHubAction.Organizations -> OrganizationPanel(state, searchQuery, connected, onSelectOrganization, onOpenProfile, onRetry)
         AccountHubAction.Access -> AccessPanel(onOpenGitHubUrl)
         AccountHubAction.Remove -> RemoveAccountPanel(state, searchQuery, connected, onRemove, onLogout)
         null -> Unit
@@ -366,13 +378,21 @@ private fun ActionPanel(
 }
 
 @Composable
-private fun AccountSwitchPanel(state: AccountSwitcherUiState, searchQuery: String, onSwitch: (String) -> Unit) {
+private fun AccountSwitchPanel(state: AccountSwitcherUiState, searchQuery: String, connected: Boolean, onSwitch: (String) -> Unit, onSwitchToGuest: () -> Unit) {
     val accounts = state.accounts.filter { account ->
         searchQuery.isBlank() || listOfNotNull(account.login, account.name, account.id).any { it.contains(searchQuery, ignoreCase = true) }
     }
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PanelTitle(RockIcon.Person, "Switch account", "Tap an account to make it the active workspace.")
+            if (searchQuery.isBlank() || "guest".contains(searchQuery, ignoreCase = true)) AccountManagementRow(
+                avatarUrl = null,
+                title = "Guest",
+                subtitle = "Browse public repositories without signing in",
+                active = !connected,
+                actionLabel = if (!connected) "Active" else "Switch",
+                onClick = onSwitchToGuest
+            )
             if (state.accounts.isEmpty()) {
                 Text("No saved accounts are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (accounts.isEmpty()) {
@@ -383,8 +403,8 @@ private fun AccountSwitchPanel(state: AccountSwitcherUiState, searchQuery: Strin
                         avatarUrl = account.avatarUrl,
                         title = account.name ?: account.login ?: "GitHub account",
                         subtitle = "@${account.login ?: "unknown"}",
-                        active = account.id == state.activeAccountId,
-                        actionLabel = if (account.id == state.activeAccountId) "Active" else "Switch",
+                        active = connected && account.id == state.activeAccountId,
+                        actionLabel = if (connected && account.id == state.activeAccountId) "Active" else "Switch",
                         onClick = { onSwitch(account.id) }
                     )
                 }
@@ -448,6 +468,7 @@ private fun SignUpPanel(onOpenGitHubUrl: (String) -> Unit, onSignIn: () -> Unit)
 private fun OrganizationPanel(
     state: AccountSwitcherUiState,
     searchQuery: String,
+    connected: Boolean,
     onSelect: (String?) -> Unit,
     onOpenProfile: (String) -> Unit,
     onRetry: () -> Unit
@@ -460,8 +481,8 @@ private fun OrganizationPanel(
                 avatarUrl = null,
                 title = "Personal account",
                 subtitle = "Use your own repositories",
-                active = state.activeOrganization == null,
-                actionLabel = if (state.activeOrganization == null) "Active" else "Use",
+                active = connected && state.activeOrganization == null,
+                actionLabel = if (connected && state.activeOrganization == null) "Active" else "Use",
                 onClick = { onSelect(null) }
             )
             if (state.loading) {
@@ -481,8 +502,8 @@ private fun OrganizationPanel(
                         avatarUrl = organization.avatarUrl,
                         title = organization.login,
                         subtitle = organization.description?.takeIf(String::isNotBlank) ?: "GitHub organization",
-                        active = organization.login.equals(state.activeOrganization, ignoreCase = true),
-                        actionLabel = if (organization.login.equals(state.activeOrganization, true)) "Active" else "Use",
+                        active = connected && organization.login.equals(state.activeOrganization, ignoreCase = true),
+                        actionLabel = if (connected && organization.login.equals(state.activeOrganization, true)) "Active" else "Use",
                         onClick = { onSelect(organization.login) },
                         onOpen = { onOpenProfile(organization.login) }
                     )

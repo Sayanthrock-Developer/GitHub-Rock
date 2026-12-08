@@ -127,6 +127,19 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `guest mode persists and switching account clears it`() {
+        val prefs = FakeSharedPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        store.addAccount(tokens(), login = "alice")
+        store.setGuestMode(true)
+        assertTrue(store.guestMode())
+        // Saved account remains available while browsing as Guest.
+        assertEquals(1, store.accounts().size)
+        store.switchAccount("alice")
+        assertFalse(store.guestMode())
+    }
+
+    @Test
     fun `clear removes all accounts`() {
         val prefs = FakeSharedPreferences()
         val store = KeystoreTokenStore(prefs, "configured_client")

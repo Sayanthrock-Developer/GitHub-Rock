@@ -39,7 +39,11 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     // Resolve the session synchronously so a returning user never sees the
     // login screen for a frame before the home screen appears.
     private val _state = MutableStateFlow(
-        if (authRepository.hasSession) MainUiState(mode = AppMode.Connected, isLoading = true) else MainUiState()
+        when {
+            authRepository.guestMode -> MainUiState(mode = AppMode.Guest, isLoading = true)
+            authRepository.hasSession -> MainUiState(mode = AppMode.Connected, isLoading = true)
+            else -> MainUiState()
+        }
     )
     val state: StateFlow<MainUiState> = _state.asStateFlow()
     val loginConfigured: Boolean get() = authRepository.isConfigured
@@ -53,7 +57,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     private var lastSearchOptions: RepositorySearchOptions? = null
     private var repositoryPage = 1
 
-    init { if (authRepository.hasSession) connectExistingSession() }
+    init { if (authRepository.guestMode) continueAsGuest() else if (authRepository.hasSession) connectExistingSession() }
 
     fun startLogin() {
         // Browser login is prepared in-app. The external browser is opened only when
@@ -129,15 +133,33 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
             _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Completing GitHub sign-in…")) }
             try {
                 authRepository.exchangeWebAuthorizationCode(code, verifier)
-                _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }
+                authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }
                 loadConnectedDashboard()
             } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error) }
         }
     }
 
     fun checkLoginStatus() { val code = _state.value.auth.code ?: return; authJob?.cancel(); authJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }; try { completeLogin(code) } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error) } } }
-    fun continueAsGuest() { cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
-    fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = 30); repositoryPage = 1; searchJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, repositoriesEndReached = false) }; runCatchingPreservingCancellation { githubRepository.publicRepositories(lastSearchOptions!!) }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos, repositoriesEndReached = repos.size < 30) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+    /** Switch to Guest without removing any saved GitHub account. */
+    fun switchToGuest() = continueAsGuest()
+
+    /** Switch from Guest (or another context) to the active saved account. */
+    fun activateSavedAccount() {
+        if (!authRepository.hasSession) return
+        authRepository.setGuestMode(false)
+        cancelAllJobs()
+        _state.value = MainUiState(mode = AppMode.Connected, isLoading = true)
+        connectExistingSession()
+    }
+
+    fun continueAsGuest() { authRepository.setGuestMode(true); cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+    fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = 30).let { effective ->
+            // Organization context scopes repository browsing/search to that org.
+            val organization = authRepository.activeOrganization
+            if (_state.value.mode == AppMode.Connected && organization != null && effective.source == RepositorySourceFilter.AllGitHub) {
+                effective.copy(source = RepositorySourceFilter.Organization, sourceOwner = organization)
+            } else effective
+        }; repositoryPage = 1; searchJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, repositoriesEndReached = false) }; runCatchingPreservingCancellation { githubRepository.publicRepositories(lastSearchOptions!!) }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos, repositoriesEndReached = repos.size < 30) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
 
     /** Unlimited scrolling for Repositories: append the next search page. */
     fun loadMoreRepositories() {
@@ -185,7 +207,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
 
     private suspend fun startDeviceCodeLoginInternal() { _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Requesting a device code…")) }; val code = authRepository.begin(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(code = code, status = "Waiting for approval on GitHub…")) }; completeLogin(code) }
-    private suspend fun completeLogin(code: DeviceCodeResponse) { authRepository.poll(code) { status -> _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) } }; _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }; loadConnectedDashboard() }
+    private suspend fun completeLogin(code: DeviceCodeResponse) { authRepository.poll(code) { status -> _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) } }; authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }; loadConnectedDashboard() }
     private fun reportAuthFailure(error: Exception) = _state.update {
         it.copy(
             isLoading = false,
