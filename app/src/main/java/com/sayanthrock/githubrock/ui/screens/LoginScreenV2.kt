@@ -153,7 +153,7 @@ fun LoginScreenV2(
             AnimatedVisibility(visible = authorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
                     auth.error != null -> ErrorCard(auth.error, onDeviceCodeLogin)
-                    else -> WelcomeCard(configured, loading, onLogin, onDeviceCodeLogin, onGuest, onBrowserLogin)
+                    else -> WelcomeCard(configured, loading, onLogin, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured)
                 }
             }
             Text(
@@ -186,7 +186,7 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Unit, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit) {
+private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Unit, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
