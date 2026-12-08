@@ -5,7 +5,11 @@ import com.sayanthrock.githubrock.core.model.CommitSearchItem
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubUser
 import com.sayanthrock.githubrock.core.model.IssueSearchItem
+import com.sayanthrock.githubrock.core.forge.ForgeApiClient
+import com.sayanthrock.githubrock.core.forge.ForgeHosts
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -32,11 +36,26 @@ data class UnifiedSearchPage(
 }
 
 @Singleton
-class GitHubSearchRepository @Inject constructor(private val api: GitHubRestApi) {
+class GitHubSearchRepository @Inject constructor(
+    private val api: GitHubRestApi,
+    private val preferences: AppPreferences
+) {
+    private val forgeApi = ForgeApiClient()
+
     suspend fun repositories(query: String, page: Int, perPage: Int = 30): RepositorySearchPage =
         withContext(Dispatchers.IO) {
             val response = api.searchRepositories(query, perPage = perPage, page = page)
-            RepositorySearchPage(response.items, page * perPage < response.totalCount)
+            // Merge Codeberg + self-hosted Forgejo/Gitea results on the first page;
+            // forge failures never break GitHub search.
+            val forgeResults = if (page == 1 && query.isNotBlank()) {
+                val hosts = (ForgeHosts.known + preferences.forgeHosts.first()).distinct()
+                hosts.flatMap { host ->
+                    runCatching { forgeApi.search(host, query, limit = 10) }.getOrDefault(emptyList())
+                }
+            } else {
+                emptyList()
+            }
+            RepositorySearchPage(response.items + forgeResults, page * perPage < response.totalCount)
         }
 
     suspend fun owners(query: String, page: Int, perPage: Int = 30): OwnerSearchPage =
