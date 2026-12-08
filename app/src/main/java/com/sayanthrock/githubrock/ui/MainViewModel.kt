@@ -47,6 +47,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     )
     val state: StateFlow<MainUiState> = _state.asStateFlow()
     val loginConfigured: Boolean get() = authRepository.isConfigured
+    val browserLoginConfigured: Boolean get() = authRepository.isWebOAuthConfigured
     private var authJob: Job? = null
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
