@@ -76,7 +76,9 @@ class KeystoreTokenStore internal constructor(
     override fun addAccount(tokens: StoredTokens, login: String?, name: String?, avatarUrl: String?, activate: Boolean): String {
         migrateLegacyIfNeeded()
         val normalizedLogin = login?.trim()?.removePrefix("@").takeIf { !it.isNullOrBlank() }
-        val id = normalizedLogin?.lowercase() ?: "account-${System.currentTimeMillis()}"
+        // Re-adding the same signed-in account must not create a duplicate entry.
+        val sameToken = accounts().firstOrNull { it.tokens.accessToken == tokens.accessToken }
+        val id = normalizedLogin?.lowercase() ?: sameToken?.id ?: "account-${System.currentTimeMillis()}"
         val existingIndex = accounts().indexOfFirst { it.id == id }
         val account = StoredAccount(id, normalizedLogin, name, avatarUrl, tokens)
         if (existingIndex >= 0) writeAccount(account) else {
@@ -91,7 +93,12 @@ class KeystoreTokenStore internal constructor(
     override fun updateActiveAccount(login: String, name: String?, avatarUrl: String?) {
         val active = activeAccount() ?: return
         val normalized = login.trim().removePrefix("@").ifBlank { active.login ?: active.id }
+        // If this login was already saved under another entry, drop the stale
+        // duplicate so one-tap switching shows each account once.
+        accounts().filter { it.id != active.id && it.login.equals(normalized, ignoreCase = true) }
+            .forEach { removeAccount(it.id) }
         writeAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl))
+        preferences.edit().putString(KEY_ACTIVE_ID, active.id).apply()
     }
 
     override fun switchAccount(accountId: String): Boolean {
@@ -215,5 +222,7 @@ class KeystoreTokenStore internal constructor(
 
 internal fun isStoredClientIdCompatible(storedClientId: String?, configuredClientId: String): Boolean {
     val configured = configuredClientId.trim()
-    return configured.isNotBlank() && storedClientId == configured
+    // Backend-only builds have no embedded client id; their stored session must
+    // still restore on the next launch instead of looking signed out.
+    return configured.isBlank() || storedClientId == configured
 }

@@ -167,7 +167,17 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
     fun rememberRepository(repository: GitHubRepositoryModel) { rememberJob?.cancel(); rememberJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.remember(repository) }.onFailure { error -> _state.update { it.copy(message = "Unable to save recent repository: ${error.userMessage()}") } } } }
     fun inspectProfile(login: String) { val normalized = normalizedGitHubLogin(login) ?: run { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = "GitHub profile data is unavailable.")) }; return }; profileJob?.cancel(); profileJob = viewModelScope.launch { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = true, error = null)) }; runCatchingPreservingCancellation { githubRepository.profile(normalized) }.onSuccess { snapshot -> _state.update { it.copy(profileExplorer = ProfileExplorerState(snapshot = snapshot)) } }.onFailure { error -> _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = error.userMessage())) } } } }
-    fun logout() { cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); _state.value = MainUiState() }
+    fun logout() {
+        cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth()
+        // Other saved accounts stay signed in: switch straight to the next one
+        // instead of forcing a fresh sign-in.
+        if (authRepository.hasSession) {
+            _state.value = MainUiState(mode = AppMode.Connected, isLoading = true)
+            connectExistingSession()
+        } else {
+            _state.value = MainUiState()
+        }
+    }
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
     private suspend fun startDeviceLoginFallback() {
@@ -188,6 +198,9 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     private suspend fun loadConnectedDashboard() {
         runCatchingPreservingCancellation { githubRepository.dashboard() }.onSuccess { payload ->
+            // Remember who this session belongs to so quick re-login and
+            // one-tap account switching show the right account.
+            authRepository.updateActiveAccount(payload.profile.login, payload.profile.name, payload.profile.avatarUrl)
             _state.update { it.copy(mode = AppMode.Connected, isLoading = false, profile = payload.profile, rateLimit = payload.rateLimit, repositories = payload.repositories, profileExplorer = if (it.profileExplorer.snapshot == null || it.profileExplorer.snapshot.profile.login.equals(payload.profile.login, true)) ProfileExplorerState(snapshot = GitHubProfileSnapshot(payload.profile)) else it.profileExplorer) }
             val runsResult = payload.repositories.firstOrNull()?.let { repo -> runCatchingPreservingCancellation { githubRepository.runs(repo.owner.login, repo.name) } } ?: Result.success(emptyList())
             _state.update { it.copy(workflowRuns = runsResult.getOrDefault(emptyList()), isRefreshing = false, message = runsResult.exceptionOrNull()?.let { "Repository data refreshed, but workflow activity is temporarily unavailable." }) }
@@ -200,7 +213,15 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[OAUTH_VERIFIER_KEY] = null
         savedStateHandle[OAUTH_CREATED_AT_KEY] = null
     }
-    private fun expireSession(message: String) { monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); _state.value = MainUiState(message = message) }
+    private fun expireSession(message: String) {
+        monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth()
+        if (authRepository.hasSession) {
+            _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, message = message)
+            connectExistingSession()
+        } else {
+            _state.value = MainUiState(message = message)
+        }
+    }
     private fun cancelDataJobs() { searchJob?.cancel(); refreshJob?.cancel(); sessionJob?.cancel(); rememberJob?.cancel(); profileJob?.cancel(); searchJob = null; refreshJob = null; sessionJob = null; rememberJob = null; profileJob = null }
     private fun cancelAllJobs() { authJob?.cancel(); authJob = null; cancelDataJobs() }
     private fun generatePkcePair(): Pair<String, String> { val bytes = ByteArray(32); SecureRandom().nextBytes(bytes); val verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.UTF_8)); return verifier to Base64.getUrlEncoder().withoutPadding().encodeToString(digest) }
