@@ -38,3 +38,24 @@ data class GitHubNotificationOwner(
     val login: String,
     @SerialName("avatar_url") val avatarUrl: String? = null
 )
+
+/**
+ * Browser URL for a notification thread. The API subject URL points at
+ * api.github.com, which renders raw JSON in a browser, so convert it to the
+ * matching github.com page (issues, pull requests, commits, releases).
+ */
+fun GitHubNotification.htmlUrl(): String {
+    val api = subject.url?.trim().orEmpty()
+    val match = Regex("""^https://api\.github\.com/repos/([^/]+)/([^/]+)/(.+)$""").find(api)
+    if (match != null) {
+        val (owner, repo, rest) = match.destructured
+        val page = when {
+            rest.startsWith("pulls/") -> "pull/" + rest.removePrefix("pulls/")
+            rest.startsWith("commits/") -> "commit/" + rest.removePrefix("commits/")
+            else -> rest
+        }
+        return "https://github.com/$owner/$repo/$page"
+    }
+    return repository.htmlUrl?.takeIf(String::isNotBlank)
+        ?: "https://github.com/${repository.fullName}"
+}

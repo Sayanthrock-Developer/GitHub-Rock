@@ -57,6 +57,7 @@ private const val SETTINGS_ROUTE = "settings"
 private const val APP_CUSTOMIZATION_ROUTE = "app-customization"
 private const val APP_INFORMATION_ROUTE = "app-information"
 private const val ACCOUNT_SWITCHER_ROUTE = "accounts-organizations"
+private const val NOTIFICATIONS_ROUTE = "notifications"
 private const val BUILD_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}"
 private const val BUILD_JOB_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}/job/{jobId}"
 private const val BUILD_ARTIFACT_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}/artifact/{artifactId}"
@@ -218,7 +219,11 @@ fun MainNavigationV2(
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
-                { navController.navigate(TopDestinationV2.Downloads.route) { launchSingleTop = true } }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp) }
+                { navController.navigate(TopDestinationV2.Downloads.route) { launchSingleTop = true } }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
+                onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } }) }
+            composable(NOTIFICATIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://notifications" })) {
+                ProfileUpdatesScreen(ProfileUpdateSection.Announcements, navController::navigateUp)
+            }
             composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::navigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
             composable(NATIVE_PROFILE_ROUTE, arguments = listOf(navArgument("login") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile/{login}/{section}" })) {
                 NativeProfileScreen(

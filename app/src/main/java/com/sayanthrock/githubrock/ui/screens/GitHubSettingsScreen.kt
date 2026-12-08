@@ -26,6 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -61,9 +67,16 @@ fun GitHubSettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
     onBack: () -> Unit,
-    appearanceViewModel: AppearanceViewModel = hiltViewModel()
+    onOpenNotifications: () -> Unit = {},
+    appearanceViewModel: AppearanceViewModel = hiltViewModel(),
+    notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
+    val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) notificationSettingsViewModel.setEnabled(true)
+    }
     var showBuildSettings by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -143,7 +156,26 @@ fun GitHubSettingsScreen(
             item {
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.Notifications, "GitHub notifications", "Open notifications and notification preferences") {
-                        onOpenGitHubUrl("https://github.com/notifications")
+                        onOpenNotifications()
+                    }
+                    StandardSettingsDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("App notifications", fontWeight = FontWeight.SemiBold)
+                            Text("Notify this device about new GitHub notifications", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = appNotificationsEnabled, onCheckedChange = { enabled ->
+                            notificationSettingsViewModel.setEnabled(enabled)
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        })
                     }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Notifications, "Notification preferences", "GitHub controls are managed by GitHub") {
