@@ -238,7 +238,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
             }
             TextButton(
                 onClick = onBrowserLogin,
-                enabled = configured && !loading,
+                enabled = browserLoginConfigured && !loading,
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Sign in with browser OAuth" }
             ) {
                 Text("Use browser sign-in", color = colors.primary, fontWeight = FontWeight.SemiBold)
