@@ -29,6 +29,8 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
     val accounts: List<StoredAccount> get() = tokenStore.accounts()
     val activeAccountId: String? get() = tokenStore.activeAccountId()
     val activeOrganization: String? get() = tokenStore.activeOrganization()
+    val guestMode: Boolean get() = tokenStore.guestMode()
+    fun setGuestMode(guest: Boolean) = tokenStore.setGuestMode(guest)
     private val pollMutex = Mutex()
     private var lastTokenRequestAtMillis = 0L
     private var requiredIntervalSeconds = MINIMUM_POLL_INTERVAL_SECONDS
@@ -47,7 +49,7 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
     fun updateActiveAccount(login: String, name: String?, avatarUrl: String?) = tokenStore.updateActiveAccount(login, name, avatarUrl)
     fun switchAccount(accountId: String): Boolean = tokenStore.switchAccount(accountId)
     fun removeAccount(accountId: String): Boolean = tokenStore.removeAccount(accountId)
-    fun setOrganization(login: String?) = tokenStore.setActiveOrganization(login)
+    fun setOrganization(login: String?) { tokenStore.setActiveOrganization(login); if (hasSession) tokenStore.setGuestMode(false) }
     suspend fun refreshIfNeeded(): Boolean { val stored = tokenStore.read() ?: return false; val now = Instant.now().epochSecond; if (stored.accessExpiresAtEpochSeconds == null || stored.accessExpiresAtEpochSeconds > now + SESSION_EXPIRY_SKEW_SECONDS) return true; if (!isRefreshTokenUsable(stored.refreshToken, stored.refreshExpiresAtEpochSeconds, now)) return false; val response = refreshThroughBackendOrGitHub(requireNotNull(stored.refreshToken)); val token = response.accessToken?.takeUnless { it.isBlank() } ?: return false; tokenStore.save(response.toStoredTokens(token)); return true }
     fun logout(): Boolean = activeAccountId?.let(tokenStore::removeAccount) ?: false
     private suspend fun requestDirectDeviceCode(): DeviceCodeResponse { check(BuildConfig.GITHUB_CLIENT_ID.isNotBlank()) { "Add GITHUB_CLIENT_ID to local.properties before using direct GitHub login." }; return api.requestDeviceCode(BuildConfig.GITHUB_CLIENT_ID, GITHUB_OAUTH_SCOPES) }
