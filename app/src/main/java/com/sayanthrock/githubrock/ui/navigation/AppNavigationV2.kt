@@ -140,6 +140,7 @@ fun MainNavigationV2(
     navController: NavHostController,
     state: MainUiState,
     onSearch: (com.sayanthrock.githubrock.core.model.RepositorySearchOptions) -> Unit,
+    onLoadMoreRepositories: () -> Unit = {},
     onInspectProfile: (String) -> Unit,
     onRememberRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
@@ -180,7 +181,7 @@ fun MainNavigationV2(
         ) {
             composable(TopDestinationV2.Home.route) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { navController.navigate(TopDestinationV2.Explore.route) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp) }
-            composable(TopDestinationV2.Repositories.route) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login) }
+            composable(TopDestinationV2.Repositories.route) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login, onLoadMore = onLoadMoreRepositories, loadingMore = state.loadingMoreRepositories, endReached = state.repositoriesEndReached) }
             composable(TopDestinationV2.Builds.route) {
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
                     onOpenRun = { repo, run -> navController.navigate("build-details/${repo.owner.login}/${repo.name}/${run.id}") })

@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -159,6 +162,9 @@ fun RepositoriesScreen(
     creationEnabled: Boolean,
     onOpen: (GitHubRepositoryModel) -> Unit,
     connectedLogin: String? = null,
+    onLoadMore: () -> Unit = {},
+    loadingMore: Boolean = false,
+    endReached: Boolean = false,
     historyViewModel: RepositorySearchHistoryViewModel = hiltViewModel(),
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel()
 ) {
@@ -291,7 +297,18 @@ fun RepositoriesScreen(
         onSearch(RepositorySearchOptions(sort = selectedMode.defaultSort.apiSort))
     }
 
+    val listState = rememberLazyListState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 4
+        }
+    }
+    LaunchedEffect(nearEnd) { if (nearEnd) onLoadMore() }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = RockSpacing.screen,
@@ -409,6 +426,25 @@ fun RepositoriesScreen(
                 )
             }
         }
+
+        if (loadingMore) {
+            item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            item {
+                Text(
+                    "Loading more repositories, releases and tools…",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        } else if (endReached && visibleRepositories.isNotEmpty()) {
+            item {
+                Text(
+                    "You have seen everything for now. Unlimited repositories keep arriving — check back soon.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 
     if (showHiddenRepositories) {
@@ -492,7 +528,7 @@ private fun RepositoryChartsHeader(
                 Text("REPOSITORY LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             Text("Repositories", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("$repositoryCount project${if (repositoryCount == 1) "" else "s"} available", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$repositoryCount project${if (repositoryCount == 1) "" else "s"} available · unlimited repositories, releases and tools", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         RepositoryRoundAction(

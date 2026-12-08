@@ -32,7 +32,7 @@ private const val OAUTH_CREATED_AT_KEY = "pending_web_oauth_created_at"
 enum class AppMode { Connected, Guest }
 data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val status: String? = null, val error: String? = null)
 data class ProfileExplorerState(val snapshot: GitHubProfileSnapshot? = null, val loading: Boolean = false, val error: String? = null)
-data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null)
+data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null, val loadingMoreRepositories: Boolean = false, val repositoriesEndReached: Boolean = false)
 
 @HiltViewModel
 class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAuthRepository, private val githubRepository: GitHubRepository, private val monitorScheduler: WorkflowMonitorScheduler, private val savedStateHandle: SavedStateHandle) : ViewModel() {
@@ -50,6 +50,8 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     private var rememberJob: Job? = null
     private var profileJob: Job? = null
     private var pendingRefresh = false
+    private var lastSearchOptions: RepositorySearchOptions? = null
+    private var repositoryPage = 1
 
     init { if (authRepository.hasSession) connectExistingSession() }
 
@@ -135,7 +137,27 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     fun checkLoginStatus() { val code = _state.value.auth.code ?: return; authJob?.cancel(); authJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }; try { completeLogin(code) } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error) } } }
     fun continueAsGuest() { cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
-    fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); searchJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, isRefreshing = false, message = null) }; runCatchingPreservingCancellation { githubRepository.publicRepositories(options) }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+    fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = 30); repositoryPage = 1; searchJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, repositoriesEndReached = false) }; runCatchingPreservingCancellation { githubRepository.publicRepositories(lastSearchOptions!!) }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos, repositoriesEndReached = repos.size < 30) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+
+    /** Unlimited scrolling for Repositories: append the next search page. */
+    fun loadMoreRepositories() {
+        val options = lastSearchOptions ?: RepositorySearchOptions()
+        val current = _state.value
+        if (current.mode == null || current.isLoading || current.loadingMoreRepositories || current.repositoriesEndReached || current.repositories.isEmpty()) return
+        searchJob = viewModelScope.launch {
+            _state.update { it.copy(loadingMoreRepositories = true) }
+            val nextPage = repositoryPage + 1
+            runCatchingPreservingCancellation { githubRepository.publicRepositories(options.copy(page = nextPage, perPage = 30)) }
+                .onSuccess { repos ->
+                    repositoryPage = nextPage
+                    _state.update { state ->
+                        val merged = (state.repositories + repos).distinctBy { it.id }
+                        state.copy(repositories = merged, loadingMoreRepositories = false, repositoriesEndReached = repos.size < 30 || merged.size == state.repositories.size)
+                    }
+                }
+                .onFailure { _state.update { it.copy(loadingMoreRepositories = false, repositoriesEndReached = true) } }
+        }
+    }
 
     fun refresh() {
         if (_state.value.mode == null) return
