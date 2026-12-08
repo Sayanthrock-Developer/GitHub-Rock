@@ -3,13 +3,18 @@ package com.sayanthrock.githubrock.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,12 +51,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
+import java.util.Locale
 
 private data class InstalledLauncherApp(
     val label: String,
@@ -105,7 +115,7 @@ fun TrackedAppsScreen(
                     InstalledLauncherApp(label, pkg, version)
                 }
                 .distinctBy { it.packageName }
-                .sortedBy { it.label.lowercase() }
+                .sortedBy { it.label.lowercase(Locale.ROOT) }
         }.getOrDefault(emptyList())
     }
 
@@ -125,7 +135,7 @@ fun TrackedAppsScreen(
             }
         }.let { list ->
             when (sort) {
-                "Name" -> list.sortedBy { it.repository.lowercase() }
+                "Name" -> list.sortedBy { it.repository.lowercase(Locale.ROOT) }
                 "Recently checked" -> list.sortedByDescending { it.lastCheckedAt ?: 0L }
                 else -> list.sortedByDescending { it.createdAt }
             }
@@ -140,8 +150,12 @@ fun TrackedAppsScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Column(Modifier.weight(1f)) {
-                Text("App updates", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                    Text("RELEASES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                Text("App updates", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Manage apps linked to GitHub releases", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
@@ -176,9 +190,15 @@ fun TrackedAppsScreen(
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Link app to repository", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+            Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    }
+                    Text("Link app to repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
                 Text("Choose an installed app, then add its public GitHub repository.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { showInstalledPicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Android, contentDescription = null)
@@ -204,6 +224,7 @@ fun TrackedAppsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Link and check releases") }
             }
+            }
         }
 
         OutlinedTextField(
@@ -212,10 +233,12 @@ fun TrackedAppsScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search apps…") }
+            placeholder = { Text("Search apps…") },
+            shape = RoundedCornerShape(20.dp)
         )
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Updates", "Up to date").forEach { option ->
                 FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
             }
@@ -226,6 +249,7 @@ fun TrackedAppsScreen(
                     DropdownMenuItem(text = { Text(option) }, onClick = { sort = option; showSortMenu = false })
                 }
             }
+        }
         }
 
         Text("Last checked: " + (apps.mapNotNull { it.lastCheckedAt }.maxOrNull()?.let { timestamp ->
@@ -322,31 +346,44 @@ private fun TrackedAppCard(
     onOpen: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(app.repository, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(app.owner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val hasUpdate = app.latestVersionName != null && app.installedVersionName != null && app.latestVersionName != app.installedVersionName
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(Modifier.size(52.dp), shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .32f))) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
                 }
-                if (busy) CircularProgressIndicator()
-                else IconButton(onClick = onCheck) { Icon(Icons.Default.Refresh, contentDescription = "Check updates") }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(app.repository, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(app.owner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (busy) CircularProgressIndicator(Modifier.size(24.dp))
+                else Surface(Modifier.size(38.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+                    Box(contentAlignment = Alignment.Center) { IconButton(onClick = onCheck) { Icon(Icons.Default.Refresh, contentDescription = "Check updates", modifier = Modifier.size(19.dp)) } }
+                }
             }
-            Text(
-                when {
-                    app.latestVersionName == null -> "Not checked yet"
-                    app.installedVersionName.isNullOrBlank() -> "Latest release: ${app.latestVersionName}"
-                    app.latestVersionName == app.installedVersionName -> "Up to date · ${app.latestVersionName}"
-                    else -> "Release available · ${app.latestVersionName} (installed ${app.installedVersionName})"
-                },
-                style = MaterialTheme.typography.bodyMedium
-            )
-            app.packageName?.let { Text("Linked package: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Surface(shape = RoundedCornerShape(50), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
+                Text(
+                    when {
+                        app.latestVersionName == null -> "Not checked yet"
+                        app.installedVersionName.isNullOrBlank() -> "Latest release: ${app.latestVersionName}"
+                        app.latestVersionName == app.installedVersionName -> "Up to date · ${app.latestVersionName}"
+                        else -> "Release available · ${app.latestVersionName} (installed ${app.installedVersionName})"
+                    },
+                    Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            app.packageName?.let { Text("Linked package: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (app.latestApkUrl == null && app.latestVersionName != null) {
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onDownload, enabled = app.latestApkUrl != null) {
+                Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
                     Icon(Icons.Default.Download, contentDescription = null)
                     Text("Download")
                 }
