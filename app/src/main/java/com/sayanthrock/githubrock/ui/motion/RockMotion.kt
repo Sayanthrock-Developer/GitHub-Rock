@@ -52,7 +52,7 @@ data class RockMotionConfig(
 
     /** Small capped stagger so long lists stay responsive. */
     fun stagger(index: Int): Int =
-        if (!animateReveals) 0 else (index.coerceIn(0, 5) * 18)
+        if (!animateReveals) 0 else (index.coerceIn(0, 4) * 10)
 }
 
 val LocalRockMotion = staticCompositionLocalOf { RockMotionConfig() }
