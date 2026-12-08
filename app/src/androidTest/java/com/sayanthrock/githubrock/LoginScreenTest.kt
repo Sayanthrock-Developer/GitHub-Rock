@@ -71,6 +71,28 @@ class LoginScreenTest {
         }
     }
 
+    @Test fun browserSignInStartsBrowserOAuthFlow() {
+        var browserLoginStarted = false
+        compose.setContent {
+            GitHubRockTheme(dynamicColor = false) {
+                LoginScreen(
+                    configured = true,
+                    loading = false,
+                    auth = DeviceAuthState(),
+                    onLogin = {},
+                    onDeviceCodeLogin = {},
+                    onOpenGitHubUrl = {},
+                    onCheckAuthorization = {},
+                    onGuest = {},
+                    onBrowserLogin = { browserLoginStarted = true },
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Sign in with browser OAuth").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(browserLoginStarted) }
+    }
+
     @Test fun oneTimeCodeOptionStartsGitHubDeviceFlow() {
         var deviceLoginStarted = false
         compose.setContent {
@@ -194,16 +216,17 @@ class LoginScreenTest {
         compose.runOnIdle { assertTrue(restarted) }
     }
 
-    @Test fun authorizationErrorCanBeRetried() {
-        var retried = false
+    @Test fun authorizationErrorRetriesDeviceFlowNotBrowserOAuth() {
+        var browserRetried = false
+        var deviceFlowRetried = false
         compose.setContent {
             GitHubRockTheme(dynamicColor = false) {
                 LoginScreen(
                     configured = true,
                     loading = false,
                     auth = DeviceAuthState(error = "GitHub authorization was denied."),
-                    onLogin = { retried = true },
-                    onDeviceCodeLogin = {},
+                    onLogin = { browserRetried = true },
+                    onDeviceCodeLogin = { deviceFlowRetried = true },
                     onOpenGitHubUrl = {},
                     onCheckAuthorization = {},
                     onGuest = {},
@@ -215,6 +238,9 @@ class LoginScreenTest {
         compose.onNodeWithContentDescription("Retry GitHub authorization")
             .performScrollTo()
             .performClick()
-        compose.runOnIdle { assertTrue(retried) }
+        compose.runOnIdle {
+            assertTrue(deviceFlowRetried)
+            assertFalse(browserRetried)
+        }
     }
 }

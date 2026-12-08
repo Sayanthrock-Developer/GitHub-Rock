@@ -34,7 +34,8 @@ object GitHubUrlPolicy {
     fun isBackendOAuthStartUrl(rawUrl: String): Boolean {
         val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
         return uri.scheme?.equals("https", ignoreCase = true) == true &&
-            !uri.host.isNullOrBlank() &&
+            uri.host?.equals("auth.githubrock.app", ignoreCase = true) == true &&
+            (uri.port == -1 || uri.port == 443) &&
             uri.userInfo == null &&
             uri.fragment == null &&
             uri.path == "/v1/auth/github/start" &&
@@ -57,7 +58,9 @@ object GitHubExternalLinkLauncher {
 
     fun openOAuthUrl(context: Context, rawUrl: String): Boolean {
         if (!GitHubUrlPolicy.isBackendOAuthStartUrl(rawUrl)) return false
-        return openAuthenticationUrl(context, rawUrl)
+        val customTabsPackage = findCustomTabsPackage(context) ?: return false
+        if (!isExternalBrowserPackage(customTabsPackage, context.packageName)) return false
+        return launchCustomTab(context, rawUrl, customTabsPackage, false)
     }
 
     private fun openStandard(context: Context, rawUrl: String): Boolean = if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) false else openStandardUnchecked(context, rawUrl)

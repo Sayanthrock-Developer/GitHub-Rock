@@ -69,7 +69,8 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
         val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
         val opened = if (isAuthenticationUrl) {
-            GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
+            if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
+            else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
         } else {
             GitHubExternalLinkLauncher.open(context, url)
         }
@@ -79,8 +80,10 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
                 actionLabel = "Retry"
             )
             if (result == SnackbarResult.ActionPerformed) {
-                if (isAuthenticationUrl) GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
-                else GitHubExternalLinkLauncher.open(context, url)
+                if (isAuthenticationUrl) {
+                    if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
+                    else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
+                } else GitHubExternalLinkLauncher.open(context, url)
             }
         }
     } }
@@ -88,7 +91,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); viewModel.dismissMessage() } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.statusBars)) {
         if (state.mode == null) {
-            LoginScreenV2(configured = viewModel.loginConfigured, loading = state.isLoading, auth = state.auth, onLogin = viewModel::startDeviceCodeLogin, onDeviceCodeLogin = viewModel::startDeviceCodeLogin, onOpenGitHubUrl = openGitHubUrl, onCheckAuthorization = viewModel::checkLoginStatus, onGuest = viewModel::continueAsGuest)
+            LoginScreenV2(configured = viewModel.loginConfigured, loading = state.isLoading, auth = state.auth, onLogin = viewModel::startLogin, onDeviceCodeLogin = viewModel::startDeviceCodeLogin, onOpenGitHubUrl = openGitHubUrl, onCheckAuthorization = viewModel::checkLoginStatus, onGuest = viewModel::continueAsGuest, onBrowserLogin = viewModel::startLogin, browserLoginConfigured = viewModel.browserLoginConfigured)
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
                 Box(Modifier.fillMaxSize()) {

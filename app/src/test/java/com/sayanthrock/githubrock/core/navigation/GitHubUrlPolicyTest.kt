@@ -32,6 +32,8 @@ class GitHubUrlPolicyTest {
         assertFalse(GitHubUrlPolicy.isBackendOAuthStartUrl("https://auth.githubrock.app/evil?state=abc"))
         assertFalse(GitHubUrlPolicy.isBackendOAuthStartUrl("https://auth.githubrock.app/v1/auth/github/start#fragment?state=abc"))
         assertFalse(GitHubUrlPolicy.isBackendOAuthStartUrl("https://auth.githubrock.app@evil.example/v1/auth/github/start?state=abc"))
+        assertFalse(GitHubUrlPolicy.isBackendOAuthStartUrl("https://evil.example/v1/auth/github/start?state=abc"))
+        assertFalse(GitHubUrlPolicy.isBackendOAuthStartUrl("https://auth.githubrock.app:8443/v1/auth/github/start?state=abc"))
     }
 
     @Test fun customTabsMustUseAnExternalBrowserPackage() {

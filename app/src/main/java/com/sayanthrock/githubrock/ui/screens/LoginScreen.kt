@@ -17,6 +17,7 @@ fun LoginScreen(
     onOpenGitHubUrl: (String) -> Unit,
     onCheckAuthorization: () -> Unit,
     onGuest: () -> Unit,
+    onBrowserLogin: () -> Unit = onLogin,
 ) {
     LoginScreenV2(
         configured = configured,
@@ -27,5 +28,6 @@ fun LoginScreen(
         onOpenGitHubUrl = onOpenGitHubUrl,
         onCheckAuthorization = onCheckAuthorization,
         onGuest = onGuest,
+        onBrowserLogin = onBrowserLogin,
     )
 }
