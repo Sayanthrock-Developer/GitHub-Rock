@@ -84,13 +84,15 @@ fun Modifier.rockPressScale(
         animationSpec = RockMotion.press(motion),
         label = "rock press scale",
     )
-    this
+    if (!animate) {
+        this
+    } else {
+        this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
         .pointerInput(animate) {
-            if (!animate) return@pointerInput
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 pressed = true
@@ -98,4 +100,5 @@ fun Modifier.rockPressScale(
                 pressed = false
             }
         }
+    }
 }
