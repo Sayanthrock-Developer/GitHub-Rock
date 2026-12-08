@@ -37,7 +37,9 @@ data class RepositorySearchOptions(
     val sort: RepositorySort = RepositorySort.Updated,
     val source: RepositorySourceFilter = RepositorySourceFilter.AllGitHub,
     val platform: RepositoryPlatformFilter = RepositoryPlatformFilter.All,
-    val sourceOwner: String? = null
+    val sourceOwner: String? = null,
+    val page: Int = 1,
+    val perPage: Int = 30
 ) {
     fun githubQuery(): String = buildList {
         query.trim().takeIf(String::isNotBlank)?.let(::add)
