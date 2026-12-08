@@ -103,6 +103,7 @@ fun RockNavigationChrome(
             style = style,
             animationStyle = animationStyle,
             reduceMotion = reduceMotion,
+            profileBadgeCount = profileBadgeCount,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
             modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f)
         )
@@ -131,7 +132,8 @@ private fun topLevelNavigationRoute(route: String?): String? {
         route.startsWith("build/") || route.startsWith("builds/") -> TopDestinationV2.Builds.route
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
             route == "settings" || route == "app-customization" ||
-            route == "app-information" || route == "features-preview" -> TopDestinationV2.Profile.route
+            route == "app-information" || route == "features-preview" ||
+            route == "notifications" -> TopDestinationV2.Profile.route
         else -> null
     }
 }
@@ -149,6 +151,7 @@ private fun PremiumBottomBar(
     style: NavigationBarStyle,
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
+    profileBadgeCount: Int = 0,
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
