@@ -125,6 +125,7 @@ import java.util.Locale
 @Composable
 fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val forgeHosts by viewModel.forgeHosts.collectAsStateWithLifecycle()
     AppearanceContent(
         state = state,
         onBack = onBack,
@@ -150,6 +151,9 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onNavigationItems = viewModel::setNavigationItems,
         onResetNavigation = viewModel::resetNavigation,
         onReset = viewModel::resetAppearance,
+        forgeHosts = forgeHosts,
+        onAddForgeHost = viewModel::addForgeHost,
+        onRemoveForgeHost = viewModel::removeForgeHost,
     )
 }
 
@@ -189,6 +193,9 @@ fun AppearanceContent(
     onNavigationItems: (List<String>) -> Unit = {},
     onResetNavigation: () -> Unit = {},
     onReset: () -> Unit = {},
+    forgeHosts: Set<String> = emptySet(),
+    onAddForgeHost: (String) -> Unit = {},
+    onRemoveForgeHost: (String) -> Unit = {},
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var showAccentPicker by remember { mutableStateOf(false) }
@@ -260,6 +267,9 @@ fun AppearanceContent(
             item { TypographyPreview() }
             item { AppearanceSectionHeader("Animation") }
             item { AnimationStyleControl(state.animationStyle, state.animationSpeed, state.reduceMotion, onAnimationStyle, onAnimationSpeed, onReduceMotion) }
+            item { AppearanceSectionHeader("Tweaks") }
+            item { AppearanceSectionHeader("Network") }
+            item { ForgeHostsCard(forgeHosts, onAddForgeHost, onRemoveForgeHost) }
             item { AppearanceSectionHeader("Loading") }
             item { ChoiceCard("Loading animation", "Applied to repository operations", Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text("Live loading preview", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
@@ -280,6 +290,50 @@ fun AppearanceContent(
     if (showAccentPicker) AccentColorPickerDialog(state.customAccentHex.ifBlank { "#52D3DC" }, state.recentAccentColors, { showAccentPicker = false }) { hex -> showAccentPicker = false; onCustomAccentHex(hex) }
 }
 
+
+@Composable
+private fun ForgeHostsCard(
+    forgeHosts: Set<String>,
+    onAddForgeHost: (String) -> Unit,
+    onRemoveForgeHost: (String) -> Unit
+) {
+    var hostInput by remember { mutableStateOf("") }
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Text("Codeberg / Forgejo / Gitea", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "Paste a Codeberg, Forgejo or Gitea repository URL in App updates to track releases and updates. " +
+                    "Add a self-hosted Forgejo/Gitea host here first, for example git.example.com.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                TextField(
+                    value = hostInput,
+                    onValueChange = { hostInput = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Self-hosted host") },
+                    placeholder = { Text("git.example.com") },
+                    singleLine = true
+                )
+                Button(
+                    onClick = { onAddForgeHost(hostInput); hostInput = "" },
+                    enabled = hostInput.isNotBlank()
+                ) { Text("Add host") }
+            }
+            if (forgeHosts.isEmpty()) {
+                Text("No self-hosted hosts added. Codeberg works without setup.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            } else {
+                forgeHosts.sorted().forEach { host ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(host, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { onRemoveForgeHost(host) }) { Text("Remove") }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AppearanceSectionHeader(title: String) {
