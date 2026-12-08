@@ -65,7 +65,7 @@ fun GlassCard(
             rockSurfaceBorder()
         },
         tonalElevation = rockSurfaceTokens(RockSurfaceRole.Card).elevation,
-        shadowElevation = if (onClick == null) 0.dp else rockSurfaceTokens(RockSurfaceRole.Card).elevation / 2
+        shadowElevation = 0.dp
     ) {
         Box(modifier = Modifier.padding(contentPadding), content = content)
     }
