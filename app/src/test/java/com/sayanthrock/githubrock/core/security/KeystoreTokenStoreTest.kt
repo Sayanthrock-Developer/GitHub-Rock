@@ -55,6 +55,9 @@ class KeystoreTokenStoreTest {
         assertTrue(isStoredClientIdCompatible("client", " client "))
         assertFalse(isStoredClientIdCompatible(null, "client"))
         assertFalse(isStoredClientIdCompatible("other", "client"))
+        // Backend-only builds embed no client id; the saved session must restore.
+        assertTrue(isStoredClientIdCompatible("", ""))
+        assertTrue(isStoredClientIdCompatible(null, ""))
     }
 
     @Test
