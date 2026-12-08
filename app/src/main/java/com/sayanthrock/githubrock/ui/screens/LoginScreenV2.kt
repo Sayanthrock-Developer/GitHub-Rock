@@ -79,6 +79,7 @@ fun LoginScreenV2(
     onCheckAuthorization: () -> Unit,
     onGuest: () -> Unit,
     onBrowserLogin: () -> Unit = onLogin,
+    browserLoginConfigured: Boolean = configured,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
