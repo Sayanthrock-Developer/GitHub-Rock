@@ -30,7 +30,7 @@ private const val OAUTH_VERIFIER_KEY = "pending_web_oauth_verifier"
 private const val OAUTH_CREATED_AT_KEY = "pending_web_oauth_created_at"
 
 enum class AppMode { Connected, Guest }
-data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val status: String? = null, val error: String? = null)
+data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false)
 data class ProfileExplorerState(val snapshot: GitHubProfileSnapshot? = null, val loading: Boolean = false, val error: String? = null)
 data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null, val loadingMoreRepositories: Boolean = false, val repositoriesEndReached: Boolean = false)
 
@@ -97,7 +97,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                 throw cancelled
             } catch (error: Exception) {
                 clearPendingWebOAuth()
-                reportAuthFailure(error)
+                reportAuthFailure(error, retryWithBrowser = true)
             }
         }
     }
@@ -126,10 +126,10 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
         val now = System.currentTimeMillis()
         if (expected.isNullOrBlank() || verifier.isNullOrBlank() || state != expected || created <= 0L || created > now || now - created > OAUTH_STATE_EXPIRY_MS) {
-            clearPendingWebOAuth(); _state.update { it.copy(isLoading = false, auth = it.auth.copy(error = "GitHub sign-in could not be verified. Start sign-in again.")) }; return
+            clearPendingWebOAuth(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = "GitHub sign-in could not be verified. Start sign-in again.", retryWithBrowser = true)) }; return
         }
         clearPendingWebOAuth()
-        if (error != null || code.isNullOrBlank()) { _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = error ?: "GitHub authorization did not return a code.")) }; return }
+        if (error != null || code.isNullOrBlank()) { _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = error ?: "GitHub authorization did not return a code.", retryWithBrowser = true)) }; return }
         authJob?.cancel()
         authJob = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Completing GitHub sign-in…")) }
@@ -137,7 +137,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                 authRepository.exchangeWebAuthorizationCode(code, verifier)
                 authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }
                 loadConnectedDashboard()
-            } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error) }
+            } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error, retryWithBrowser = true) }
         }
     }
 
@@ -210,12 +210,12 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     private suspend fun startDeviceCodeLoginInternal() { _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Requesting a device code…")) }; val code = authRepository.begin(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(code = code, status = "Waiting for approval on GitHub…")) }; completeLogin(code) }
     private suspend fun completeLogin(code: DeviceCodeResponse) { authRepository.poll(code) { status -> _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) } }; authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }; loadConnectedDashboard() }
-    private fun reportAuthFailure(error: Exception) = _state.update {
+    private fun reportAuthFailure(error: Exception, retryWithBrowser: Boolean = false) = _state.update {
         it.copy(
             isLoading = false,
             // Replace the active authorization state so expired/denied failures cannot leave
             // the old device code visible while the error is shown underneath it.
-            auth = DeviceAuthState(error = error.userMessage())
+            auth = DeviceAuthState(error = error.userMessage(), retryWithBrowser = retryWithBrowser)
         )
     }
     private fun connectExistingSession() { sessionJob?.cancel(); sessionJob = viewModelScope.launch { _state.update { it.copy(mode = AppMode.Connected, isLoading = true, message = null) }; try { if (!authRepository.refreshIfNeeded()) expireSession("Your GitHub session expired. Please sign in again.") else loadConnectedDashboard() } catch (cancelled: CancellationException) { throw cancelled } catch (error: Throwable) { if (error is retrofit2.HttpException && error.code() == 401) expireSession("Your GitHub session expired. Please sign in again.") else _state.update { it.copy(isLoading = false, isRefreshing = false, message = error.userMessage()) } } } }
