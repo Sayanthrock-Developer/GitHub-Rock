@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.sayanthrock.githubrock.build.BuildNotificationManager
+import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
+import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
 import dagger.hilt.android.HiltAndroidApp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -17,11 +19,17 @@ import javax.inject.Inject
 class GitHubRockApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var buildNotifications: BuildNotificationManager
+    @Inject lateinit var gitHubNotifications: GitHubNotificationManager
+    @Inject lateinit var notificationSyncScheduler: NotificationSyncScheduler
     @Inject lateinit var githubClient: OkHttpClient
 
     override fun onCreate() {
         super.onCreate()
         buildNotifications.createChannel()
+        gitHubNotifications.createChannel()
+        // Periodic new-notification checks; the worker no-ops for guests,
+        // signed-out users, and when app notifications are turned off.
+        notificationSyncScheduler.ensureScheduled()
     }
 
     /**

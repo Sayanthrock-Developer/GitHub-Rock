@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubNotification
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
+import com.sayanthrock.githubrock.data.repository.NotificationsAuthException
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
+import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -64,7 +68,7 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
             try {
                 val result = repository.load(next)
                 page = next
-                _state.update { it.copy(items = it.items + result, loadingMore = false, hasMore = result.size >= PAGE_SIZE) }
+                _state.update { it.copy(items = (it.items + result).distinctBy { item -> item.id }, loadingMore = false, hasMore = result.size >= PAGE_SIZE) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -94,11 +98,42 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
     }
 
     private fun message(error: Throwable) = when (error) {
+        is NotificationsAuthException -> "Sign in to a GitHub account to see notifications."
         is retrofit2.HttpException -> if (error.code() == 401 || error.code() == 403) "GitHub authentication is required to load notifications." else "GitHub notifications are temporarily unavailable (HTTP ${error.code()})."
         else -> "Unable to reach GitHub. Check your connection and try again."
     }
 
     private companion object {
         const val PAGE_SIZE = 50
+    }
+}
+
+/** Settings > Notifications toggle for system notifications. */
+@HiltViewModel
+class NotificationSettingsViewModel @Inject constructor(
+    private val preferences: AppPreferences,
+    private val scheduler: NotificationSyncScheduler,
+    private val systemNotifications: GitHubNotificationManager
+) : ViewModel() {
+    private val _enabled = MutableStateFlow(true)
+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    init {
+        viewModelScope.launch { preferences.notificationsEnabled.collect { _enabled.value = it } }
+    }
+
+    fun setEnabled(value: Boolean) {
+        _enabled.value = value
+        viewModelScope.launch {
+            preferences.setNotificationsEnabled(value)
+            if (value) {
+                systemNotifications.createChannel()
+                scheduler.ensureScheduled()
+                scheduler.syncNow()
+            } else {
+                scheduler.cancel()
+                systemNotifications.cancelAllGitHub()
+            }
+        }
     }
 }

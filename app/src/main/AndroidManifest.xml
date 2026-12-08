@@ -85,6 +85,15 @@
                     android:host="oauth"
                     android:path="/callback" />
             </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="githubrock" android:host="notifications" />
+                <data android:scheme="githubrock" android:host="build" />
+                <data android:scheme="githubrock" android:host="repo" />
+                <data android:scheme="githubrock" android:host="profile" />
+            </intent-filter>
 
         </activity>
 

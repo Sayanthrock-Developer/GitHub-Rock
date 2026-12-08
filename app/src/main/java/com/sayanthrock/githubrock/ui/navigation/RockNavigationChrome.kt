@@ -81,7 +81,8 @@ fun RockNavigationChrome(
     style: NavigationBarStyle = NavigationBarStyle.Premium,
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    profileBadgeCount: Int = 0
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val selectedRoute = selectedNavigationRoute(entry?.destination?.route, destinations) ?: destinations.first().route
@@ -275,6 +276,7 @@ private fun PremiumBottomBar(
                             reduceMotion = reduceMotion,
                             duration = duration,
                             width = itemWidth,
+                            badgeCount = if (destination == TopDestinationV2.Profile) profileBadgeCount else 0,
                             onClick = { onDestinationSelected(destination) }
                         )
                     }
@@ -293,6 +295,7 @@ private fun PremiumNavItem(
     reduceMotion: Boolean,
     duration: Int,
     width: Dp,
+    badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
     val view = LocalView.current
@@ -338,12 +341,29 @@ private fun PremiumNavItem(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = 4.dp)
         ) {
-            Icon(
-                imageVector = if (selected) destination.selectedIcon else destination.icon,
-                contentDescription = destination.accessibilityLabel,
-                modifier = Modifier.size(iconSize.dp),
-                tint = iconTint
-            )
+            Box(contentAlignment = Alignment.TopEnd) {
+                Icon(
+                    imageVector = if (selected) destination.selectedIcon else destination.icon,
+                    contentDescription = destination.accessibilityLabel,
+                    modifier = Modifier.size(iconSize.dp),
+                    tint = iconTint
+                )
+                if (badgeCount > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.offset(x = 8.dp, y = (-4).dp)
+                    ) {
+                        Text(
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                            color = MaterialTheme.colorScheme.onError,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
             if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
                 if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
                 Text(

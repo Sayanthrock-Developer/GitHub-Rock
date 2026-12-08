@@ -42,7 +42,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sayanthrock.githubrock.core.model.GitHubNotification
+import com.sayanthrock.githubrock.core.model.htmlUrl
 import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.icons.RockIcon
@@ -278,6 +288,24 @@ private fun WhatsNewTranslationCard(
 private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotificationsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    var notificationPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationPermissionGranted = granted
+    }
+    // Returning to the screen (or from a system notification) reloads the
+    // list so unread state and the badge never go stale.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationPermissionGranted =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        viewModel.refresh()
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -295,6 +323,21 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                 FilterChip(selected = state.filter is NotificationsFilter.Unread, onClick = { viewModel.setFilter(NotificationsFilter.Unread) }, label = { Text("Unread ${state.unreadCount}") })
                 if (state.unreadCount > 0) AssistChip(onClick = viewModel::markAllRead, label = { Text("Mark all read") })
             }
+            if (!notificationPermissionGranted) {
+                Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("App notifications are off", fontWeight = FontWeight.Bold)
+                            Text("Allow notifications so new GitHub activity reaches this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        AssistChip(onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }, label = { Text("Enable notifications") })
+                    }
+                }
+            }
             state.error?.let { message -> Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) } }
             state.actionError?.let { message -> Text(message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
             if (state.loading) {
@@ -306,7 +349,10 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
             } else {
                 LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.visibleItems, key = { it.id }) { notification ->
-                        NotificationCard(notification, onRead = { viewModel.markRead(notification.id) }, onOpen = { notification.subject.url?.let(uriHandler::openUri) ?: notification.url?.let(uriHandler::openUri) })
+                        NotificationCard(notification, onRead = { viewModel.markRead(notification.id) }, onOpen = {
+                            viewModel.markRead(notification.id)
+                            uriHandler.openUri(notification.htmlUrl())
+                        })
                     }
                     if (state.hasMore) item { LoadMoreRow(state.loadingMore, viewModel::loadMore) }
                 }
