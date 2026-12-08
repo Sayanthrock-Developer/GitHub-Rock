@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -230,6 +232,7 @@ fun AccountSwitcherScreen(
     onOpenGitHubUrl: (String) -> Unit,
     viewModel: AccountSwitcherViewModel = hiltViewModel()
 ) {
+    val clipboardManager = LocalClipboardManager.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     var accountToRemove by remember { mutableStateOf<StoredAccount?>(null) }
     val connected = mode == AppMode.Connected
@@ -391,9 +394,44 @@ fun AccountSwitcherScreen(
             onDismissRequest = viewModel::clearAuth,
             title = { Text("Add GitHub account") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Open GitHub, enter the device code, approve the account, then return here.")
-                    Text(code.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(
+                        "Follow these steps to connect another account:",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("1. Open the official GitHub device page.")
+                        Text("2. Copy this one-time code and enter it on GitHub.")
+                        Text("3. Approve GitHub Rock, then return here.")
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("YOUR DEVICE CODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                code.userCode,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            OutlinedButton(
+                                onClick = { clipboardManager.setText(AnnotatedString(code.userCode)) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Copy code")
+                            }
+                        }
+                    }
+                    Text(
+                        "GitHub verification page",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Text(code.verificationUri, color = MaterialTheme.colorScheme.primary)
                     state.auth.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     state.auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -403,7 +441,7 @@ fun AccountSwitcherScreen(
                 Button(onClick = { onOpenGitHubUrl(code.verificationUri) }) { Text("Open GitHub") }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.checkAddAccount(onContextChanged) }) { Text("Check") }
+                TextButton(onClick = { viewModel.checkAddAccount(onContextChanged) }) { Text("I've approved — Check") }
             }
         )
     }
