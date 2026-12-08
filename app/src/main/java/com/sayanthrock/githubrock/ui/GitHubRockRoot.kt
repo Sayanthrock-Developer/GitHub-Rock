@@ -69,7 +69,8 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
         val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
         val opened = if (isAuthenticationUrl) {
-            GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
+            if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
+            else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
         } else {
             GitHubExternalLinkLauncher.open(context, url)
         }
@@ -79,8 +80,10 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
                 actionLabel = "Retry"
             )
             if (result == SnackbarResult.ActionPerformed) {
-                if (isAuthenticationUrl) GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
-                else GitHubExternalLinkLauncher.open(context, url)
+                if (isAuthenticationUrl) {
+                    if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
+                    else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
+                } else GitHubExternalLinkLauncher.open(context, url)
             }
         }
     } }
