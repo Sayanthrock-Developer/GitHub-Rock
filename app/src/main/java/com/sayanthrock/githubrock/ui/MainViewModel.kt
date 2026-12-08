@@ -123,7 +123,8 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         val code = uri.getQueryParameter("code")
         val state = uri.getQueryParameter("state")
         val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
-        if (expected.isNullOrBlank() || verifier.isNullOrBlank() || state != expected || System.currentTimeMillis() - created > OAUTH_STATE_EXPIRY_MS) {
+        val now = System.currentTimeMillis()
+        if (expected.isNullOrBlank() || verifier.isNullOrBlank() || state != expected || created <= 0L || created > now || now - created > OAUTH_STATE_EXPIRY_MS) {
             clearPendingWebOAuth(); _state.update { it.copy(isLoading = false, auth = it.auth.copy(error = "GitHub sign-in could not be verified. Start sign-in again.")) }; return
         }
         clearPendingWebOAuth()
