@@ -63,7 +63,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +90,7 @@ import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import java.util.Locale
 
 internal enum class ReleaseFilter(val label: String) {
     Stable("Stable"),
@@ -309,57 +312,61 @@ private fun TranslationPickerDialog(
 }
 
 @Composable
+private fun RepositorySectionHeader(title: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
-    GlassCard(contentPadding = PaddingValues(0.dp)) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+    ) {
         Column {
-            Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
                 RepositoryArtwork(repository = repository, compact = false)
-                RepositoryHubIcon(
-                    repository = repository,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .offset(x = 18.dp, y = 34.dp)
-                )
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .88f)))))
             }
-            Spacer(Modifier.height(RockSpacing.xxl + RockSpacing.xs))
             Column(
                 modifier = Modifier.padding(start = RockSpacing.md, end = RockSpacing.md, bottom = RockSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            repository.name,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            repository.fullName,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                    RepositoryHubIcon(repository = repository)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("@" + repository.owner.login, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(repository.language ?: "Repository", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
                     RepositoryKindPill(repository)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                        Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                        Text("REPOSITORY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                    Text(repository.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
                     repository.description ?: "This repository does not have a description yet.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-                ) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                     MiniPill(if (repository.private) "Private" else "Public")
                     repository.language?.let { MiniPill(it) }
                     if (repository.topics.any { it.equals("android", true) }) MiniPill("Android")
+                    repository.topics.take(3).forEach { MiniPill(it) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    StatTile("Stars", compactCount(repository.stars), Modifier.weight(1f))
+                    StatTile("Forks", compactCount(repository.forks), Modifier.weight(1f))
+                    StatTile("Issues", compactCount(repository.openIssues), Modifier.weight(1f))
                 }
                 Text(
                     "Last updated ${repository.updatedAt.take(10).ifBlank { "Unknown" }}",
@@ -462,27 +469,26 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
         Triple("Releases", Icons.Default.Download, "$base/releases")
     )
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-        Text("Repository tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-        ) {
-            tools.forEach { (label, icon, url) ->
-                Surface(
-                    onClick = { onOpenUrl(url) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .56f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .42f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
-                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
-                        verticalAlignment = Alignment.CenterVertically
+        RepositorySectionHeader("Repository tools")
+        tools.chunked(2).forEach { rowTools ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                rowTools.forEach { (label, icon, url) ->
+                    Surface(
+                        onClick = { onOpenUrl(url) },
+                        modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
                     ) {
-                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(label, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(Modifier.size(38.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+                                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
+                            }
+                            Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
+                if (rowTools.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -531,15 +537,16 @@ private fun RepositoryReleasePanel(
 
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-            Text("Get the app", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            RepositorySectionHeader("Get the app")
             Text(
                 "Choose a platform, version, and file from the publisher's GitHub Release.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
         }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(RockSpacing.xs),
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             ReleaseFilter.entries.forEach { item ->
@@ -549,6 +556,7 @@ private fun RepositoryReleasePanel(
                     label = { Text(item.label) }
                 )
             }
+        }
         }
 
         when {
@@ -560,7 +568,7 @@ private fun RepositoryReleasePanel(
             }
             visibleReleases.isEmpty() -> GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    Text("No ${filter.label.lowercase()} release found", fontWeight = FontWeight.Bold)
+                    Text("No ${filter.label.lowercase(Locale.ROOT)} release found", fontWeight = FontWeight.Bold)
                     Text(
                         error ?: "This repository has no matching published release assets.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -968,7 +976,7 @@ private fun ReleaseDropdown(
 private fun RepositoryStats(repository: GitHubRepositoryModel, releases: List<Release>) {
     val assetCount = releases.sumOf { it.assets.size }
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-        Text("Stats", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        RepositorySectionHeader("Stats")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             StatTile("Forks", compactCount(repository.forks), Modifier.weight(1f))
             StatTile("Stars", compactCount(repository.stars), Modifier.weight(1.25f))
@@ -984,7 +992,7 @@ private fun RepositoryStats(repository: GitHubRepositoryModel, releases: List<Re
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.height(104.dp),
+        modifier = modifier.height(84.dp),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .44f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .52f))
@@ -1048,7 +1056,7 @@ private fun WhatsNewCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("What’s New", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            RepositorySectionHeader("What’s New")
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
