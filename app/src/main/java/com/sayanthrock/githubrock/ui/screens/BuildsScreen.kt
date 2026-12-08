@@ -412,9 +412,17 @@ private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: Appea
     }
     GlassCard(contentPadding = PaddingValues(0.dp)) {
         Column {
-            Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                Text("Workflow code", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(actionState.workflowSourcePath ?: "No active workflow path", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                        Text("WORKFLOW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Workflow code", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(actionState.workflowSourcePath ?: "No active workflow path", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 WorkflowHealthFrame(report.health, report.title, report.detail, preferences)
             }
             HorizontalDivider()
@@ -423,7 +431,7 @@ private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: Appea
                 source.isBlank() -> Text(actionState.workflowSourceError ?: "No active workflow code is available.", Modifier.padding(RockSpacing.md))
                 else -> WorkflowCodeViewer(source, preferences.compactCards)
             }
-            OutlinedButton({ clipboard.setText(AnnotatedString(source)) }, Modifier.fillMaxWidth().padding(RockSpacing.md), enabled = source.isNotBlank()) {
+            OutlinedButton({ clipboard.setText(AnnotatedString(source)) }, Modifier.fillMaxWidth().padding(RockSpacing.md).heightIn(min = 52.dp), enabled = source.isNotBlank(), shape = RoundedCornerShape(50)) {
                 Icon(Icons.Default.ContentCopy, null)
                 Spacer(Modifier.width(RockSpacing.xs))
                 Text("Copy workflow code")
@@ -440,7 +448,7 @@ private fun WorkflowHealthFrame(health: WorkflowPreviewHealth, title: String, de
         WorkflowPreviewHealth.Running -> MaterialTheme.colorScheme.primary
         WorkflowPreviewHealth.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = accent.copy(alpha = .12f), border = BorderStroke(1.dp, accent.copy(alpha = .45f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .5f))) {
         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Info, title, tint = accent)
             Column(Modifier.weight(1f)) {
@@ -513,19 +521,20 @@ private fun BuildExecutionPanel(
 
             Surface(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, buildAccent.copy(alpha = .4f))
             ) {
-                Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                Box(Modifier.background(Brush.linearGradient(listOf(buildAccent.copy(alpha = .18f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .4f))))) {
+                Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                             Text("CURRENT BUILD", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                            Text("Android APK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Android APK", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Text(repository?.fullName ?: "GitHub Rock", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             color = buildAccent.copy(alpha = .12f),
                             border = BorderStroke(1.dp, buildAccent.copy(alpha = .35f))
                         ) {
@@ -565,9 +574,13 @@ private fun BuildExecutionPanel(
                         Text("Build from the real GitHub Actions workflow. No simulated progress is used.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                }
             }
             Spacer(Modifier.height(RockSpacing.xxs))
-            Text("Build workflow", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                Text("Build workflow", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
             when {
                 mode != AppMode.Connected -> Text("Connect GitHub to start and track a build.")
                 repository == null -> Text("Select a repository first.")
@@ -578,13 +591,13 @@ private fun BuildExecutionPanel(
                 }
                 else -> {
                     val workflow = requireNotNull(actionState.workflow)
-                    Text(workflow.name, fontWeight = FontWeight.SemiBold)
+                    Text(workflow.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(workflow.path, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (preferences.actionsControls) {
-                        OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text("Branch or tag") }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text("Branch or tag") }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                            Button({ dispatch(ref) }, Modifier.weight(1f), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking) { Text("Run workflow") }
-                            OutlinedButton(onRefresh, Modifier.weight(1f), enabled = !actionState.loading && !actionState.tracking) { Text("Refresh") }
+                            Button({ dispatch(ref) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text("Run workflow") }
+                            OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text("Refresh") }
                         }
                         if (!notificationsAllowed) Text("Notifications are disabled. Build status remains available in-app.", style = MaterialTheme.typography.bodySmall)
                     }
@@ -593,9 +606,12 @@ private fun BuildExecutionPanel(
             if (actionState.tracking && !preferences.reduceMotion) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (actionState.tracking) Text("Workflow is running", color = MaterialTheme.colorScheme.primary)
             if (actionState.artifacts.isNotEmpty()) {
-                Text("Artifacts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                    Text("Artifacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
                 actionState.artifacts.forEach { artifact ->
-                    OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(50)) {
                         Icon(Icons.Default.Download, null)
                         Spacer(Modifier.width(RockSpacing.xs))
                         Text(artifact.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
