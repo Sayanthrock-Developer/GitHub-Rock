@@ -46,7 +46,9 @@ class GitHubRepository @Inject constructor(
         val repositories = api.searchRepositories(
             query = options.githubQuery(),
             sort = options.sort.apiValue,
-            order = "desc"
+            order = "desc",
+            perPage = options.perPage.coerceIn(1, 100),
+            page = options.page.coerceAtLeast(1)
         ).items
         options.applyLocally(artworkResolver.attach(repositories))
     }
