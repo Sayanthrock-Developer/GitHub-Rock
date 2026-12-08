@@ -16,9 +16,10 @@ import javax.inject.Singleton
 
 @Singleton
 class NotificationSyncScheduler @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext private val context: Context
 ) {
-    private val workManager = WorkManager.getInstance(context)
+    // Lazy: this is injected into Application, before WorkManager is ready.
+    private val workManager get() = WorkManager.getInstance(context)
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /** Keep a periodic background check alive; the worker guards guest/off states. */

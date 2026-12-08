@@ -151,12 +151,13 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     fun activateSavedAccount() {
         if (!authRepository.hasSession) return
         authRepository.setGuestMode(false)
+        notificationsRepository.clearSystemNotifications()
         cancelAllJobs()
         _state.value = MainUiState(mode = AppMode.Connected, isLoading = true)
         connectExistingSession()
     }
 
-    fun continueAsGuest() { authRepository.setGuestMode(true); notificationScheduler.cancel(); cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+    fun continueAsGuest() { authRepository.setGuestMode(true); notificationScheduler.cancel(); notificationsRepository.clearSystemNotifications(); cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
     fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = 30).let { effective ->
             // Organization context scopes repository browsing/search to that org.
             val organization = authRepository.activeOrganization
@@ -202,6 +203,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
             connectExistingSession()
         } else {
             notificationScheduler.cancel()
+            notificationsRepository.clearSystemNotifications()
             _state.value = MainUiState()
         }
     }
@@ -240,7 +242,8 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }.onFailure { error -> if (error is retrofit2.HttpException && error.code() == 401) expireSession("Your GitHub session expired. Please sign in again.") else _state.update { it.copy(isLoading = false, isRefreshing = false, message = error.userMessage()) }; if (pendingRefresh) refresh() }
     }
 
-    private fun refreshUnreadNotificationCount() {
+    fun refreshUnreadNotificationCount() {
+        if (_state.value.mode != AppMode.Connected) return
         viewModelScope.launch {
             runCatchingPreservingCancellation { notificationsRepository.unreadCount() }
                 .onSuccess { count -> _state.update { it.copy(unreadNotificationCount = count) } }

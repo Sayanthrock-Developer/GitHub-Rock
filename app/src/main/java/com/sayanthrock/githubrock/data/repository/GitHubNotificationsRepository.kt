@@ -39,6 +39,8 @@ class GitHubNotificationsRepository @Inject constructor(
         }
     }
 
+    fun clearSystemNotifications() = systemNotifications.cancelAllGitHub()
+
     suspend fun markAllRead(): Boolean = withContext(Dispatchers.IO) {
         requireSession()
         githubApi.markNotificationsRead().isSuccessful.also { ok ->

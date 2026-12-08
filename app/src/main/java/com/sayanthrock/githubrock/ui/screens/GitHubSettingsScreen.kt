@@ -74,7 +74,9 @@ fun GitHubSettingsScreen(
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) notificationSettingsViewModel.setEnabled(true)
+    }
     var showBuildSettings by remember { mutableStateOf(false) }
 
     Scaffold(

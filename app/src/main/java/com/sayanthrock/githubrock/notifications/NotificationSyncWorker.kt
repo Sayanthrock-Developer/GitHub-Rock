@@ -36,6 +36,7 @@ class NotificationSyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         if (!preferences.notificationsEnabled.first()) return Result.success()
         if (tokenStore.guestMode() || tokenStore.read()?.accessToken.isNullOrBlank()) return Result.success()
+        if (!notifications.canNotify()) return Result.success()
         return try {
             val unread = repository.loadUnread()
             val accountKey = tokenStore.accounts()
