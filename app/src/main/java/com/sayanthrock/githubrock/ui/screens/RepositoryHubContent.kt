@@ -651,8 +651,10 @@ private fun RepositoryReleasePanel(
 
 @Composable
 private fun ReleasePickerHeader(release: Release) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+    Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(RockSpacing.md),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -704,6 +706,8 @@ private fun ReleasePickerHeader(release: Release) {
             )
         }
     }
+    }
+    }
 }
 
 @Composable
@@ -723,18 +727,19 @@ private fun ReleasePlatformSelector(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-        ) {
-            visiblePlatforms.forEach { platform ->
-                val count = ReleaseAssetClassifier.assetsForPlatform(assets, platform).size
-                ReleasePlatformTile(
-                    platform = platform,
-                    count = count,
-                    selected = selected == platform,
-                    onClick = { onSelected(platform) }
-                )
+        visiblePlatforms.chunked(3).forEach { rowPlatforms ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                rowPlatforms.forEach { platform ->
+                    val count = ReleaseAssetClassifier.assetsForPlatform(assets, platform).size
+                    ReleasePlatformTile(
+                        platform = platform,
+                        count = count,
+                        selected = selected == platform,
+                        onClick = { onSelected(platform) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                repeat(3 - rowPlatforms.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -745,13 +750,13 @@ private fun ReleasePlatformTile(
     platform: ReleasePlatform,
     count: Int,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         onClick = onClick,
-        modifier = Modifier
-            .width(126.dp)
+        modifier = modifier
             .semantics { contentDescription = "Select ${platform.label} downloads" },
         shape = RoundedCornerShape(20.dp),
         color = if (selected) {
@@ -784,7 +789,7 @@ private fun ReleasePlatformTile(
                     )
                 }
             }
-            Text(platform.label, color = color, fontWeight = FontWeight.Bold)
+            Text(platform.label, color = color, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "$count ${if (count == 1) "file" else "files"}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -843,12 +848,16 @@ private fun ReleaseAssetOption(
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                if (selected) RockIcon.Check.vector() else Icons.Default.InsertDriveFile,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(Modifier.size(46.dp), shape = RoundedCornerShape(15.dp), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f), border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .5f) else MaterialTheme.colorScheme.outline.copy(alpha = .35f))) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (selected) RockIcon.Check.vector() else Icons.Default.InsertDriveFile,
+                        contentDescription = null,
+                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Text(
                     asset.name,
@@ -897,7 +906,9 @@ private fun ReleaseProtectionCard(
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.Top
         ) {
-            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+            Surface(Modifier.size(44.dp), shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.tertiary.copy(alpha = .14f)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp)) }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 Text("Standard download protection", fontWeight = FontWeight.Bold)
                 Text(
@@ -939,8 +950,8 @@ private fun ReleaseDropdown(
             Surface(
                 onClick = { if (options.isNotEmpty()) expanded = true },
                 modifier = Modifier.fillMaxWidth().height(62.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .54f))
             ) {
                 Row(
