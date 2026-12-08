@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +81,15 @@ fun ExploreScreen(
     var selectedCategory by remember { mutableStateOf(ExploreCategory.All) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 4
+        }
+    }
+    LaunchedEffect(nearEnd) { if (nearEnd) viewModel.loadMore() }
 
     val visibleRepositories = remember(state.repositories, selectedCategory) {
         state.repositories.filter { repository ->
@@ -105,6 +117,7 @@ fun ExploreScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = StandardScreenPadding,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -192,7 +205,8 @@ fun ExploreScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "${visibleRepositories.size} repositories",
+                            "${visibleRepositories.size} repositories" +
+                                (state.lastUpdated?.let { " · Updated $it · auto-checks every minute" } ?: ""),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelMedium,
                         )
@@ -269,8 +283,25 @@ fun ExploreScreen(
                 }
             }
 
-            items(visibleRepositories.take(50), key = { it.id }) { repository ->
+            items(visibleRepositories, key = { it.id }) { repository ->
                 ExploreRepositoryCard(repository, onOpenRepo, onOpenProfile)
+            }
+            if (state.loadingMore) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Loading more repositories…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else if (state.endReached && visibleRepositories.isNotEmpty()) {
+                item {
+                    Text(
+                        "You have seen everything for now. It keeps changing — check back soon.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             item { Spacer(Modifier.height(8.dp)) }
         }
