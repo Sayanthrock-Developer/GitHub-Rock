@@ -225,10 +225,10 @@ fun MainNavigationV2(
             popEnterTransition = { rockNavPopEnter(motion) },
             popExitTransition = { rockNavPopExit(motion) },
         ) {
-            composable(TopDestinationV2.Home.route) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }) }
+            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp) }
-            composable(TopDestinationV2.Repositories.route) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login, onLoadMore = onLoadMoreRepositories, loadingMore = state.loadingMoreRepositories, endReached = state.repositoriesEndReached) }
-            composable(TopDestinationV2.Builds.route) {
+            composable(TopDestinationV2.Repositories.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repositories" })) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login, onLoadMore = onLoadMoreRepositories, loadingMore = state.loadingMoreRepositories, endReached = state.repositoriesEndReached) }
+            composable(TopDestinationV2.Builds.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://builds" })) {
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
                     onOpenRun = openBuildDetails)
             }
@@ -254,8 +254,8 @@ fun MainNavigationV2(
                 buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::navigateUp) }
                     ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text("Repository unavailable"); Button(onClick = navController::navigateUp) { Text("Back to Builds") } }
             }
-            composable(TopDestinationV2.Downloads.route) { DownloadsHubScreen(onOpenProfile = openAccountProfile) }
-            composable(TopDestinationV2.Profile.route) {
+            composable(TopDestinationV2.Downloads.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://downloads" })) { DownloadsHubScreen(onOpenProfile = openAccountProfile) }
+            composable(TopDestinationV2.Profile.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile" })) {
                 ProfileScreenWithMetricNavigation(mode, state.profile, state.profileExplorer, onInspectProfile,
                     { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(FEATURES_PREVIEW_ROUTE) { launchSingleTop = true } },
                     { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, openSettings, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } },

@@ -1,4 +1,15 @@
 <resources>
     <string name="app_name">GitHub Rock</string>
     <string name="clear_repository_search">Clear repository search</string>
+    <string name="widget_name">GitHub Rock</string>
+    <string name="widget_description">Unread notifications, downloads and quick shortcuts</string>
+    <string name="widget_loading">Loading\u2026</string>
+    <string name="widget_refresh">Refresh widget</string>
+    <string name="widget_open_notifications">Open notifications</string>
+    <string name="widget_open_downloads">Open downloads</string>
+    <string name="widget_home">Home</string>
+    <string name="widget_repos">Repos</string>
+    <string name="widget_builds">Builds</string>
+    <string name="widget_downloads_label">Downloads</string>
+    <string name="widget_profile">Profile</string>
 </resources>

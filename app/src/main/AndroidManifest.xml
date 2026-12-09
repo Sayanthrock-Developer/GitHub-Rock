@@ -102,6 +102,10 @@
                 <data android:scheme="githubrock" android:host="build" />
                 <data android:scheme="githubrock" android:host="repo" />
                 <data android:scheme="githubrock" android:host="profile" />
+                <data android:scheme="githubrock" android:host="home" />
+                <data android:scheme="githubrock" android:host="repositories" />
+                <data android:scheme="githubrock" android:host="builds" />
+                <data android:scheme="githubrock" android:host="downloads" />
             </intent-filter>
 
         </activity>
@@ -115,5 +119,18 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <receiver
+            android:name=".widget.GitHubRockWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sayanthrock.githubrock.widget.REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/github_rock_widget_info" />
+        </receiver>
     </application>
 </manifest>
