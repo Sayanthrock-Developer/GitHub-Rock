@@ -54,7 +54,7 @@ class GoogleTranslationService @Inject constructor() {
 
     suspend fun detectLanguage(text: String): String? {
         if (text.isBlank()) return null
-        return runCatching {
+        return try {
             val code = withTimeoutOrNull(DETECT_TIMEOUT_MS) {
                 awaitTask<String> { success, failure ->
                     languageIdentifier.identifyLanguage(text.take(2_000))
@@ -62,8 +62,12 @@ class GoogleTranslationService @Inject constructor() {
                         .addOnFailureListener(failure)
                 }
             }
-            code?.takeUnless { it == "und" }?.let(::normalizeLanguageCode)
-        }.getOrNull()
+            code?.takeUnless { it == "und" }?.let { normalizeLanguageCode(it) }
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            null
+        }
     }
 
     suspend fun translate(
@@ -76,14 +80,14 @@ class GoogleTranslationService @Inject constructor() {
         if (!isSupported(target)) {
             throw TranslationException("Translation to this language is not supported yet.")
         }
-        val source = sourceLanguage?.let(::normalizeLanguageCode) ?: detectLanguage(text)
+        val source = sourceLanguage?.let { normalizeLanguageCode(it) } ?: detectLanguage(text)
         if (source != null && source.equals(target, ignoreCase = true)) return text
 
         val cacheKey = "${source ?: "auto"}->$target:${text.hashCode()}:${text.length}"
         cache[cacheKey]?.let { return it }
 
-        val translated = chunkText(text).joinToString("") { chunk ->
-            translateChunk(chunk, target, source)
+        val translated = buildString {
+            for (chunk in chunkText(text)) append(translateChunk(chunk, target, source))
         }
         if (cache.size > MAX_CACHE_ENTRIES) cache.clear()
         cache[cacheKey] = translated
@@ -98,9 +102,13 @@ class GoogleTranslationService @Inject constructor() {
             val mlSource = resolveMlKitLanguage(source)
             val mlTarget = resolveMlKitLanguage(target)
             if (mlSource != null && mlTarget != null && mlSource != mlTarget) {
-                runCatching { translateWithMlKit(text, mlSource, mlTarget) }
-                    .onSuccess { return it }
-                    .onFailure { if (it is CancellationException) throw it }
+                try {
+                    return translateWithMlKit(text, mlSource, mlTarget)
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    // Fall through to network translation below.
+                }
             }
         }
         return translateOverNetwork(text, target, source ?: "auto")
@@ -137,7 +145,7 @@ class GoogleTranslationService @Inject constructor() {
     private suspend fun translateOverNetwork(text: String, target: String, source: String): String =
         withContext(Dispatchers.IO) {
             var lastFailure: TranslationException? = null
-            repeat(MAX_NETWORK_ATTEMPTS) { attempt ->
+            for (attempt in 0 until MAX_NETWORK_ATTEMPTS) {
                 try {
                     return@withContext requestNetworkTranslation(text, target, source)
                 } catch (failure: CancellationException) {
@@ -185,7 +193,7 @@ class GoogleTranslationService @Inject constructor() {
         val segments = JSONArray(body).optJSONArray(0) ?: return null
         val result = buildString {
             for (index in 0 until segments.length()) {
-                segments.optJSONArray(index)?.optString(0)?.let(::append)
+                segments.optJSONArray(index)?.optString(0)?.let { append(it) }
             }
         }
         return result.takeIf { it.isNotBlank() }

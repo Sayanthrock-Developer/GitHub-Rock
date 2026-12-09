@@ -35,10 +35,10 @@ class UiTranslator(
     private val inFlight = mutableSetOf<String>()
     private val failedAt = mutableMapOf<String, Long>()
 
-    val isActive: Boolean =
-        !targetLanguage.isNullOrBlank() &&
-            GoogleTranslationService.normalizeLanguageCode(targetLanguage) != "en" &&
-            GoogleTranslationService.isSupported(targetLanguage)
+    val isActive: Boolean = targetLanguage?.takeIf { it.isNotBlank() }?.let { tag ->
+        GoogleTranslationService.normalizeLanguageCode(tag) != "en" &&
+            GoogleTranslationService.isSupported(tag)
+    } ?: false
 
     init {
         if (isActive) {
