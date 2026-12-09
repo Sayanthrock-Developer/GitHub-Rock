@@ -156,7 +156,8 @@ private fun navigationContentInset(
         NavigationBarStyle.NeonGlow, NavigationBarStyle.PillLabel -> 88.dp
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 84.dp
         NavigationBarStyle.DotIndicator -> 76.dp
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
+        NavigationBarStyle.Signature -> 92.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 72.dp
     }
     return chromeFootprint + systemBottomInset
 }
