@@ -250,7 +250,7 @@ fun AppearanceContent(
             item { LanguageSettingCard(state.appLanguageTag) { showLanguagePicker = true } }
             item { AppearanceSectionHeader("Theme") }
             item { ThemePreview(state) }
-            item { ChoiceCard("Design style", "Complete surface and shape system", Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
+            item { ChoiceCard("Design style", "Complete surface and shape system · Liquid glass = app-wide glass blur", Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
             item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages) }
             item { AppearanceSectionHeader("Navigation") }

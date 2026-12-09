@@ -2,6 +2,9 @@ package com.sayanthrock.githubrock.ui.theme
 
 import android.graphics.Color as AndroidColor
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -16,6 +19,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -141,13 +148,25 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> this
     ThemeStyle.LiquidGlass -> copy(
-        // Keep glass translucent enough for the effect without making text depend on
-        // an unpredictable background behind the surface.
-        surface = surface.copy(alpha = .96f),
-        surfaceContainer = surfaceContainer.copy(alpha = .94f),
-        surfaceContainerHigh = surfaceContainerHigh.copy(alpha = .96f),
-        surfaceVariant = surfaceVariant.copy(alpha = .94f),
-        outlineVariant = primary.copy(alpha = .20f)
+        // Liquid glass: a complete translucent surface system over a vivid
+        // gradient/glow canvas (drawn in GitHubRockTheme), so the blur/glass
+        // effect is clearly visible across the whole app in light and dark.
+        // Alpha stays high enough for readable text; no real-time blur is used.
+        background = if (dark) Color(0xFF0A1226) else Color(0xFFE8F4FF),
+        surface = if (dark) Color(0xFF16233F).copy(alpha = .72f) else Color.White.copy(alpha = .62f),
+        surfaceVariant = if (dark) Color(0xFF1D2F52).copy(alpha = .68f) else Color(0xFFDCEEFF).copy(alpha = .66f),
+        surfaceContainerLowest = if (dark) Color(0xFF0D1830).copy(alpha = .78f) else Color.White.copy(alpha = .72f),
+        surfaceContainerLow = if (dark) Color(0xFF14233F).copy(alpha = .74f) else Color(0xFFF2F9FF).copy(alpha = .68f),
+        surfaceContainer = if (dark) Color(0xFF182A4A).copy(alpha = .76f) else Color(0xFFEAF5FF).copy(alpha = .70f),
+        surfaceContainerHigh = if (dark) Color(0xFF1F3560).copy(alpha = .80f) else Color(0xFFDDF0FF).copy(alpha = .76f),
+        surfaceContainerHighest = if (dark) Color(0xFF284275).copy(alpha = .84f) else Color(0xFFCDE8FF).copy(alpha = .80f),
+        outline = if (dark) Color(0xFF8FB8FF).copy(alpha = .65f) else Color(0xFF5B8DEF).copy(alpha = .55f),
+        outlineVariant = if (dark) Color.White.copy(alpha = .28f) else Color(0xFF7FB2F0).copy(alpha = .45f),
+        onBackground = if (dark) Color(0xFFF2F7FF) else Color(0xFF0B2242),
+        onSurface = if (dark) Color(0xFFF2F7FF) else Color(0xFF0B2242),
+        onSurfaceVariant = if (dark) Color(0xFFBFD4F5) else Color(0xFF33567F),
+        secondary = if (dark) Color(0xFF67E8F9) else Color(0xFF0891B2),
+        tertiary = if (dark) Color(0xFFF0ABFC) else Color(0xFFC026D3)
     )
     ThemeStyle.Studio -> copy(background = if (dark) Color(0xFF0B0E12) else Color(0xFFF6F7F9), surface = if (dark) Color(0xFF11161D) else Color.White, surfaceContainer = if (dark) Color(0xFF151B23) else Color(0xFFF0F2F5), surfaceContainerHigh = if (dark) Color(0xFF1B222C) else Color(0xFFE7EBF0))
     ThemeStyle.Midnight -> copy(background = if (dark) Color(0xFF070B14) else Color(0xFFF4F7FC), surface = if (dark) Color(0xFF0D1422) else Color.White, surfaceContainer = if (dark) Color(0xFF121C2D) else Color(0xFFEAF0FA), surfaceContainerHigh = if (dark) Color(0xFF19263A) else Color(0xFFDDE7F5), outlineVariant = primary.copy(alpha = .28f))
@@ -215,7 +234,9 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         .ensureTextContrast()
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
-    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f)
+    val liquidGlass = themeStyle == ThemeStyle.LiquidGlass
+    // Liquid glass uses large refractive radii so the whole app looks new.
+    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlass) maxOf(it, 0.72f) else it }
     val safeSurfaceOpacity = surfaceOpacity.safeFinite(1f, 0.55f, 1f)
     val safeSurfaceBorder = surfaceBorder.safeFinite(0.38f, 0f, 1f)
     val safeSurfaceElevation = surfaceElevation.safeFinite(2f, 0f, 12f)
@@ -246,12 +267,65 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalCodeColorStyle provides codeColorStyle,
         LocalLogDisplayStyle provides logDisplayStyle,
         LocalCodeColors provides codeColors(codeColorStyle, darkTheme),
-        LocalRockSurfaceStyle provides surfaceStyle,
+        LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else surfaceStyle,
+        LocalLiquidGlass provides liquidGlass,
         LocalRockShapeScale provides safeShapeScale,
         LocalRockSurfaceCustomization provides surfaceCustomization,
         LocalDensity provides density,
         LocalTextSelectionColors provides selectionColors
     ) {
-        MaterialTheme(colorScheme = colors, typography = rockTypography(fontFamily, fontWeight), shapes = shapesFor(safeShapeScale), content = content)
+        MaterialTheme(colorScheme = colors, typography = rockTypography(fontFamily, fontWeight), shapes = shapesFor(safeShapeScale)) {
+            if (liquidGlass) {
+                // App-wide liquid-glass canvas: vivid gradient with soft colour
+                // glows behind every screen, so translucent surfaces visibly
+                // refract colour everywhere (navigation, cards, sheets).
+                // Static gradients only — no per-item blur, no lag.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    colors.background,
+                                    colors.primary.copy(alpha = if (darkTheme) 0.22f else 0.16f),
+                                    colors.background,
+                                    colors.tertiary.copy(alpha = if (darkTheme) 0.18f else 0.12f)
+                                )
+                            )
+                        )
+                        .drawBehind {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(colors.secondary.copy(alpha = 0.34f), Color.Transparent),
+                                    center = Offset(size.width * 0.12f, size.height * 0.08f),
+                                    radius = size.minDimension * 0.85f
+                                ),
+                                radius = size.minDimension * 0.85f,
+                                center = Offset(size.width * 0.12f, size.height * 0.08f)
+                            )
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(colors.tertiary.copy(alpha = 0.30f), Color.Transparent),
+                                    center = Offset(size.width * 0.92f, size.height * 0.30f),
+                                    radius = size.minDimension * 0.80f
+                                ),
+                                radius = size.minDimension * 0.80f,
+                                center = Offset(size.width * 0.92f, size.height * 0.30f)
+                            )
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(colors.primary.copy(alpha = 0.28f), Color.Transparent),
+                                    center = Offset(size.width * 0.55f, size.height * 0.96f),
+                                    radius = size.minDimension * 0.90f
+                                ),
+                                radius = size.minDimension * 0.90f,
+                                center = Offset(size.width * 0.55f, size.height * 0.96f)
+                            )
+                        }
+                ) { content() }
+            } else {
+                content()
+            }
+        }
     }
 }

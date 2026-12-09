@@ -1,8 +1,10 @@
 package com.sayanthrock.githubrock.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.BorderStroke
+import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -29,10 +32,9 @@ import androidx.compose.ui.unit.dp
 /**
  * GitHub Rock's primary content surface.
  *
- * The legacy GlassCard name is retained for source compatibility, but the
- * visual treatment is now a clean tonal surface rather than a glass effect:
- * large radius, restrained elevation, no heavy outlines, and Material dynamic
- * color support through the active theme.
+ * The legacy GlassCard name is retained for source compatibility. Normally it
+ * is a clean tonal surface; with the Liquid glass design style it becomes a
+ * translucent glass surface with a diagonal sheen and refractive border.
  */
 @Composable
 fun GlassCard(
@@ -67,10 +69,39 @@ fun GlassCard(
         tonalElevation = rockSurfaceTokens(RockSurfaceRole.Card).elevation,
         shadowElevation = 0.dp
     ) {
-        Box(modifier = Modifier.padding(contentPadding), content = content)
+        Box(
+            modifier = Modifier
+                .then(
+                    if (LocalLiquidGlass.current) {
+                        // Diagonal sheen: bright top-left highlight fading to a soft
+                        // tint, giving the liquid-glass refraction feel without blur.
+                        Modifier.background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.16f),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.06f)
+                                )
+                            )
+                        )
+                    } else Modifier
+                )
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 
 /** Applies the standard Rock background used by every screen. */
 @Composable
-fun Modifier.rockBackground(): Modifier = this
+fun Modifier.rockBackground(): Modifier =
+    if (!LocalLiquidGlass.current) this else this.background(
+        Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.background,
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                MaterialTheme.colorScheme.background
+            )
+        )
+    )

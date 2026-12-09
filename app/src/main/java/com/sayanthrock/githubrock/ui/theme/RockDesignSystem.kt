@@ -25,6 +25,8 @@ data class RockSurfaceTokens(
 )
 
 val LocalRockSurfaceStyle = staticCompositionLocalOf { RockSurfaceStyle.Adaptive }
+/** True when the Liquid glass design style is selected: app-wide visible glass. */
+val LocalLiquidGlass = staticCompositionLocalOf { false }
 val LocalRockShapeScale = staticCompositionLocalOf { RockShapePreset.Rounded.scale }
 val LocalRockSurfaceCustomization = staticCompositionLocalOf {
     RockSurfaceTokens(
@@ -104,6 +106,19 @@ fun rockSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens {
     }
 
     val customization = LocalRockSurfaceCustomization.current
+    if (LocalLiquidGlass.current) {
+        // Liquid glass must be clearly visible app-wide, not a near-opaque tint:
+        // translucent surfaces over the themed gradient/glow background, bright
+        // refractive borders and soft depth. No real-time blur is used, so lists
+        // stay smooth; readability is kept by the alpha floor per role.
+        val glass = liquidGlassSurfaceTokens(role)
+        return glass.copy(
+            opacity = (glass.opacity * customization.opacity).coerceIn(0.55f, 1f),
+            borderAlpha = maxOf(glass.borderAlpha * customization.borderAlpha, 0.75f).coerceIn(0f, 1f),
+            contrast = customization.contrast,
+            backgroundDepth = customization.backgroundDepth
+        )
+    }
     return base.copy(
         opacity = (base.opacity * customization.opacity).coerceIn(0f, 1f),
         borderAlpha = (base.borderAlpha * customization.borderAlpha).coerceIn(0f, 1f),
@@ -113,4 +128,20 @@ fun rockSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens {
         contrast = customization.contrast,
         backgroundDepth = customization.backgroundDepth
     )
+}
+
+/**
+ * Visible liquid-glass surface tokens per role. Pure and unit-testable.
+ * Alpha is low enough for the background gradient/glows to show through
+ * (the blur/glass look) while staying readable over that background.
+ */
+internal fun liquidGlassSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens = when (role) {
+    RockSurfaceRole.Background -> RockSurfaceTokens(1f, 0f, 0.dp, 0.dp, 1f, 0.16f)
+    RockSurfaceRole.Card -> RockSurfaceTokens(0.72f, 0.85f, 2.dp, 0.dp, 1f, 0.16f)
+    RockSurfaceRole.Elevated -> RockSurfaceTokens(0.80f, 0.90f, 5.dp, 0.dp, 1f, 0.18f)
+    RockSurfaceRole.Interactive -> RockSurfaceTokens(0.76f, 0.92f, 3.dp, 0.dp, 1f, 0.18f)
+    RockSurfaceRole.Selected -> RockSurfaceTokens(0.88f, 1f, 3.dp, 0.dp, 1f, 0.20f)
+    RockSurfaceRole.Navigation -> RockSurfaceTokens(0.74f, 0.95f, 6.dp, 0.dp, 1f, 0.18f)
+    RockSurfaceRole.Sheet -> RockSurfaceTokens(0.86f, 0.92f, 8.dp, 0.dp, 1f, 0.20f)
+    RockSurfaceRole.Code -> RockSurfaceTokens(0.88f, 0.70f, 0.dp, 0.dp, 1f, 0.14f)
 }
