@@ -19,4 +19,8 @@ object AccountContextRefreshBus {
     private val _connectedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val connectedEvents = _connectedEvents.asSharedFlow()
     fun requestConnected() { _connectedEvents.tryEmit(Unit) }
+
+    private val _gitLabLoginEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val gitLabLoginEvents = _gitLabLoginEvents.asSharedFlow()
+    fun requestGitLabLogin() { _gitLabLoginEvents.tryEmit(Unit) }
 }
