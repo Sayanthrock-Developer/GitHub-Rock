@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build as AndroidBuild
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,6 +53,8 @@ import com.sayanthrock.githubrock.core.model.WorkflowStep
 import com.sayanthrock.githubrock.core.model.displayState
 import com.sayanthrock.githubrock.core.model.formatRunTime
 import com.sayanthrock.githubrock.core.model.runTime
+import com.sayanthrock.githubrock.core.util.AndroidArtifactType
+import com.sayanthrock.githubrock.core.util.AndroidWorkflowGenerator
 import com.sayanthrock.githubrock.core.util.BuildRunTracker
 import com.sayanthrock.githubrock.core.util.WorkflowPreviewHealth
 import com.sayanthrock.githubrock.core.util.WorkflowPreviewInspector
@@ -118,6 +121,7 @@ fun BuildsScreen(
             verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) 7.dp else 10.dp)
         ) {
             item { RockReveal(0) { BuildsHeader() } }
+            item { RockReveal(1) { BuildsSectionHeader("Overview") } }
             item { RockReveal(1) { BuildSummary(health, preferences) } }
             item { RockReveal(2) { BuildFilterRow(filter) { filter = it } } }
             item {
@@ -145,6 +149,7 @@ fun BuildsScreen(
             }
             actionState.message?.let { item { RockReveal(4) { StatusMessageCard(it, false, preferences) } } }
             actionState.error?.let { item { RockReveal(4) { StatusMessageCard(it, true, preferences) } } }
+            item { RockReveal(5) { BuildsSectionHeader("Build tools") } }
             item { RockReveal(5) { WorkflowCodePanel(actionState, preferences) } }
             item {
                 RockReveal(6) {
@@ -154,7 +159,10 @@ fun BuildsScreen(
                         actionState = actionState,
                         preferences = preferences,
                         onRefresh = { selectedRepo?.let(viewModel::loadAndroidBuild) },
-                        onDispatch = { ref -> selectedRepo?.let { viewModel.dispatchAndroidBuild(it, ref) } }
+                        onDispatch = { ref -> selectedRepo?.let { viewModel.dispatchAndroidBuild(it, ref) } },
+                        onCreateWorkflowPullRequest = { branch, yaml, artifact ->
+                            selectedRepo?.let { viewModel.createWorkflowPullRequest(it, branch, yaml, artifact) }
+                        }
                     ) { artifact ->
                         selectedRepo?.let { repo ->
                             downloadsViewModel.enqueue(artifact.archiveDownloadUrl, "${repo.name}-${artifact.name}-${artifact.id}.zip")
@@ -162,6 +170,7 @@ fun BuildsScreen(
                     }
                 }
             }
+            item { RockReveal(7) { BuildsSectionHeader("Activity") } }
             item {
                 RockReveal(7) {
                     BuildAuditLog(
@@ -193,6 +202,11 @@ fun BuildsScreen(
                 artifacts = actionState.artifacts,
                 preferences = preferences,
                 onDismiss = { selectedRunId = null },
+                onOpenFullDetails = {
+                    selectedRunId = null
+                    onOpenRun(selectedRepo, selectedRun)
+                },
+                detailsLoaded = actionState.run?.id == selectedRun.id,
                 onRefresh = { viewModel.loadAndroidBuild(selectedRepo, selectedRun.id) },
                 onRerun = { viewModel.rerunRun(selectedRepo, selectedRun.id) },
                 onCancel = { viewModel.cancelRun(selectedRepo, selectedRun.id) },
@@ -475,6 +489,7 @@ private fun BuildExecutionPanel(
     preferences: AppearancePreferences,
     onRefresh: () -> Unit,
     onDispatch: (String) -> Unit,
+    onCreateWorkflowPullRequest: (String, String, AndroidArtifactType) -> Unit = { _, _, _ -> },
     onDownload: (WorkflowArtifact) -> Unit
 ) {
     var ref by remember(repository?.id) { mutableStateOf(repository?.defaultBranch ?: "main") }
@@ -510,6 +525,21 @@ private fun BuildExecutionPanel(
                 else -> 0
             }
             val currentStep = buildSteps.firstOrNull { it.status == "in_progress" }?.name
+            var liveNow by remember(currentRun?.id) { mutableStateOf(java.time.Instant.now()) }
+            val buildActive = currentRun != null && BuildRunTracker.isActive(currentRun)
+            LaunchedEffect(currentRun?.id, buildActive) {
+                if (buildActive) {
+                    while (true) {
+                        liveNow = java.time.Instant.now()
+                        delay(1_000)
+                    }
+                }
+            }
+            val animatedProgress by animateFloatAsState(
+                targetValue = buildProgress / 100f,
+                label = "build-progress"
+            )
+            val shownProgress = if (preferences.reduceMotion) buildProgress / 100f else animatedProgress
             val buildStatus = when (currentState) {
                 WorkflowDisplayState.Success -> "Build complete"
                 WorkflowDisplayState.Failed -> "Build failed"
@@ -550,11 +580,12 @@ private fun BuildExecutionPanel(
                             Column(Modifier.weight(1f)) {
                                 Text(currentStep ?: currentRun.displayTitle.ifBlank { currentRun.name ?: "Android build" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("Run #".plus(currentRun.id).plus(" · ").plus(currentRun.headBranch.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text(buildRunTimeLine(currentRun), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(buildProgress.toString().padStart(2, '0').plus(" / 100"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
+                            Text("$buildProgress% complete", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
                         }
                         LinearProgressIndicator(
-                            progress = { buildProgress / 100f },
+                            progress = { shownProgress },
                             Modifier.fillMaxWidth(),
                             color = buildAccent,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -566,8 +597,12 @@ private fun BuildExecutionPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall
                             )
-                            currentRun.runTime()?.let {
-                                Text("Running ".plus(it.formatRunTime()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            currentRun.runTime(liveNow)?.let {
+                                Text(
+                                    if (buildActive) "Elapsed ".plus(it.formatRunTime()) else "Took ".plus(it.formatRunTime()),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                     } else {
@@ -587,7 +622,10 @@ private fun BuildExecutionPanel(
                 actionState.loading && actionState.workflow == null -> LoadingRow("Detecting Android build workflow…")
                 actionState.workflow == null -> {
                     Text("No merged Android build workflow is active.")
-                    if (preferences.actionsControls) OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text("Refresh detection") }
+                    if (preferences.actionsControls) {
+                        OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text("Refresh detection") }
+                        CreateWorkflowPanel(actionState, onCreateWorkflowPullRequest)
+                    }
                 }
                 else -> {
                     val workflow = requireNotNull(actionState.workflow)
@@ -599,7 +637,27 @@ private fun BuildExecutionPanel(
                             Button({ dispatch(ref) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text("Run workflow") }
                             OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text("Refresh") }
                         }
-                        if (!notificationsAllowed) Text("Notifications are disabled. Build status remains available in-app.", style = MaterialTheme.typography.bodySmall)
+                        if (!notificationsAllowed) {
+                            Text("Notifications are disabled. Build status remains available in-app.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(
+                                onClick = {
+                                    if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU) {
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        )
+                                    }
+                                },
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Icon(Icons.Default.Notifications, null)
+                                Spacer(Modifier.width(RockSpacing.xs))
+                                Text("Enable build notifications")
+                            }
+                        }
                     }
                 }
             }
@@ -611,10 +669,14 @@ private fun BuildExecutionPanel(
                     Text("Artifacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 actionState.artifacts.forEach { artifact ->
-                    OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(50)) {
+                    OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !artifact.expired, shape = RoundedCornerShape(50)) {
                         Icon(Icons.Default.Download, null)
                         Spacer(Modifier.width(RockSpacing.xs))
-                        Text(artifact.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f)) {
+                            Text(artifact.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(artifactDetailLine(artifact), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(if (artifact.expired) "Expired" else "ZIP", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -686,6 +748,17 @@ private fun RecentRunCard(run: WorkflowRun, preferences: AppearancePreferences, 
                 Text(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${run.event} • ${run.headBranch.orEmpty()} • Run ID ${run.id}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state.name, color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(buildRunTimeLine(run), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                run.runTime()?.let { duration ->
+                    Text(
+                        if (BuildRunTracker.isActive(run)) "Elapsed ${duration.formatRunTime()}" else "Took ${duration.formatRunTime()}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (BuildRunTracker.isActive(run) && !preferences.reduceMotion) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                }
             }
             Surface(Modifier.size(32.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ChevronRight, "Open run details", Modifier.size(18.dp)) }
@@ -782,7 +855,7 @@ private fun BuildAuditLog(
                             Column(Modifier.weight(1f)) {
                                 Text(event.title, fontWeight = FontWeight.SemiBold)
                                 Text(event.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(event.timestamp.ifBlank { "Time unavailable" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                Text(event.timestamp.takeIf(String::isNotBlank)?.let(::formatBuildTimeIst) ?: "Time unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
                             Icon(Icons.Default.ChevronRight, contentDescription = "Open run")
                         }
@@ -803,6 +876,8 @@ private fun RunDetailsDialog(
     artifacts: List<WorkflowArtifact>,
     preferences: AppearancePreferences,
     onDismiss: () -> Unit,
+    onOpenFullDetails: () -> Unit = {},
+    detailsLoaded: Boolean = true,
     onRefresh: () -> Unit,
     onRerun: () -> Unit,
     onCancel: () -> Unit,
@@ -818,6 +893,15 @@ private fun RunDetailsDialog(
     val jobState by jobViewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(repository.id, run.id, selectedJobId) {
         selectedJobId?.let { jobViewModel.load(repository, run.id, it) }
+    }
+    var liveNow by remember(run.id) { mutableStateOf(java.time.Instant.now()) }
+    LaunchedEffect(run.id, run.status) {
+        if (BuildRunTracker.isActive(run)) {
+            while (true) {
+                liveNow = java.time.Instant.now()
+                delay(1_000)
+            }
+        }
     }
     val animatedHeight by animateFloatAsState(height.fraction, label = "build-detail-height")
     val detailHeight = if (preferences.reduceMotion) height.fraction else animatedHeight
@@ -863,10 +947,18 @@ private fun RunDetailsDialog(
                                     DetailRow("Event", run.event, Modifier.weight(1f))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                                    DetailRow("Started", run.runStartedAt.orEmpty(), Modifier.weight(1.4f))
-                                    DetailRow("Duration", run.runTime()?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable", Modifier.weight(1f))
+                                    DetailRow("Started (IST)", formatBuildTimeIst(run.runStartedAt), Modifier.weight(1.4f))
+                                    DetailRow("Duration", run.runTime(liveNow)?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable", Modifier.weight(1f))
                                 }
                                 DetailRow("Run ID", run.id.toString(), Modifier.fillMaxWidth())
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    DetailRow("Attempt", run.runAttempt.toString(), Modifier.weight(1f))
+                                    DetailRow("Actor", run.actor?.login.orEmpty(), Modifier.weight(1f))
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    DetailRow("Created (IST)", formatBuildTimeIst(run.createdAt), Modifier.weight(1f))
+                                    DetailRow("Ended (IST)", if (run.status == "completed") formatBuildTimeIst(run.updatedAt) else "", Modifier.weight(1f))
+                                }
                             }
                             }
                         }
@@ -882,6 +974,18 @@ private fun RunDetailsDialog(
                         }
                     }
                     item {
+                        Button(onClick = onOpenFullDetails, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(50)) {
+                            Icon(Icons.Default.OpenInNew, null)
+                            Spacer(Modifier.width(RockSpacing.xs))
+                            Text("Open full build details")
+                        }
+                        Text(
+                            "Full details include job logs, artifact size and expiry, and usage.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             when {
                                 BuildRunTracker.isActive(run) -> {
@@ -895,7 +999,30 @@ private fun RunDetailsDialog(
                         }
                     }
                     item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Jobs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
-                    if (jobs.isEmpty()) {
+                    if (detailsLoaded && jobs.isNotEmpty()) {
+                        item {
+                            val completedJobs = jobs.count { it.conclusion != null }
+                            val jobPercent = completedJobs * 100 / jobs.size
+                            val animatedJobProgress by animateFloatAsState(jobPercent / 100f, label = "job-progress")
+                            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                Text(
+                                    "Jobs $completedJobs/${jobs.size} complete · $jobPercent%",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                LinearProgressIndicator(
+                                    progress = { if (preferences.reduceMotion) jobPercent / 100f else animatedJobProgress },
+                                    Modifier.fillMaxWidth(),
+                                    color = accent,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (!detailsLoaded) {
+                        item { Text("Open full build details to load this run's jobs, logs and artifacts.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else if (jobs.isEmpty()) {
                         item { Text("No jobs are available for this run.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else {
                         items(jobs, key = { it.id }) { job ->
@@ -920,7 +1047,7 @@ private fun RunDetailsDialog(
                             }
                         }
                     }
-                    if (selectedJobId != null) {
+                    if (detailsLoaded && selectedJobId != null) {
                         if (jobState.loading) item { LoadingRow("Loading job and real logs…") }
                         jobState.error?.let { error -> item { Text(error, color = MaterialTheme.colorScheme.error) } }
                         jobState.job?.let { job ->
@@ -953,14 +1080,17 @@ private fun RunDetailsDialog(
                             }
                         }
                     }
-                    if (artifacts.isNotEmpty()) {
+                    if (detailsLoaded && artifacts.isNotEmpty()) {
                         item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Artifacts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
                         items(artifacts, key = { it.id }) { artifact ->
-                            OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !artifact.expired) {
                                 Icon(Icons.Default.Download, null)
                                 Spacer(Modifier.width(RockSpacing.xs))
-                                Text(artifact.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("ZIP", style = MaterialTheme.typography.labelSmall)
+                                Column(Modifier.weight(1f)) {
+                                    Text(artifact.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(artifactDetailLine(artifact), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text(if (artifact.expired) "Expired" else "ZIP", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -1024,3 +1154,159 @@ private fun runColor(state: WorkflowDisplayState, preferences: AppearancePrefere
 }
 
 private val failureConclusions = setOf("failure", "timed_out", "action_required", "startup_failure")
+/**
+ * Surfaces the previously hidden Android workflow creation flow: the generator and
+ * [BuildsViewModel.createWorkflowPullRequest] existed with no UI entry point, so a
+ * repository without a merged Android workflow could never create one from Builds.
+ */
+@Composable
+private fun CreateWorkflowPanel(
+    actionState: BuildsActionState,
+    onCreateWorkflowPullRequest: (String, String, AndroidArtifactType) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var module by remember { mutableStateOf("app") }
+    var artifactType by remember { mutableStateOf(AndroidArtifactType.DebugApk) }
+    var reviewBranch by remember { mutableStateOf("github-rock/android-build-workflow") }
+    var showPreview by remember { mutableStateOf(false) }
+    val generated = remember(module, artifactType) {
+        runCatching { AndroidWorkflowGenerator.generate(module, artifactType) }
+    }
+    val yaml = generated.getOrNull().orEmpty()
+    val canCreate = yaml.isNotBlank() &&
+        BuildRunTracker.isSafeRef(reviewBranch) &&
+        !actionState.creatingPullRequest &&
+        !actionState.loading
+
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+            Text("Create Android build workflow", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        Text(
+            "Generate the workflow and open a review pull request. Merge it, then refresh detection to run builds here.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        OutlinedTextField(
+            module, { module = it }, Modifier.fillMaxWidth(),
+            label = { Text("Android module") }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp)
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            FilterChip(
+                selected = artifactType == AndroidArtifactType.DebugApk,
+                onClick = { artifactType = AndroidArtifactType.DebugApk },
+                label = { Text("Debug APK") },
+                modifier = Modifier.heightIn(min = 40.dp)
+            )
+            FilterChip(
+                selected = artifactType == AndroidArtifactType.ReleaseApk,
+                onClick = { artifactType = AndroidArtifactType.ReleaseApk },
+                label = { Text("Release APK") },
+                modifier = Modifier.heightIn(min = 40.dp)
+            )
+        }
+        OutlinedTextField(
+            reviewBranch, { reviewBranch = it }, Modifier.fillMaxWidth(),
+            label = { Text("Review branch") }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp)
+        )
+        generated.exceptionOrNull()?.let { error ->
+            Text(
+                error.message ?: "Check the Android module name.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (!BuildRunTracker.isSafeRef(reviewBranch)) {
+            Text(
+                "Use a valid review branch name.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            OutlinedButton(
+                onClick = { showPreview = !showPreview },
+                Modifier.weight(1f).heightIn(min = 48.dp),
+                enabled = yaml.isNotBlank(),
+                shape = RoundedCornerShape(50)
+            ) {
+                Icon(Icons.Default.Code, null)
+                Spacer(Modifier.width(RockSpacing.xxs))
+                Text(if (showPreview) "Hide preview" else "Preview workflow")
+            }
+            OutlinedButton(
+                onClick = { clipboard.setText(AnnotatedString(yaml)) },
+                Modifier.weight(1f).heightIn(min = 48.dp),
+                enabled = yaml.isNotBlank(),
+                shape = RoundedCornerShape(50)
+            ) {
+                Icon(Icons.Default.ContentCopy, null)
+                Spacer(Modifier.width(RockSpacing.xxs))
+                Text("Copy generated workflow")
+            }
+        }
+        if (showPreview && yaml.isNotBlank()) WorkflowCodeViewer(yaml, compact = true)
+        Button(
+            onClick = { onCreateWorkflowPullRequest(reviewBranch, yaml, artifactType) },
+            Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            enabled = canCreate,
+            shape = RoundedCornerShape(50)
+        ) {
+            Icon(Icons.Default.Add, null)
+            Spacer(Modifier.width(RockSpacing.xs))
+            Text(if (actionState.creatingPullRequest) "Creating pull request…" else "Create workflow pull request")
+        }
+        actionState.pullRequestUrl?.let { url ->
+            OutlinedButton(
+                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(50)
+            ) {
+                Icon(Icons.Default.OpenInNew, null)
+                Spacer(Modifier.width(RockSpacing.xs))
+                Text("Open workflow pull request")
+            }
+        }
+    }
+}
+
+internal fun artifactDetailLine(artifact: WorkflowArtifact): String {
+    val size = formatBuildArtifactSize(artifact.sizeBytes)
+    val expiry = when {
+        artifact.expired -> "Expired"
+        !artifact.expiredAt.isNullOrBlank() -> "Expires ${formatBuildTimeIst(artifact.expiredAt)}"
+        else -> "Expiry unavailable"
+    }
+    return "$size · $expiry"
+}
+
+private fun formatBuildArtifactSize(bytes: Long): String = when {
+    bytes >= 1_073_741_824L -> "%.2f GB".format(bytes / 1_073_741_824.0)
+    bytes >= 1_048_576L -> "%.2f MB".format(bytes / 1_048_576.0)
+    bytes >= 1_024L -> "%.1f KB".format(bytes / 1_024.0)
+    else -> "$bytes bytes"
+}
+
+/** Formats a GitHub UTC timestamp in Indian time (Asia/Kolkata). */
+internal fun formatBuildTimeIst(timestamp: String?): String {
+    val value = timestamp?.takeIf(String::isNotBlank) ?: return ""
+    val instant = runCatching { java.time.Instant.parse(value) }.getOrNull() ?: return value
+    val formatter = java.time.format.DateTimeFormatter
+        .ofPattern("dd MMM yyyy, hh:mm a 'IST'", Locale.ENGLISH)
+        .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+    return formatter.format(instant)
+}
+
+internal fun buildRunTimeLine(run: WorkflowRun): String {
+    val started = formatBuildTimeIst(run.runStartedAt ?: run.createdAt)
+    val ended = if (run.status == "completed") formatBuildTimeIst(run.updatedAt) else ""
+    return when {
+        started.isNotBlank() && ended.isNotBlank() -> "Started $started · Ended $ended"
+        started.isNotBlank() -> "Started $started"
+        else -> "Start time unavailable"
+    }
+}

@@ -66,6 +66,7 @@ fun BuildArtifactDetailsScreen(
                     ArtifactSummaryRow("Size", formatArtifactSize(item.sizeBytes))
                     ArtifactSummaryRow("Digest", item.digest ?: "Not provided by GitHub for this artifact")
                     ArtifactSummaryRow("Status", if (item.expired) "Expired" else "Available")
+                    ArtifactSummaryRow("Expires (IST)", formatBuildTimeIst(item.expiredAt).ifBlank { "Not provided by GitHub for this artifact" })
                     Button(
                         onClick = { downloadsViewModel.enqueue(item.archiveDownloadUrl, "${repository.name}-${item.name}-${item.id}.zip") },
                         enabled = !item.expired,

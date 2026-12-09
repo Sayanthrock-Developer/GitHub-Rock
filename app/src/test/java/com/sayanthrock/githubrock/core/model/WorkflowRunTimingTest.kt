@@ -16,7 +16,7 @@ class WorkflowRunTimingTest {
         )
 
         assertEquals(35L, run.runTime(Instant.parse("2026-09-08T04:01:00Z"))?.seconds)
-        assertEquals("35s", run.runTime(Instant.parse("2026-09-08T04:01:00Z"))?.formatRunTime())
+        assertEquals("35 sec", run.runTime(Instant.parse("2026-09-08T04:01:00Z"))?.formatRunTime())
     }
 
     @Test
@@ -28,7 +28,7 @@ class WorkflowRunTimingTest {
         )
 
         assertEquals(90L, run.runTime(Instant.parse("2026-09-08T04:01:30Z"))?.seconds)
-        assertEquals("1m 30s", run.runTime(Instant.parse("2026-09-08T04:01:30Z"))?.formatRunTime())
+        assertEquals("1 min 30 sec", run.runTime(Instant.parse("2026-09-08T04:01:30Z"))?.formatRunTime())
     }
 
     @Test
@@ -48,5 +48,18 @@ class WorkflowRunTimingTest {
         )
 
         assertEquals(null, run.runTime(Instant.parse("2026-09-08T04:01:30Z")))
+    }
+
+    @Test
+    fun longRun_reportsHoursAndMinutesClearly() {
+        val run = WorkflowRun(
+            id = 245L,
+            status = "completed",
+            conclusion = "success",
+            runStartedAt = "2026-09-08T04:00:00Z",
+            updatedAt = "2026-09-08T05:05:00Z"
+        )
+
+        assertEquals("1 h 5 min", run.runTime()?.formatRunTime())
     }
 }
