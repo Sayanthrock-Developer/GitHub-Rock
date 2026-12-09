@@ -6,5 +6,7 @@ sdk.dir=/path/to/Android/Sdk
 GITHUB_CLIENT_ID=Ov23lim8WhLjeUMqvuMj
 GITHUB_ROCK_BACKEND_URL=https://api.example.com/
 # GitLab OAuth application Client ID (public client, PKCE; no secret).
-# Register redirect URI githubrock://oauth/gitlab/callback with scopes read_user read_api.
-GITLAB_CLIENT_ID=
+# Optional: the registered gitlab.com "GitHub Rock" application ID is bundled
+# by default (callback githubrock://oauth/gitlab/callback, scopes read_api
+# and read_user). Set this only to override it for a fork/self-hosted GitLab.
+# GITLAB_CLIENT_ID=
