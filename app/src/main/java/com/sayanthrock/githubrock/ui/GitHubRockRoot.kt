@@ -67,6 +67,19 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     LaunchedEffect(Unit) { AccountContextRefreshBus.events.collect { viewModel.refresh() } }
     LaunchedEffect(Unit) { AccountContextRefreshBus.guestEvents.collect { viewModel.switchToGuest() } }
     LaunchedEffect(Unit) { AccountContextRefreshBus.connectedEvents.collect { viewModel.activateSavedAccount() } }
+    LaunchedEffect(Unit) { AccountContextRefreshBus.gitLabLoginEvents.collect { viewModel.startGitLabLogin() } }
+    val gitLabAuthorizationUrl = state.auth.gitLabAuthorizationUrl
+    LaunchedEffect(gitLabAuthorizationUrl) {
+        // GitLab login opens the browser authorization page directly.
+        if (gitLabAuthorizationUrl != null) {
+            val opened = GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, gitLabAuthorizationUrl)
+            if (!opened) snackbar.showSnackbar("Unable to open GitLab authorization in a browser.", actionLabel = "Retry").let { result ->
+                if (result == SnackbarResult.ActionPerformed) {
+                    GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, gitLabAuthorizationUrl)
+                }
+            }
+        }
+    }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
         val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
         val opened = if (isAuthenticationUrl) {
@@ -99,7 +112,21 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); viewModel.dismissMessage() } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.statusBars)) {
         if (state.mode == null) {
-            LoginScreenV2(configured = viewModel.loginConfigured, loading = state.isLoading, auth = state.auth, onLogin = viewModel::startLogin, onDeviceCodeLogin = viewModel::startDeviceCodeLogin, onOpenGitHubUrl = openGitHubUrl, onCheckAuthorization = viewModel::checkLoginStatus, onGuest = viewModel::continueAsGuest, onBrowserLogin = viewModel::startLogin, browserLoginConfigured = viewModel.browserLoginConfigured)
+            LoginScreenV2(
+                configured = viewModel.loginConfigured,
+                loading = state.isLoading,
+                auth = state.auth,
+                onLogin = viewModel::startLogin,
+                onDeviceCodeLogin = viewModel::startDeviceCodeLogin,
+                onOpenGitHubUrl = openGitHubUrl,
+                onCheckAuthorization = viewModel::checkLoginStatus,
+                onGuest = viewModel::continueAsGuest,
+                onBrowserLogin = viewModel::startLogin,
+                browserLoginConfigured = viewModel.browserLoginConfigured,
+                onGitLabLogin = viewModel::startGitLabLogin,
+                onCancelGitLabLogin = viewModel::cancelGitLabLogin,
+                onOpenGitLabUrl = { url -> GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, url) }
+            )
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
                 Box(Modifier.fillMaxSize()) {
