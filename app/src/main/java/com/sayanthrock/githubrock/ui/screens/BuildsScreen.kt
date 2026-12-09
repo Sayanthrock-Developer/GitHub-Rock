@@ -121,6 +121,7 @@ fun BuildsScreen(
             verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) 7.dp else 10.dp)
         ) {
             item { RockReveal(0) { BuildsHeader() } }
+            item { RockReveal(1) { BuildsSectionHeader("Overview") } }
             item { RockReveal(1) { BuildSummary(health, preferences) } }
             item { RockReveal(2) { BuildFilterRow(filter) { filter = it } } }
             item {
@@ -148,6 +149,7 @@ fun BuildsScreen(
             }
             actionState.message?.let { item { RockReveal(4) { StatusMessageCard(it, false, preferences) } } }
             actionState.error?.let { item { RockReveal(4) { StatusMessageCard(it, true, preferences) } } }
+            item { RockReveal(5) { BuildsSectionHeader("Build tools") } }
             item { RockReveal(5) { WorkflowCodePanel(actionState, preferences) } }
             item {
                 RockReveal(6) {
@@ -168,6 +170,7 @@ fun BuildsScreen(
                     }
                 }
             }
+            item { RockReveal(7) { BuildsSectionHeader("Activity") } }
             item {
                 RockReveal(7) {
                     BuildAuditLog(
@@ -522,6 +525,21 @@ private fun BuildExecutionPanel(
                 else -> 0
             }
             val currentStep = buildSteps.firstOrNull { it.status == "in_progress" }?.name
+            var liveNow by remember(currentRun?.id) { mutableStateOf(java.time.Instant.now()) }
+            val buildActive = currentRun != null && BuildRunTracker.isActive(currentRun)
+            LaunchedEffect(currentRun?.id, buildActive) {
+                if (buildActive) {
+                    while (true) {
+                        liveNow = java.time.Instant.now()
+                        delay(1_000)
+                    }
+                }
+            }
+            val animatedProgress by animateFloatAsState(
+                targetValue = buildProgress / 100f,
+                label = "build-progress"
+            )
+            val shownProgress = if (preferences.reduceMotion) buildProgress / 100f else animatedProgress
             val buildStatus = when (currentState) {
                 WorkflowDisplayState.Success -> "Build complete"
                 WorkflowDisplayState.Failed -> "Build failed"
@@ -564,10 +582,10 @@ private fun BuildExecutionPanel(
                                 Text("Run #".plus(currentRun.id).plus(" · ").plus(currentRun.headBranch.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 Text(buildRunTimeLine(currentRun), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(buildProgress.toString().padStart(2, '0').plus(" / 100"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
+                            Text("$buildProgress% complete", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
                         }
                         LinearProgressIndicator(
-                            progress = { buildProgress / 100f },
+                            progress = { shownProgress },
                             Modifier.fillMaxWidth(),
                             color = buildAccent,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -579,8 +597,12 @@ private fun BuildExecutionPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelSmall
                             )
-                            currentRun.runTime()?.let {
-                                Text("Running ".plus(it.formatRunTime()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            currentRun.runTime(liveNow)?.let {
+                                Text(
+                                    if (buildActive) "Elapsed ".plus(it.formatRunTime()) else "Took ".plus(it.formatRunTime()),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                     } else {
@@ -727,6 +749,16 @@ private fun RecentRunCard(run: WorkflowRun, preferences: AppearancePreferences, 
                 Text("${run.event} • ${run.headBranch.orEmpty()} • Run ID ${run.id}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state.name, color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(buildRunTimeLine(run), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                run.runTime()?.let { duration ->
+                    Text(
+                        if (BuildRunTracker.isActive(run)) "Elapsed ${duration.formatRunTime()}" else "Took ${duration.formatRunTime()}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (BuildRunTracker.isActive(run) && !preferences.reduceMotion) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                }
             }
             Surface(Modifier.size(32.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ChevronRight, "Open run details", Modifier.size(18.dp)) }
@@ -862,6 +894,15 @@ private fun RunDetailsDialog(
     LaunchedEffect(repository.id, run.id, selectedJobId) {
         selectedJobId?.let { jobViewModel.load(repository, run.id, it) }
     }
+    var liveNow by remember(run.id) { mutableStateOf(java.time.Instant.now()) }
+    LaunchedEffect(run.id, run.status) {
+        if (BuildRunTracker.isActive(run)) {
+            while (true) {
+                liveNow = java.time.Instant.now()
+                delay(1_000)
+            }
+        }
+    }
     val animatedHeight by animateFloatAsState(height.fraction, label = "build-detail-height")
     val detailHeight = if (preferences.reduceMotion) height.fraction else animatedHeight
 
@@ -907,7 +948,7 @@ private fun RunDetailsDialog(
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                     DetailRow("Started (IST)", formatBuildTimeIst(run.runStartedAt), Modifier.weight(1.4f))
-                                    DetailRow("Duration", run.runTime()?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable", Modifier.weight(1f))
+                                    DetailRow("Duration", run.runTime(liveNow)?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable", Modifier.weight(1f))
                                 }
                                 DetailRow("Run ID", run.id.toString(), Modifier.fillMaxWidth())
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
@@ -958,6 +999,27 @@ private fun RunDetailsDialog(
                         }
                     }
                     item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Jobs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
+                    if (detailsLoaded && jobs.isNotEmpty()) {
+                        item {
+                            val completedJobs = jobs.count { it.conclusion != null }
+                            val jobPercent = completedJobs * 100 / jobs.size
+                            val animatedJobProgress by animateFloatAsState(jobPercent / 100f, label = "job-progress")
+                            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                Text(
+                                    "Jobs $completedJobs/${jobs.size} complete · $jobPercent%",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                LinearProgressIndicator(
+                                    progress = { if (preferences.reduceMotion) jobPercent / 100f else animatedJobProgress },
+                                    Modifier.fillMaxWidth(),
+                                    color = accent,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            }
+                        }
+                    }
                     if (!detailsLoaded) {
                         item { Text("Open full build details to load this run's jobs, logs and artifacts.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else if (jobs.isEmpty()) {
