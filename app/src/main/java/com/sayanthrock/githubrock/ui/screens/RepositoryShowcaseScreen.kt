@@ -759,7 +759,7 @@ private class ReadmeSelectionToolbar(
         this.onSelectAllRequested = onSelectAllRequested
     }
 
-    override fun hideMenu() {
+    override fun hide() {
         menuRect = null
         onCopyRequested = null
         onSelectAllRequested = null
@@ -772,12 +772,12 @@ private class ReadmeSelectionToolbar(
         val offset = with(density) {
             DpOffset(rect.left.toDp(), rect.bottom.toDp())
         }
-        DropdownMenu(expanded = true, onDismissRequest = { hideMenu() }, offset = offset) {
+        DropdownMenu(expanded = true, onDismissRequest = { hide() }, offset = offset) {
             DropdownMenuItem(
                 text = { Text("Copy") },
                 onClick = {
                     val copy = onCopyRequested
-                    hideMenu()
+                    hide()
                     copy?.invoke()
                     Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
                 }
@@ -786,7 +786,7 @@ private class ReadmeSelectionToolbar(
                 text = { Text("Share") },
                 onClick = {
                     val copy = onCopyRequested
-                    hideMenu()
+                    hide()
                     copy?.invoke()
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     val selected = clipboard?.primaryClip
