@@ -97,7 +97,8 @@ class GitHubWebDestinationsTest {
     @Test fun mobileAccountCatalogueIncludesRequestedSettingsAndPlans() {
         val ids = allGitHubWebDestinations("SayanthRock").map { it.id }.toSet()
 
-        assertTrue(setOf("copilot-settings", "enterprises", "accessibility", "feature-preview", "enterprise-trial", "github-free").all(ids::contains))
+        assertTrue(setOf("copilot", "copilot-fusion", "copilot-settings", "enterprises", "accessibility", "feature-preview", "enterprise-trial", "github-free").all(ids::contains))
+        assertFalse("models" in ids)
         assertEquals(45, ids.size)
     }
 }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.sayanthrock.githubrock.core.copilot.CopilotModelChoice
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -177,6 +178,10 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
+    /** Preferred Copilot Fusion effort/model-picker choice. */
+    val copilotModelChoice: Flow<CopilotModelChoice> = context.dataStore.data.map {
+        CopilotModelChoice.fromStored(it[COPILOT_MODEL_CHOICE])
+    }
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[THEME_MODE] = mode.name }
     suspend fun setSurfaceStyle(style: RockSurfaceStyle) = context.dataStore.edit { it[SURFACE_STYLE] = style.name }
@@ -238,6 +243,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setBiometricLock(enabled: Boolean) = context.dataStore.edit { it[BIOMETRIC_LOCK] = enabled }
     suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
+    suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
+        it[COPILOT_MODEL_CHOICE] = choice.storedValue
+    }
     suspend fun addForgeHost(host: String) {
         val normalized = com.sayanthrock.githubrock.core.forge.ForgeHosts.normalizeHost(host) ?: return
         context.dataStore.edit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() + normalized }
@@ -290,6 +298,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val WHATS_NEW_TRANSLATION_LANGUAGE = stringPreferencesKey("whats_new_translation_language")
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
+        val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")
         fun normalizeHex(value: String): String? { val raw = value.trim().removePrefix("#"); if (raw.length != 6 && raw.length != 8) return null; if (!raw.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null; return "#${raw.uppercase()}" }
         fun parseRecentAccentColors(value: String?): List<String> = value.orEmpty().split(HISTORY_SEPARATOR).mapNotNull(::normalizeHex).distinct().take(MAX_ACCENT_HISTORY)

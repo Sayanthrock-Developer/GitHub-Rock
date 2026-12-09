@@ -108,6 +108,15 @@ fun FeaturePreviewScreen(
     onOpenGitHubUrl: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    var showCopilotFusion by rememberSaveable { mutableStateOf(false) }
+    if (showCopilotFusion) {
+        CopilotFusionScreen(
+            login = login,
+            onOpenGitHubUrl = onOpenGitHubUrl,
+            onBack = { showCopilotFusion = false }
+        )
+        return
+    }
     var filter by rememberSaveable { mutableStateOf(FeatureFilter.All) }
     var webQuery by rememberSaveable { mutableStateOf("") }
     val categories = featureCategories
@@ -152,6 +161,7 @@ fun FeaturePreviewScreen(
                         onOpenGitHubUrl = onOpenGitHubUrl
                     )
                 }
+                item { CopilotFusionEntryCard(onClick = { showCopilotFusion = true }) }
                 item { GitHubWebAccessNote() }
                 item {
                     GitHubWebSearch(
