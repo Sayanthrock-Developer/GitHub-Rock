@@ -3,33 +3,30 @@
 GitHub Rock supports GitLab OAuth 2.0 login with PKCE (S256) as a public
 client. No client secret is embedded in the app.
 
-## One-time GitLab application setup
+## Registered GitLab application
 
-1. On gitlab.com, open **Settings → Applications** (or your group's
-   applications) and add a new application, for example named `GitHub Rock`.
-2. Set the redirect URI exactly to:
+GitLab login works out of the box. The gitlab.com application
+**GitHub Rock** is registered with:
 
-   ```text
-   githubrock://oauth/gitlab/callback
-   ```
+- Callback URL: `githubrock://oauth/gitlab/callback`
+- Confidential: **No** (public client)
+- Scopes: `read_api`, `read_user`
 
-3. Enable the scopes:
+Its Application ID (the public OAuth `client_id` for PKCE) is bundled as
+the default `GITLAB_CLIENT_ID` in `app/build.gradle.kts`. No client secret
+is needed or embedded: the app uses PKCE (S256) as a public client.
 
-   ```text
-   read_user read_api
-   ```
+### Overriding the client ID (forks / self-hosted)
 
-4. Save the application and copy its **Application ID** (the OAuth
-   `client_id`). The secret is not used by the Android app.
-5. Provide the Application ID to the build as `GITLAB_CLIENT_ID`, using one
-   of:
-   - `local.properties`: `GITLAB_CLIENT_ID=<application-id>`
-   - environment variable: `GITLAB_CLIENT_ID`
-   - Gradle property: `-PGITLAB_CLIENT_ID=<application-id>`
+Forks or self-hosted GitLab instances can register their own application
+(**Settings → Applications**, same callback URL and scopes) and override
+the bundled ID at build time with `GITLAB_CLIENT_ID`, using one of:
 
-   CI/release builds should inject `GITLAB_CLIENT_ID` the same way other
-   build configuration is injected. Never commit a client secret, access
-   token, or password.
+- `local.properties`: `GITLAB_CLIENT_ID=<application-id>`
+- environment variable: `GITLAB_CLIENT_ID`
+- Gradle property: `-PGITLAB_CLIENT_ID=<application-id>`
+
+Never commit a client secret, access token, or password.
 
 ## Flow
 
@@ -50,5 +47,6 @@ client. No client secret is embedded in the app.
   and token-exchange errors return to the login/account screen with a clear
   message and retry.
 
-If `GITLAB_CLIENT_ID` is not configured, tapping **Continue with GitLab**
-shows a setup error instead of starting a broken login.
+Because the registered Application ID is bundled by default, tapping
+**Continue with GitLab** opens GitLab authorization in the browser without
+any setup.
