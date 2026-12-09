@@ -59,7 +59,14 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
         )
         return validation
     }
-    suspend fun exchangeWebAuthorizationCode(code: String, codeVerifier: String, save: Boolean = true): StoredTokens { val response = backendGateway.exchangeWebOAuth(code, codeVerifier); val token = response.accessToken?.takeUnless { it.isBlank() } ?: throw DeviceFlowException(response.errorDescription ?: "GitHub browser authorization failed."); return response.toStoredTokens(token).also { if (save) tokenStore.save(it) } }
+    suspend fun exchangeWebAuthorizationCode(code: String, codeVerifier: String, save: Boolean = true): StoredTokens {
+        val response = backendGateway.exchangeWebOAuth(code, codeVerifier)
+        val token = response.accessToken?.takeUnless { it.isBlank() }
+            ?: throw DeviceFlowException(
+                OAuthCallbackSecurity.gitHubCallbackError(response.error, response.errorDescription)
+            )
+        return response.toStoredTokens(token).also { if (save) tokenStore.save(it) }
+    }
     suspend fun poll(device: DeviceCodeResponse, save: Boolean = true, onStatus: (String?) -> Unit = {}): StoredTokens { val deadline = Instant.now().epochSecond + device.expiresIn; while (Instant.now().epochSecond < deadline) { val response = try { requestTokenAtAllowedInterval(device) } catch (cancelled: CancellationException) { throw cancelled } catch (_: IOException) { onStatus("GitHub connection interrupted. Retrying…"); delay(1_000L); continue }; response.accessToken?.let { token -> return response.toStoredTokens(token).also { if (save) tokenStore.save(it) } }; when (response.error) { "authorization_pending" -> onStatus("Waiting for approval on GitHub…"); "slow_down" -> onStatus("GitHub requested slower polling. Still waiting…"); "expired_token" -> throw DeviceFlowException("The device code expired. Start login again."); "access_denied" -> throw DeviceFlowException("GitHub login was denied."); "device_flow_disabled" -> throw DeviceFlowException("Device Flow is disabled for this GitHub OAuth App. Enable it in the OAuth App settings."); "incorrect_client_credentials" -> throw DeviceFlowException("This build or backend has an invalid GitHub OAuth client configuration."); else -> throw DeviceFlowException(response.errorDescription ?: "GitHub authentication failed.") } }; throw DeviceFlowException("The device code expired. Start login again.") }
     fun addAccount(tokens: StoredTokens, login: String? = null, name: String? = null, avatarUrl: String? = null): String = tokenStore.addAccount(tokens, login, name, avatarUrl)
     fun updateActiveAccount(login: String, name: String?, avatarUrl: String?) = tokenStore.updateActiveAccount(login, name, avatarUrl)

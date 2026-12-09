@@ -1,7 +1,6 @@
 package com.sayanthrock.githubrock.data.auth
 
 import com.sayanthrock.githubrock.BuildConfig
-import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -44,17 +43,20 @@ data class GitHubOAuthCallback(
     val code: String?,
     val state: String?,
     val error: String?,
-    val errorDescription: String?
+    val errorDescription: String?,
+    val isWellFormed: Boolean = true
 )
 
 object GitHubOAuthCallbackParser {
     fun parse(uri: String): GitHubOAuthCallback {
-        val query = uri.substringAfter('?', "").substringBefore('#')
-        val params = query.split('&').filter { it.isNotBlank() }.associate { pair ->
-            val key = pair.substringBefore('=')
-            val value = pair.substringAfter('=', "")
-            decode(key) to decode(value)
-        }
+        val params = OAuthCallbackSecurity.parseQuery(uri)
+            ?: return GitHubOAuthCallback(
+                code = null,
+                state = null,
+                error = "invalid_request",
+                errorDescription = "GitHub sign-in callback was malformed.",
+                isWellFormed = false
+            )
         return GitHubOAuthCallback(
             code = params["code"]?.takeIf { it.isNotBlank() },
             state = params["state"]?.takeIf { it.isNotBlank() },
@@ -62,9 +64,6 @@ object GitHubOAuthCallbackParser {
             errorDescription = params["error_description"]?.takeIf { it.isNotBlank() }
         )
     }
-
-    private fun decode(value: String): String =
-        runCatching { URLDecoder.decode(value, Charsets.UTF_8.name()) }.getOrDefault(value)
 }
 
 data class PersonalAccessTokenValidation(

@@ -13,6 +13,9 @@ import com.sayanthrock.githubrock.data.auth.GitHubOAuthCallbackParser
 import com.sayanthrock.githubrock.data.auth.GitHubPkce
 import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
 import com.sayanthrock.githubrock.data.auth.GitLabOAuth
+import com.sayanthrock.githubrock.data.auth.OAuthCallbackGate
+import com.sayanthrock.githubrock.data.auth.OAuthCallbackSecurity
+import com.sayanthrock.githubrock.data.auth.OAuthProvider
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -35,6 +38,8 @@ private const val OAUTH_CREATED_AT_KEY = "pending_web_oauth_created_at"
 private const val GITLAB_OAUTH_STATE_KEY = "pending_gitlab_oauth_state"
 private const val GITLAB_OAUTH_VERIFIER_KEY = "pending_gitlab_oauth_verifier"
 private const val GITLAB_OAUTH_CREATED_AT_KEY = "pending_gitlab_oauth_created_at"
+private const val GITLAB_OAUTH_REDIRECT_KEY = "pending_gitlab_oauth_redirect_uri"
+private const val PROCESSED_OAUTH_CALLBACKS_KEY = "processed_oauth_callbacks"
 
 enum class AppMode { Connected, Guest }
 data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val gitLabAuthorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false, val retryWithGitLab: Boolean = false, val retryWithToken: Boolean = false)
@@ -64,6 +69,10 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     private var rememberJob: Job? = null
     private var profileJob: Job? = null
     private var pendingRefresh = false
+    private val oauthCallbackGate = OAuthCallbackGate().also { gate ->
+        savedStateHandle.get<ArrayList<String>>(PROCESSED_OAUTH_CALLBACKS_KEY)
+            ?.let { gate.restore(it, System.currentTimeMillis()) }
+    }
     private var lastSearchOptions: RepositorySearchOptions? = null
     private var repositoryPage = 1
 
@@ -82,6 +91,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }
         // Browser login is prepared in-app. The external browser is opened only when
         // the user explicitly taps "Open GitHub authorization".
+        clearPendingGitLabOAuth()
         cancelDataJobs()
         authJob?.cancel()
         authJob = viewModelScope.launch {
@@ -124,6 +134,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     fun startDeviceCodeLogin() {
         clearPendingWebOAuth()
+        clearPendingGitLabOAuth()
         cancelDataJobs()
         authJob?.cancel()
         authJob = viewModelScope.launch {
@@ -148,6 +159,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     /** Last-resort sign-in with a personal access token pasted in the app. */
     fun loginWithPersonalAccessToken(token: String) {
         clearPendingWebOAuth()
+        clearPendingGitLabOAuth()
         cancelDataJobs()
         authJob?.cancel()
         authJob = viewModelScope.launch {
@@ -176,32 +188,122 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }
     }
 
+    /**
+     * Routes the shared `githubrock://oauth/callback` deep link. GitHub uses
+     * it through the backend redirect; GitLab uses it only when its
+     * application registration accepts that exact URI and the build is
+     * configured for it. Routing is decided solely by which independently
+     * generated pending state matches, in constant time.
+     */
+    fun handleSharedOAuthCallback(uri: Uri) {
+        val callback = GitHubOAuthCallbackParser.parse(uri.toString())
+        when (
+            OAuthCallbackSecurity.providerForSharedCallback(
+                state = callback.state,
+                pendingGitHubState = savedStateHandle.get<String>(OAUTH_STATE_KEY),
+                pendingGitLabState = savedStateHandle.get<String>(GITLAB_OAUTH_STATE_KEY)
+            )
+        ) {
+            OAuthProvider.GitLab -> handleGitLabOAuthCallback(uri)
+            OAuthProvider.GitHub -> handleWebOAuthCallback(uri)
+            null -> {
+                // A replay of an already-processed callback is ignored
+                // silently; anything else is an unexpected callback and is
+                // rejected without disturbing a saved session.
+                val fingerprint = OAuthCallbackSecurity.fingerprint(
+                    OAuthProvider.GitHub, callback.state, callback.code, callback.error
+                )
+                val gitLabFingerprint = OAuthCallbackSecurity.fingerprint(
+                    OAuthProvider.GitLab, callback.state, callback.code, callback.error
+                )
+                val now = System.currentTimeMillis()
+                if (oauthCallbackGate.isProcessed(fingerprint, now) ||
+                    oauthCallbackGate.isProcessed(gitLabFingerprint, now)
+                ) {
+                    return
+                }
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        auth = DeviceAuthState(
+                            error = "Sign-in callback could not be verified. Start sign-in again.",
+                            retryWithBrowser = browserLoginConfigured
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     fun handleWebOAuthCallback(uri: Uri) {
         val expected = savedStateHandle.get<String>(OAUTH_STATE_KEY)
         val verifier = savedStateHandle.get<String>(OAUTH_VERIFIER_KEY)
         val created = savedStateHandle.get<Long>(OAUTH_CREATED_AT_KEY) ?: 0L
         val callback = GitHubOAuthCallbackParser.parse(uri.toString())
-        val code = callback.code
-        val state = callback.state
-        val error = callback.errorDescription ?: callback.error
         val now = System.currentTimeMillis()
-        if (expected.isNullOrBlank() || verifier.isNullOrBlank() || state != expected || created <= 0L || created > now || now - created > OAUTH_STATE_EXPIRY_MS) {
-            clearPendingWebOAuth(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = "GitHub sign-in could not be verified. Start sign-in again.", retryWithBrowser = true)) }; return
+        val fingerprint = OAuthCallbackSecurity.fingerprint(
+            OAuthProvider.GitHub, callback.state, callback.code, callback.error
+        )
+        if (oauthCallbackGate.isProcessed(fingerprint, now)) return
+        if (!callback.isWellFormed || verifier.isNullOrBlank() ||
+            !OAuthCallbackSecurity.constantTimeEquals(expected, callback.state) ||
+            !OAuthCallbackSecurity.isPendingFresh(created, now)
+        ) {
+            clearPendingWebOAuth()
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    auth = DeviceAuthState(
+                        error = "GitHub sign-in could not be verified. Start sign-in again.",
+                        retryWithBrowser = true
+                    )
+                )
+            }
+            return
         }
+        if (!acquireOAuthCallback(fingerprint, now)) return
         clearPendingWebOAuth()
-        if (error != null || code.isNullOrBlank()) { _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = error ?: "GitHub authorization did not return a code.", retryWithBrowser = true)) }; return }
+        if (callback.error != null || callback.code.isNullOrBlank()) {
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    auth = DeviceAuthState(
+                        error = OAuthCallbackSecurity.gitHubCallbackError(
+                            callback.error, callback.errorDescription
+                        ),
+                        retryWithBrowser = true
+                    )
+                )
+            }
+            return
+        }
+        val code = callback.code
         authJob?.cancel()
         authJob = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Completing GitHub sign-in…")) }
             try {
                 authRepository.exchangeWebAuthorizationCode(code, verifier)
-                authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }
+                authRepository.setGuestMode(false)
+                _state.update {
+                    it.copy(
+                        mode = AppMode.Connected,
+                        auth = DeviceAuthState(),
+                        isLoading = true,
+                        isRefreshing = false,
+                        message = "GitHub account connected."
+                    )
+                }
                 loadConnectedDashboard()
-            } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error, retryWithBrowser = true) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                reportAuthFailure(error, retryWithBrowser = true)
+            }
         }
     }
 
     fun startGitLabLogin() {
+        clearPendingWebOAuth()
         authJob?.cancel()
         if (!gitLabAuthRepository.isConfigured) {
             gitLabAuthError(GitLabOAuth.NOT_CONFIGURED_MESSAGE)
@@ -212,6 +314,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[GITLAB_OAUTH_STATE_KEY] = state
         savedStateHandle[GITLAB_OAUTH_VERIFIER_KEY] = verifier
         savedStateHandle[GITLAB_OAUTH_CREATED_AT_KEY] = System.currentTimeMillis()
+        savedStateHandle[GITLAB_OAUTH_REDIRECT_KEY] = gitLabAuthRepository.redirectUri
         try {
             val url = gitLabAuthRepository.authorizationUrl(state, GitLabOAuth.codeChallenge(verifier))
             _state.update {
@@ -240,30 +343,36 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         val expected = savedStateHandle.get<String>(GITLAB_OAUTH_STATE_KEY)
         val verifier = savedStateHandle.get<String>(GITLAB_OAUTH_VERIFIER_KEY)
         val created = savedStateHandle.get<Long>(GITLAB_OAUTH_CREATED_AT_KEY) ?: 0L
+        val redirectUri = GitLabOAuth.supportedRedirectUri(
+            savedStateHandle.get<String>(GITLAB_OAUTH_REDIRECT_KEY)
+        )
         val now = System.currentTimeMillis()
-        if (expected.isNullOrBlank() || verifier.isNullOrBlank() || callback.state != expected ||
-            created <= 0L || created > now || now - created > OAUTH_STATE_EXPIRY_MS
+        val fingerprint = OAuthCallbackSecurity.fingerprint(
+            OAuthProvider.GitLab, callback.state, callback.code, callback.error
+        )
+        if (oauthCallbackGate.isProcessed(fingerprint, now)) return
+        if (!callback.isWellFormed || verifier.isNullOrBlank() ||
+            !OAuthCallbackSecurity.constantTimeEquals(expected, callback.state) ||
+            !OAuthCallbackSecurity.isPendingFresh(created, now)
         ) {
             clearPendingGitLabOAuth()
             gitLabAuthError("GitLab sign-in could not be verified. Start GitLab login again.")
             return
         }
+        if (!acquireOAuthCallback(fingerprint, now)) return
         clearPendingGitLabOAuth()
         if (callback.error != null || callback.code.isNullOrBlank()) {
             gitLabAuthError(
-                when (callback.error) {
-                    "access_denied" -> "GitLab login was cancelled."
-                    null -> "GitLab authorization did not return a code."
-                    else -> callback.errorDescription ?: "GitLab authorization failed (${callback.error})."
-                }
+                OAuthCallbackSecurity.gitLabCallbackError(callback.error, callback.errorDescription)
             )
             return
         }
+        val code = callback.code
         authJob?.cancel()
         authJob = viewModelScope.launch {
             _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Completing GitLab sign-in…")) }
             try {
-                val account = gitLabAuthRepository.completeLogin(callback.code, verifier)
+                val account = gitLabAuthRepository.completeLogin(code, verifier, redirectUri)
                 val connectedMessage = "GitLab account @${account.username} connected."
                 if (authRepository.hasSession) {
                     authRepository.setGuestMode(false)
@@ -347,7 +456,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     fun rememberRepository(repository: GitHubRepositoryModel) { rememberJob?.cancel(); rememberJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.remember(repository) }.onFailure { error -> _state.update { it.copy(message = "Unable to save recent repository: ${error.userMessage()}") } } } }
     fun inspectProfile(login: String) { val normalized = normalizedGitHubLogin(login) ?: run { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = "GitHub profile data is unavailable.")) }; return }; profileJob?.cancel(); profileJob = viewModelScope.launch { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = true, error = null)) }; runCatchingPreservingCancellation { githubRepository.profile(normalized) }.onSuccess { snapshot -> _state.update { it.copy(profileExplorer = ProfileExplorerState(snapshot = snapshot)) } }.onFailure { error -> _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = error.userMessage())) } } } }
     fun logout() {
-        cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth()
+        cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); clearPendingGitLabOAuth(); clearPendingGitLabOAuth()
         // Other saved accounts stay signed in: switch straight to the next one
         // instead of forcing a fresh sign-in.
         if (authRepository.hasSession) {
@@ -406,6 +515,20 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[GITLAB_OAUTH_STATE_KEY] = null
         savedStateHandle[GITLAB_OAUTH_VERIFIER_KEY] = null
         savedStateHandle[GITLAB_OAUTH_CREATED_AT_KEY] = null
+        savedStateHandle[GITLAB_OAUTH_REDIRECT_KEY] = null
+    }
+
+    /**
+     * Marks a validated callback as processed exactly once. Only the
+     * SHA-256 fingerprint is retained, never the code or state itself.
+     */
+    private fun acquireOAuthCallback(fingerprint: String, nowMillis: Long): Boolean {
+        val acquired = oauthCallbackGate.tryAcquire(fingerprint, nowMillis)
+        if (acquired) {
+            savedStateHandle[PROCESSED_OAUTH_CALLBACKS_KEY] =
+                ArrayList(oauthCallbackGate.snapshot(nowMillis))
+        }
+        return acquired
     }
     private fun clearPendingWebOAuth() {
         webOAuthTimeoutJob?.cancel(); webOAuthTimeoutJob = null
@@ -414,7 +537,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[OAUTH_CREATED_AT_KEY] = null
     }
     private fun expireSession(message: String) {
-        monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth()
+        monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); clearPendingGitLabOAuth()
         if (authRepository.hasSession) {
             _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, message = message)
             connectExistingSession()

@@ -1,6 +1,5 @@
 package com.sayanthrock.githubrock.data.auth
 
-import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -34,17 +33,26 @@ data class GitLabOAuthCallback(
     val code: String?,
     val state: String?,
     val error: String?,
-    val errorDescription: String?
+    val errorDescription: String?,
+    val isWellFormed: Boolean = true
 )
 
 /**
  * Pure GitLab OAuth 2.0 authorization-code + PKCE (S256) helpers.
  *
  * GitLab is a public client here: no client secret is embedded in the app.
- * The registered GitLab application must use [REDIRECT_URI] exactly.
+ * The registered GitLab application must use the configured redirect URI
+ * exactly. The bundled registration uses [REDIRECT_URI]; a registration that
+ * accepts [SHARED_REDIRECT_URI] can be selected at build time without
+ * breaking the existing callback.
  */
 object GitLabOAuth {
     const val REDIRECT_URI = "githubrock://oauth/gitlab/callback"
+    const val SHARED_REDIRECT_URI = OAuthCallbackSecurity.SHARED_CALLBACK_URI
+    val SUPPORTED_REDIRECT_URIS = setOf(REDIRECT_URI, SHARED_REDIRECT_URI)
+
+    fun supportedRedirectUri(configured: String?): String =
+        configured?.trim()?.takeIf { it in SUPPORTED_REDIRECT_URIS } ?: REDIRECT_URI
     const val SCOPES = "read_user read_api"
     const val AUTHORIZE_URL = "https://gitlab.com/oauth/authorize"
     const val TOKEN_URL = "https://gitlab.com/oauth/token"
@@ -63,13 +71,19 @@ object GitLabOAuth {
     fun codeChallenge(codeVerifier: String): String =
         base64Url(MessageDigest.getInstance("SHA-256").digest(codeVerifier.toByteArray(Charsets.UTF_8)))
 
-    fun authorizeUrl(clientId: String, state: String, codeChallenge: String): String {
+    fun authorizeUrl(
+        clientId: String,
+        state: String,
+        codeChallenge: String,
+        redirectUri: String = REDIRECT_URI
+    ): String {
         require(clientId.isNotBlank()) { NOT_CONFIGURED_MESSAGE }
         require(state.isNotBlank()) { "GitLab sign-in state is missing." }
         require(codeChallenge.isNotBlank()) { "GitLab sign-in PKCE challenge is missing." }
+        require(redirectUri in SUPPORTED_REDIRECT_URIS) { "Unsupported GitLab redirect URI." }
         val params = linkedMapOf(
             "client_id" to clientId.trim(),
-            "redirect_uri" to REDIRECT_URI,
+            "redirect_uri" to redirectUri,
             "response_type" to "code",
             "state" to state,
             "scope" to SCOPES,
@@ -81,17 +95,20 @@ object GitLabOAuth {
         }
     }
 
-    /** Parses a `githubrock://oauth/gitlab/callback?...` redirect. */
+    /**
+     * Parses a GitLab redirect from either the registered legacy callback
+     * (`githubrock://oauth/gitlab/callback`) or, when the GitLab application
+     * registration accepts it, the shared `githubrock://oauth/callback`.
+     */
     fun parseCallback(uri: String): GitLabOAuthCallback {
-        val query = uri.substringAfter('?', missingDelimiterValue = "")
-            .substringBefore('#')
-        val values = query.split('&')
-            .filter(String::isNotBlank)
-            .mapNotNull { pair ->
-                val key = pair.substringBefore('=')
-                if (key.isBlank()) null else decode(key) to decode(pair.substringAfter('=', missingDelimiterValue = ""))
-            }
-            .toMap()
+        val values = OAuthCallbackSecurity.parseQuery(uri)
+            ?: return GitLabOAuthCallback(
+                code = null,
+                state = null,
+                error = "invalid_request",
+                errorDescription = "GitLab sign-in callback was malformed.",
+                isWellFormed = false
+            )
         return GitLabOAuthCallback(
             code = values["code"]?.takeIf(String::isNotBlank),
             state = values["state"]?.takeIf(String::isNotBlank),
@@ -133,6 +150,8 @@ object GitLabOAuth {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
         val detail = root?.string("error_description") ?: root?.string("error") ?: root?.string("message")
         return when {
+            root?.string("error") == "invalid_grant" ->
+                "This GitLab authorization code has expired or is no longer valid. Start GitLab login again."
             !detail.isNullOrBlank() -> "GitLab login failed: $detail"
             httpCode == 401 -> "GitLab rejected this authorization. Start GitLab login again."
             httpCode == 429 -> "GitLab is receiving too many requests. Wait briefly and retry."
@@ -155,6 +174,4 @@ object GitLabOAuth {
         Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
     private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
-    private fun decode(value: String): String =
-        runCatching { URLDecoder.decode(value, Charsets.UTF_8.name()) }.getOrDefault(value)
 }
