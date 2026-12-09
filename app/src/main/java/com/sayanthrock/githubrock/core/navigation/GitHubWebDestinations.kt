@@ -60,9 +60,9 @@ fun githubWebSections(login: String?): List<GitHubWebSection> {
                 destination("new-repository", "New repository", "Create a public, private, or template-based repository.", "https://github.com/new"),
                 destination("code-search", "Code search", "Search code, repositories, issues, pull requests, and users.", "https://github.com/search?type=code"),
                 destination("codespaces", "Codespaces", "Create and manage browser-based cloud development environments.", "https://github.com/codespaces"),
-                destination("copilot", "GitHub Copilot", "Open Copilot chat and coding-agent experiences available to your plan.", "https://github.com/copilot"),
+                destination("copilot", "GitHub Copilot", "Open Copilot chat, select Copilot Fusion from the model picker, and let Copilot handle model selection.", "https://github.com/copilot"),
                 destination("copilot-settings", "Copilot settings", "Manage suggestions, coding agents, policies, and Copilot preferences.", "https://github.com/settings/copilot"),
-                destination("models", "GitHub Models", "Explore and compare AI models available through GitHub.", "https://github.com/marketplace/models"),
+                destination("copilot-fusion", "Copilot Fusion", "Automatic model routing and orchestration in official Copilot clients.", "https://github.com/features/copilot"),
                 destination("gists", "Gists", "Create and manage shareable code snippets and notes.", gistsUrl),
                 destination("packages", "Packages", "View packages published by your account.", packagesUrl)
             )
