@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -85,12 +86,34 @@ class LoginScreenTest {
                     onCheckAuthorization = {},
                     onGuest = {},
                     onBrowserLogin = { browserLoginStarted = true },
+                    browserLoginConfigured = true,
                 )
             }
         }
 
-        compose.onNodeWithContentDescription("Continue with GitHub").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Sign in in browser").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(browserLoginStarted) }
+    }
+
+    @Test fun quickLoginStaysEnabledWhenBrowserBackendIsNotConfigured() {
+        compose.setContent {
+            GitHubRockTheme(dynamicColor = false) {
+                LoginScreen(
+                    configured = true,
+                    loading = false,
+                    auth = DeviceAuthState(),
+                    onLogin = {},
+                    onDeviceCodeLogin = {},
+                    onOpenGitHubUrl = {},
+                    onCheckAuthorization = {},
+                    onGuest = {},
+                    browserLoginConfigured = false,
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Continue with GitHub").assertIsEnabled()
+        compose.onNodeWithContentDescription("Sign in in browser").assertDoesNotExist()
     }
 
     @Test fun oneTimeCodeOptionStartsGitHubDeviceFlow() {

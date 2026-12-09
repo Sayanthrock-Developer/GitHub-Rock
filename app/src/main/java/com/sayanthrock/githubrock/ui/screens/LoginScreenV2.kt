@@ -83,7 +83,7 @@ fun LoginScreenV2(
     onCheckAuthorization: () -> Unit,
     onGuest: () -> Unit,
     onBrowserLogin: () -> Unit = onLogin,
-    browserLoginConfigured: Boolean = configured,
+    browserLoginConfigured: Boolean = false,
     onGitLabLogin: () -> Unit = {},
     onCancelGitLabLogin: () -> Unit = {},
     onCancelBrowserLogin: () -> Unit = {},
@@ -141,7 +141,7 @@ fun LoginScreenV2(
                     authorizationUrl = authorizationUrl,
                     status = auth.status,
                     onOpen = onOpenGitHubUrl,
-                    onRestart = onLogin,
+                    onRestart = onBrowserLogin,
                     onCancel = onCancelBrowserLogin,
                     cancelText = "Cancel browser sign-in"
                 )
@@ -229,26 +229,27 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             )
             SecurityRow()
             Text("Supported login options", color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            // 1. Primary: web OAuth with PKCE in the browser.
+            // 1. Primary: the normal quick login — one-time device code with
+            // direct verification and automatic polling. This must never be
+            // blocked by the optional browser OAuth backend configuration.
             Button(
-                onClick = onBrowserLogin,
-                enabled = browserLoginConfigured && !loading,
+                onClick = onDeviceCodeLogin,
+                enabled = configured && !loading,
                 modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Continue with GitHub" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp, color = colors.onPrimary)
-                else Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
+                else Icon(RockIcon.Security.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
                 Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
             Text(
-                if (browserLoginConfigured) "Recommended · browser sign-in with PKCE, approve on GitHub and return to the app."
-                else "Browser sign-in needs the GitHub Rock Backend. Use a one-time code or a token below.",
+                "Quick sign-in · approve the one-time code on GitHub and return to the app.",
                 color = colors.onSurfaceVariant,
                 fontSize = 12.sp
             )
-            // 2. Fallback: one-time device code.
+            // 2. The same quick one-time-code flow, labelled explicitly.
             Surface(
                 modifier = Modifier.fillMaxWidth().height(56.dp)
                     .clickable(enabled = configured && !loading, onClick = onDeviceCodeLogin)
@@ -270,7 +271,32 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                     Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
-            // 3. Last resort: personal access token paste.
+            // 3. Optional browser OAuth, shown only when its backend is
+            // actually configured so it can never appear as a dead option.
+            if (browserLoginConfigured) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                        .clickable(enabled = !loading, onClick = onBrowserLogin)
+                        .semantics { contentDescription = "Sign in in browser" },
+                    shape = RoundedCornerShape(19.dp),
+                    color = colors.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(21.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Browser sign-in", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Approve on GitHub in your browser", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        }
+                        Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            // 4. Last resort: personal access token paste.
             Surface(
                 modifier = Modifier.fillMaxWidth()
                     .semantics { contentDescription = "Sign in with a personal access token" },
