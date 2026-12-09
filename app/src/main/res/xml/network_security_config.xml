@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 17 readiness: usesCleartextTraffic is planned for deprecation, so
+  cleartext policy lives here instead. Certificate Transparency is opted in
+  for the public GitHub/GitLab/Codeberg hosts (default-on when targeting
+  Android 17); self-hosted forges keep the base config so private-CA or
+  non-CT certificates keep working.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">gitlab.com</domain>
+        <domain includeSubdomains="true">codeberg.org</domain>
+        <certificateTransparency enabled="true" />
+    </domain-config>
+</network-security-config>
