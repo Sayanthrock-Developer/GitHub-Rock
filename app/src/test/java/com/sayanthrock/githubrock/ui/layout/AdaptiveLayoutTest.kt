@@ -28,7 +28,7 @@ class AdaptiveLayoutTest {
 
     @Test fun wideScreensCentreContent() {
         assertEquals(840, contentMaxWidthDp(1280, isTv = false))
-        assertEquals(Int.MAX_VALUE, contentMaxWidthDp(412, isTv = false))
-        assertEquals(Int.MAX_VALUE, contentMaxWidthDp(1920, isTv = true))
+        assertEquals(10000, contentMaxWidthDp(412, isTv = false))
+        assertEquals(10000, contentMaxWidthDp(1920, isTv = true))
     }
 }

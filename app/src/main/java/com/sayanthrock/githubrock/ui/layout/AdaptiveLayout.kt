@@ -47,7 +47,7 @@ internal fun adaptiveFontScale(requestedScale: Float, screenWidthDp: Int): Float
 
 /** Centre phone-style content on tablets/foldables instead of stretching it edge to edge. */
 internal fun contentMaxWidthDp(screenWidthDp: Int, isTv: Boolean): Int = when {
-    isTv -> Int.MAX_VALUE
+    isTv -> 10000
     screenWidthDp > 840 -> 840
-    else -> Int.MAX_VALUE
+    else -> 10000
 }
