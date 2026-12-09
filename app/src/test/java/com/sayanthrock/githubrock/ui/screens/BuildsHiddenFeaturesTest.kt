@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.model.WorkflowArtifact
+import com.sayanthrock.githubrock.core.model.WorkflowRun
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,7 +17,7 @@ class BuildsHiddenFeaturesTest {
             expiredAt = "2026-12-20T00:00:00Z"
         )
 
-        assertEquals("2.00 MB · Expires 2026-12-20T00:00:00Z", artifactDetailLine(artifact))
+        assertEquals("2.00 MB · Expires 20 Dec 2026, 05:30 AM IST", artifactDetailLine(artifact))
     }
 
     @Test
@@ -31,5 +32,29 @@ class BuildsHiddenFeaturesTest {
         )
 
         assertEquals("512 bytes · Expired", artifactDetailLine(artifact))
+    }
+
+    @Test
+    fun formatBuildTimeIstConvertsUtcToIndianTime() {
+        assertEquals("09 Dec 2026, 08:02 AM IST", formatBuildTimeIst("2026-12-09T02:32:00Z"))
+        assertEquals("", formatBuildTimeIst(null))
+        assertEquals("", formatBuildTimeIst(""))
+    }
+
+    @Test
+    fun buildRunTimeLineShowsStartAndEndInIndianTime() {
+        val run = WorkflowRun(
+            id = 1,
+            status = "completed",
+            conclusion = "success",
+            createdAt = "2026-12-09T02:30:00Z",
+            runStartedAt = "2026-12-09T02:32:00Z",
+            updatedAt = "2026-12-09T02:40:00Z"
+        )
+
+        assertEquals(
+            "Started 09 Dec 2026, 08:02 AM IST · Ended 09 Dec 2026, 08:10 AM IST",
+            buildRunTimeLine(run)
+        )
     }
 }
