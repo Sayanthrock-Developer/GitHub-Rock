@@ -4,7 +4,9 @@ import com.sayanthrock.githubrock.data.settings.AccentColor
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.CodeColorStyle
+import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplaySize
+import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
@@ -14,7 +16,11 @@ import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
+import com.sayanthrock.githubrock.ui.theme.displayBackgroundAlpha
+import com.sayanthrock.githubrock.ui.theme.glassBlurOpacityDelta
+import com.sayanthrock.githubrock.ui.theme.glassSurfaceAlphaFactor
 import com.sayanthrock.githubrock.ui.theme.liquidGlassSurfaceTokens
+import com.sayanthrock.githubrock.ui.theme.resolvedDisplayBackgroundStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +35,7 @@ class AppearancePreferencesTest {
 
     @Test fun storedStyleValuesFallBackToClean() {
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
+        assertEquals(ThemeStyle.LiquidGlassBeta, ThemeStyle.fromStored("LiquidGlassBeta"))
         assertEquals(ThemeStyle.Midnight, ThemeStyle.fromStored("Midnight"))
         assertEquals(ThemeStyle.Obsidian, ThemeStyle.fromStored("Obsidian"))
         assertEquals(ThemeStyle.Nebula, ThemeStyle.fromStored("Nebula"))
@@ -41,7 +48,7 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.ArcticIce, ThemeStyle.fromStored("ArcticIce"))
         assertEquals(ThemeStyle.SunsetDune, ThemeStyle.fromStored("SunsetDune"))
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
-        assertEquals(17, ThemeStyle.entries.size)
+        assertEquals(18, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }
@@ -56,6 +63,30 @@ class AppearancePreferencesTest {
             assertTrue(tokens.borderAlpha >= 0.85f)
         }
         assertEquals(1f, liquidGlassSurfaceTokens(RockSurfaceRole.Background).opacity, 0f)
+        assertTrue(liquidGlassSurfaceTokens(RockSurfaceRole.Card, beta = true).opacity < liquidGlassSurfaceTokens(RockSurfaceRole.Card).opacity)
+    }
+
+    @Test fun glassBlurBackgroundAndGlowOptionsPersistSafely() {
+        assertEquals(GlassBlur.Medium, AppearancePreferences().glassBlur)
+        assertEquals(DisplayBackgroundStyle.Auto, AppearancePreferences().displayBackgroundStyle)
+        assertFalse(AppearancePreferences().glowAnimated)
+        assertEquals(GlassBlur.Off, GlassBlur.fromStored("Off"))
+        assertEquals(GlassBlur.High, GlassBlur.fromStored("High"))
+        assertEquals(GlassBlur.Medium, GlassBlur.fromStored("unknown"))
+        assertEquals(4, GlassBlur.entries.size)
+        assertEquals(DisplayBackgroundStyle.Glow, DisplayBackgroundStyle.fromStored("Glow"))
+        assertEquals(DisplayBackgroundStyle.GlassCanvas, DisplayBackgroundStyle.fromStored("GlassCanvas"))
+        assertEquals(DisplayBackgroundStyle.Auto, DisplayBackgroundStyle.fromStored(null))
+        assertEquals(5, DisplayBackgroundStyle.entries.size)
+        assertTrue(glassBlurOpacityDelta(GlassBlur.Off) > glassBlurOpacityDelta(GlassBlur.High))
+        assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = true))
+        assertEquals(DisplayBackgroundStyle.Plain, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = false))
+        assertEquals(DisplayBackgroundStyle.Gradient, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Gradient, liquidGlass = true))
+        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Plain, true, true, GlassBlur.High), 0f)
+        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Auto, false, false, GlassBlur.High), 0f)
+        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.High) < displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.Off))
+        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, true, GlassBlur.Medium) < displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, false, GlassBlur.Medium))
+        assertTrue(glassSurfaceAlphaFactor(GlassBlur.Off, false) > glassSurfaceAlphaFactor(GlassBlur.High, false))
     }
 
     @Test fun storedAccentValuesSupportCompletePaletteAndSafeFallback() {

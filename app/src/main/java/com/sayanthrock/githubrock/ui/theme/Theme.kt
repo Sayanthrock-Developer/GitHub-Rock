@@ -2,9 +2,6 @@ package com.sayanthrock.githubrock.ui.theme
 
 import android.graphics.Color as AndroidColor
 import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -20,9 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
@@ -150,7 +144,7 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
 
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> this
-    ThemeStyle.LiquidGlass -> copy(
+    ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
         // Liquid glass: a complete translucent surface system over a vivid
         // gradient/glow canvas (drawn in GitHubRockTheme), so the blur/glass
         // effect is clearly visible across the whole app in light and dark.
@@ -220,10 +214,12 @@ private fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if
 private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.16f }
 
 @Composable
-fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {
+fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Auto, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
+    val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
     val colors = when {
         systemColors && darkTheme -> dynamicDarkColorScheme(context)
         systemColors -> dynamicLightColorScheme(context)
@@ -232,14 +228,14 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     }
         .applyStyle(themeStyle, darkTheme)
         .applyTrueBlack(darkTheme, trueBlack)
+        .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur)
         // Glass surfaces may blend with content beneath them, so validate the final
         // semantic text tokens after every theme/style transformation.
         .ensureTextContrast()
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
-    val liquidGlass = themeStyle == ThemeStyle.LiquidGlass
     // Liquid glass uses large refractive radii so the whole app looks new.
-    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlass) maxOf(it, 0.72f) else it }
+    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else it }
     val safeSurfaceOpacity = surfaceOpacity.safeFinite(1f, 0.55f, 1f)
     val safeSurfaceBorder = surfaceBorder.safeFinite(0.38f, 0f, 1f)
     val safeSurfaceElevation = surfaceElevation.safeFinite(2f, 0f, 12f)
@@ -260,7 +256,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         opacity = safeSurfaceOpacity,
         borderAlpha = safeSurfaceBorder,
         elevation = safeSurfaceElevation.dp,
-        blur = 0.dp,
+        blur = glassBlurDp(glassBlur),
         contrast = safeSurfaceContrast,
         backgroundDepth = safeBackgroundDepth
     )
@@ -278,63 +274,54 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalCodeColors provides codeColors(codeColorStyle, darkTheme),
         LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else surfaceStyle,
         LocalLiquidGlass provides liquidGlass,
+        LocalLiquidGlassBeta provides liquidGlassBeta,
+        LocalGlassBlur provides glassBlur,
+        LocalDisplayBackgroundStyle provides displayBackgroundStyle,
+        LocalGlowAnimated provides glowAnimated,
         LocalRockShapeScale provides safeShapeScale,
         LocalRockSurfaceCustomization provides surfaceCustomization,
         LocalDensity provides density,
         LocalTextSelectionColors provides selectionColors
     ) {
         MaterialTheme(colorScheme = colors, typography = rockTypography(fontFamily, fontWeight), shapes = shapesFor(safeShapeScale)) {
-            if (liquidGlass) {
-                // App-wide liquid-glass canvas: vivid gradient with soft colour
-                // glows behind every screen, so translucent surfaces visibly
-                // refract colour everywhere (navigation, cards, sheets).
-                // Static gradients only — no per-item blur, no lag.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    colors.background,
-                                    colors.primary.copy(alpha = if (darkTheme) 0.22f else 0.16f),
-                                    colors.background,
-                                    colors.tertiary.copy(alpha = if (darkTheme) 0.18f else 0.12f)
-                                )
-                            )
-                        )
-                        .drawBehind {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(colors.secondary.copy(alpha = 0.34f), Color.Transparent),
-                                    center = Offset(size.width * 0.12f, size.height * 0.08f),
-                                    radius = size.minDimension * 0.85f
-                                ),
-                                radius = size.minDimension * 0.85f,
-                                center = Offset(size.width * 0.12f, size.height * 0.08f)
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(colors.tertiary.copy(alpha = 0.30f), Color.Transparent),
-                                    center = Offset(size.width * 0.92f, size.height * 0.30f),
-                                    radius = size.minDimension * 0.80f
-                                ),
-                                radius = size.minDimension * 0.80f,
-                                center = Offset(size.width * 0.92f, size.height * 0.30f)
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(colors.primary.copy(alpha = 0.28f), Color.Transparent),
-                                    center = Offset(size.width * 0.55f, size.height * 0.96f),
-                                    radius = size.minDimension * 0.90f
-                                ),
-                                radius = size.minDimension * 0.90f,
-                                center = Offset(size.width * 0.55f, size.height * 0.96f)
-                            )
-                        }
-                ) { content() }
-            } else {
-                content()
-            }
+            RockDisplayBackground(
+                style = displayBackgroundStyle,
+                glowAnimated = glowAnimated,
+                reduceMotion = reduceMotion,
+                liquidGlass = liquidGlass,
+                liquidGlassBeta = liquidGlassBeta,
+                blur = glassBlur,
+                darkTheme = darkTheme
+            ) { content() }
         }
     }
+}
+/**
+ * Full-application glass treatment: screen, scaffold and header backgrounds
+ * become translucent over the root display canvas, and card/sheet/dialog/
+ * navigation surface colours follow the Blur control. This reaches screens
+ * that paint Material background/surface colours directly, without editing
+ * every screen or using per-item real-time blur.
+ */
+private fun ColorScheme.withGlassTreatment(
+    backgroundStyle: DisplayBackgroundStyle,
+    liquidGlass: Boolean,
+    liquidGlassBeta: Boolean,
+    blur: GlassBlur
+): ColorScheme {
+    val backgroundAlpha = displayBackgroundAlpha(backgroundStyle, liquidGlass, liquidGlassBeta, blur)
+    val surfaceFactor = glassSurfaceAlphaFactor(blur, liquidGlassBeta)
+    fun Color.scaled(): Color = copy(alpha = (alpha * surfaceFactor).coerceIn(0.62f, 1f))
+    return copy(
+        background = background.copy(alpha = backgroundAlpha),
+        surface = surface.scaled(),
+        surfaceVariant = surfaceVariant.scaled(),
+        surfaceContainerLowest = surfaceContainerLowest.scaled(),
+        surfaceContainerLow = surfaceContainerLow.scaled(),
+        surfaceContainer = surfaceContainer.scaled(),
+        surfaceContainerHigh = surfaceContainerHigh.scaled(),
+        surfaceContainerHighest = surfaceContainerHighest.scaled(),
+        outline = outline.copy(alpha = (outline.alpha * if (liquidGlassBeta) 1.15f else 1f).coerceIn(0f, 1f)),
+        outlineVariant = outlineVariant.copy(alpha = (outlineVariant.alpha * if (liquidGlassBeta) 1.2f else 1f).coerceIn(0f, 1f))
+    )
 }

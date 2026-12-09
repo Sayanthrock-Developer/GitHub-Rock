@@ -16,7 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.BorderStroke
+import com.sayanthrock.githubrock.data.settings.GlassBlur
+import com.sayanthrock.githubrock.ui.theme.LocalGlassBlur
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
+import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
+import com.sayanthrock.githubrock.ui.theme.LocalDisplayBackgroundStyle
+import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlassBeta
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -78,10 +83,10 @@ fun GlassCard(
                         Modifier.background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.16f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+                                    Color.White.copy(alpha = sheenAlpha()),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = sheenAlpha() * 0.45f),
                                     Color.Transparent,
-                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.06f)
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = sheenAlpha() * 0.4f)
                                 )
                             )
                         )
@@ -96,7 +101,9 @@ fun GlassCard(
 /** Applies the standard Rock background used by every screen. */
 @Composable
 fun Modifier.rockBackground(): Modifier =
-    if (!LocalLiquidGlass.current) this else this.background(
+    if (!LocalLiquidGlass.current && LocalDisplayBackgroundStyle.current == DisplayBackgroundStyle.Auto ||
+        LocalDisplayBackgroundStyle.current == DisplayBackgroundStyle.Plain
+    ) this else this.background(
         Brush.verticalGradient(
             colors = listOf(
                 MaterialTheme.colorScheme.background,
@@ -105,3 +112,14 @@ fun Modifier.rockBackground(): Modifier =
             )
         )
     )
+
+@Composable
+private fun sheenAlpha(): Float {
+    val betaBoost = if (LocalLiquidGlassBeta.current) 0.05f else 0f
+    return when (LocalGlassBlur.current) {
+        GlassBlur.Off -> 0.05f
+        GlassBlur.Low -> 0.11f
+        GlassBlur.Medium -> 0.16f
+        GlassBlur.High -> 0.22f
+    } + betaBoost
+}

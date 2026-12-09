@@ -8,7 +8,9 @@ import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplaySize
+import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
+import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
@@ -51,6 +53,9 @@ class AppearanceViewModel @Inject constructor(
     fun setSurfaceContrast(value: Float) = viewModelScope.launch { preferences.setSurfaceContrast(value) }
     fun setBackgroundDepth(value: Float) = viewModelScope.launch { preferences.setBackgroundDepth(value) }
     fun setThemeStyle(style: ThemeStyle) = viewModelScope.launch { preferences.setThemeStyle(style) }
+    fun setGlassBlur(blur: GlassBlur) = viewModelScope.launch { preferences.setGlassBlur(blur) }
+    fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = viewModelScope.launch { preferences.setDisplayBackgroundStyle(style) }
+    fun setGlowAnimated(enabled: Boolean) = viewModelScope.launch { preferences.setGlowAnimated(enabled) }
     fun setAccentColor(color: AccentColor) = viewModelScope.launch { preferences.setAccentColor(color) }
     fun setSystemDynamicAccent() = viewModelScope.launch { preferences.setSystemDynamicAccent() }
     fun setCustomAccentHex(hex: String) = viewModelScope.launch { preferences.setCustomAccentHex(hex) }
