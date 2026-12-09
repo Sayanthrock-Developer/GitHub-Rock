@@ -32,10 +32,13 @@ fun DisplayRefreshRateControl(
     onSelected: (DisplayRefreshRate) -> Unit,
 ) {
     val context = LocalContext.current
-    val supportedRates = remember(context) {
+    val supportedModes = remember(context) {
         val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-        // Include every advertised mode. Android can match the requested rate across modes.
-        display.supportedModes.map { it.refreshRate }
+        display.supportedModes.toList()
+    }
+    val supportedRates = supportedModes.map { it.refreshRate }
+    val currentMode = remember(context) {
+        (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.mode
     }
 
     GlassCard {
@@ -53,7 +56,7 @@ fun DisplayRefreshRateControl(
                 Column {
                     Text("Screen refresh rate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Choose a display mode for this app",
+                        "This display: ${currentMode.physicalWidth}×${currentMode.physicalHeight} · ${kotlin.math.round(currentMode.refreshRate).toInt()} Hz. Choose a refresh rate for this app",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -81,13 +84,23 @@ fun DisplayRefreshRateControl(
                         Column(modifier = Modifier.weight(1f).padding(start = 6.dp)) {
                             Text(
                                 when (option) {
-                                    DisplayRefreshRate.Automatic -> "Automatic"
+                                    DisplayRefreshRate.Automatic -> "Automatic (System)"
                                     else -> "${option.hz} Hz"
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = if (selected == option) FontWeight.SemiBold else FontWeight.Normal,
                             )
+                            val modeForOption = option.hz?.let { target ->
+                                supportedModes.firstOrNull { kotlin.math.abs(it.refreshRate - target) <= 1.0f }
+                            }
+                            if (modeForOption != null) {
+                                Text(
+                                    "${modeForOption.physicalWidth}×${modeForOption.physicalHeight} · ${kotlin.math.round(modeForOption.refreshRate).toInt()} Hz",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (!available) {
                                 Text(
                                     "Not supported by this display",
