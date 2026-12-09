@@ -75,6 +75,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
     private var lastSearchOptions: RepositorySearchOptions? = null
     private var repositoryPage = 1
+    private var loadMoreRetryAfterMillis = 0L
 
     init { if (authRepository.guestMode) continueAsGuest() else if (authRepository.hasSession) connectExistingSession() }
 
@@ -418,32 +419,48 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         connectExistingSession()
     }
 
-    fun continueAsGuest() { authRepository.setGuestMode(true); notificationScheduler.cancel(); notificationsRepository.clearSystemNotifications(); cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
-    fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = 30).let { effective ->
+    fun continueAsGuest() { authRepository.setGuestMode(true); notificationScheduler.cancel(); notificationsRepository.clearSystemNotifications(); cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); val options = RepositorySearchOptions(page = 1, perPage = RepositoryPaging.PAGE_SIZE); lastSearchOptions = options; repositoryPage = 1; loadMoreRetryAfterMillis = 0L; searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }.onSuccess { page -> _state.update { it.copy(isLoading = false, repositories = page.repositories, repositoriesEndReached = !page.hasMore) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+    fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE).let { effective ->
             // Organization context scopes repository browsing/search to that org.
             val organization = authRepository.activeOrganization
             if (_state.value.mode == AppMode.Connected && organization != null && effective.source == RepositorySourceFilter.AllGitHub) {
                 effective.copy(source = RepositorySourceFilter.Organization, sourceOwner = organization)
             } else effective
-        }; repositoryPage = 1; searchJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, repositoriesEndReached = false) }; runCatchingPreservingCancellation { githubRepository.publicRepositories(lastSearchOptions!!) }.onSuccess { repos -> _state.update { it.copy(isLoading = false, repositories = repos, repositoriesEndReached = repos.size < 30) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+        }; repositoryPage = 1; loadMoreRetryAfterMillis = 0L; searchJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, repositoriesEndReached = false, loadingMoreRepositories = false) }; runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(lastSearchOptions!!) }.onSuccess { page -> _state.update { it.copy(isLoading = false, repositories = page.repositories, repositoriesEndReached = !page.hasMore) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
 
-    /** Unlimited scrolling for Repositories: append the next search page. */
+    /**
+     * Automatic unlimited scrolling for Repositories: append the next global
+     * page. When no search has run yet (connected dashboard), automatic
+     * loading starts from the first global page instead of skipping it.
+     * A failed page never marks the end; it backs off and can be retried.
+     */
     fun loadMoreRepositories() {
-        val options = lastSearchOptions ?: RepositorySearchOptions()
         val current = _state.value
-        if (current.mode == null || current.isLoading || current.loadingMoreRepositories || current.repositoriesEndReached || current.repositories.isEmpty()) return
+        if (current.mode == null || current.isLoading || current.isRefreshing || current.loadingMoreRepositories || current.repositoriesEndReached || current.repositories.isEmpty()) return
+        if (System.currentTimeMillis() < loadMoreRetryAfterMillis) return
+        val existingOptions = lastSearchOptions
+        val options = existingOptions ?: RepositorySearchOptions(perPage = RepositoryPaging.PAGE_SIZE)
+        val nextPage = if (existingOptions == null) 1 else repositoryPage + 1
+        _state.update { it.copy(loadingMoreRepositories = true) }
         searchJob = viewModelScope.launch {
-            _state.update { it.copy(loadingMoreRepositories = true) }
-            val nextPage = repositoryPage + 1
-            runCatchingPreservingCancellation { githubRepository.publicRepositories(options.copy(page = nextPage, perPage = 30)) }
-                .onSuccess { repos ->
+            runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options.copy(page = nextPage, perPage = RepositoryPaging.PAGE_SIZE)) }
+                .onSuccess { page ->
+                    lastSearchOptions = options.copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE)
                     repositoryPage = nextPage
                     _state.update { state ->
-                        val merged = (state.repositories + repos).distinctBy { it.id }
-                        state.copy(repositories = merged, loadingMoreRepositories = false, repositoriesEndReached = repos.size < 30 || merged.size == state.repositories.size)
+                        state.copy(
+                            repositories = RepositoryPaging.merge(state.repositories, page.repositories),
+                            loadingMoreRepositories = false,
+                            repositoriesEndReached = !page.hasMore
+                        )
                     }
                 }
-                .onFailure { _state.update { it.copy(loadingMoreRepositories = false, repositoriesEndReached = true) } }
+                .onFailure { error ->
+                    // Rate-limit aware backoff; keep already loaded repositories.
+                    val rateLimited = error is retrofit2.HttpException && error.code() in setOf(403, 429)
+                    loadMoreRetryAfterMillis = System.currentTimeMillis() + if (rateLimited) 60_000L else 10_000L
+                    _state.update { it.copy(loadingMoreRepositories = false, message = error.userMessage()) }
+                }
         }
     }
 
@@ -451,7 +468,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         if (_state.value.mode == null) return
         if (_state.value.isLoading || _state.value.isRefreshing) { pendingRefresh = true; return }
         pendingRefresh = false; searchJob?.cancel(); refreshJob?.cancel()
-        refreshJob = viewModelScope.launch { _state.update { it.copy(isRefreshing = true, message = null) }; if (_state.value.mode == AppMode.Connected) loadConnectedDashboard() else runCatchingPreservingCancellation { githubRepository.publicRepositories("") }.onSuccess { repos -> _state.update { it.copy(repositories = repos, isRefreshing = false) } }.onFailure { error -> _state.update { it.copy(isRefreshing = false, message = error.userMessage()) } } }
+        refreshJob = viewModelScope.launch { _state.update { it.copy(isRefreshing = true, message = null) }; if (_state.value.mode == AppMode.Connected) loadConnectedDashboard() else { val options = (lastSearchOptions ?: RepositorySearchOptions()).copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE); lastSearchOptions = options; repositoryPage = 1; loadMoreRetryAfterMillis = 0L; runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }.onSuccess { page -> _state.update { it.copy(repositories = page.repositories, isRefreshing = false, repositoriesEndReached = !page.hasMore) } }.onFailure { error -> _state.update { it.copy(isRefreshing = false, message = error.userMessage()) } } } }
     }
     fun rememberRepository(repository: GitHubRepositoryModel) { rememberJob?.cancel(); rememberJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.remember(repository) }.onFailure { error -> _state.update { it.copy(message = "Unable to save recent repository: ${error.userMessage()}") } } } }
     fun inspectProfile(login: String) { val normalized = normalizedGitHubLogin(login) ?: run { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = "GitHub profile data is unavailable.")) }; return }; profileJob?.cancel(); profileJob = viewModelScope.launch { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = true, error = null)) }; runCatchingPreservingCancellation { githubRepository.profile(normalized) }.onSuccess { snapshot -> _state.update { it.copy(profileExplorer = ProfileExplorerState(snapshot = snapshot)) } }.onFailure { error -> _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = error.userMessage())) } } } }
@@ -491,7 +508,8 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
             // Remember who this session belongs to so quick re-login and
             // one-tap account switching show the right account.
             authRepository.updateActiveAccount(payload.profile.login, payload.profile.name, payload.profile.avatarUrl)
-            _state.update { it.copy(mode = AppMode.Connected, isLoading = false, profile = payload.profile, rateLimit = payload.rateLimit, repositories = payload.repositories, profileExplorer = if (it.profileExplorer.snapshot == null || it.profileExplorer.snapshot.profile.login.equals(payload.profile.login, true)) ProfileExplorerState(snapshot = GitHubProfileSnapshot(payload.profile)) else it.profileExplorer) }
+            lastSearchOptions = null; repositoryPage = 1; loadMoreRetryAfterMillis = 0L
+            _state.update { it.copy(mode = AppMode.Connected, isLoading = false, profile = payload.profile, rateLimit = payload.rateLimit, repositories = payload.repositories, loadingMoreRepositories = false, repositoriesEndReached = false, profileExplorer = if (it.profileExplorer.snapshot == null || it.profileExplorer.snapshot.profile.login.equals(payload.profile.login, true)) ProfileExplorerState(snapshot = GitHubProfileSnapshot(payload.profile)) else it.profileExplorer) }
             val runsResult = payload.repositories.firstOrNull()?.let { repo -> runCatchingPreservingCancellation { githubRepository.runs(repo.owner.login, repo.name) } } ?: Result.success(emptyList())
             _state.update { it.copy(workflowRuns = runsResult.getOrDefault(emptyList()), isRefreshing = false, message = runsResult.exceptionOrNull()?.let { "Repository data refreshed, but workflow activity is temporarily unavailable." }) }
             // Keep system notifications and the unread badge current for

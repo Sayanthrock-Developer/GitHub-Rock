@@ -86,10 +86,14 @@ fun ExploreScreen(
         derivedStateOf {
             val info = listState.layoutInfo
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 4
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 8
         }
     }
-    LaunchedEffect(nearEnd) { if (nearEnd) viewModel.loadMore() }
+    // Re-check after every page so category-filtered lists keep filling
+    // automatically instead of stopping after a single extra page.
+    LaunchedEffect(nearEnd, state.repositories.size, state.loadingMore, state.endReached) {
+        if (nearEnd && !state.loadingMore && !state.endReached) viewModel.loadMore()
+    }
 
     val visibleRepositories = remember(state.repositories, selectedCategory) {
         state.repositories.filter { repository ->
@@ -297,7 +301,7 @@ fun ExploreScreen(
             } else if (state.endReached && visibleRepositories.isNotEmpty()) {
                 item {
                     Text(
-                        "You have seen everything for now. It keeps changing — check back soon.",
+                        "End of these results. GitHub search returns up to 1,000 repositories per search — try another search to explore more.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )

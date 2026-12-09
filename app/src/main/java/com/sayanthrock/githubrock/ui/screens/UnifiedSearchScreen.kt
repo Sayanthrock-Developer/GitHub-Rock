@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -50,7 +51,8 @@ data class UnifiedSearchState(
     val commits: List<CommitSearchItem> = emptyList(),
     val topics: List<UnifiedTopicResult> = emptyList(),
     val loading: Boolean = false, val loadingMore: Boolean = false,
-    val hasMore: Boolean = false, val error: String? = null
+    val hasMore: Boolean = false, val error: String? = null,
+    val loadMoreError: String? = null
 )
 
 @HiltViewModel
@@ -64,6 +66,7 @@ class UnifiedSearchViewModel @Inject constructor(
     private var searchJob: Job? = null
     private var page = 1
     private var generation = 0L
+    private var loadMoreRetryAfterMillis = 0L
 
     fun queryChanged(value: String) {
         generation++
@@ -120,6 +123,7 @@ class UnifiedSearchViewModel @Inject constructor(
 
     fun loadMore() {
         if (_state.value.loading || _state.value.loadingMore || !_state.value.hasMore) return
+        if (System.currentTimeMillis() < loadMoreRetryAfterMillis) return
         generation++
         val requestGeneration = generation
         searchJob?.cancel()
@@ -139,7 +143,7 @@ class UnifiedSearchViewModel @Inject constructor(
         val kind = SearchKind.entries.firstOrNull { it.name == _state.value.kind } ?: SearchKind.All
         if (query.length < 2 || requestGeneration != generation) return
         page = targetPage
-        _state.value = _state.value.copy(loading = !append, loadingMore = append, error = null)
+        _state.value = _state.value.copy(loading = !append, loadingMore = append, error = null, loadMoreError = null)
         try {
             val result: Any = when (kind) {
                 SearchKind.Repositories -> repository.repositories(query, targetPage)
@@ -157,10 +161,25 @@ class UnifiedSearchViewModel @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             if (requestGeneration == generation) {
-                _state.value = _state.value.copy(
-                    loading = false, loadingMore = false,
-                    error = error.message?.takeIf { it.isNotBlank() } ?: "Search failed"
-                )
+                if (append) {
+                    // Keep loaded results; back off and offer retry in place.
+                    val rateLimited = error is retrofit2.HttpException && error.code() in setOf(403, 429)
+                    loadMoreRetryAfterMillis = System.currentTimeMillis() + if (rateLimited) 60_000L else 10_000L
+                    page = (targetPage - 1).coerceAtLeast(1)
+                    _state.value = _state.value.copy(
+                        loading = false, loadingMore = false,
+                        loadMoreError = if (rateLimited) {
+                            "GitHub API rate limit reached. Automatic loading will retry shortly."
+                        } else {
+                            "Could not load more results. Tap to retry."
+                        }
+                    )
+                } else {
+                    _state.value = _state.value.copy(
+                        loading = false, loadingMore = false,
+                        error = error.message?.takeIf { it.isNotBlank() } ?: "Search failed"
+                    )
+                }
             }
         }
     }
@@ -288,7 +307,20 @@ fun UnifiedSearchScreen(
             return@Column
         }
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val resultsListState = rememberLazyListState()
+        val nearResultsEnd by remember {
+            derivedStateOf {
+                val info = resultsListState.layoutInfo
+                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+                info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 8
+            }
+        }
+        val loadedResultCount = state.repositories.size + state.code.size + state.issues.size +
+            state.pullRequests.size + state.owners.size + state.commits.size + state.topics.size
+        LaunchedEffect(nearResultsEnd, loadedResultCount, state.loadingMore, state.hasMore) {
+            if (nearResultsEnd && !state.loadingMore && state.hasMore) viewModel.loadMore()
+        }
+        LazyColumn(state = resultsListState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.repositories.isNotEmpty()) {
                 item { SectionTitle("Repositories") }
                 items(state.repositories.filterNot { repo -> hiddenRepositories.any { it.equals(repo.fullName, ignoreCase = true) } }, key = { "repo-" + it.id }) { repo ->
@@ -357,7 +389,12 @@ fun UnifiedSearchScreen(
                     }
                 }
             }
-            if (!state.loadingMore && state.hasMore) item { AssistChip(onClick = viewModel::loadMore, label = { Text("Load more") }) }
+            if (!state.loadingMore && state.hasMore) item {
+                AssistChip(
+                    onClick = viewModel::loadMore,
+                    label = { Text(state.loadMoreError ?: "Load more") }
+                )
+            }
             if (state.loadingMore) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() } }
             if (state.repositories.isEmpty() && state.code.isEmpty() && state.issues.isEmpty() && state.pullRequests.isEmpty() && state.owners.isEmpty() && state.commits.isEmpty() && state.topics.isEmpty()) {
                 item { Text("No results found.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
