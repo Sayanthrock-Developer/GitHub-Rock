@@ -55,7 +55,7 @@ class DownloadWorker @AssistedInject constructor(
         val final = File(directory, "$id-$name")
         var knownTotal = 0L
 
-        setForeground(downloadForegroundInfo(id, name, 0L, 0L))
+        runCatching { setForeground(downloadForegroundInfo(id, name, 0L, 0L)) }
 
         return try {
             // Checksum lookup must never gate the binary transfer. A valid release
@@ -122,7 +122,7 @@ class DownloadWorker @AssistedInject constructor(
                     else -> 0L
                 }
                 repository.updateProgress(id, DownloadState.DOWNLOADING, startingBytes, knownTotal, partial.absolutePath, expectedSha)
-                setForeground(downloadForegroundInfo(id, name, startingBytes, knownTotal))
+                runCatching { setForeground(downloadForegroundInfo(id, name, startingBytes, knownTotal)) }
                 copyResponseWithProgress(id, name, body.byteStream(), partial, append, startingBytes, knownTotal, expectedSha)
             }
 
@@ -197,7 +197,12 @@ class DownloadWorker @AssistedInject constructor(
             }
 
             val terminalState = if (name.endsWith(".apk", ignoreCase = true)) DownloadState.INSTALLABLE else DownloadState.COMPLETED
-            repository.updateProgress(id, terminalState, final.length(), final.length(), final.absolutePath, finalizedSha, 0L, 0L, null)
+            val updated = repository.updateProgress(id, terminalState, final.length(), final.length(), final.absolutePath, finalizedSha, 0L, 0L, null)
+            if (updated == 0) {
+                // Paused/cancelled/deleted while finishing: do not resurrect it.
+                final.delete()
+                return Result.success()
+            }
             notifyFinished(id, name, success = true)
             Result.success()
         } catch (cancelled: CancellationException) {
@@ -292,13 +297,13 @@ class DownloadWorker @AssistedInject constructor(
                     if (count < 0) break
                     output.write(buffer, 0, count)
                     downloaded += count
-                    if (downloaded - lastPublished >= PROGRESS_UPDATE_BYTES) {
+                    if (downloaded - lastPublished >= PROGRESS_UPDATE_BYTES || System.nanoTime() - lastSampleAt >= PROGRESS_UPDATE_NANOS) {
                         val now = System.nanoTime()
                         val elapsedSeconds = (now - lastSampleAt) / 1_000_000_000.0
                         val speed = if (elapsedSeconds > 0.0) ((downloaded - lastSampleBytes) / elapsedSeconds).toLong() else 0L
                         val eta = if (speed > 0L && totalBytes > downloaded) (totalBytes - downloaded + speed - 1L) / speed else null
                         repository.updateProgress(id, DownloadState.DOWNLOADING, downloaded, totalBytes, target.absolutePath, expectedSha, speed, eta, null)
-                        setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes))
+                        runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes)) }
                         lastPublished = downloaded
                         lastSampleBytes = downloaded
                         lastSampleAt = now
@@ -310,7 +315,7 @@ class DownloadWorker @AssistedInject constructor(
         val elapsedSeconds = (now - lastSampleAt) / 1_000_000_000.0
         val speed = if (elapsedSeconds > 0.0) ((downloaded - lastSampleBytes) / max(elapsedSeconds, 0.001)).toLong() else 0L
         repository.updateProgress(id, DownloadState.DOWNLOADING, downloaded, totalBytes, target.absolutePath, expectedSha, speed, null, null)
-        setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes))
+        runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes)) }
     }
 
     private fun parseContentRange(value: String): Triple<Long, Long, Long>? {
@@ -390,6 +395,7 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_EXPECTED_PACKAGE = "download_expected_package"
         private const val DOWNLOAD_CHANNEL_ID = "github_rock_downloads"
         private const val PROGRESS_UPDATE_BYTES = 256 * 1024L
+        private const val PROGRESS_UPDATE_NANOS = 1_000_000_000L
         private const val MAX_AUTOMATIC_RETRIES = 2
         fun workName(id: Long): String = "github-rock-download-$id"
     }

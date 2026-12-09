@@ -12,7 +12,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -21,23 +20,11 @@ class DownloadsViewModel @Inject constructor(
     private val repository: DownloadRepository
 ) : ViewModel() {
     /**
-     * The worker persists validated APKs as INSTALLABLE. The application-download UI historically
-     * treated only COMPLETED as a terminal/ready state, which made a successfully verified APK
-     * appear to still be active and caused the primary action to pause it instead of installing it.
-     *
-     * Keep INSTALLABLE as the durable domain state, but expose it as COMPLETED to this legacy UI
-     * surface. This is presentation-only; the repository/database retain the stronger state.
+     * Expose the durable state unchanged. Masking INSTALLABLE as COMPLETED made the
+     * primary action "Open" for a verified APK that was not installed yet, so tapping
+     * it failed instead of opening the installer.
      */
     val downloads: StateFlow<List<DownloadEntity>> = repository.observeAll()
-        .map { items ->
-            items.map { item ->
-                if (item.status == DownloadState.INSTALLABLE.wireValue) {
-                    item.copy(status = DownloadState.COMPLETED.wireValue)
-                } else {
-                    item
-                }
-            }
-        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {

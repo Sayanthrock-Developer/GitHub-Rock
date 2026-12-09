@@ -83,6 +83,12 @@ interface DownloadDao {
     suspend fun latestCompletedForPackage(packageName: String): DownloadEntity?
     @Query("UPDATE downloads SET status = :status, downloadedBytes = :downloaded, totalBytes = :total, localPath = :path, sha256 = CASE WHEN :status IN ('completed', 'installable') THEN :sha ELSE sha256 END, speedBytesPerSecond = :speed, etaSeconds = :eta, errorMessage = :error WHERE id = :id")
     suspend fun updateProgress(id: Long, status: String, downloaded: Long, total: Long, path: String?, sha: String?, speed: Long, eta: Long?, error: String?)
+    /**
+     * Worker progress must never resurrect a download the user paused or cancelled
+     * while WorkManager cancellation was still in flight. Returns rows changed.
+     */
+    @Query("UPDATE downloads SET status = :status, downloadedBytes = :downloaded, totalBytes = :total, localPath = :path, sha256 = CASE WHEN :status IN ('completed', 'installable') THEN :sha ELSE sha256 END, speedBytesPerSecond = :speed, etaSeconds = :eta, errorMessage = :error WHERE id = :id AND status NOT IN ('paused', 'cancelled')")
+    suspend fun updateWorkerProgress(id: Long, status: String, downloaded: Long, total: Long, path: String?, sha: String?, speed: Long, eta: Long?, error: String?): Int
     @Query("UPDATE downloads SET packageName = :packageName, versionCode = :versionCode, versionName = :versionName, minSdk = :minSdk, targetSdk = :targetSdk, permissions = :permissions, certificateSha256 = :certificateSha256, signatureSchemes = :signatureSchemes, architectures = :architectures, securityRisk = :securityRisk, securityReasons = :securityReasons WHERE id = :id")
     suspend fun updateSecurity(id: Long, packageName: String, versionCode: Long, versionName: String?, minSdk: Int, targetSdk: Int, permissions: String, certificateSha256: String?, signatureSchemes: String, architectures: String, securityRisk: String, securityReasons: String)
     @Query("UPDATE downloads SET status = :status, errorMessage = :error WHERE id = :id")

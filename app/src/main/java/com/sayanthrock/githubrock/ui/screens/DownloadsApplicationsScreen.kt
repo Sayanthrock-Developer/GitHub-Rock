@@ -97,7 +97,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
     }
 
     LaunchedEffect(downloads, refreshKey) {
-        val apkItems = downloads.filter { it.isApkDownload() && it.status == "completed" && it.localPath != null }
+        val apkItems = downloads.filter { it.isApkDownload() && it.status in setOf("completed", "installable") && it.localPath != null }
         appStates = withContext(Dispatchers.IO) {
             apkItems.mapNotNull { item ->
                 val file = item.localPath?.let(::File) ?: return@mapNotNull null
@@ -153,7 +153,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
                     state = state,
                     onOpenRepository = { owner, repo -> openNativeRepository(context, owner, repo) },
                     onPrimary = {
-                        if (item.status != "completed") {
+                        if (item.status !in setOf("completed", "installable")) {
                             when (item.status) {
                                 "paused" -> viewModel.resume(item)
                                 "failed", "cancelled" -> viewModel.retry(item)
@@ -261,7 +261,7 @@ private fun ApplicationDownloadCard(
     onDelete: () -> Unit
 ) {
     val primaryLabel = when {
-        item.status != "completed" -> when (item.status) { "paused" -> "Resume"; "failed", "cancelled" -> "Retry"; else -> "Pause" }
+        item.status !in setOf("completed", "installable") -> when (item.status) { "paused" -> "Resume"; "failed", "cancelled" -> "Retry"; else -> "Pause" }
         state?.installed == true && state.isUpdateAvailable -> "Update"
         state?.installed == true -> "Open"
         item.localPath?.let(::File)?.isFile != true -> "Download again"
@@ -293,10 +293,10 @@ private fun ApplicationDownloadCard(
                 }
                 IconButton(onClick = onInspect) { Icon(Icons.Default.MoreHoriz, contentDescription = "Application details") }
             }
-            if (item.status != "completed") LinearProgressIndicator(progress = { downloadProgressPercent(item) / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp))
+            if (item.status !in setOf("completed", "installable")) LinearProgressIndicator(progress = { downloadProgressPercent(item) / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp))
             Text(
                 when {
-                    item.status != "completed" -> item.status.replaceFirstChar { it.uppercase() }
+                    item.status !in setOf("completed", "installable") -> item.status.replaceFirstChar { it.uppercase() }
                     item.localPath?.let(::File)?.isFile != true -> "APK unavailable — download again"
                     state?.installed == true && state.isUpdateAvailable -> "Update available"
                     state?.installed == true -> "Installed"
@@ -325,7 +325,7 @@ private fun FileDownloadCard(item: DownloadEntity, onPrimary: () -> Unit, onDele
                 Text(item.fileName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${item.status.replaceFirstChar { it.uppercase() }} · ${formatDownloadBytes(item.totalBytes.takeIf { it > 0 } ?: item.downloadedBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onPrimary) { Icon(when (item.status) { "paused" -> Icons.Default.PlayArrow; "failed", "cancelled" -> Icons.Default.Refresh; "completed" -> Icons.Default.Share; else -> Icons.Default.Pause }, contentDescription = "File action") }
+            IconButton(onClick = onPrimary) { Icon(when (item.status) { "paused" -> Icons.Default.PlayArrow; "failed", "cancelled" -> Icons.Default.Refresh; "completed", "installable" -> Icons.Default.Share; else -> Icons.Default.Pause }, contentDescription = "File action") }
             IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete file") }
         }
     }
