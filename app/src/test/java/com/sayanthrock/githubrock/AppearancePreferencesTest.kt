@@ -13,6 +13,8 @@ import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
+import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
+import com.sayanthrock.githubrock.ui.theme.liquidGlassSurfaceTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,6 +44,18 @@ class AppearancePreferencesTest {
         assertEquals(17, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
+    }
+
+    @Test fun liquidGlassSurfacesAreVisiblyTranslucentButReadable() {
+        // App-wide glass must be clearly visible: card/navigation/sheet alpha
+        // well below opaque, yet above the readability floor.
+        listOf(RockSurfaceRole.Card, RockSurfaceRole.Navigation, RockSurfaceRole.Sheet).forEach { role ->
+            val tokens = liquidGlassSurfaceTokens(role)
+            assertTrue(tokens.opacity < 0.9f)
+            assertTrue(tokens.opacity >= 0.7f)
+            assertTrue(tokens.borderAlpha >= 0.85f)
+        }
+        assertEquals(1f, liquidGlassSurfaceTokens(RockSurfaceRole.Background).opacity, 0f)
     }
 
     @Test fun storedAccentValuesSupportCompletePaletteAndSafeFallback() {

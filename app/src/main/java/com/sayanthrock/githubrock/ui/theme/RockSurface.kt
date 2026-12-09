@@ -67,9 +67,15 @@ fun rockSurfaceColor(role: RockSurfaceRole): Color {
 @Composable
 fun rockSurfaceBorder(role: RockSurfaceRole = RockSurfaceRole.Card): BorderStroke {
     val tokens = rockSurfaceTokens(role)
+    val liquid = LocalLiquidGlass.current
     return BorderStroke(
-        width = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.borderAlpha)
+        width = if (liquid) 1.2.dp else 1.dp,
+        color = if (liquid) {
+            // Bright refractive edge so glass surfaces read clearly over the glow background.
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f * tokens.borderAlpha)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = tokens.borderAlpha)
+        }
     )
 }
 
