@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -127,8 +128,9 @@ fun ProvideUiTranslation(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val systemLocale = LocalConfiguration.current.locales[0]
     val effectiveTag = languageTag?.takeIf { it.isNotBlank() }
-        ?: Locale.getDefault().toLanguageTag()
+        ?: systemLocale.toLanguageTag()
     val translator = remember(effectiveTag, service) {
         UiTranslator(service, effectiveTag, context.applicationContext, scope)
     }

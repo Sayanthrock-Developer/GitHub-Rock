@@ -11,6 +11,7 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.net.UnknownHostException
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -244,7 +245,7 @@ class GoogleTranslationService @Inject constructor() {
 
         /** Normalises BCP-47 / legacy tags to the codes translation accepts. */
         fun normalizeLanguageCode(tag: String): String {
-            val lower = tag.trim().replace('_', '-').lowercase()
+            val lower = tag.trim().replace('_', '-').lowercase(Locale.ROOT)
             return when {
                 lower == "zh-tw" || lower == "zh-hk" || lower == "zh-hant" -> "zh-TW"
                 lower.startsWith("zh") -> "zh-CN"
