@@ -36,11 +36,21 @@ class AuthInterceptor @Inject constructor(
             }
             .header("X-GitHub-API-Version", BuildConfig.GITHUB_API_VERSION)
             .apply {
-                tokenStore.read()?.accessToken?.takeIf(String::isNotBlank)?.let {
-                    header("Authorization", "Bearer $it")
+                // Never send the GitHub token to forge/mirror/storage hosts: it can
+                // make those downloads fail and would leak the credential.
+                if (isGitHubHost(original.url.host)) {
+                    tokenStore.read()?.accessToken?.takeIf(String::isNotBlank)?.let {
+                        header("Authorization", "Bearer $it")
+                    }
                 }
             }
             .build()
         return chain.proceed(request)
     }
+}
+
+internal fun isGitHubHost(host: String): Boolean {
+    val normalized = host.lowercase()
+    return normalized == "github.com" || normalized == "api.github.com" ||
+        normalized.endsWith(".github.com") || normalized.endsWith(".githubusercontent.com")
 }

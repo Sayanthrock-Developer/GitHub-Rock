@@ -1,8 +1,12 @@
 package com.sayanthrock.githubrock
 
 import com.sayanthrock.githubrock.ui.screens.QueueDownloadControl
+import com.sayanthrock.githubrock.core.network.isGitHubHost
+import com.sayanthrock.githubrock.data.local.DownloadEntity
+import com.sayanthrock.githubrock.ui.screens.primaryActionLabel
 import com.sayanthrock.githubrock.ui.screens.queueDownloadControls
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +37,21 @@ class DownloadControlsTest {
                 queueDownloadControls(status)
             )
         }
+    }
+
+    @Test
+    fun installableApkPrimaryActionIsInstall() {
+        val item = DownloadEntity(fileName = "app.apk", sourceUrl = "https://example.com/app.apk", status = "installable")
+        assertEquals("Install", primaryActionLabel(item))
+    }
+
+    @Test
+    fun gitHubTokenHostScopeExcludesForgesAndMirrors() {
+        assertTrue(isGitHubHost("api.github.com"))
+        assertTrue(isGitHubHost("github.com"))
+        assertFalse(isGitHubHost("codeberg.org"))
+        assertFalse(isGitHubHost("example.com"))
+        assertFalse(isGitHubHost("notgithub.com"))
     }
 
     @Test

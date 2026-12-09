@@ -65,6 +65,8 @@ class DownloadRepository @Inject constructor(
         val resolvedUrl = releaseAssetUrl ?: requestedUrl
         val resolvedChecksumUrl = checksumUrl?.trim()?.takeIf(String::isNotBlank)
             ?: resolveReleaseChecksumUrl(resolvedUrl, fileName, repositoryName, resolvedAssetId)
+        val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank)
+            ?: resolvedAsset?.browserDownloadUrl?.trim()?.takeIf { it.isNotBlank() && it != resolvedUrl }
 
         val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl)
         if (existing != null) {
@@ -76,7 +78,7 @@ class DownloadRepository @Inject constructor(
             val resumed = existing.copy(
                 fileName = fileName,
                 sourceUrl = resolvedUrl,
-                fallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank) ?: existing.fallbackUrl,
+                fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
                 checksumUrl = resolvedChecksumUrl,
                 status = DownloadState.QUEUED.wireValue,
                 expectedSha256 = expectedSha256 ?: existing.expectedSha256,
@@ -95,7 +97,7 @@ class DownloadRepository @Inject constructor(
         val queued = DownloadEntity(
             fileName = fileName,
             sourceUrl = resolvedUrl,
-            fallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank),
+            fallbackUrl = resolvedFallbackUrl,
             checksumUrl = resolvedChecksumUrl,
             status = DownloadState.QUEUED.wireValue,
             expectedSha256 = expectedSha256,
@@ -128,6 +130,9 @@ class DownloadRepository @Inject constructor(
 
     suspend fun pause(download: DownloadEntity) {
         if (download.status !in ACTIVE_STATES) return
+        // Persist PAUSED first: guarded worker updates can then no longer overwrite
+        // it while WorkManager cancellation is still in flight.
+        dao.updateStatus(download.id, DownloadState.PAUSED.wireValue, null)
         cancelJob(download.id)
         val partial = partialFile(download)
         val downloaded = partial.takeIf(File::isFile)?.length() ?: download.downloadedBytes
@@ -145,6 +150,7 @@ class DownloadRepository @Inject constructor(
 
     suspend fun cancel(download: DownloadEntity) {
         if (download.status !in ACTIVE_STATES && download.status != DownloadState.PAUSED.wireValue) return
+        dao.updateStatus(download.id, DownloadState.CANCELLED.wireValue, null)
         cancelJob(download.id)
         deleteOwnedFile(download.localPath)
         deleteOwnedFile(partialFile(download).absolutePath)
@@ -152,10 +158,10 @@ class DownloadRepository @Inject constructor(
     }
 
     suspend fun delete(download: DownloadEntity) {
+        dao.delete(download.id)
         cancelJob(download.id)
         deleteOwnedFile(download.localPath)
         deleteOwnedFile(partialFile(download).absolutePath)
-        dao.delete(download.id)
     }
 
     suspend fun inspectApk(file: File): Result<ApkInspection> = withContext(Dispatchers.IO) {
@@ -192,7 +198,7 @@ class DownloadRepository @Inject constructor(
         speedBytesPerSecond: Long = 0,
         etaSeconds: Long? = null,
         errorMessage: String? = null
-    ) = dao.updateProgress(id, state.wireValue, downloaded, total, path, sha,
+    ): Int = dao.updateWorkerProgress(id, state.wireValue, downloaded, total, path, sha,
         speedBytesPerSecond.coerceAtLeast(0), etaSeconds?.coerceAtLeast(0), errorMessage)
 
     suspend fun updateSecurity(
