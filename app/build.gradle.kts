@@ -18,8 +18,11 @@ val localProperties = Properties().apply {
 
 fun quotedBuildConfig(value: String): String = "\"${value.trim().trim('"').replace("\\", "\\\\").replace("\"", "\\\"")}\""
 val bundledGitHubClientId = "Ov23lim8WhLjeUMqvuMj"
+// OAuth client IDs are public identifiers (not secrets) and may be bundled in a native PKCE client.
+// Build-time overrides remain available for forks and self-hosted configurations.
+val bundledGitLabClientId = "4284482"
 val githubClientId = sequenceOf(localProperties.getProperty("GITHUB_CLIENT_ID"), System.getenv("GITHUB_CLIENT_ID"), bundledGitHubClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val gitlabClientId = sequenceOf(localProperties.getProperty("GITLAB_CLIENT_ID"), System.getenv("GITLAB_CLIENT_ID"), providers.gradleProperty("GITLAB_CLIENT_ID").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val gitlabClientId = sequenceOf(localProperties.getProperty("GITLAB_CLIENT_ID"), System.getenv("GITLAB_CLIENT_ID"), providers.gradleProperty("GITLAB_CLIENT_ID").orNull, bundledGitLabClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val backendBaseUrl = sequenceOf(localProperties.getProperty("GITHUB_ROCK_BACKEND_URL"), System.getenv("GITHUB_ROCK_BACKEND_URL"), providers.gradleProperty("GITHUB_ROCK_BACKEND_URL").orNull, "https://github-rock-backend.onrender.com").firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val configuredVersionName = providers.gradleProperty("GITHUB_ROCK_VERSION_NAME").orNull?.trim()?.takeIf(String::isNotBlank) ?: "0.1.0"
 val configuredVersionCode = providers.gradleProperty("GITHUB_ROCK_VERSION_CODE").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
