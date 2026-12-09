@@ -199,6 +199,34 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /** Queue the newest APK for every tracked app that has an update available. */
+    fun updateAll() {
+        val pending = apps.value.filter { app ->
+            app.latestApkUrl != null &&
+                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+        }
+        if (pending.isEmpty()) {
+            _message.value = "No updates available to download."
+            return
+        }
+        viewModelScope.launch {
+            var queued = 0
+            pending.forEach { app ->
+                runCatching {
+                    downloads.enqueue(
+                        url = app.latestApkUrl!!,
+                        fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+                        expectedPackage = app.packageName,
+                        repositoryFullName = "${app.owner}/${app.repository}",
+                        releaseName = app.latestVersionName,
+                        releaseUrl = app.latestReleaseUrl
+                    )
+                }.onSuccess { queued++ }
+            }
+            _message.value = "Queued $queued update${if (queued == 1) "" else "s"} in Downloads."
+        }
+    }
+
     fun remove(app: TrackedAppEntity) {
         viewModelScope.launch { updates.remove(app.id); _message.value = "App source unlinked." }
     }
