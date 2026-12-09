@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.BorderStroke
+import com.sayanthrock.githubrock.data.settings.GlassBlur
+import com.sayanthrock.githubrock.ui.theme.LocalGlassBlur
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
+import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlassBeta
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -78,10 +81,10 @@ fun GlassCard(
                         Modifier.background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.16f),
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+                                    Color.White.copy(alpha = sheenAlpha()),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = sheenAlpha() * 0.45f),
                                     Color.Transparent,
-                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.06f)
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = sheenAlpha() * 0.4f)
                                 )
                             )
                         )
@@ -105,3 +108,14 @@ fun Modifier.rockBackground(): Modifier =
             )
         )
     )
+
+@Composable
+private fun sheenAlpha(): Float {
+    val betaBoost = if (LocalLiquidGlassBeta.current) 0.05f else 0f
+    return when (LocalGlassBlur.current) {
+        GlassBlur.Off -> 0.05f
+        GlassBlur.Low -> 0.11f
+        GlassBlur.Medium -> 0.16f
+        GlassBlur.High -> 0.22f
+    } + betaBoost
+}

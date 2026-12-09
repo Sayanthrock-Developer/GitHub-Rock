@@ -95,7 +95,9 @@ import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplaySize
+import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
+import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
@@ -136,6 +138,9 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onCustomAccentHex = viewModel::setCustomAccentHex,
         onSystemDynamicAccent = viewModel::setSystemDynamicAccent,
         onThemeStyle = viewModel::setThemeStyle,
+        onGlassBlur = viewModel::setGlassBlur,
+        onDisplayBackgroundStyle = viewModel::setDisplayBackgroundStyle,
+        onGlowAnimated = viewModel::setGlowAnimated,
         onDisplaySize = viewModel::setDisplaySize,
         onRefreshRate = viewModel::setRefreshRate,
         onFontSize = viewModel::setFontSize,
@@ -178,6 +183,9 @@ fun AppearanceContent(
     onCustomAccentHex: (String) -> Unit = {},
     onSystemDynamicAccent: () -> Unit = {},
     onThemeStyle: (ThemeStyle) -> Unit = {},
+    onGlassBlur: (GlassBlur) -> Unit = {},
+    onDisplayBackgroundStyle: (DisplayBackgroundStyle) -> Unit = {},
+    onGlowAnimated: (Boolean) -> Unit = {},
     onDisplaySize: (DisplaySize) -> Unit = {},
     onRefreshRate: (DisplayRefreshRate) -> Unit = {},
     onFontSize: (FontSize) -> Unit = {},
@@ -250,9 +258,13 @@ fun AppearanceContent(
             item { LanguageSettingCard(state.appLanguageTag) { showLanguagePicker = true } }
             item { AppearanceSectionHeader("Theme") }
             item { ThemePreview(state) }
-            item { ChoiceCard("Design style", "Complete surface and shape system · Liquid glass = app-wide glass blur", Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
+            item { ChoiceCard("Design style", "Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass", Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
             item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages) }
+            item { AppearanceSectionHeader("Liquid Glass (Beta)") }
+            item { ChoiceCard("Blur", "Glass translucency and sheen intensity", Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
+            item { ChoiceCard("Display background style", "Background shown behind every screen", Icons.Default.Image, DisplayBackgroundStyle.entries.map { it to it.displayName }, state.displayBackgroundStyle, onDisplayBackgroundStyle) }
+            item { GlassCard { ToggleRow(Icons.Default.PlayArrow, "Glow animated", "Slow animated background glow · off with reduce motion", state.glowAnimated, onGlowAnimated) } }
             item { AppearanceSectionHeader("Navigation") }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
             item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
@@ -1173,8 +1185,10 @@ private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
 
 private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.Spinner -> "Spinner"; LoadingStyle.Linear -> "Linear"; LoadingStyle.Pulse -> "Pulse"; LoadingStyle.Skeleton -> "Skeleton"; LoadingStyle.Liquid -> "Liquid"; LoadingStyle.Orbit -> "Orbit"; LoadingStyle.Shimmer -> "Shimmer"; LoadingStyle.Morph -> "Morph"; LoadingStyle.RockRing -> "Rock Ring"; LoadingStyle.AuroraWave -> "Aurora wave"; LoadingStyle.CometTrail -> "Comet trail"; LoadingStyle.Ripple -> "Ripple"; LoadingStyle.Helix -> "Helix"; LoadingStyle.Prism -> "Prism" }
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
-private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime" }
+private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace"; AppFontFamily.Inter -> "Inter"; AppFontFamily.Poppins -> "Poppins"; AppFontFamily.SpaceGrotesk -> "Space Grotesk"; AppFontFamily.PlayfairDisplay -> "Playfair Display"; AppFontFamily.JetBrainsMono -> "JetBrains Mono" }
 private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Signature -> "Signature"; NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }
+
+private val DisplayBackgroundStyle.displayName: String get() = when (this) { DisplayBackgroundStyle.Auto -> "Auto"; DisplayBackgroundStyle.Glow -> "Glow"; DisplayBackgroundStyle.Gradient -> "Gradient"; DisplayBackgroundStyle.Plain -> "Plain"; DisplayBackgroundStyle.GlassCanvas -> "Glass canvas" }
