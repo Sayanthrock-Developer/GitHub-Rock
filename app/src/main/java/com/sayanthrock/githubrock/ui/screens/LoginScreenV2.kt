@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -235,7 +236,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             Button(
                 onClick = onDeviceCodeLogin,
                 enabled = configured && !loading,
-                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Continue with GitHub" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Continue with GitHub" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
@@ -251,7 +252,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             )
             // 2. The same quick one-time-code flow, labelled explicitly.
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .clickable(enabled = configured && !loading, onClick = onDeviceCodeLogin)
                     .semantics { contentDescription = "Sign in with a one-time code" },
                 shape = RoundedCornerShape(19.dp),
@@ -275,7 +276,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             // actually configured so it can never appear as a dead option.
             if (browserLoginConfigured) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         .clickable(enabled = !loading, onClick = onBrowserLogin)
                         .semantics { contentDescription = "Sign in in browser" },
                     shape = RoundedCornerShape(19.dp),
@@ -336,7 +337,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                         Button(
                             onClick = { onTokenLogin(token); token = "" },
                             enabled = token.isNotBlank() && !loading,
-                            modifier = Modifier.fillMaxWidth().height(50.dp).semantics { contentDescription = "Sign in with token" },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).semantics { contentDescription = "Sign in with token" },
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
                         ) {
@@ -354,7 +355,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             Button(
                 onClick = onGitLabLogin,
                 enabled = !loading,
-                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Continue with GitLab" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Continue with GitLab" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.surfaceContainerHigh,
@@ -366,7 +367,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 Text("Continue with GitLab", fontWeight = FontWeight.Bold)
             }
             Surface(
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .clickable(onClick = onGuest)
                     .semantics { contentDescription = "Continue with public repositories" },
                 shape = RoundedCornerShape(17.dp),
@@ -489,7 +490,7 @@ private fun BrowserAuthorizationCard(
             }
             Button(
                 onClick = { onOpen(url) },
-                modifier = Modifier.fillMaxWidth().height(58.dp).semantics { contentDescription = "$openText page again" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).semantics { contentDescription = "$openText page again" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
@@ -567,7 +568,7 @@ private fun AuthorizationCard(
             }
             Button(
                 onClick = { onOpenGitHubUrl(code.directVerificationUri) },
-                modifier = Modifier.fillMaxWidth().height(58.dp).semantics { contentDescription = "Open GitHub authorization page" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).semantics { contentDescription = "Open GitHub authorization page" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
@@ -578,7 +579,7 @@ private fun AuthorizationCard(
             Button(
                 onClick = onCheckAuthorization,
                 enabled = !loading,
-                modifier = Modifier.fillMaxWidth().height(54.dp).semantics { contentDescription = "Check GitHub authorization" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).semantics { contentDescription = "Check GitHub authorization" },
                 shape = RoundedCornerShape(17.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.surfaceContainerHigh,
@@ -623,7 +624,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
             Text(message, color = colors.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center)
             Button(
                 onClick = onRetry,
-                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Retry GitHub authorization" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Retry GitHub authorization" },
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {

@@ -25,11 +25,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.data.settings.*
+import com.sayanthrock.githubrock.ui.layout.adaptiveDensityScale
+import com.sayanthrock.githubrock.ui.layout.adaptiveFontScale
 import kotlin.math.pow
 
 val LocalRemoteImagesEnabled = staticCompositionLocalOf { true }
@@ -242,7 +245,13 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     val safeSurfaceElevation = surfaceElevation.safeFinite(2f, 0f, 12f)
     val safeSurfaceContrast = surfaceContrast.safeFinite(1f, 0.85f, 1.15f)
     val safeBackgroundDepth = backgroundDepth.safeFinite(0.08f, 0f, 0.30f)
-    val density = Density(baseDensity.density * displaySize.scale(), baseDensity.fontScale * fontSize.scale())
+    // DPI fit: cap combined display/font scaling for the actual screen width
+    // so large DPI or font choices cannot squeeze content off curved edges.
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val density = Density(
+        baseDensity.density * adaptiveDensityScale(displaySize.scale(), screenWidthDp),
+        adaptiveFontScale(baseDensity.fontScale * fontSize.scale(), screenWidthDp)
+    )
     val selectionColors = TextSelectionColors(
         handleColor = colors.primary,
         backgroundColor = colors.primary.copy(alpha = if (darkTheme) 0.38f else 0.28f)

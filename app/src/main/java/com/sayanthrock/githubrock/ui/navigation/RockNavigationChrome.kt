@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -199,7 +200,8 @@ private fun PremiumBottomBar(
     }
     val horizontalInset = when (style) {
         NavigationBarStyle.Signature -> 14.dp
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 0.dp
+        // Never touch the physical edge: curved glass clips a flush bar.
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
         NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 12.dp
         NavigationBarStyle.GlassDock -> 20.dp
         NavigationBarStyle.DotIndicator -> 24.dp
@@ -222,6 +224,7 @@ private fun PremiumBottomBar(
 
     Box(
         modifier = modifier
+            .widthIn(max = 640.dp)
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = horizontalInset, vertical = verticalInset)
