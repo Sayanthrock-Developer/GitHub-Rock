@@ -4,28 +4,27 @@ import android.content.Context
 import com.sayanthrock.githubrock.core.model.Release
 import com.sayanthrock.githubrock.core.model.ReleaseAsset
 import com.sayanthrock.githubrock.core.util.ApkInspection
-import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.core.util.ReleaseChecksumResolver
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadDao
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.sayanthrock.githubrock.download.DownloadWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.net.URI
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -43,8 +42,6 @@ class DownloadRepository @Inject constructor(
     private val applicationContext = context.applicationContext
     private val downloadsDirectory = File(applicationContext.filesDir, "downloads")
     private val enqueueMutex = Mutex()
-    private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val jobs = mutableMapOf<Long, Job>()
 
     fun observeAll(): Flow<List<DownloadEntity>> = dao.observeAll()
 
@@ -79,7 +76,7 @@ class DownloadRepository @Inject constructor(
             val resumed = existing.copy(
                 fileName = fileName,
                 sourceUrl = resolvedUrl,
-                fallbackUrl = null,
+                fallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank) ?: existing.fallbackUrl,
                 checksumUrl = resolvedChecksumUrl,
                 status = DownloadState.QUEUED.wireValue,
                 expectedSha256 = expectedSha256 ?: existing.expectedSha256,
@@ -98,7 +95,7 @@ class DownloadRepository @Inject constructor(
         val queued = DownloadEntity(
             fileName = fileName,
             sourceUrl = resolvedUrl,
-            fallbackUrl = null,
+            fallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank),
             checksumUrl = resolvedChecksumUrl,
             status = DownloadState.QUEUED.wireValue,
             expectedSha256 = expectedSha256,
@@ -132,9 +129,11 @@ class DownloadRepository @Inject constructor(
     suspend fun pause(download: DownloadEntity) {
         if (download.status !in ACTIVE_STATES) return
         cancelJob(download.id)
-        dao.updateProgress(download.id, DownloadState.PAUSED.wireValue, download.downloadedBytes,
-            download.totalBytes, download.localPath, download.sha256, download.speedBytesPerSecond,
-            download.etaSeconds, null)
+        val partial = partialFile(download)
+        val downloaded = partial.takeIf(File::isFile)?.length() ?: download.downloadedBytes
+        dao.updateProgress(download.id, DownloadState.PAUSED.wireValue, downloaded,
+            download.totalBytes, partial.takeIf(File::isFile)?.absolutePath ?: download.localPath,
+            download.sha256, 0, null, null)
     }
 
     suspend fun resume(download: DownloadEntity) {
@@ -148,12 +147,14 @@ class DownloadRepository @Inject constructor(
         if (download.status !in ACTIVE_STATES && download.status != DownloadState.PAUSED.wireValue) return
         cancelJob(download.id)
         deleteOwnedFile(download.localPath)
+        deleteOwnedFile(partialFile(download).absolutePath)
         dao.updateProgress(download.id, DownloadState.CANCELLED.wireValue, 0, 0, null, null, 0, null, null)
     }
 
     suspend fun delete(download: DownloadEntity) {
         cancelJob(download.id)
         deleteOwnedFile(download.localPath)
+        deleteOwnedFile(partialFile(download).absolutePath)
         dao.delete(download.id)
     }
 
@@ -203,125 +204,38 @@ class DownloadRepository @Inject constructor(
 
     suspend fun latestCompletedForPackage(packageName: String): DownloadEntity? = dao.latestCompletedForPackage(packageName)
 
+    /**
+     * Hands the transfer to [DownloadWorker] through WorkManager: the download keeps
+     * running in the background with a progress notification, resumes with an HTTP
+     * Range request from the partial file, tries the fallback (mirror) URL when the
+     * primary source fails, and retries automatically with backoff.
+     */
     fun schedule(download: DownloadEntity) {
-        cancelJob(download.id)
-        jobs[download.id] = downloadScope.launch {
-            downloadDirect(download)
-        }.also { job -> job.invokeOnCompletion { jobs.remove(download.id, job) } }
+        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+            .setInputData(
+                workDataOf(
+                    DownloadWorker.KEY_ID to download.id,
+                    DownloadWorker.KEY_URL to download.sourceUrl,
+                    DownloadWorker.KEY_FALLBACK_URL to download.fallbackUrl,
+                    DownloadWorker.KEY_NAME to download.fileName,
+                    DownloadWorker.KEY_SHA256 to download.expectedSha256,
+                    DownloadWorker.KEY_CHECKSUM_URL to download.checksumUrl,
+                    DownloadWorker.KEY_PARTIAL_PATH to download.localPath?.takeIf { it.endsWith(".part") },
+                    DownloadWorker.KEY_EXPECTED_PACKAGE to download.packageName
+                )
+            )
+            .setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            )
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 15, java.util.concurrent.TimeUnit.SECONDS)
+            .addTag(DOWNLOAD_WORK_TAG)
+            .build()
+        WorkManager.getInstance(applicationContext)
+            .enqueueUniqueWork(DownloadWorker.workName(download.id), ExistingWorkPolicy.REPLACE, request)
     }
 
-    private suspend fun downloadDirect(download: DownloadEntity) {
-        val name = download.fileName.safeFileName().takeIf(String::isNotBlank) ?: throw IllegalArgumentException("Invalid file name")
-        downloadsDirectory.mkdirs()
-        val partial = File(downloadsDirectory, "${download.id}-$name.part")
-        val final = File(downloadsDirectory, "${download.id}-$name")
-        var knownTotal = 0L
-        try {
-            val existing = partial.takeIf(File::isFile)?.length() ?: 0L
-            if (existing > 0L) partial.delete()
-
-            val request = Request.Builder()
-                .url(download.sourceUrl)
-                .header("User-Agent", "GitHub-Rock/1.0")
-                .header("Accept", "application/octet-stream")
-                .header("Accept-Encoding", "identity")
-                .build()
-
-            download.updateQueuedPath(partial)
-            downloadClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("Download failed: HTTP ${response.code}")
-                val body = response.body ?: error("Empty download response")
-                val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
-                if (contentType.contains("text/html") || contentType.contains("application/json")) {
-                    error("GitHub returned a non-binary response ($contentType)")
-                }
-                if (name.endsWith(".apk", true) && contentType.contains("text/plain")) {
-                    error("GitHub returned text instead of the APK binary")
-                }
-                knownTotal = body.contentLength().takeIf { it >= 0L } ?: 0L
-                updateProgress(download.id, DownloadState.DOWNLOADING, 0L, knownTotal, partial.absolutePath, download.expectedSha256)
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var downloaded = 0L
-                var lastPublished = 0L
-                val startedAt = System.nanoTime()
-                body.byteStream().use { input ->
-                    partial.outputStream().buffered().use { output ->
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            downloaded += count
-                            if (downloaded - lastPublished >= 256 * 1024L) {
-                                val elapsed = (System.nanoTime() - startedAt) / 1_000_000_000.0
-                                val speed = if (elapsed > 0) (downloaded / elapsed).toLong() else 0L
-                                val eta = if (speed > 0 && knownTotal > downloaded) (knownTotal - downloaded + speed - 1) / speed else null
-                                updateProgress(download.id, DownloadState.DOWNLOADING, downloaded, knownTotal, partial.absolutePath, download.expectedSha256, speed, eta)
-                                lastPublished = downloaded
-                            }
-                        }
-                    }
-                }
-                if (knownTotal > 0L && partial.length() != knownTotal) error("Download size mismatch: ${partial.length()} of $knownTotal bytes")
-            }
-
-            currentCoroutineContext().ensureActive()
-            if (!partial.isFile || partial.length() <= 0L) error("Downloaded file is empty")
-            updateProgress(download.id, DownloadState.VERIFYING, partial.length(), knownTotal, partial.absolutePath, download.expectedSha256)
-            val sha = sha256(partial)
-            val expected = download.expectedSha256?.trim()?.takeIf(String::isNotBlank)
-            if (expected != null && !ChecksumVerifier.matches(sha, expected)) error("SHA-256 verification failed")
-
-            if (name.endsWith(".apk", true)) {
-                val inspection = inspectApk(applicationContext, partial, expectedPackage = download.packageName)
-                updateSecurity(download.id, inspection.packageName, inspection.versionCode, inspection.versionName,
-                    inspection.minSdk, inspection.targetSdk, inspection.permissions.joinToString("\n"),
-                    inspection.certificateSha256, inspection.signatureSchemes.joinToString(","),
-                    inspection.architectures.joinToString(","), if (inspection.riskReasons.isEmpty()) "low" else "review",
-                    inspection.riskReasons.joinToString("\n"))
-            }
-
-            if (final.exists()) final.delete()
-            check(partial.renameTo(final)) { "Unable to finalize download" }
-            check(final.isFile && final.length() == partialLengthOrFinal(final)) { "Final download file is unavailable" }
-            val finalSha = sha256(final)
-            check(finalSha.equals(sha, ignoreCase = true)) { "Final download bytes changed" }
-            if (expected != null) check(ChecksumVerifier.matches(finalSha, expected)) { "Final SHA-256 verification failed" }
-            if (name.endsWith(".apk", true)) {
-                val finalInspection = inspectApk(applicationContext, final, expectedPackage = download.packageName)
-                check(finalInspection.packageName.isNotBlank()) { "Final APK package name is missing" }
-            }
-            val state = if (name.endsWith(".apk", true)) DownloadState.INSTALLABLE else DownloadState.COMPLETED
-            updateProgress(download.id, state, final.length(), final.length(), final.absolutePath, finalSha, 0L, 0L, null)
-        } catch (cancelled: CancellationException) {
-            updateProgress(download.id, DownloadState.PAUSED.wireValueState(), partial.lengthSafe(), knownTotal, partial.takeIf(File::isFile)?.absolutePath, download.expectedSha256, 0L, null, null)
-            throw cancelled
-        } catch (error: Exception) {
-            partial.delete()
-            updateProgress(download.id, DownloadState.FAILED, 0L, knownTotal, null, download.expectedSha256, 0L, null, error.message ?: "Download failed")
-        }
-    }
-
-    private fun DownloadEntity.updateQueuedPath(partial: File) {
-        downloadScope.launch { updateProgress(id, DownloadState.QUEUED, 0L, 0L, partial.absolutePath, expectedSha256) }
-    }
-
-    private fun partialLengthOrFinal(file: File): Long = file.length()
-    private fun File.lengthSafe(): Long = if (isFile) length() else 0L
-    private fun DownloadState.wireValueState(): DownloadState = this
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered().use { input ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun partialFile(download: DownloadEntity): File =
+        File(downloadsDirectory, "${download.id}-${download.fileName.safeFileName()}.part")
 
     private suspend fun resolveReleaseAsset(sourceUrl: String, fileName: String, repositoryFullName: String?, assetId: Long?): ReleaseAsset? = withContext(Dispatchers.IO) {
         runCatching {
@@ -383,13 +297,16 @@ class DownloadRepository @Inject constructor(
     }
 
     private fun tagSegment(tag: String): String = java.net.URLEncoder.encode(tag, Charsets.UTF_8.name()).replace("+", "%20")
-    private fun cancelJob(id: Long) { jobs.remove(id)?.cancel() }
+    private fun cancelJob(id: Long) {
+        WorkManager.getInstance(applicationContext).cancelUniqueWork(DownloadWorker.workName(id))
+    }
     private fun deleteOwnedFile(path: String?) { path?.let(::File)?.takeIf { it.parentFile?.canonicalFile == downloadsDirectory.canonicalFile }?.delete() }
     private fun DownloadEntity.isApkDownload(): Boolean = fileName.endsWith(".apk", ignoreCase = true)
     private fun String.safeFileName(): String = replace(Regex("[^A-Za-z0-9._-]"), "_")
     private fun isPublicGitHubReleaseUrl(url: String): Boolean = runCatching { val uri = URI(url); uri.host.equals("github.com", true) && uri.path?.contains("/releases/download/", true) == true }.getOrDefault(false)
 
     companion object {
+        const val DOWNLOAD_WORK_TAG = "github-rock-downloads"
         private val ACTIVE_STATES = setOf(DownloadState.QUEUED.wireValue, DownloadState.DOWNLOADING.wireValue, DownloadState.RETRYING.wireValue)
         private val RESUMABLE_STATES = setOf(DownloadState.PAUSED.wireValue, DownloadState.FAILED.wireValue, DownloadState.CANCELLED.wireValue)
         private val TERMINAL_STATES = setOf(DownloadState.COMPLETED.wireValue, DownloadState.INSTALLABLE.wireValue)
