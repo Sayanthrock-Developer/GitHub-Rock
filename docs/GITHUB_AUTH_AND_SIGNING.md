@@ -6,14 +6,17 @@ GitHub Rock is a native Android application that uses **GitHub OAuth App Device 
 
 The login screen offers three GitHub sign-in paths, in order:
 
-1. **Browser sign-in (primary)** — web OAuth with PKCE (S256) and state
-   validation. The browser opens the GitHub Rock backend start URL, GitHub
-   authorizes the user, the backend callback redirects to
-   `githubrock://oauth/callback`, and the app exchanges the code through the
-   backend with the PKCE verifier. No client secret is stored in the app.
-   A watchdog times the attempt out after 10 minutes.
-2. **One-time code (fallback)** — GitHub OAuth App Device Flow, which needs
-   only the public Client ID.
+1. **Continue with GitHub (normal quick login)** — GitHub OAuth App Device
+   Flow with a one-time code, direct verification link and automatic
+   polling. It needs only the public Client ID and is never blocked by the
+   optional browser OAuth backend configuration.
+2. **Browser sign-in (secondary, only when configured)** — web OAuth with
+   PKCE (S256) and state validation. The browser opens the GitHub Rock
+   backend start URL, GitHub authorizes the user, the backend callback
+   redirects to `githubrock://oauth/callback`, and the app exchanges the
+   code through the backend with the PKCE verifier. No client secret is
+   stored in the app. A watchdog times the attempt out after 10 minutes.
+   When the backend is not configured this option is hidden.
 3. **Personal access token (last resort)** — the user pastes a token in the
    app; it is validated against GitHub's `/user` endpoint and stored in
    Android Keystore-backed encrypted storage. Tokens must never be sent in

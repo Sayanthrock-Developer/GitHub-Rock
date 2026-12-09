@@ -18,6 +18,7 @@ fun LoginScreen(
     onCheckAuthorization: () -> Unit,
     onGuest: () -> Unit,
     onBrowserLogin: () -> Unit = onLogin,
+    browserLoginConfigured: Boolean = false,
 ) {
     LoginScreenV2(
         configured = configured,
@@ -29,5 +30,6 @@ fun LoginScreen(
         onCheckAuthorization = onCheckAuthorization,
         onGuest = onGuest,
         onBrowserLogin = onBrowserLogin,
+        browserLoginConfigured = browserLoginConfigured,
     )
 }

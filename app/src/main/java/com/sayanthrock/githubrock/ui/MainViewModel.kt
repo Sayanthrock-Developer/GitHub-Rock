@@ -69,7 +69,17 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     init { if (authRepository.guestMode) continueAsGuest() else if (authRepository.hasSession) connectExistingSession() }
 
-    fun startLogin() {
+    /** Normal quick login: the one-time-code device flow. */
+    fun startLogin() = startDeviceCodeLogin()
+
+    fun startBrowserLogin() {
+        // Browser OAuth is a secondary option and needs the backend. If it is
+        // not configured, fall straight back to the normal quick login instead
+        // of showing a disabled or failing primary path.
+        if (!authRepository.isWebOAuthConfigured) {
+            startDeviceCodeLogin()
+            return
+        }
         // Browser login is prepared in-app. The external browser is opened only when
         // the user explicitly taps "Open GitHub authorization".
         cancelDataJobs()
@@ -113,6 +123,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
 
     fun startDeviceCodeLogin() {
+        clearPendingWebOAuth()
         cancelDataJobs()
         authJob?.cancel()
         authJob = viewModelScope.launch {
@@ -128,12 +139,15 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
 
     fun cancelBrowserLogin() {
+        authJob?.cancel()
+        authJob = null
         clearPendingWebOAuth()
         _state.update { it.copy(isLoading = false, auth = DeviceAuthState()) }
     }
 
     /** Last-resort sign-in with a personal access token pasted in the app. */
     fun loginWithPersonalAccessToken(token: String) {
+        clearPendingWebOAuth()
         cancelDataJobs()
         authJob?.cancel()
         authJob = viewModelScope.launch {
