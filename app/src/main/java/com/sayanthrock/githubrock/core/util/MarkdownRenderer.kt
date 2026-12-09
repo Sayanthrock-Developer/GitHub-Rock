@@ -5,6 +5,8 @@ import java.util.Locale
 object MarkdownRenderer {
     private val imageRegex = Regex("!\\[([^]]*)\\]\\(([^)]+)\\)")
     private val htmlImageRegex = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private fun cleanImageUrl(url: String): String = url.trim().removePrefix("<").removeSuffix(">")
+        .substringBefore(" \"").substringBefore(" '").trim()
     private val htmlAttrRegex = Regex("\\b([A-Za-z_:][A-Za-z0-9_.:-]*)\\s*=\\s*[\\\"']([^\\\"']*)[\\\"']", RegexOption.IGNORE_CASE)
 
     fun render(markdown: String): List<MarkdownBlock> {
@@ -116,26 +118,40 @@ object MarkdownRenderer {
             }
 
             val htmlImages = htmlImageRegex.findAll(line).toList()
+            fun htmlImageLink(tag: MatchResult): String? {
+                val before = line.substring(0, tag.range.first)
+                val anchor = Regex("<a\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(before).lastOrNull() ?: return null
+                // Only treat it as wrapping when no </a> closes it before the image.
+                if (before.substring(anchor.range.last + 1).contains("</a>", ignoreCase = true)) return null
+                return htmlAttrRegex.findAll(anchor.value)
+                    .associate { it.groupValues[1].lowercase() to it.groupValues[2] }["href"]
+            }
             if (htmlImages.size > 1) {
                 flushTable(); flushParagraph()
-                htmlImages.forEach { tag ->
+                val row = htmlImages.mapNotNull { tag ->
                     val a = htmlAttrRegex.findAll(tag.value).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
-                    a["src"]?.let { blocks += MarkdownBlock(MarkdownBlockKind.Image, a["alt"].orEmpty(), ImageMetadata(it, it, it, a["alt"].orEmpty())) }
+                    a["src"]?.let { ImageMetadata(it, it, it, a["alt"].orEmpty(), htmlImageLink(tag)) }
                 }
+                if (row.isNotEmpty()) blocks += MarkdownBlock(MarkdownBlockKind.ImageRow, "", row)
                 index++; continue
             }
             if (htmlImages.size == 1) {
                 flushTable(); flushParagraph()
-                val a = htmlAttrRegex.findAll(htmlImages.single().value).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
-                a["src"]?.let { blocks += MarkdownBlock(MarkdownBlockKind.Image, a["alt"].orEmpty(), ImageMetadata(it, it, it, a["alt"].orEmpty())) }
-                val remaining = line.replace(htmlImages.single().value, "").trim()
+                val tag = htmlImages.single()
+                val a = htmlAttrRegex.findAll(tag.value).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+                a["src"]?.let { blocks += MarkdownBlock(MarkdownBlockKind.Image, a["alt"].orEmpty(), ImageMetadata(it, it, it, a["alt"].orEmpty(), htmlImageLink(tag))) }
+                val remaining = line.replace(tag.value, "")
+                    .replace(Regex("</?a\\b[^>]*>", RegexOption.IGNORE_CASE), "").trim()
                 if (remaining.isNotBlank()) paragraph += cleanInline(remaining)
                 index++; continue
             }
 
             // GitHub READMEs commonly wrap badge images in links:
-            // [![Build](badge.svg)](workflow-url). Unwrap the outer link before
-            // image classification so badges render as images instead of raw Markdown.
+            // [![Build](badge.svg)](workflow-url). Keep the outer link on the
+            // image metadata so tapping the badge opens it, while long-press
+            // still offers image zoom/copy/share.
+            val linkedImages = Regex("\\[!\\[([^]]*)\\]\\(([^)]+)\\)\\]\\(([^)]+)\\)")
+                .findAll(line).toList()
             val markdownImageLine = line.replace(
                 Regex("\\[(!\\[[^]]*\\]\\([^)]+\\))\\]\\([^)]+\\)"),
                 "$1"
@@ -143,13 +159,23 @@ object MarkdownRenderer {
             val images = imageRegex.findAll(markdownImageLine).toList()
             if (images.size > 1) {
                 flushTable(); flushParagraph()
-                blocks += MarkdownBlock(MarkdownBlockKind.ImageRow, "", images.map { ImageMetadata(it.groupValues[2], it.groupValues[2], it.groupValues[2], it.groupValues[1]) })
+                blocks += MarkdownBlock(
+                    MarkdownBlockKind.ImageRow, "",
+                    images.map { image ->
+                        val src = cleanImageUrl(image.groupValues[2])
+                        ImageMetadata(src, src, src, image.groupValues[1], linkedImages.firstOrNull { cleanImageUrl(it.groupValues[2]) == src }?.groupValues?.get(3)?.let(::cleanImageUrl))
+                    }
+                )
                 index++; continue
             }
             val image = images.singleOrNull()
             if (image != null && image.range.first == 0 && image.range.last == markdownImageLine.lastIndex) {
                 flushTable(); flushParagraph()
-                blocks += MarkdownBlock(MarkdownBlockKind.Image, image.groupValues[1], ImageMetadata(image.groupValues[2], image.groupValues[2], image.groupValues[2], image.groupValues[1]))
+                val src = cleanImageUrl(image.groupValues[2])
+                blocks += MarkdownBlock(
+                    MarkdownBlockKind.Image, image.groupValues[1],
+                    ImageMetadata(src, src, src, image.groupValues[1], linkedImages.singleOrNull()?.groupValues?.get(3)?.let(::cleanImageUrl))
+                )
                 index++; continue
             }
             if (line.contains('|')) { flushParagraph(); table += line; index++; continue }
@@ -186,7 +212,7 @@ object MarkdownRenderer {
     }.joinToString("")
 }
 
-data class ImageMetadata(val fallbackUrl: String?, val lightUrl: String?, val darkUrl: String?, val alt: String = "")
+data class ImageMetadata(val fallbackUrl: String?, val lightUrl: String?, val darkUrl: String?, val alt: String = "", val linkUrl: String? = null)
 data class DetailsMetadata(val summary: String, val blocks: List<MarkdownBlock>)
 
 class MarkdownBlockKind private constructor(private val name: String) {

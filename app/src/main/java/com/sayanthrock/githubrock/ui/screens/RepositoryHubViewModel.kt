@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.ui.screens
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sayanthrock.githubrock.core.model.Contributor
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.Release
 import com.sayanthrock.githubrock.core.model.ReleaseAsset
@@ -45,7 +46,10 @@ data class RepositoryHubState(
     val translatedReleaseTitle: String? = null,
     val translatedReleaseBlocks: Map<Int, String> = emptyMap(),
     val whatsNewTranslationLoading: Boolean = false,
-    val whatsNewTranslationError: String? = null
+    val whatsNewTranslationError: String? = null,
+    val contributors: List<Contributor> = emptyList(),
+    val contributorsLoading: Boolean = true,
+    val contributorsError: String? = null
 )
 
 @HiltViewModel
@@ -251,6 +255,8 @@ class RepositoryHubViewModel @Inject constructor(
                 loading = true,
                 releasesLoading = true,
                 readmeLoading = true,
+                contributorsLoading = true,
+                contributorsError = null,
                 error = null,
                 releasesError = null,
                 readmeError = null
@@ -272,6 +278,7 @@ class RepositoryHubViewModel @Inject constructor(
                     loading = false,
                     releasesLoading = false,
                     readmeLoading = false,
+                    contributorsLoading = false,
                     error = when (val failure = repositoryResult.exceptionOrNull()) {
                         is retrofit2.HttpException -> if (failure.code() == 404) {
                             "This repository does not exist or your GitHub account cannot access it."
@@ -294,6 +301,11 @@ class RepositoryHubViewModel @Inject constructor(
                     githubRepository.releases(owner, repoName)
                 }
             }
+            val contributorsDeferred = async {
+                runCatchingPreservingCancellation {
+                    githubRepository.contributors(owner, repoName)
+                }
+            }
             val readmeDeferred = async {
                 runCatchingPreservingCancellation {
                     githubRepository.readme(
@@ -312,6 +324,7 @@ class RepositoryHubViewModel @Inject constructor(
                     githubRepository.releases(owner, repoName)
                 }
             }
+            val contributorsResult = contributorsDeferred.await()
             val readmeResult = readmeDeferred.await()
             val readme = readmeResult.getOrNull()?.takeIf(String::isNotBlank)
 
@@ -324,6 +337,11 @@ class RepositoryHubViewModel @Inject constructor(
                     },
                     readme = readme,
                     readmeLoading = false,
+                    contributors = contributorsResult.getOrDefault(emptyList()),
+                    contributorsLoading = false,
+                    contributorsError = contributorsResult.exceptionOrNull()?.let {
+                        "Contributors are temporarily unavailable."
+                    },
                     readmeError = RepositoryReadmePolicy.errorMessage(
                         readme = readme,
                         failure = readmeResult.exceptionOrNull(),
@@ -357,3 +375,4 @@ class RepositoryHubViewModel @Inject constructor(
         const val CONTENT_SCROLL_OFFSET_KEY = "repository_hub_content_scroll_offset"
     }
 }
+

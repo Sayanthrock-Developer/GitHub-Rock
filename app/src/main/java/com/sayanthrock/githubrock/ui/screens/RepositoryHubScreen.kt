@@ -144,6 +144,9 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
                 onClearTranslation = viewModel::clearTranslation,
                 onRetry = viewModel::retry,
                 onOpenUrl = openUrl,
+                contributors = state.contributors,
+                contributorsLoading = state.contributorsLoading,
+                contributorsError = state.contributorsError,
                 contentListState = repositoryContentListState,
                 onDownload = { asset ->
                     val downloadUrl = asset.downloadUrl
@@ -206,3 +209,4 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
     )
 }
+

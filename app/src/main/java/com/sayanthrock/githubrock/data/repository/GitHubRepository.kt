@@ -204,6 +204,7 @@ class GitHubRepository @Inject constructor(
     }
 
     suspend fun releases(owner: String, repo: String) = api.releases(owner, repo)
+    suspend fun contributors(owner: String, repo: String) = api.contributors(owner, repo, perPage = 100)
 
     suspend fun dispatch(
         owner: String,
@@ -465,3 +466,4 @@ class GitHubRepository @Inject constructor(
         val MERGE_METHODS = setOf("merge", "squash", "rebase")
     }
 }
+

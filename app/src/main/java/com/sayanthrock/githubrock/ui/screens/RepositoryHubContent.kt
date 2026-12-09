@@ -1,11 +1,15 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,6 +67,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -74,6 +80,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
+import com.sayanthrock.githubrock.core.model.Contributor
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.Release
 import com.sayanthrock.githubrock.core.model.ReleaseAsset
@@ -142,11 +149,33 @@ fun RepositoryHubContent(
     onRetry: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onDownload: (ReleaseAsset) -> Unit,
+    contributors: List<Contributor> = emptyList(),
+    contributorsLoading: Boolean = false,
+    contributorsError: String? = null,
     contentListState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier
 ) {
     var showTranslationPicker by rememberSaveable { mutableStateOf(false) }
     var showWhatsNewTranslationPicker by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    // README / release-notes links: relative links resolve against this
+    // repository and open natively; external links open in the browser
+    // instead of being mistaken for native repository sections.
+    val openReadmeLink: (String) -> Unit = { raw ->
+        val resolved = resolveReadmeUrl(raw, repository)
+        val repoPrefix = repository?.let { "https://github.com/${it.owner.login}/${it.name}" }
+        val opened = when {
+            resolved == null -> false
+            raw.trim().startsWith("#") -> openReadmeExternalLink(context, resolved)
+            repoPrefix != null && (resolved == repoPrefix || resolved.startsWith("$repoPrefix/")) -> {
+                onOpenUrl(resolved); true
+            }
+            else -> openReadmeExternalLink(context, resolved)
+        }
+        if (!opened) {
+            Toast.makeText(context, "This link cannot be opened", Toast.LENGTH_SHORT).show()
+        }
+    }
     LazyColumn(
         state = contentListState,
         modifier = modifier.fillMaxSize(),
@@ -189,7 +218,7 @@ fun RepositoryHubContent(
                     WhatsNewCard(
                         release = release,
                         repository = repo,
-                        onOpenUrl = onOpenUrl,
+                        onOpenUrl = openReadmeLink,
                         translationTarget = whatsNewTranslationTarget,
                         translatedTitle = translatedReleaseTitle,
                         translatedBlocks = translatedReleaseBlocks,
@@ -227,7 +256,7 @@ fun RepositoryHubContent(
                         compact = false
                     )
                 }
-                readme != null -> RepositoryMarkdownCard(readme, translatedBlocks, repository, onOpenUrl)
+                readme != null -> RepositoryMarkdownCard(readme, translatedBlocks, repository, openReadmeLink)
                 readmeError != null -> {
                     GlassCard {
                         Row(
@@ -239,6 +268,11 @@ fun RepositoryHubContent(
                         }
                     }
                 }
+            }
+        }
+        if (contributorsLoading || contributorsError != null || contributors.isNotEmpty()) {
+            item(key = "contributors") {
+                ContributorsSection(contributors, contributorsLoading, contributorsError, onRetry)
             }
         }
     }
@@ -1049,6 +1083,103 @@ private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl
     }
 }
 
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ContributorsSection(
+    contributors: List<Contributor>,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        RepositorySectionHeader("Contributors")
+        GlassCard {
+            when {
+                loading && contributors.isEmpty() -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                error != null && contributors.isEmpty() -> Column(
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                ) {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = onRetry) { Text("Try again") }
+                }
+                contributors.isEmpty() -> Text(
+                    "No contributors yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
+                ) {
+                    contributors.forEach { contributor ->
+                        ContributorAvatar(contributor)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContributorAvatar(contributor: Contributor) {
+    val context = LocalContext.current
+    var showMenu by remember(contributor.login) { mutableStateOf(false) }
+    val profileUrl = contributor.htmlUrl.ifBlank { "https://github.com/${contributor.login}" }
+    Box {
+        Column(
+            modifier = Modifier.width(76.dp)
+                .combinedClickable(
+                    onClick = {
+                        if (!openReadmeExternalLink(context, profileUrl)) {
+                            Toast.makeText(context, "This profile cannot be opened", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onLongClick = { showMenu = true }
+                )
+                .padding(vertical = RockSpacing.xxs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+        ) {
+            AsyncImage(
+                model = contributor.avatarUrl,
+                contentDescription = "${contributor.login} avatar",
+                modifier = Modifier.size(56.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+            Text(
+                contributor.login,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "${contributor.contributions} contributions",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("Open profile") },
+                onClick = { showMenu = false; openReadmeExternalLink(context, profileUrl) }
+            )
+            DropdownMenuItem(
+                text = { Text("Copy profile link") },
+                onClick = { showMenu = false; copyReadmeText(context, "Contributor profile", profileUrl) }
+            )
+            DropdownMenuItem(
+                text = { Text("Share profile") },
+                onClick = { showMenu = false; shareReadmeText(context, profileUrl) }
+            )
+        }
+    }
+}
+
 @Composable
 private fun WhatsNewCard(
     release: Release,
@@ -1270,6 +1401,7 @@ private fun MarkdownBlockView(
     repository: GitHubRepositoryModel?,
     onOpenUrl: (String) -> Unit
 ) {
+    val linkResolver: (String) -> String? = { raw -> resolveReadmeUrl(raw, repository) }
     when (block.kind) {
         MarkdownBlockKind.Heading -> {
             val text = displayText
@@ -1295,34 +1427,35 @@ private fun MarkdownBlockView(
                         text.substringAfter(match.groupValues[1]).trim(),
                         style.copy(fontWeight = FontWeight.Bold),
                         onOpenUrl,
-                        Modifier.weight(1f)
+                        Modifier.weight(1f),
+                        linkResolver
                     )
                 }
             } else {
-                InlineMarkdownText(text, style.copy(fontWeight = FontWeight.Bold), onOpenUrl)
+                InlineMarkdownText(text, style.copy(fontWeight = FontWeight.Bold), onOpenUrl, linkResolver = linkResolver)
             }
         }
         MarkdownBlockKind.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Task -> Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.Top) {
             Text(if (block.checked) "☑" else "☐", color = MaterialTheme.colorScheme.primary)
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Alert -> Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
         ) {
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.padding(RockSpacing.sm))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.padding(RockSpacing.sm), linkResolver)
         }
         MarkdownBlockKind.Quote -> Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
         ) {
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), onOpenUrl, Modifier.padding(RockSpacing.sm))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), onOpenUrl, Modifier.padding(RockSpacing.sm), linkResolver)
         }
         MarkdownBlockKind.Code -> {
             val scrollState = rememberSaveable(
@@ -1361,34 +1494,24 @@ private fun MarkdownBlockView(
                 Column(Modifier.horizontalScroll(scrollState)) {
                     Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                         table.headers.forEach {
-                            InlineMarkdownText(it, MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), onOpenUrl, Modifier.width(120.dp))
+                            InlineMarkdownText(it, MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), onOpenUrl, Modifier.width(120.dp), linkResolver)
                         }
                     }
                     table.rows.forEach { row ->
                         HorizontalDivider()
                         Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                             row.forEach {
-                                InlineMarkdownText(it, MaterialTheme.typography.bodySmall, onOpenUrl, Modifier.width(120.dp))
+                                InlineMarkdownText(it, MaterialTheme.typography.bodySmall, onOpenUrl, Modifier.width(120.dp), linkResolver)
                             }
                         }
                     }
                 }
             }
         }
-        MarkdownBlockKind.Image -> {
-            val imageUrl = block.url?.let { resolveReadmeUrl(it, repository, image = true) }
-            if (imageUrl != null) {
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = block.text,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentScale = ContentScale.FillWidth
-                )
-            } else if (block.text.isNotBlank()) {
-                Text(block.text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        MarkdownBlockKind.Paragraph -> InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl)
+        MarkdownBlockKind.Image -> MarkdownImage(block.image, repository, onOpenUrl)
+        MarkdownBlockKind.ImageRow -> RenderMarkdownBlock(block, onOpenUrl, repository, displayText)
+        MarkdownBlockKind.Details -> RenderMarkdownBlock(block, onOpenUrl, repository, displayText)
+        MarkdownBlockKind.Paragraph -> InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, linkResolver = linkResolver)
     }
 }
 

@@ -45,7 +45,7 @@ interface GitHubRestApi {
     @GET("search/code") suspend fun searchCode(@Query("q") query: String, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): CodeSearchResponse
     @GET("search/issues") suspend fun searchIssues(@Query("q") query: String, @Query("sort") sort: String = "updated", @Query("order") order: String = "desc", @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): IssueSearchResponse
     @GET("search/commits") suspend fun searchCommits(@Query("q") query: String, @Query("sort") sort: String = "committer-date", @Query("order") order: String = "desc", @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): CommitSearchResponse
-    @GET("repos/{owner}/{repo}/contributors") suspend fun contributors(@Path("owner") owner: String, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<com.sayanthrock.githubrock.core.model.Contributor>
+    @GET("repos/{owner}/{repo}/contributors") suspend fun contributors(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<com.sayanthrock.githubrock.core.model.Contributor>
     @GET("repos/{owner}/{repo}/readme") suspend fun readme(@Path("owner") owner: String, @Path("repo") repo: String, @Query("ref") ref: String? = null): ContentEntry
     @GET("repos/{owner}/{repo}/contents/{path}") suspend fun contents(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Query("ref") ref: String? = null): List<ContentEntry>
     @GET("repos/{owner}/{repo}/contents/{path}") suspend fun file(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Query("ref") ref: String? = null): ContentEntry
@@ -103,3 +103,4 @@ interface GitHubRestApi {
     @PATCH("repos/{owner}/{repo}/releases/{releaseId}") suspend fun updateRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Body request: UpdateReleaseRequest): Release
     @DELETE("repos/{owner}/{repo}/releases/{releaseId}") suspend fun deleteRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long): Response<Unit>
 }
+
