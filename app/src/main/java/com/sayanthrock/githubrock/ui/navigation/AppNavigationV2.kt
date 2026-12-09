@@ -7,10 +7,13 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -151,25 +154,67 @@ fun MainNavigationV2(
     val mode = requireNotNull(state.mode)
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
     val recentRepositories by recentViewModel.repositories.collectAsStateWithLifecycle()
-    val ownRepositories = state.profile?.login?.let { login ->
-        state.repositories.filter { it.owner.login.equals(login, ignoreCase = true) }
-    }.orEmpty()
-    val buildRepositories = buildList<com.sayanthrock.githubrock.core.model.GitHubRepositoryModel> {
-        recentRepositories.forEach { recent -> if (none { it.id == recent.id }) add(recent) }
-        ownRepositories.forEach { repo -> if (none { it.id == repo.id }) add(repo) }
+    // Recomputed only when the underlying lists change; the previous O(n^2)
+    // de-duplication ran on every recomposition of the whole navigation graph.
+    val buildRepositories = remember(state.repositories, recentRepositories, state.profile?.login) {
+        val login = state.profile?.login
+        val byId = LinkedHashMap<Long, com.sayanthrock.githubrock.core.model.GitHubRepositoryModel>()
+        recentRepositories.forEach { byId.putIfAbsent(it.id, it) }
+        state.repositories.forEach { repo ->
+            if (login != null && repo.owner.login.equals(login, ignoreCase = true)) byId.putIfAbsent(repo.id, repo)
+        }
+        byId.values.toList()
     }
-    val openRepo: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = { repo ->
-        onRememberRepository(repo)
-        navController.navigate("repo/${repo.owner.login}/${repo.name}")
-    }
-    val selectBuildRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = { repo -> onRememberRepository(repo) }
-    val openNativeProfile: (String, NativeProfileSection) -> Unit = { login, section ->
-        navController.navigate(NativeProfileDestination(login, section).route) { launchSingleTop = true }
-    }
-    val openAccountProfile: (String) -> Unit = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }
-    val openSettings: () -> Unit = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
+    val currentOnRememberRepository by rememberUpdatedState(onRememberRepository)
+    // Guard against double-taps pushing the same detail screen twice, while
+    // still allowing a different repository/profile to stack normally so Back
+    // returns to the previous one (launchSingleTop would reuse the old
+    // back-stack entry and its ViewModel arguments).
+    val openRepo: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = remember(navController) { { repo ->
+        val current = navController.currentBackStackEntry
+        val alreadyOpen = current?.destination?.route == "repo/{owner}/{repo}" &&
+            current.arguments?.getString("owner") == repo.owner.login &&
+            current.arguments?.getString("repo") == repo.name
+        if (!alreadyOpen) {
+            currentOnRememberRepository(repo)
+            navController.navigate("repo/${repo.owner.login}/${repo.name}")
+        }
+    } }
+    val selectBuildRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = remember(navController) { { repo -> currentOnRememberRepository(repo) } }
+    val openNativeProfile: (String, NativeProfileSection) -> Unit = remember(navController) { { login, section ->
+        val current = navController.currentBackStackEntry
+        val alreadyOpen = current?.destination?.route == NATIVE_PROFILE_ROUTE &&
+            current.arguments?.getString("login") == login &&
+            current.arguments?.getString("section") == section.routeValue
+        if (!alreadyOpen) navController.navigate(NativeProfileDestination(login, section).route)
+    } }
+    val openAccountProfile: (String) -> Unit = remember(openNativeProfile) { { login -> openNativeProfile(login, NativeProfileSection.Repositories) } }
+    // Top-level destinations swap laterally instead of stacking on top of the
+    // current tab, so Back behaviour and the bottom bar stay consistent no
+    // matter which button opened them.
+    val openTopLevel: (String) -> Unit = remember(navController) { { route ->
+        if (navController.currentBackStackEntry?.destination?.route != route) {
+            navController.navigate(route) {
+                popUpTo(TopDestinationV2.Home.route) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    } }
+    val openSettings: () -> Unit = remember(openTopLevel) { { openTopLevel(SETTINGS_ROUTE) } }
+    val openBuildDetails: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel, com.sayanthrock.githubrock.core.model.WorkflowRun) -> Unit =
+        remember(navController) { { repo, run ->
+            val current = navController.currentBackStackEntry
+            val alreadyOpen = current?.destination?.route == BUILD_DETAILS_ROUTE &&
+                current.arguments?.getString("owner") == repo.owner.login &&
+                current.arguments?.getString("repo") == repo.name &&
+                current.arguments?.getLong("runId") == run.id
+            if (!alreadyOpen) navController.navigate("build-details/${repo.owner.login}/${repo.name}/${run.id}")
+        } }
 
-    Box(Modifier.fillMaxSize()) {
+    // Solid themed background: screens are transparent, so without this the
+    // previous screen shows through during transitions (visual clutter).
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val motion = LocalRockMotion.current
         NavHost(
             navController,
@@ -180,16 +225,16 @@ fun MainNavigationV2(
             popEnterTransition = { rockNavPopEnter(motion) },
             popExitTransition = { rockNavPopExit(motion) },
         ) {
-            composable(TopDestinationV2.Home.route) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { navController.navigate(TopDestinationV2.Explore.route) { launchSingleTop = true } }) }
+            composable(TopDestinationV2.Home.route) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp) }
             composable(TopDestinationV2.Repositories.route) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login, onLoadMore = onLoadMoreRepositories, loadingMore = state.loadingMoreRepositories, endReached = state.repositoriesEndReached) }
             composable(TopDestinationV2.Builds.route) {
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
-                    onOpenRun = { repo, run -> navController.navigate("build-details/${repo.owner.login}/${repo.name}/${run.id}") })
+                    onOpenRun = openBuildDetails)
             }
             composable(BUILD_STATUS_ROUTE, arguments = listOf(navArgument("filter") { type = NavType.StringType })) { e ->
                 BuildStatusPage(mode, buildRepositories, state.workflowRuns, e.arguments?.getString("filter").orEmpty(), openRepo,
-                    { repo, run -> navController.navigate("build-details/${repo.owner.login}/${repo.name}/${run.id}") }, state.profile?.login)
+                    openBuildDetails, state.profile?.login)
             }
             composable(BUILD_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L
@@ -201,17 +246,19 @@ fun MainNavigationV2(
             }
             composable(BUILD_JOB_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("jobId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L; val jobId = e.arguments?.getLong("jobId") ?: 0L
-                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildJobDetailsScreen(mode, it, runId, jobId, navController::navigateUp) } ?: Text("Repository unavailable")
+                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildJobDetailsScreen(mode, it, runId, jobId, navController::navigateUp) }
+                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text("Repository unavailable"); Button(onClick = navController::navigateUp) { Text("Back to Builds") } }
             }
             composable(BUILD_ARTIFACT_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("artifactId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L; val artifactId = e.arguments?.getLong("artifactId") ?: 0L
-                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::navigateUp) } ?: Text("Repository unavailable")
+                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::navigateUp) }
+                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text("Repository unavailable"); Button(onClick = navController::navigateUp) { Text("Back to Builds") } }
             }
             composable(TopDestinationV2.Downloads.route) { DownloadsHubScreen(onOpenProfile = openAccountProfile) }
             composable(TopDestinationV2.Profile.route) {
                 ProfileScreenWithMetricNavigation(mode, state.profile, state.profileExplorer, onInspectProfile,
-                    { navController.navigate(TopDestinationV2.Downloads.route) { launchSingleTop = true } }, { navController.navigate(FEATURES_PREVIEW_ROUTE) },
-                    { navController.navigate(ACCOUNT_SWITCHER_ROUTE) }, openSettings, { navController.navigate(APP_INFORMATION_ROUTE) },
+                    { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(FEATURES_PREVIEW_ROUTE) { launchSingleTop = true } },
+                    { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, openSettings, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } },
                     { url -> nativeProfileDestination(url)?.let { openNativeProfile(it.login, it.section) } ?: onOpenGitHubUrl(url) }, openRepo, onLogout,
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Repositories) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Followers) } },
@@ -219,7 +266,7 @@ fun MainNavigationV2(
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
-                { navController.navigate(TopDestinationV2.Downloads.route) { launchSingleTop = true } }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
+                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
                 onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } }) }
             composable(NOTIFICATIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://notifications" })) {
                 ProfileUpdatesScreen(ProfileUpdateSection.Announcements, navController::navigateUp)
