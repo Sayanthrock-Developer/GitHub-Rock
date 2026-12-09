@@ -2,6 +2,8 @@ package com.sayanthrock.githubrock.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +83,7 @@ import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.local.state
+import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
@@ -131,6 +134,7 @@ fun DownloadsRedesignScreen(
     var inspection by remember { mutableStateOf<ApkInspection?>(null) }
     var inspectionLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var confirmClearCompleted by rememberSaveable { mutableStateOf(false) }
 
     DownloadsRedesignContent(
         downloads = downloads,
@@ -147,8 +151,22 @@ fun DownloadsRedesignScreen(
             }
         },
         onOpenActions = { actionTargetId = it.id },
-        onOpenProfile = onOpenProfile
+        onOpenProfile = onOpenProfile,
+        onPauseAll = { viewModel.pauseAll(downloads) },
+        onResumeAll = { viewModel.resumeAll(downloads) },
+        onRetryFailed = { viewModel.retryFailed(downloads) },
+        onClearCompleted = { confirmClearCompleted = true }
     )
+    if (confirmClearCompleted) {
+        val completedCount = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
+        AlertDialog(
+            onDismissRequest = { confirmClearCompleted = false },
+            title = { Text("Clear completed downloads?") },
+            text = { Text("This deletes $completedCount completed download${if (completedCount == 1) "" else "s"} and their local files to free storage. This cannot be undone.") },
+            confirmButton = { TextButton(onClick = { viewModel.clearCompleted(downloads); confirmClearCompleted = false }) { Text("Clear completed") } },
+            dismissButton = { TextButton(onClick = { confirmClearCompleted = false }) { Text("Keep") } }
+        )
+    }
 
     actionTarget?.let { item ->
         ModalBottomSheet(onDismissRequest = { actionTargetId = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
@@ -195,12 +213,23 @@ fun DownloadsRedesignScreen(
 @Composable
 internal fun DownloadsRedesignContent(
     downloads: List<DownloadEntity>, selectedFilter: DownloadListFilter, onSelectFilter: (DownloadListFilter) -> Unit,
-    onPrimaryAction: (DownloadEntity) -> Unit, onOpenActions: (DownloadEntity) -> Unit, onOpenProfile: (String) -> Unit
+    onPrimaryAction: (DownloadEntity) -> Unit, onOpenActions: (DownloadEntity) -> Unit, onOpenProfile: (String) -> Unit,
+    onPauseAll: () -> Unit = {}, onResumeAll: () -> Unit = {},
+    onRetryFailed: () -> Unit = {}, onClearCompleted: () -> Unit = {}
 ) {
     val visibleDownloads = remember(downloads, selectedFilter) { filterDownloads(downloads, selectedFilter) }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = StandardScreenPadding, verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
         item { RockReveal(0) { DownloadsHeader(downloads = downloads, visibleCount = visibleDownloads.size, selectedFilter = selectedFilter) } }
         item { RockReveal(1) { DownloadFilterRow(selected = selectedFilter, downloads = downloads, onSelect = onSelectFilter) } }
+        if (downloads.isNotEmpty()) item {
+            RockReveal(2) {
+                DownloadBulkActionsRow(
+                    downloads = downloads,
+                    onPauseAll = onPauseAll, onResumeAll = onResumeAll,
+                    onRetryFailed = onRetryFailed, onClearCompleted = onClearCompleted
+                )
+            }
+        }
         item { RockReveal(2) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(selectedFilter.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${visibleDownloads.size} item${if (visibleDownloads.size == 1) "" else "s"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
         if (visibleDownloads.isEmpty()) item { RockReveal(3) { EmptyDownloadsCard(selectedFilter) } }
         itemsIndexed(visibleDownloads, key = { _, item -> item.id }) { index, item -> RockReveal(index + 3) { DownloadListCard(item, { onPrimaryAction(item) }, { onOpenActions(item) }, onOpenProfile) } }
@@ -244,6 +273,11 @@ private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, 
                     DownloadStatTile("Completed", completed.toString(), Modifier.weight(1f))
                     DownloadStatTile("Showing", visibleCount.toString(), Modifier.weight(1f))
                 }
+                Text(
+                    "Storage used by downloads: ${formatDownloadBytes(downloadStorageBytes(downloads))}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -263,6 +297,30 @@ private fun DownloadStatTile(label: String, value: String, modifier: Modifier = 
 private fun DownloadFilterRow(selected: DownloadListFilter, downloads: List<DownloadEntity>, onSelect: (DownloadListFilter) -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
         LazyRow(Modifier.padding(RockSpacing.xs), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { items(DownloadListFilter.entries, key = { it.name }) { filter -> FilterChip(selected = filter == selected, onClick = { onSelect(filter) }, label = { Text("${filter.label} · ${filterDownloads(downloads, filter).size}") }) } }
+    }
+}
+
+@Composable
+private fun DownloadBulkActionsRow(
+    downloads: List<DownloadEntity>,
+    onPauseAll: () -> Unit, onResumeAll: () -> Unit,
+    onRetryFailed: () -> Unit, onClearCompleted: () -> Unit
+) {
+    val active = downloads.count { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.QUEUED || it.state == DownloadState.RETRYING }
+    val paused = downloads.count { it.state == DownloadState.PAUSED }
+    val failed = downloads.count { it.state == DownloadState.FAILED || it.state == DownloadState.CANCELLED }
+    val completed = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
+    if (active == 0 && paused == 0 && failed == 0 && completed == 0) return
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+        Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Text("Manage downloads", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                if (active > 0) item { FilterChip(selected = false, onClick = onPauseAll, label = { Text("Pause all ($active)") }, leadingIcon = { Icon(Icons.Default.Pause, null, Modifier.size(16.dp)) }) }
+                if (paused > 0) item { FilterChip(selected = false, onClick = onResumeAll, label = { Text("Resume all ($paused)") }, leadingIcon = { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)) }) }
+                if (failed > 0) item { FilterChip(selected = false, onClick = onRetryFailed, label = { Text("Retry failed ($failed)") }, leadingIcon = { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)) }) }
+                if (completed > 0) item { FilterChip(selected = false, onClick = onClearCompleted, label = { Text("Clear completed ($completed)") }, leadingIcon = { Icon(Icons.Default.Delete, null, Modifier.size(16.dp)) }) }
+            }
+        }
     }
 }
 
@@ -306,7 +364,13 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
             }
             if (state in setOf(DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.RETRYING, DownloadState.PAUSED, DownloadState.VERIFYING) || item.downloadedBytes > 0) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(if (item.totalBytes > 0) "${formatDownloadBytes(item.downloadedBytes)} of ${formatDownloadBytes(item.totalBytes)}" else formatDownloadBytes(item.downloadedBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(if (state == DownloadState.VERIFYING) "Verifying" else "$progress%", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
-                LinearProgressIndicator(progress = { if (state == DownloadState.VERIFYING) 1f else progress / 100f }, Modifier.fillMaxWidth().height(7.dp), color = accent, trackColor = accent.copy(alpha = .14f))
+                val targetProgress = if (state == DownloadState.VERIFYING) 1f else progress / 100f
+                val animatedProgress by animateFloatAsState(
+                    targetValue = targetProgress,
+                    animationSpec = tween(durationMillis = if (LocalRockMotion.current.reduceMotion) 0 else 350),
+                    label = "downloadProgress"
+                )
+                LinearProgressIndicator(progress = { animatedProgress }, Modifier.fillMaxWidth().height(7.dp), color = accent, trackColor = accent.copy(alpha = .14f))
             }
             if (state == DownloadState.DOWNLOADING || state == DownloadState.RETRYING || state == DownloadState.PAUSED) TransferMeta(item)
             if (isTerminal && item.sha256 != null) Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text("Verified ✓", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
@@ -319,7 +383,7 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
     }
 }
 
-@Composable private fun TransferMeta(item: DownloadEntity) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { val speed = item.speedBytesPerSecond; Text(if (speed > 0) "${formatDownloadBytes(speed)}/s" else "Speed unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); val eta = item.etaSeconds; Text(if (eta != null && eta >= 0) "ETA ${formatEta(eta)}" else "ETA unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+@Composable private fun TransferMeta(item: DownloadEntity) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { val speed = item.speedBytesPerSecond; Text(if (speed > 0) "${formatDownloadBytes(speed)}/s" else "Speed unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); val eta = item.etaSeconds; Text(if (eta != null && eta >= 0) "${formatEta(eta)} left" else "Time left unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun StatusBadge(label: String, accent: Color) { Surface(shape = MaterialTheme.shapes.large, color = accent.copy(alpha = .12f), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) { Text(label, Modifier.padding(horizontal = RockSpacing.xs, vertical = RockSpacing.xxs), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) } }
 
 @Composable
@@ -356,8 +420,28 @@ private fun downloadProgressPercent(item: DownloadEntity): Int = when { item.sta
 private fun downloadTypeLabel(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) { "apk", "aab" -> "Application"; "png", "jpg", "jpeg", "webp", "gif", "svg" -> "Image"; "zip", "tar", "gz", "7z", "rar" -> "Archive"; "pdf", "doc", "docx", "txt", "md" -> "Document"; else -> "File" }
 private fun DownloadEntity.isApkDownload(): Boolean = fileName.endsWith(".apk", ignoreCase = true)
 private fun formatDownloadBytes(bytes: Long): String { val safe = bytes.coerceAtLeast(0L).toDouble(); return when { safe >= 1024 * 1024 * 1024 -> String.format(Locale.US, "%.1f GB", safe / (1024 * 1024 * 1024)); safe >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", safe / (1024 * 1024)); safe >= 1024 -> String.format(Locale.US, "%.1f KB", safe / 1024); else -> "${safe.toLong()} B" } }
-private fun formatEta(seconds: Long): String = when { seconds < 60 -> "${seconds}s"; seconds < 3600 -> "${seconds / 60}m ${seconds % 60}s"; else -> "${seconds / 3600}h ${(seconds % 3600) / 60}m" }
-private fun formatDownloadTimestamp(value: Long): String = runCatching { DateTimeFormatter.ofPattern("dd MMM yyyy · h:mm a", Locale.getDefault()).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(value)) }.getOrDefault("Recently")
+internal fun formatEta(seconds: Long): String = when {
+    seconds < 60 -> "$seconds sec"
+    seconds < 3600 -> "${seconds / 60} min ${seconds % 60} sec"
+    else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
+}
+
+/** Total bytes held by download records (downloaded portion for active files). */
+internal fun downloadStorageBytes(downloads: List<DownloadEntity>): Long =
+    downloads.sumOf { item ->
+        when (item.state) {
+            DownloadState.COMPLETED, DownloadState.INSTALLABLE ->
+                maxOf(item.totalBytes, item.downloadedBytes).coerceAtLeast(0L)
+            else -> item.downloadedBytes.coerceAtLeast(0L)
+        }
+    }
+
+/** Download times are always shown in Indian time (IST). */
+internal fun formatDownloadTimestamp(value: Long): String = runCatching {
+    DateTimeFormatter.ofPattern("dd MMM yyyy · h:mm a 'IST'", Locale.ENGLISH)
+        .withZone(ZoneId.of("Asia/Kolkata"))
+        .format(Instant.ofEpochMilli(value))
+}.getOrDefault("Recently")
 private fun openDownloadedApk(context: Context, item: DownloadEntity): Result<Unit> = runCatching { require(item.isApkDownload()) { "This download is not an APK." }; val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded APK file is no longer available. Download it again."); InstalledApkStateResolver.launchInstaller(context, file).getOrThrow() }
 private fun openInstalledApplication(context: Context, item: DownloadEntity): Result<Unit> = runCatching { require(item.isApkDownload()) { "This download is not an APK application." }; val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded APK file is no longer available. Download it again."); val state = InstalledApkStateResolver.resolve(context, file) ?: error("Unable to read the installed application identity."); require(state.installed) { "This application is not installed yet. Use Install first." }; require(InstalledApkStateResolver.launchInstalledApp(context, state)) { "The installed application cannot be opened on this device." } }
 private fun shareDownloadedFile(context: Context, item: DownloadEntity): Result<Unit> = runCatching { val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded file is no longer available. Download it again."); val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file); val mime = if (item.isApkDownload()) "application/vnd.android.package-archive" else "application/octet-stream"; context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Share ${item.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
