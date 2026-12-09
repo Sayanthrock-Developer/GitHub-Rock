@@ -473,7 +473,7 @@ private fun AuthorizationCard(
                 }
             }
             Button(
-                onClick = { onOpenGitHubUrl(code.verificationUri) },
+                onClick = { onOpenGitHubUrl(code.directVerificationUri) },
                 modifier = Modifier.fillMaxWidth().height(58.dp).semantics { contentDescription = "Open GitHub authorization page" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)

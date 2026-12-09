@@ -30,6 +30,17 @@ object GitHubUrlPolicy {
         return repositorySegment.matches(segments[0]) && repositorySegment.matches(segments[1])
     }
 
+    /** GitHub's device verification page, optionally with the one-time code pre-filled. */
+    fun isGitHubDeviceVerificationUrl(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
+        if (uri.scheme?.equals("https", ignoreCase = true) != true) return false
+        if (uri.host?.lowercase() !in repositoryHosts) return false
+        if ((uri.port != -1 && uri.port != 443) || uri.userInfo != null || uri.fragment != null) return false
+        if (uri.path != "/login/device") return false
+        val query = uri.query.orEmpty()
+        return query.isBlank() || query.matches(Regex("user_code=[A-Za-z0-9-]+"))
+    }
+
     /** Only the fixed GitHub Rock backend OAuth start endpoint may be handed to a browser intent. */
     fun isBackendOAuthStartUrl(rawUrl: String): Boolean {
         val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
@@ -60,12 +71,19 @@ internal fun isExternalBrowserPackage(candidatePackage: String?, applicationPack
 object GitHubExternalLinkLauncher {
     fun open(context: Context, rawUrl: String): Boolean = if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) false else openStandard(context, rawUrl)
 
-    /** Opens GitHub authentication in a Chrome Custom Tab only. No WebView or external ACTION_VIEW fallback. */
+    /**
+     * Opens GitHub authentication in a browser Custom Tab. The device
+     * verification page also falls back to a plain browser intent when no
+     * Custom Tabs provider exists, so "Open GitHub" never silently does
+     * nothing on devices without one.
+     */
     fun openAuthenticationUrl(context: Context, rawUrl: String): Boolean {
         if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) return false
-        val customTabsPackage = findCustomTabsPackage(context) ?: return false
-        if (!isExternalBrowserPackage(customTabsPackage, context.packageName)) return false
-        return launchCustomTab(context, rawUrl, customTabsPackage, false)
+        val customTabsPackage = findCustomTabsPackage(context)
+        if (isExternalBrowserPackage(customTabsPackage, context.packageName) &&
+            launchCustomTab(context, rawUrl, requireNotNull(customTabsPackage), false)
+        ) return true
+        return GitHubUrlPolicy.isGitHubDeviceVerificationUrl(rawUrl) && launchBrowserIntent(context, rawUrl)
     }
 
     /** Opens the GitLab OAuth authorize page in a browser Custom Tab. */
