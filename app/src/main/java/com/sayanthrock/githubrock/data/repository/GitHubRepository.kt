@@ -349,6 +349,13 @@ class GitHubRepository @Inject constructor(
         return api.addIssueComment(owner, repo, issueNumber, mapOf("body" to body.trim()))
     }
 
+    suspend fun addIssueCommentReaction(owner: String, repo: String, commentId: Long, content: String) =
+        api.addIssueCommentReaction(owner, repo, commentId, IssueReactionRequest(content))
+
+    suspend fun pullDetail(owner: String, repo: String, pullNumber: Int) = api.pullRequest(owner, repo, pullNumber)
+    suspend fun pullFiles(owner: String, repo: String, pullNumber: Int) = api.pullFiles(owner, repo, pullNumber)
+    suspend fun checkRuns(owner: String, repo: String, ref: String) = api.checkRuns(owner, repo, ref).checkRuns
+    suspend fun branches(owner: String, repo: String) = api.branches(owner, repo)
     suspend fun pullReviews(owner: String, repo: String, pullNumber: Int) =
         api.pullReviews(owner, repo, pullNumber)
 
