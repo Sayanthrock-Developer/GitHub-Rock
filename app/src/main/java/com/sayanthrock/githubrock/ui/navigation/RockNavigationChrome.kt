@@ -5,12 +5,11 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,7 +119,7 @@ private fun navigateToTopLevel(navController: NavHostController, destination: To
     }
 }
 
-private fun topLevelNavigationRoute(route: String?): String? {
+internal fun topLevelNavigationRoute(route: String?): String? {
     if (route == null) return null
     return when {
         route == TopDestinationV2.Home.route -> TopDestinationV2.Home.route
@@ -129,7 +128,9 @@ private fun topLevelNavigationRoute(route: String?): String? {
         route == TopDestinationV2.Downloads.route -> TopDestinationV2.Downloads.route
         route == TopDestinationV2.Profile.route -> TopDestinationV2.Profile.route
         route.startsWith("repo/") || route.startsWith("release/") -> TopDestinationV2.Repositories.route
-        route.startsWith("build/") || route.startsWith("builds/") -> TopDestinationV2.Builds.route
+        route.startsWith("build/") || route.startsWith("builds/") ||
+            route.startsWith("build-details/") -> TopDestinationV2.Builds.route
+        route == TopDestinationV2.Explore.route -> TopDestinationV2.Repositories.route
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
             route == "settings" || route == "app-customization" ||
             route == "app-information" || route == "features-preview" ||
@@ -138,10 +139,15 @@ private fun topLevelNavigationRoute(route: String?): String? {
     }
 }
 
-private fun selectedNavigationRoute(route: String?, destinations: List<TopDestinationV2>): String? {
-    if (route == null) return null
-    if (destinations.any { it.route == route }) return route
-    return topLevelNavigationRoute(route)
+internal fun selectedNavigationRoute(route: String?, destinations: List<TopDestinationV2>): String? {
+    if (destinations.isEmpty()) return null
+    if (route != null && destinations.any { it.route == route }) return route
+    val mapped = topLevelNavigationRoute(route)
+    if (mapped != null && destinations.any { it.route == mapped }) return mapped
+    // Customised bars may not contain the mapped tab; highlight Home when it
+    // is present instead of silently highlighting an unrelated first tab.
+    return destinations.firstOrNull { it.route == TopDestinationV2.Home.route }?.route
+        ?: destinations.first().route
 }
 
 @Composable
@@ -210,10 +216,12 @@ private fun PremiumBottomBar(
                 else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
             },
             tonalElevation = 2.dp,
+            // Restrained shadow: large blurred shadows are redrawn on every
+            // frame of the indicator animation and muddy the background.
             shadowElevation = when (style) {
-                NavigationBarStyle.NeonGlow -> 18.dp
-                NavigationBarStyle.GlassDock -> 8.dp
-                else -> 12.dp
+                NavigationBarStyle.NeonGlow -> 8.dp
+                NavigationBarStyle.GlassDock -> 4.dp
+                else -> 6.dp
             }
         ) {
             BoxWithConstraints(
@@ -301,7 +309,6 @@ private fun PremiumNavItem(
     badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
-    val view = LocalView.current
     val activeIcon = if (style == NavigationBarStyle.NeonGlow || style == NavigationBarStyle.GradientBar) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer
     val activeLabel = MaterialTheme.colorScheme.onSurface
     val inactive = MaterialTheme.colorScheme.onSurfaceVariant
@@ -315,11 +322,9 @@ private fun PremiumNavItem(
         animationSpec = colorSpec(animationStyle, reduceMotion, duration),
         label = "nav-label-tint"
     )
-    val iconSize by animateFloatAsState(
-        targetValue = if (selected && style == NavigationBarStyle.NeonGlow) 26f else if (selected) 24f else 22f,
-        animationSpec = scaleSpec(animationStyle, reduceMotion),
-        label = "nav-icon-size"
-    )
+    // Fixed icon size: animating layout size relayouts the whole bar on every
+    // frame. Selection is already shown by the indicator, tint and label.
+    val iconSize = if (selected && style == NavigationBarStyle.NeonGlow) 26.dp else 24.dp
 
     Box(
         modifier = Modifier
@@ -327,11 +332,7 @@ private fun PremiumNavItem(
             .fillMaxHeight()
             .clip(RoundedCornerShape(18.dp))
             .rockPressScale()
-            .combinedClickable(
-                role = Role.Tab,
-                onClick = onClick,
-                onLongClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
-            )
+            .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
                 contentDescription = destination.accessibilityLabel
                 role = Role.Tab
@@ -348,7 +349,7 @@ private fun PremiumNavItem(
                 Icon(
                     imageVector = if (selected) destination.selectedIcon else destination.icon,
                     contentDescription = destination.accessibilityLabel,
-                    modifier = Modifier.size(iconSize.dp),
+                    modifier = Modifier.size(iconSize),
                     tint = iconTint
                 )
                 if (badgeCount > 0) {
@@ -370,7 +371,7 @@ private fun PremiumNavItem(
             if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
                 if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
                 Text(
-                    text = destination.accessibilityLabel,
+                    text = destination.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = labelTint,
@@ -390,15 +391,6 @@ private fun indicatorSpec(style: AnimationStyle, reduceMotion: Boolean, duration
     style == AnimationStyle.Liquid -> spring(stiffness = 320f, dampingRatio = 0.82f)
     style == AnimationStyle.Magnetic -> spring(stiffness = 650f, dampingRatio = 0.78f)
     else -> spring(stiffness = 420f, dampingRatio = 0.78f)
-}
-
-private fun scaleSpec(style: AnimationStyle, reduceMotion: Boolean): androidx.compose.animation.core.AnimationSpec<Float> = when {
-    reduceMotion -> tween(RockMotion.duration(true, RockMotion.Navigation))
-    style == AnimationStyle.RockFlow -> tween(160)
-    style == AnimationStyle.Cinematic -> tween(210)
-    style == AnimationStyle.Liquid -> spring(stiffness = 340f, dampingRatio = 0.88f)
-    style == AnimationStyle.Magnetic -> spring(stiffness = 680f, dampingRatio = 0.76f)
-    else -> spring(stiffness = 480f, dampingRatio = 0.80f)
 }
 
 private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: Int): androidx.compose.animation.core.AnimationSpec<Color> = when {

@@ -23,5 +23,8 @@ internal val customizableTopDestinations = listOf(
 /** Resolves persisted route names into destinations, skipping unknown routes. */
 internal fun navigationDestinationsFor(routes: List<String>): List<TopDestinationV2> {
     val byRoute = customizableTopDestinations.associateBy { it.route }
-    return routes.mapNotNull { byRoute[it] }
+    val resolved = routes.mapNotNull { byRoute[it] }.distinct()
+    // Never hand the chrome an empty or duplicated bar (it indexes into the
+    // list and divides the width by its size) if persisted routes are stale.
+    return resolved.ifEmpty { modernTopDestinations }
 }

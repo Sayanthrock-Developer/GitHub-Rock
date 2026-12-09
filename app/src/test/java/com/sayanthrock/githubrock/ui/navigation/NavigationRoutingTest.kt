@@ -1,0 +1,44 @@
+package com.sayanthrock.githubrock.ui.navigation
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Guards bottom-bar highlighting and customised destination resolution. */
+class NavigationRoutingTest {
+
+    @Test
+    fun buildDetailsHighlightBuildsTab() {
+        assertEquals(
+            TopDestinationV2.Builds.route,
+            topLevelNavigationRoute("build-details/{owner}/{repo}/{runId}")
+        )
+        assertEquals(
+            TopDestinationV2.Builds.route,
+            topLevelNavigationRoute("build-details/{owner}/{repo}/{runId}/job/{jobId}")
+        )
+    }
+
+    @Test
+    fun detailRoutesHighlightTheirTab() {
+        assertEquals(TopDestinationV2.Repositories.route, topLevelNavigationRoute("repo/{owner}/{repo}"))
+        assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("native-profile/{login}/{section}"))
+        assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("notifications"))
+    }
+
+    @Test
+    fun selectedRouteFallsBackWhenMappedTabIsNotInBar() {
+        val bar = listOf(TopDestinationV2.Home, TopDestinationV2.Downloads)
+        assertEquals(TopDestinationV2.Home.route, selectedNavigationRoute("build-details/{owner}/{repo}/{runId}", bar))
+        assertEquals(TopDestinationV2.Downloads.route, selectedNavigationRoute("downloads", bar))
+    }
+
+    @Test
+    fun destinationsForNeverReturnsEmptyOrDuplicatedBar() {
+        assertEquals(modernTopDestinations, navigationDestinationsFor(emptyList()))
+        assertEquals(modernTopDestinations, navigationDestinationsFor(listOf("stale-route")))
+        assertEquals(
+            listOf(TopDestinationV2.Home, TopDestinationV2.Profile),
+            navigationDestinationsFor(listOf("home", "home", "profile"))
+        )
+    }
+}
