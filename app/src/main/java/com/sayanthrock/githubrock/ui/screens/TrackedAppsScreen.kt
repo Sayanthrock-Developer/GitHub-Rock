@@ -251,6 +251,16 @@ fun TrackedAppsScreen(
         }
         }
 
+        val updateCount = apps.count { app ->
+            app.latestApkUrl != null &&
+                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+        }
+        if (updateCount > 0) {
+            Button(onClick = viewModel::updateAll, modifier = Modifier.fillMaxWidth()) {
+                Text("Update all ($updateCount)")
+            }
+        }
+
         Text("Last checked: " + (apps.mapNotNull { it.lastCheckedAt }.maxOrNull()?.let { timestamp ->
             android.text.format.DateUtils.getRelativeTimeSpanString(timestamp, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
         } ?: "not yet"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
