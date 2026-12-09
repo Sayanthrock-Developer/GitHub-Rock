@@ -61,6 +61,19 @@ class DownloadsRedesignTest {
     }
 
     @Test
+    fun searchAndSortDownloadsWorks() {
+        val items = listOf(
+            DownloadEntity(id = 1, fileName = "beta.apk", sourceUrl = "https://example.com/beta.apk", status = "completed", createdAt = 100, totalBytes = 500),
+            DownloadEntity(id = 2, fileName = "alpha.zip", sourceUrl = "https://example.com/alpha.zip", status = "completed", createdAt = 300, totalBytes = 900, repositoryFullName = "owner/alpha"),
+            DownloadEntity(id = 3, fileName = "gamma.apk", sourceUrl = "https://example.com/gamma.apk", status = "paused", createdAt = 200, totalBytes = 100)
+        )
+        assertEquals(listOf(2L, 3L, 1L), searchAndSortDownloads(items, "", DownloadSort.Newest).map { it.id })
+        assertEquals(listOf(2L, 1L, 3L), searchAndSortDownloads(items, "", DownloadSort.Largest).map { it.id })
+        assertEquals(listOf(2L), searchAndSortDownloads(items, "alpha", DownloadSort.Name).map { it.id })
+        assertEquals(listOf(1L, 3L), searchAndSortDownloads(items, ".apk", DownloadSort.Oldest).map { it.id })
+    }
+
+    @Test
     fun downloadRepositoryOwnerExtractsGitHubLogin() {
         assertEquals("Sayanthrock-Developer", downloadRepositoryOwner("Sayanthrock-Developer/GitHub-Rock"))
         assertEquals("example", downloadRepositoryOwner("example/project"))

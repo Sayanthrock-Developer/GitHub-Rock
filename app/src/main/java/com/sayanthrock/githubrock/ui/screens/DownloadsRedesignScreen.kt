@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,6 +108,26 @@ internal fun filterDownloads(downloads: List<DownloadEntity>, filter: DownloadLi
     DownloadListFilter.Queued -> downloads.filter { it.state == DownloadState.QUEUED }
     DownloadListFilter.Applications -> downloads.filter { it.isApkDownload() }
     DownloadListFilter.Files -> downloads.filterNot { it.isApkDownload() }
+}
+
+internal enum class DownloadSort(val label: String) {
+    Newest("Newest"), Oldest("Oldest"), Largest("Largest"), Name("Name")
+}
+
+internal fun searchAndSortDownloads(
+    downloads: List<DownloadEntity>, query: String, sort: DownloadSort
+): List<DownloadEntity> {
+    val filtered = if (query.isBlank()) downloads else downloads.filter { item ->
+        item.fileName.contains(query, ignoreCase = true) ||
+            item.repositoryFullName.orEmpty().contains(query, ignoreCase = true) ||
+            item.releaseName.orEmpty().contains(query, ignoreCase = true)
+    }
+    return when (sort) {
+        DownloadSort.Newest -> filtered.sortedByDescending { it.createdAt }
+        DownloadSort.Oldest -> filtered.sortedBy { it.createdAt }
+        DownloadSort.Largest -> filtered.sortedByDescending { maxOf(it.totalBytes, it.downloadedBytes) }
+        DownloadSort.Name -> filtered.sortedBy { it.fileName.lowercase(Locale.ROOT) }
+    }
 }
 
 internal fun preferredApplicationName(fileName: String, extractedLabel: String?): String =
@@ -217,10 +239,39 @@ internal fun DownloadsRedesignContent(
     onPauseAll: () -> Unit = {}, onResumeAll: () -> Unit = {},
     onRetryFailed: () -> Unit = {}, onClearCompleted: () -> Unit = {}
 ) {
-    val visibleDownloads = remember(downloads, selectedFilter) { filterDownloads(downloads, selectedFilter) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sortName by rememberSaveable { mutableStateOf(DownloadSort.Newest.name) }
+    val sort = DownloadSort.entries.firstOrNull { it.name == sortName } ?: DownloadSort.Newest
+    val visibleDownloads = remember(downloads, selectedFilter, searchQuery, sort) {
+        searchAndSortDownloads(filterDownloads(downloads, selectedFilter), searchQuery, sort)
+    }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = StandardScreenPadding, verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
         item { RockReveal(0) { DownloadsHeader(downloads = downloads, visibleCount = visibleDownloads.size, selectedFilter = selectedFilter) } }
         item { RockReveal(1) { DownloadFilterRow(selected = selectedFilter, downloads = downloads, onSelect = onSelectFilter) } }
+        if (downloads.isNotEmpty()) item {
+            RockReveal(2) {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        placeholder = { Text("Search downloads…") }
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                        items(DownloadSort.entries, key = { it.name }) { option ->
+                            FilterChip(
+                                selected = option == sort,
+                                onClick = { sortName = option.name },
+                                label = { Text(option.label) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (downloads.isNotEmpty()) item {
             RockReveal(2) {
                 DownloadBulkActionsRow(

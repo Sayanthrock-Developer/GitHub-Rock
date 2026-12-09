@@ -392,6 +392,31 @@ private fun TrackedAppCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            app.lastCheckedAt?.let { checkedAt ->
+                Text(
+                    "Last checked " + java.time.format.DateTimeFormatter
+                        .ofPattern("dd MMM yyyy · h:mm a 'IST'", java.util.Locale.ENGLISH)
+                        .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+                        .format(java.time.Instant.ofEpochMilli(checkedAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
+                var expanded by rememberSaveable(app.id) { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Hide what's new" else "What's new")
+                }
+                if (expanded) {
+                    Text(
+                        notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 12,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             app.packageName?.let { Text("Linked package: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (app.latestApkUrl == null && app.latestVersionName != null) {
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
