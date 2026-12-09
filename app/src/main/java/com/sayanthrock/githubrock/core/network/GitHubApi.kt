@@ -62,6 +62,14 @@ interface GitHubRestApi {
     @DELETE("repos/{owner}/{repo}/contents/{path}") suspend fun deleteFile(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Body request: FileDeleteRequest): Response<Unit>
     @POST("repos/{owner}/{repo}/pulls") suspend fun createPullRequest(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: PullRequestRequest): PullRequest
     @GET("repos/{owner}/{repo}/pulls/{pullNumber}") suspend fun pullRequest(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int): PullRequestDetail
+    @GET("repos/{owner}/{repo}/issues/{issueNumber}") suspend fun issue(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int): GitHubIssue
+    @POST("repos/{owner}/{repo}/issues/comments/{commentId}/reactions") suspend fun addIssueCommentReaction(@Path("owner") owner: String, @Path("repo") repo: String, @Path("commentId") commentId: Long, @Body request: IssueReactionRequest): IssueReaction
+    @GET("repos/{owner}/{repo}/labels") suspend fun labels(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<GitHubLabel>
+    @GET("repos/{owner}/{repo}/milestones") suspend fun milestones(@Path("owner") owner: String, @Path("repo") repo: String, @Query("state") state: String = "open", @Query("per_page") perPage: Int = 100): List<Milestone>
+    @GET("repos/{owner}/{repo}/assignees") suspend fun assignees(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<Owner>
+    @GET("repos/{owner}/{repo}/pulls/{pullNumber}/files") suspend fun pullFiles(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int, @Query("per_page") perPage: Int = 100): List<PullRequestFile>
+    @GET("repos/{owner}/{repo}/commits/{ref}/check-runs") suspend fun checkRuns(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "ref", encoded = true) ref: String, @Query("per_page") perPage: Int = 100): CheckRunsResponse
+    @GET("repos/{owner}/{repo}/branches") suspend fun branches(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<BranchSummary>
     @GET("repos/{owner}/{repo}/issues/{issueNumber}/comments") suspend fun issueComments(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int): List<IssueComment>
     @POST("repos/{owner}/{repo}/issues/{issueNumber}/comments") suspend fun addIssueComment(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int, @Body body: Map<String, String>): IssueComment
     @GET("repos/{owner}/{repo}/pulls/{pullNumber}/comments") suspend fun pullReviewComments(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int): List<PullRequestReviewComment>

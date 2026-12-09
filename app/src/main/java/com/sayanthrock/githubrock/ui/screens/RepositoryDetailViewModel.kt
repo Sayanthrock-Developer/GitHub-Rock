@@ -21,6 +21,8 @@ data class RepositoryDetailState(
     val section: RepoSection = RepoSection.Overview,
     val loading: Boolean = false,
     val contents: List<ContentEntry> = emptyList(),
+    val branches: List<com.sayanthrock.githubrock.core.model.BranchSummary> = emptyList(),
+    val currentBranch: String = "",
     val issues: List<GitHubIssue> = emptyList(),
     val pulls: List<PullRequestSummary> = emptyList(),
     val workflows: List<Workflow> = emptyList(),
@@ -60,7 +62,25 @@ class RepositoryDetailViewModel @Inject constructor(
     val state: StateFlow<RepositoryDetailState> = _state.asStateFlow()
 
     fun setRepositoryDefaults(defaultBranch: String) {
-        if (defaultBranch.isNotBlank()) baseBranch = defaultBranch
+        if (defaultBranch.isNotBlank()) {
+            baseBranch = defaultBranch
+            if (_state.value.currentBranch.isBlank()) {
+                _state.update { it.copy(currentBranch = defaultBranch) }
+            }
+        }
+    }
+
+    fun selectBranch(branch: String) {
+        if (branch.isBlank() || branch == baseBranch) return
+        baseBranch = branch
+        _state.update { it.copy(currentBranch = branch, currentPath = "", editor = null, section = RepoSection.Code) }
+        load(RepoSection.Code)
+    }
+
+    fun openParentDirectory() {
+        val parent = _state.value.currentPath.substringBeforeLast('/', "")
+        _state.update { it.copy(currentPath = parent, section = RepoSection.Code) }
+        load(RepoSection.Code)
     }
 
     fun select(section: RepoSection) {
@@ -442,7 +462,13 @@ class RepositoryDetailViewModel @Inject constructor(
         runCatching {
             when (section) {
                 RepoSection.Overview -> Unit
-                RepoSection.Code -> _state.update { it.copy(contents = repository.contents(owner, repo, it.currentPath, baseBranch)) }
+                RepoSection.Code -> _state.update {
+                    it.copy(
+                        contents = repository.contents(owner, repo, it.currentPath, baseBranch),
+                        branches = runCatching { repository.branches(owner, repo) }.getOrDefault(it.branches),
+                        currentBranch = baseBranch
+                    )
+                }
                 RepoSection.Issues -> _state.update { it.copy(issues = repository.issues(owner, repo)) }
                 RepoSection.Pulls -> _state.update { it.copy(pulls = repository.pulls(owner, repo)) }
                 RepoSection.Actions -> {

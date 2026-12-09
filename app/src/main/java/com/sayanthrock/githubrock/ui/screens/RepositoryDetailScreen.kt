@@ -182,9 +182,42 @@ fun RepositoryDetailScreen(
                 RepoSection.Code -> {
                     if (state.editor == null) {
                         item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Branch: ${repository?.defaultBranch ?: "main"}", style = MaterialTheme.typography.titleMedium)
-                                OutlinedButton(onClick = { showNewFile = true }) { Text("New text file") }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(
+                                        "Branch: ${state.currentBranch.ifBlank { repository?.defaultBranch ?: "main" }}",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    OutlinedButton(onClick = { showNewFile = true }) { Text("New text file") }
+                                }
+                                if (state.branches.isNotEmpty()) {
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        state.branches.forEach { branch ->
+                                            FilterChip(
+                                                selected = branch.name == state.currentBranch,
+                                                onClick = { viewModel.selectBranch(branch.name) },
+                                                label = { Text(branch.name) }
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        if (state.currentPath.isBlank()) "Repository root" else state.currentPath,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (state.currentPath.isNotBlank()) {
+                                        TextButton(onClick = viewModel::openParentDirectory) { Text("Up one folder") }
+                                    }
+                                }
                             }
                         }
                         items(state.contents, key = { it.path }) { entry ->
