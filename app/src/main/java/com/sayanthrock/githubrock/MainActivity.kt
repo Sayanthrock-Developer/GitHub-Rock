@@ -54,6 +54,12 @@ class MainActivity : ComponentActivity() {
         // Explicitly keep the system navigation region transparent on devices/ROMs
         // that may otherwise apply a legacy navigation-bar surface.
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Render into short-edge cutout areas; Compose safe-drawing insets and
+        // the curved-edge guard keep content readable on curved displays.
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

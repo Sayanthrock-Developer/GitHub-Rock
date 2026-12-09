@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,8 @@ import com.sayanthrock.githubrock.ui.components.LocalOpenGitHubProfile
 import com.sayanthrock.githubrock.ui.navigation.MainNavigationV2
 import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
 import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
+import com.sayanthrock.githubrock.ui.layout.contentMaxWidthDp
+import com.sayanthrock.githubrock.ui.layout.curvedEdgeGuardDp
 import com.sayanthrock.githubrock.ui.motion.ProvideRockMotion
 import com.sayanthrock.githubrock.ui.motion.rememberRockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.AppearanceViewModel
@@ -31,6 +34,7 @@ import com.sayanthrock.githubrock.ui.screens.PremiumSetupScreen
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewModel: AppearanceViewModel = hiltViewModel(), setupViewModel: GitHubRockSetupViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -46,6 +50,12 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
         speed = appearanceState.animationSpeed,
     )
     if (!setupComplete) {
+        val setupIsTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+        Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, setupIsTv).dp)
+        ) {
         PremiumSetupScreen(
             appearance = appearanceState,
             onThemeMode = appearanceViewModel::setThemeMode,
@@ -53,6 +63,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
             onTrueBlack = appearanceViewModel::setTrueBlack,
             onSetupComplete = setupViewModel::completeSetup
         )
+        }
         return
     }
     val verificationUri = state.auth.code?.verificationUri
@@ -110,7 +121,14 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
         }
     }
     LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); viewModel.dismissMessage() } }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.statusBars)) {
+    // Safe-drawing insets cover status bar, display cutout and side gesture
+    // areas; the extra guard keeps content off curved glass that reports no
+    // inset. Background still fills the whole screen behind the padding.
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+            .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, isTv).dp)
+    ) {
         if (state.mode == null) {
             LoginScreenV2(
                 configured = viewModel.loginConfigured,
@@ -141,7 +159,11 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = navigationBarPadding))
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = (if (state.mode == null) navigationBarPadding else navigationContentBottomPadding) + 12.dp)
+        )
     }
 }
 
@@ -164,10 +186,15 @@ private fun navigationContentInset(
 
 @Composable
 private fun NavigationContent(navController: androidx.navigation.NavHostController, bottomContentPadding: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(bottom = bottomContentPadding)
-            .then(if ((LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION) Modifier.padding(start = 220.dp, end = 40.dp, top = 24.dp) else Modifier)
-    ) { content() }
+    val configuration = LocalConfiguration.current
+    val isTv = (configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .widthIn(max = contentMaxWidthDp(configuration.screenWidthDp, isTv).dp)
+                .fillMaxSize()
+                .padding(bottom = bottomContentPadding)
+                .then(if (isTv) Modifier.padding(start = 220.dp, end = 40.dp, top = 24.dp) else Modifier)
+        ) { content() }
+    }
 }
