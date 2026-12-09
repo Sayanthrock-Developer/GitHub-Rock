@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -184,7 +186,7 @@ fun BuildsScreen(
             }
             item { RockReveal(8) { BuildsSectionHeader("Recent runs") } }
             if (visibleRuns.isEmpty()) {
-                item { RockReveal(8) { GlassCard { Text("No runs match this filter.", color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
+                item { RockReveal(8) { GlassCard { Text(tr("No runs match this filter."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
             } else {
                 itemsIndexed(visibleRuns, key = { _, run -> run.id }) { index, run ->
                     RockReveal(index + 8) {
@@ -223,10 +225,10 @@ private fun BuildsHeader() {
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-            Text("GITHUB ACTIONS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(tr("GITHUB ACTIONS"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
-        Text("Builds", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text("GitHub Actions · Workflows, runs and artifacts", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Builds"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        Text(tr("GitHub Actions · Workflows, runs and artifacts"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -324,7 +326,7 @@ private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePref
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Build, null, tint = statusAccent) }
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("Build health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("Build health"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(health.status, style = MaterialTheme.typography.labelLarge, color = statusAccent, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Surface(Modifier.size(10.dp), shape = RoundedCornerShape(50), color = statusAccent) {}
@@ -383,7 +385,7 @@ private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected
         BuildsSectionHeader("Repository")
         if (repositories.isEmpty()) {
             GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
-                Text("No repositories are available in this workspace.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("No repositories are available in this workspace."), style = MaterialTheme.typography.bodySmall)
             }
         } else {
             Row(
@@ -432,8 +434,8 @@ private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: Appea
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                        Text("WORKFLOW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        Text("Workflow code", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(tr("WORKFLOW"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(tr("Workflow code"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(actionState.workflowSourcePath ?: "No active workflow path", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -448,7 +450,7 @@ private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: Appea
             OutlinedButton({ clipboard.setText(AnnotatedString(source)) }, Modifier.fillMaxWidth().padding(RockSpacing.md).heightIn(min = 52.dp), enabled = source.isNotBlank(), shape = RoundedCornerShape(50)) {
                 Icon(Icons.Default.ContentCopy, null)
                 Spacer(Modifier.width(RockSpacing.xs))
-                Text("Copy workflow code")
+                Text(tr("Copy workflow code"))
             }
         }
     }
@@ -559,8 +561,8 @@ private fun BuildExecutionPanel(
                 Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                            Text("CURRENT BUILD", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-                            Text("Android APK", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("CURRENT BUILD"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Android APK"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Text(repository?.fullName ?: "GitHub Rock", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(
@@ -579,7 +581,7 @@ private fun BuildExecutionPanel(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                             Column(Modifier.weight(1f)) {
                                 Text(currentStep ?: currentRun.displayTitle.ifBlank { currentRun.name ?: "Android build" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Run #".plus(currentRun.id).plus(" · ").plus(currentRun.headBranch.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Run #").plus(currentRun.id).plus(" · ").plus(currentRun.headBranch.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 Text(buildRunTimeLine(currentRun), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Text("$buildProgress% complete", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
@@ -606,7 +608,7 @@ private fun BuildExecutionPanel(
                             }
                         }
                     } else {
-                        Text("Build from the real GitHub Actions workflow. No simulated progress is used.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Build from the real GitHub Actions workflow. No simulated progress is used."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 }
@@ -614,16 +616,16 @@ private fun BuildExecutionPanel(
             Spacer(Modifier.height(RockSpacing.xxs))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                Text("Build workflow", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Build workflow"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             when {
-                mode != AppMode.Connected -> Text("Connect GitHub to start and track a build.")
-                repository == null -> Text("Select a repository first.")
+                mode != AppMode.Connected -> Text(tr("Connect GitHub to start and track a build."))
+                repository == null -> Text(tr("Select a repository first."))
                 actionState.loading && actionState.workflow == null -> LoadingRow("Detecting Android build workflow…")
                 actionState.workflow == null -> {
-                    Text("No merged Android build workflow is active.")
+                    Text(tr("No merged Android build workflow is active."))
                     if (preferences.actionsControls) {
-                        OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text("Refresh detection") }
+                        OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text(tr("Refresh detection")) }
                         CreateWorkflowPanel(actionState, onCreateWorkflowPullRequest)
                     }
                 }
@@ -632,13 +634,13 @@ private fun BuildExecutionPanel(
                     Text(workflow.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(workflow.path, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (preferences.actionsControls) {
-                        OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text("Branch or tag") }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp))
+                        OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text(tr("Branch or tag")) }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                            Button({ dispatch(ref) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text("Run workflow") }
-                            OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text("Refresh") }
+                            Button({ dispatch(ref) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text(tr("Run workflow")) }
+                            OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text(tr("Refresh")) }
                         }
                         if (!notificationsAllowed) {
-                            Text("Notifications are disabled. Build status remains available in-app.", style = MaterialTheme.typography.bodySmall)
+                            Text(tr("Notifications are disabled. Build status remains available in-app."), style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 onClick = {
                                     if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU) {
@@ -655,18 +657,18 @@ private fun BuildExecutionPanel(
                             ) {
                                 Icon(Icons.Default.Notifications, null)
                                 Spacer(Modifier.width(RockSpacing.xs))
-                                Text("Enable build notifications")
+                                Text(tr("Enable build notifications"))
                             }
                         }
                     }
                 }
             }
             if (actionState.tracking && !preferences.reduceMotion) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else if (actionState.tracking) Text("Workflow is running", color = MaterialTheme.colorScheme.primary)
+            else if (actionState.tracking) Text(tr("Workflow is running"), color = MaterialTheme.colorScheme.primary)
             if (actionState.artifacts.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                     Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                    Text("Artifacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Artifacts"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
                 actionState.artifacts.forEach { artifact ->
                     OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !artifact.expired, shape = RoundedCornerShape(50)) {
@@ -819,18 +821,18 @@ private fun BuildAuditLog(
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Audit log", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Audit log"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Real GitHub Actions run activity",
+                        tr("Real GitHub Actions run activity"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Icon(Icons.Default.History, contentDescription = "Audit log")
+                Icon(Icons.Default.History, contentDescription = tr("Audit log"))
             }
             if (events.isEmpty()) {
                 Text(
-                    "No GitHub Actions activity is available for this repository.",
+                    tr("No GitHub Actions activity is available for this repository."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -857,7 +859,7 @@ private fun BuildAuditLog(
                                 Text(event.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(event.timestamp.takeIf(String::isNotBlank)?.let(::formatBuildTimeIst) ?: "Time unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
-                            Icon(Icons.Default.ChevronRight, contentDescription = "Open run")
+                            Icon(Icons.Default.ChevronRight, contentDescription = tr("Open run"))
                         }
                     }
                 }
@@ -919,9 +921,9 @@ private fun RunDetailsDialog(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                     Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                                    Text("ACTIONS RUN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text(tr("ACTIONS RUN"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                 }
-                                Text("Run details", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text(tr("Run details"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh") }
@@ -966,10 +968,10 @@ private fun RunDetailsDialog(
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             OutlinedButton({ clipboard.setText(AnnotatedString(run.htmlUrl)) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = run.htmlUrl.isNotBlank()) {
-                                Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Copy URL")
+                                Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Copy URL"))
                             }
                             OutlinedButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = run.htmlUrl.isNotBlank()) {
-                                Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Open GitHub")
+                                Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Open GitHub"))
                             }
                         }
                     }
@@ -977,10 +979,10 @@ private fun RunDetailsDialog(
                         Button(onClick = onOpenFullDetails, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(50)) {
                             Icon(Icons.Default.OpenInNew, null)
                             Spacer(Modifier.width(RockSpacing.xs))
-                            Text("Open full build details")
+                            Text(tr("Open full build details"))
                         }
                         Text(
-                            "Full details include job logs, artifact size and expiry, and usage.",
+                            tr("Full details include job logs, artifact size and expiry, and usage."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -989,16 +991,16 @@ private fun RunDetailsDialog(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             when {
                                 BuildRunTracker.isActive(run) -> {
-                                    OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Cancel, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Cancel") }
+                                    OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Cancel, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Cancel")) }
                                 }
                                 run.status == "completed" -> {
-                                    OutlinedButton(onRerun, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Re-run") }
+                                    OutlinedButton(onRerun, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Re-run")) }
                                 }
                             }
-                            OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Refresh") }
+                            OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Refresh")) }
                         }
                     }
-                    item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Jobs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
+                    item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text(tr("Jobs"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
                     if (detailsLoaded && jobs.isNotEmpty()) {
                         item {
                             val completedJobs = jobs.count { it.conclusion != null }
@@ -1021,9 +1023,9 @@ private fun RunDetailsDialog(
                         }
                     }
                     if (!detailsLoaded) {
-                        item { Text("Open full build details to load this run's jobs, logs and artifacts.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item { Text(tr("Open full build details to load this run's jobs, logs and artifacts."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else if (jobs.isEmpty()) {
-                        item { Text("No jobs are available for this run.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item { Text(tr("No jobs are available for this run."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else {
                         items(jobs, key = { it.id }) { job ->
                             val selected = selectedJobId == job.id
@@ -1055,7 +1057,7 @@ private fun RunDetailsDialog(
                                 GlassCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                         Text(job.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        Text("Steps", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(tr("Steps"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                         job.steps.forEachIndexed { index, step ->
                                             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                                 Surface(Modifier.size(30.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
@@ -1071,9 +1073,9 @@ private fun RunDetailsDialog(
                                             }
                                         }
                                         jobState.logs?.let { logs ->
-                                            Text("Logs", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(tr("Logs"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                             SelectionContainer { Text(logs, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
-                                            OutlinedButton({ clipboard.setText(AnnotatedString(logs)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(RockSpacing.xxs)); Text("Copy logs") }
+                                            OutlinedButton({ clipboard.setText(AnnotatedString(logs)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Copy logs")) }
                                         }
                                     }
                                 }
@@ -1081,7 +1083,7 @@ private fun RunDetailsDialog(
                         }
                     }
                     if (detailsLoaded && artifacts.isNotEmpty()) {
-                        item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text("Artifacts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
+                        item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text(tr("Artifacts"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
                         items(artifacts, key = { it.id }) { artifact ->
                             OutlinedButton(onClick = { onDownload(artifact) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !artifact.expired) {
                                 Icon(Icons.Default.Download, null)
@@ -1095,7 +1097,7 @@ private fun RunDetailsDialog(
                         }
                     }
                     item {
-                        Text("Live GitHub Actions data. Refresh keeps this native detail layer open and preserves the current run.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Live GitHub Actions data. Refresh keeps this native detail layer open and preserves the current run."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -1182,35 +1184,35 @@ private fun CreateWorkflowPanel(
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-            Text("Create Android build workflow", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Create Android build workflow"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         Text(
-            "Generate the workflow and open a review pull request. Merge it, then refresh detection to run builds here.",
+            tr("Generate the workflow and open a review pull request. Merge it, then refresh detection to run builds here."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
         OutlinedTextField(
             module, { module = it }, Modifier.fillMaxWidth(),
-            label = { Text("Android module") }, singleLine = true,
+            label = { Text(tr("Android module")) }, singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp)
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             FilterChip(
                 selected = artifactType == AndroidArtifactType.DebugApk,
                 onClick = { artifactType = AndroidArtifactType.DebugApk },
-                label = { Text("Debug APK") },
+                label = { Text(tr("Debug APK")) },
                 modifier = Modifier.heightIn(min = 40.dp)
             )
             FilterChip(
                 selected = artifactType == AndroidArtifactType.ReleaseApk,
                 onClick = { artifactType = AndroidArtifactType.ReleaseApk },
-                label = { Text("Release APK") },
+                label = { Text(tr("Release APK")) },
                 modifier = Modifier.heightIn(min = 40.dp)
             )
         }
         OutlinedTextField(
             reviewBranch, { reviewBranch = it }, Modifier.fillMaxWidth(),
-            label = { Text("Review branch") }, singleLine = true,
+            label = { Text(tr("Review branch")) }, singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp)
         )
         generated.exceptionOrNull()?.let { error ->
@@ -1222,7 +1224,7 @@ private fun CreateWorkflowPanel(
         }
         if (!BuildRunTracker.isSafeRef(reviewBranch)) {
             Text(
-                "Use a valid review branch name.",
+                tr("Use a valid review branch name."),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -1246,7 +1248,7 @@ private fun CreateWorkflowPanel(
             ) {
                 Icon(Icons.Default.ContentCopy, null)
                 Spacer(Modifier.width(RockSpacing.xxs))
-                Text("Copy generated workflow")
+                Text(tr("Copy generated workflow"))
             }
         }
         if (showPreview && yaml.isNotBlank()) WorkflowCodeViewer(yaml, compact = true)
@@ -1268,7 +1270,7 @@ private fun CreateWorkflowPanel(
             ) {
                 Icon(Icons.Default.OpenInNew, null)
                 Spacer(Modifier.width(RockSpacing.xs))
-                Text("Open workflow pull request")
+                Text(tr("Open workflow pull request"))
             }
         }
     }

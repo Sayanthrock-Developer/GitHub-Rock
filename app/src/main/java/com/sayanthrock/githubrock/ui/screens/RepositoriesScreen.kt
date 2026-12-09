@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -435,7 +437,7 @@ fun RepositoriesScreen(
             item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             item {
                 Text(
-                    "Loading more repositories, releases and tools…",
+                    tr("Loading more repositories, releases and tools…"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -443,7 +445,7 @@ fun RepositoriesScreen(
         } else if (endReached && visibleRepositories.isNotEmpty()) {
             item {
                 Text(
-                    "End of these results. GitHub search returns up to 1,000 repositories per search — refine the filters to explore more.",
+                    tr("End of these results. GitHub search returns up to 1,000 repositories per search — refine the filters to explore more."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -454,12 +456,12 @@ fun RepositoriesScreen(
     if (showHiddenRepositories) {
         ModalBottomSheet(onDismissRequest = { showHiddenRepositories = false }) {
             Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Hidden repositories", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (hiddenRepositories.isEmpty()) Text("No hidden repositories.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Hidden repositories"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (hiddenRepositories.isEmpty()) Text(tr("No hidden repositories."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 hiddenRepositories.sortedBy(String::lowercase).forEach { fullName ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(fullName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        TextButton(onClick = { visibilityViewModel.unhide(fullName) }) { Text("Unhide") }
+                        TextButton(onClick = { visibilityViewModel.unhide(fullName) }) { Text(tr("Unhide")) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -529,22 +531,22 @@ private fun RepositoryChartsHeader(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                Text("REPOSITORY LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(tr("REPOSITORY LIBRARY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            Text("Repositories", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(tr("Repositories"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 1)
             Text("$repositoryCount project${if (repositoryCount == 1) "" else "s"} available · unlimited repositories, releases and tools", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         RepositoryRoundAction(
             icon = Icons.Default.Search,
-            contentDescription = "Search repositories",
+            contentDescription = tr("Search repositories"),
             onClick = onSearch
         )
 
         if (creationEnabled) {
             RepositoryRoundAction(
                 icon = Icons.Default.Add,
-                contentDescription = "Create repository",
+                contentDescription = tr("Create repository"),
                 onClick = onCreate
             )
         }
@@ -552,7 +554,7 @@ private fun RepositoryChartsHeader(
         if (hiddenCount > 0) {
             RepositoryRoundAction(
                 icon = Icons.Default.Close,
-                contentDescription = "Manage hidden repositories",
+                contentDescription = tr("Manage hidden repositories"),
                 onClick = onOpenHidden
             )
         }
@@ -566,7 +568,7 @@ private fun RepositoryChartsHeader(
         ) {
             RepositoryRoundAction(
                 icon = Icons.Default.Tune,
-                contentDescription = "Filter repositories",
+                contentDescription = tr("Filter repositories"),
                 primary = true,
                 onClick = onOpenFilters
             )
@@ -654,11 +656,11 @@ private fun RepositorySearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = onClear) {
-                    Icon(Icons.Default.Close, contentDescription = "Clear repository search")
+                    Icon(Icons.Default.Close, contentDescription = tr("Clear repository search"))
                 }
             }
         },
-        placeholder = { Text("Search repositories, owners, or topics") },
+        placeholder = { Text(tr("Search repositories, owners, or topics")) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
         shape = RoundedCornerShape(20.dp)
@@ -683,12 +685,12 @@ private fun RepositorySearchHistory(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "Recent searches",
+                tr("Recent searches"),
                 modifier = Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
             )
-            TextButton(onClick = onClear) { Text("Clear") }
+            TextButton(onClick = onClear) { Text(tr("Clear")) }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(history, key = { it }) { item ->
@@ -740,7 +742,7 @@ private fun RepositoryActiveFilters(
                 label = { Text("${sort.label} · ${if (ascending) "Ascending" else "Descending"}") }
             )
         }
-        TextButton(onClick = onReset) { Text("Clear") }
+        TextButton(onClick = onReset) { Text(tr("Clear")) }
     }
 }
 
@@ -790,7 +792,7 @@ private fun RepositoryChartCard(
                         if (currentLogin != null && repository.owner.login.equals(currentLogin, ignoreCase = true)) {
                             Icon(
                                 imageVector = RockIcon.Check.vector(),
-                                contentDescription = "Owned by your signed-in GitHub account",
+                                contentDescription = tr("Owned by your signed-in GitHub account"),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -864,7 +866,7 @@ private fun RepositoryChartCard(
                 RepositoryChartMetric(Icons.Default.CallSplit, compactRepositoryCount(repository.forks))
                 RepositoryChartMetric(Icons.Default.Schedule, relativeRepositoryTime(repository.updatedAt))
                 Spacer(Modifier.weight(1f))
-                Text("Open", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(tr("Open"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Icon(
                     Icons.Default.ChevronRight,
                     contentDescription = "Open ${repository.name}",
@@ -1050,13 +1052,13 @@ private fun RepositoryFilterMainPanel(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text("FILTER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(tr("FILTER"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
-                        Text(text = "Filter results", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(text = tr("Filter results"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     }
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
                         TextButton(onClick = onReset) {
-                            Text("Reset all", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(tr("Reset all"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1092,7 +1094,7 @@ private fun RepositoryFilterMainPanel(
                 label = {
                     Text(if (source == RepositorySourceFilter.Organization) "Organization login" else "GitHub username")
                 },
-                supportingText = { Text("Limit results to this public account.") },
+                supportingText = { Text(tr("Limit results to this public account.")) },
                 shape = RoundedCornerShape(16.dp)
             )
         }
@@ -1134,7 +1136,7 @@ private fun RepositoryFilterMainPanel(
         RepositoryFilterNavigationRow(
             icon = Icons.Default.Code,
             label = language ?: "All Languages",
-            contentDescription = "Choose repository language",
+            contentDescription = tr("Choose repository language"),
             onClick = onOpenLanguage
         )
 
@@ -1142,7 +1144,7 @@ private fun RepositoryFilterMainPanel(
         RepositoryFilterNavigationRow(
             icon = Icons.Default.Tune,
             label = "${sort.label} · ${if (ascending) "Ascending" else "Descending"}",
-            contentDescription = "Choose repository sort order",
+            contentDescription = tr("Choose repository sort order"),
             onClick = onOpenSort
         )
 
@@ -1154,7 +1156,7 @@ private fun RepositoryFilterMainPanel(
                 .height(58.dp),
             shape = RoundedCornerShape(28.dp)
         ) {
-            Text("Done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Done"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1277,7 +1279,7 @@ private fun RepositorySortPanel(
                     if (item == selected) {
                         Icon(
                             Icons.Default.Check,
-                            contentDescription = "Selected",
+                            contentDescription = tr("Selected"),
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(Modifier.width(12.dp))
@@ -1320,7 +1322,7 @@ private fun RepositorySortPanel(
             onClick = onBack,
             modifier = Modifier.align(Alignment.End)
         ) {
-            Text("Close", fontWeight = FontWeight.Bold)
+            Text(tr("Close"), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1335,7 +1337,7 @@ private fun RepositoryNestedPanelHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+            Icon(Icons.Default.ArrowBack, contentDescription = tr("Back"))
         }
         Spacer(Modifier.width(4.dp))
         Text(

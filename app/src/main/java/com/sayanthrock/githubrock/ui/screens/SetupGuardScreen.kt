@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -105,12 +107,12 @@ fun SetupGuardScreen(
                 Spacer(Modifier.padding(horizontal = 8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Setup",
+                        text = tr("Setup"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Get GitHub Rock ready",
+                        text = tr("Get GitHub Rock ready"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -118,7 +120,7 @@ fun SetupGuardScreen(
             }
 
             Text(
-                text = "Complete these quick permissions so downloads, installs, and notifications work as expected.",
+                text = tr("Complete these quick permissions so downloads, installs, and notifications work as expected."),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -202,11 +204,11 @@ fun SetupGuardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Continue")
+                Text(tr("Continue"))
             }
 
             Text(
-                text = "Permissions are requested only when needed. GitHub Rock does not access private data through this setup.",
+                text = tr("Permissions are requested only when needed. GitHub Rock does not access private data through this setup."),
                 modifier = Modifier.padding(horizontal = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -260,7 +262,7 @@ private fun SetupPermissionRow(
         if (granted) {
             Icon(
                 imageVector = RockIcon.Check.vector(),
-                contentDescription = "Ready",
+                contentDescription = tr("Ready"),
                 tint = MaterialTheme.colorScheme.primary
             )
         } else {

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -172,7 +174,7 @@ private fun RowScope.ModernBottomItem(
                 exit = fadeOut(tween(90)) + shrinkHorizontally(tween(120))
             ) {
                 Text(
-                    destination.accessibilityLabel,
+                    tr(destination.accessibilityLabel),
                     Modifier.padding(start = 6.dp, end = 2.dp),
                     maxLines = 1,
                     fontSize = 11.sp,
@@ -214,7 +216,7 @@ private fun ModernNavigationRail(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("GR", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(tr("GR"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
             modernTopDestinations.forEach { destination ->
@@ -264,7 +266,7 @@ private fun ModernRailItem(
             )
             if (selected) {
                 Text(
-                    destination.accessibilityLabel,
+                    tr(destination.accessibilityLabel),
                     maxLines = 1,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,

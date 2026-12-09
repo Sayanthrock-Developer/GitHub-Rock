@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -242,17 +244,17 @@ fun MainNavigationV2(
                 if (repository != null && runId > 0) BuildDetailsScreen(mode, repository, runId, navController::navigateUp,
                     { id, jobId -> navController.navigate("build-details/$owner/$repo/$id/job/$jobId") },
                     { id, artifactId -> navController.navigate("build-details/$owner/$repo/$id/artifact/$artifactId") })
-                else Column(Modifier.fillMaxSize().padding(24.dp)) { Text("Build unavailable"); Button(onClick = navController::navigateUp) { Text("Back to Builds") } }
+                else Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Build unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(BUILD_JOB_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("jobId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L; val jobId = e.arguments?.getLong("jobId") ?: 0L
                 buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildJobDetailsScreen(mode, it, runId, jobId, navController::navigateUp) }
-                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text("Repository unavailable"); Button(onClick = navController::navigateUp) { Text("Back to Builds") } }
+                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(BUILD_ARTIFACT_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("artifactId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L; val artifactId = e.arguments?.getLong("artifactId") ?: 0L
                 buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::navigateUp) }
-                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text("Repository unavailable"); Button(onClick = navController::navigateUp) { Text("Back to Builds") } }
+                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(TopDestinationV2.Downloads.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://downloads" })) { DownloadsHubScreen(onOpenProfile = openAccountProfile) }
             composable(TopDestinationV2.Profile.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile" })) {

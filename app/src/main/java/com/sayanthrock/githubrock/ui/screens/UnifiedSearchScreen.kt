@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -258,7 +260,7 @@ fun UnifiedSearchScreen(
                 modifier = Modifier.weight(1f), singleLine = true,
                 leadingIcon = { Icon(RockIcon.Search.vector(), null) },
                 trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = viewModel::clearSearch) { Icon(RockIcon.Close.vector(), "Clear search") } }) else null,
-                placeholder = { Text("Search GitHub") }
+                placeholder = { Text(tr("Search GitHub")) }
             )
         }
 
@@ -280,7 +282,7 @@ fun UnifiedSearchScreen(
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent searches", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(tr("Recent searches"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         IconButton(onClick = viewModel::clearHistory) { Icon(RockIcon.Delete.vector(), "Clear search history") }
                     }
                 }
@@ -294,7 +296,7 @@ fun UnifiedSearchScreen(
         if (state.loading) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 CircularProgressIndicator()
-                Text("Searching GitHub…", Modifier.padding(top = 12.dp))
+                Text(tr("Searching GitHub…"), Modifier.padding(top = 12.dp))
             }
             return@Column
         }
@@ -302,7 +304,7 @@ fun UnifiedSearchScreen(
         state.error?.let {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(it, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = viewModel::retry) { Text("Retry") }
+                OutlinedButton(onClick = viewModel::retry) { Text(tr("Retry")) }
             }
             return@Column
         }
@@ -397,7 +399,7 @@ fun UnifiedSearchScreen(
             }
             if (state.loadingMore) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() } }
             if (state.repositories.isEmpty() && state.code.isEmpty() && state.issues.isEmpty() && state.pullRequests.isEmpty() && state.owners.isEmpty() && state.commits.isEmpty() && state.topics.isEmpty()) {
-                item { Text("No results found.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(tr("No results found."), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
@@ -405,11 +407,11 @@ fun UnifiedSearchScreen(
     hiddenRepositoryName?.let { fullName ->
         ModalBottomSheet(onDismissRequest = { hiddenRepositoryName = null }) {
             Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Hide repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Hide repository"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(fullName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("This removes the repository from Home and the normal Repositories feed. Installed/library data is not deleted.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { visibilityViewModel.hide(fullName); hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text("Hide repository") }
-                TextButton(onClick = { hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                Text(tr("This removes the repository from Home and the normal Repositories feed. Installed/library data is not deleted."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { visibilityViewModel.hide(fullName); hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text(tr("Hide repository")) }
+                TextButton(onClick = { hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text(tr("Cancel")) }
             }
         }
     }
@@ -450,7 +452,7 @@ private fun SearchRepositoryCard(
 private fun SelfOwnedBadge() {
     Icon(
         imageVector = RockIcon.Check.vector(),
-        contentDescription = "Owned by your signed-in GitHub account",
+        contentDescription = tr("Owned by your signed-in GitHub account"),
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(18.dp),
     )

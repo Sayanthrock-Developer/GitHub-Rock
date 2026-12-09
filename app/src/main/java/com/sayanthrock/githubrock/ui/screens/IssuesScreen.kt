@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -185,17 +187,17 @@ fun IssuesScreen(onBack: () -> Unit, viewModel: IssuesViewModel = hiltViewModel(
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Issues") }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } })
+        TopAppBar(title = { Text(tr("Issues")) }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = state.selected == IssueListState.OPEN, onClick = { viewModel.select(IssueListState.OPEN) }, label = { Text("Open") }, leadingIcon = { Icon(RockIcon.Error.vector(), null, Modifier.size(18.dp)) })
-                FilterChip(selected = state.selected == IssueListState.CLOSED, onClick = { viewModel.select(IssueListState.CLOSED) }, label = { Text("Closed") }, leadingIcon = { Icon(RockIcon.Check.vector(), null, Modifier.size(18.dp)) })
+                FilterChip(selected = state.selected == IssueListState.OPEN, onClick = { viewModel.select(IssueListState.OPEN) }, label = { Text(tr("Open")) }, leadingIcon = { Icon(RockIcon.Error.vector(), null, Modifier.size(18.dp)) })
+                FilterChip(selected = state.selected == IssueListState.CLOSED, onClick = { viewModel.select(IssueListState.CLOSED) }, label = { Text(tr("Closed")) }, leadingIcon = { Icon(RockIcon.Check.vector(), null, Modifier.size(18.dp)) })
             }
             state.error?.let { error ->
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(error, color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = viewModel::retry) { Text("Retry") }
+                    OutlinedButton(onClick = viewModel::retry) { Text(tr("Retry")) }
                 }
             }
             if (state.loading) {
@@ -254,7 +256,7 @@ private fun IssueDetailsScreen(
                     Text("Assignees: ${issue.assignees.joinToString { it.login }.ifBlank { "None" }}", style = MaterialTheme.typography.bodySmall)
                     Text("Milestone: ${issue.milestone?.let { "#${it.number} ${it.title}" } ?: "None"}", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { showOrganise = true; viewModel.loadOrganiseOptions() }, enabled = !state.actionLoading) { Text("Organise") }
+                        OutlinedButton(onClick = { showOrganise = true; viewModel.loadOrganiseOptions() }, enabled = !state.actionLoading) { Text(tr("Organise")) }
                         OutlinedButton(onClick = viewModel::toggleState, enabled = !state.actionLoading) {
                             Text(if (issue.state == "open") "Close issue" else "Reopen issue")
                         }
@@ -267,7 +269,7 @@ private fun IssueDetailsScreen(
             item { ReactionRow(issue.reactions, enabled = !state.actionLoading) { viewModel.addReaction(it) } }
             item { Text("Comments (${issue.commentCount})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             if (state.commentsLoading) item { CircularProgressIndicator() }
-            state.error?.let { message -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(message, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text("Retry") } } } }
+            state.error?.let { message -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(message, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text(tr("Retry")) } } } }
             items(state.comments, key = { it.id }) { comment ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -285,13 +287,13 @@ private fun IssueDetailsScreen(
                         onValueChange = { commentDraft = it },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
-                        label = { Text("Reply / comment") }
+                        label = { Text(tr("Reply / comment")) }
                     )
                     Button(
                         onClick = { viewModel.addComment(commentDraft); commentDraft = "" },
                         enabled = !state.actionLoading && commentDraft.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Comment") }
+                    ) { Text(tr("Comment")) }
                 }
             }
         }
@@ -314,20 +316,20 @@ private fun OrganiseIssueDialog(
     val options = state.organiseOptions
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Organise issue") },
+        title = { Text(tr("Organise issue")) },
         text = {
             Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(labels, { labels = it }, label = { Text("Labels (comma separated)") }, singleLine = true)
+                    OutlinedTextField(labels, { labels = it }, label = { Text(tr("Labels (comma separated)")) }, singleLine = true)
                     if (options.labels.isNotEmpty()) Text("Available: ${options.labels.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(assignees, { assignees = it }, label = { Text("Assignees (usernames)") }, singleLine = true)
+                    OutlinedTextField(assignees, { assignees = it }, label = { Text(tr("Assignees (usernames)")) }, singleLine = true)
                     if (options.assignees.isNotEmpty()) Text("Assignable: ${options.assignees.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(milestone, { milestone = it.filter(Char::isDigit) }, label = { Text("Milestone number") }, singleLine = true)
+                    OutlinedTextField(milestone, { milestone = it.filter(Char::isDigit) }, label = { Text(tr("Milestone number")) }, singleLine = true)
                     if (options.milestones.isNotEmpty()) Text("Milestones: ${options.milestones.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                    Text("Projects", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Projects"), fontWeight = FontWeight.SemiBold)
                     options.projectError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     if (options.projects.isEmpty() && options.projectError == null) {
-                        Text("No projects found for this repository.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("No projects found for this repository."), style = MaterialTheme.typography.bodySmall)
                     }
                     options.projects.forEach { project ->
                         OutlinedButton(onClick = { viewModel.addToProject(project) }, enabled = !state.actionLoading) {
@@ -338,9 +340,9 @@ private fun OrganiseIssueDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { viewModel.saveMetadata(labels, assignees, milestone); onDismiss() }) { Text("Save") }
+            TextButton(onClick = { viewModel.saveMetadata(labels, assignees, milestone); onDismiss() }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
     )
 }
 

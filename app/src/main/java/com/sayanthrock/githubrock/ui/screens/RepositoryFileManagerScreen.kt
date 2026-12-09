@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -106,52 +108,52 @@ fun RepositoryFileManagerScreen(repository: GitHubRepositoryModel?, onBack: () -
         scope.launch { runCatching { readFolderFiles(uri, context) }.onSuccess(::showUpload).onFailure { viewModel.reportError(it.message ?: "Unable to read selected folder") } }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Column { Text("Repository files", fontWeight = FontWeight.Bold); Text(repository?.fullName ?: "GitHub repository", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Column { Text(tr("Repository files"), fontWeight = FontWeight.Bold); Text(repository?.fullName ?: "GitHub repository", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } }) }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { OperationStatus(state.loading, state.operationLabel, state.error != null) }
-            state.error?.let { item { Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(RockIcon.Error.vector(), null); Spacer(Modifier.size(8.dp)); Text(it, Modifier.weight(1f)); TextButton(onClick = viewModel::dismissError) { Text("Dismiss") } } } } }
-            state.message?.let { item { Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.padding(12.dp)) { Text(it, fontWeight = FontWeight.Bold); state.pullRequestUrl?.let { url -> TextButton(onClick = { openUrl(url) }) { Text("Open pull request"); Icon(RockIcon.OpenInNew.vector(), null) } } } } } }
+            state.error?.let { item { Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(RockIcon.Error.vector(), null); Spacer(Modifier.size(8.dp)); Text(it, Modifier.weight(1f)); TextButton(onClick = viewModel::dismissError) { Text(tr("Dismiss")) } } } } }
+            state.message?.let { item { Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) { Column(Modifier.padding(12.dp)) { Text(it, fontWeight = FontWeight.Bold); state.pullRequestUrl?.let { url -> TextButton(onClick = { openUrl(url) }) { Text(tr("Open pull request")); Icon(RockIcon.OpenInNew.vector(), null) } } } } } }
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(state.currentPath.ifBlank { "Repository root" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Upload multiple files or an entire folder. All uploads stay on a review branch.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Upload multiple files or an entire folder. All uploads stay on a review branch."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = viewModel::goUp, enabled = state.currentPath.isNotBlank() && !state.loading, modifier = Modifier.weight(1f)) { Icon(RockIcon.FolderOpen.vector(), null); Spacer(Modifier.size(5.dp)); Text("Up") }
-                    Button(onClick = { multiPicker.launch(arrayOf("*/*")) }, enabled = !state.loading, modifier = Modifier.weight(1f)) { Icon(RockIcon.UploadFile.vector(), null); Spacer(Modifier.size(5.dp)); Text("Add files") }
+                    OutlinedButton(onClick = viewModel::goUp, enabled = state.currentPath.isNotBlank() && !state.loading, modifier = Modifier.weight(1f)) { Icon(RockIcon.FolderOpen.vector(), null); Spacer(Modifier.size(5.dp)); Text(tr("Up")) }
+                    Button(onClick = { multiPicker.launch(arrayOf("*/*")) }, enabled = !state.loading, modifier = Modifier.weight(1f)) { Icon(RockIcon.UploadFile.vector(), null); Spacer(Modifier.size(5.dp)); Text(tr("Add files")) }
                 }
-                OutlinedButton(onClick = { folderPicker.launch(null) }, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Icon(RockIcon.FolderOpen.vector(), null); Spacer(Modifier.size(5.dp)); Text("Add folder") }
+                OutlinedButton(onClick = { folderPicker.launch(null) }, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Icon(RockIcon.FolderOpen.vector(), null); Spacer(Modifier.size(5.dp)); Text(tr("Add folder")) }
             } } }
             if (state.uploadQueue.isNotEmpty()) item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Upload queue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Upload queue"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 state.uploadQueue.forEach { file ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (file.status == UploadFileStatus.UPLOADED) RockIcon.Check.vector() else if (file.status == UploadFileStatus.FAILED) RockIcon.Error.vector() else RockIcon.UploadFile.vector(), null, tint = if (file.status == UploadFileStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.size(8.dp)); Column(Modifier.weight(1f)) { Text(file.path, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(file.error ?: file.status.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
-                if (state.uploadQueue.any { it.status == UploadFileStatus.FAILED }) OutlinedButton(onClick = viewModel::retryFailed, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("Retry failed files only") }
+                if (state.uploadQueue.any { it.status == UploadFileStatus.FAILED }) OutlinedButton(onClick = viewModel::retryFailed, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text(tr("Retry failed files only")) }
             } } }
-            state.selectedFile?.let { file -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(file.path, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold); TextButton(onClick = viewModel::closeFile) { Text("Close") } }; if (file.content != null) { OutlinedButton(onClick = { clipboard.setText(AnnotatedString(file.content)) }, modifier = Modifier.fillMaxWidth()) { Icon(RockIcon.Copy.vector(), null); Text("Copy file") }; SelectionContainer { Text(file.content, modifier = Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace, maxLines = 32, overflow = TextOverflow.Ellipsis) } }; file.rawUrl?.let { url -> TextButton(onClick = { openUrl(url) }) { Text("Open raw file"); Icon(RockIcon.OpenInNew.vector(), null) } } } } } }
+            state.selectedFile?.let { file -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(file.path, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold); TextButton(onClick = viewModel::closeFile) { Text(tr("Close")) } }; if (file.content != null) { OutlinedButton(onClick = { clipboard.setText(AnnotatedString(file.content)) }, modifier = Modifier.fillMaxWidth()) { Icon(RockIcon.Copy.vector(), null); Text(tr("Copy file")) }; SelectionContainer { Text(file.content, modifier = Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace, maxLines = 32, overflow = TextOverflow.Ellipsis) } }; file.rawUrl?.let { url -> TextButton(onClick = { openUrl(url) }) { Text(tr("Open raw file")); Icon(RockIcon.OpenInNew.vector(), null) } } } } } }
             items(state.entries, key = { it.path }) { entry -> FileEntryCard(entry, !state.loading, { if (entry.type == "dir") viewModel.loadDirectory(entry.path) else viewModel.openFile(entry) }, entry.downloadUrl?.let { url -> { openUrl(url) } }) }
         }
     }
 
     if (showUploadDialog) AlertDialog(onDismissRequest = { if (!state.loading) showUploadDialog = false }, title = { Text("Upload ${localFiles.size} file${if (localFiles.size == 1) "" else "s"}") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Review selected files, destination and commit mode before upload.", style = MaterialTheme.typography.bodySmall)
+        Text(tr("Review selected files, destination and commit mode before upload."), style = MaterialTheme.typography.bodySmall)
         localFiles.take(8).forEach { Text("• ${it.relativePath}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (localFiles.size > 8) Text("+ ${localFiles.size - 8} more")
-        OutlinedTextField(value = destination, onValueChange = { destination = it }, enabled = !state.loading, label = { Text("Repository destination folder") }, singleLine = true)
-        OutlinedTextField(value = branch, onValueChange = { branch = it }, enabled = !state.loading, label = { Text("Review branch") }, singleLine = true)
-        OutlinedTextField(value = message, onValueChange = { message = it }, enabled = !state.loading, label = { Text("Commit message") }, singleLine = true)
-        Text("Upload mode", fontWeight = FontWeight.Bold)
-        Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = mode == UploadMode.ALL, onClick = { mode = UploadMode.ALL }); Text("Upload All — one Git commit") }
-        Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = mode == UploadMode.INDIVIDUALLY, onClick = { mode = UploadMode.INDIVIDUALLY }); Text("Upload Individually — one commit per file") }
-        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = overwrite, onCheckedChange = { overwrite = it }); Text("Allow overwrite of existing files") }
+        OutlinedTextField(value = destination, onValueChange = { destination = it }, enabled = !state.loading, label = { Text(tr("Repository destination folder")) }, singleLine = true)
+        OutlinedTextField(value = branch, onValueChange = { branch = it }, enabled = !state.loading, label = { Text(tr("Review branch")) }, singleLine = true)
+        OutlinedTextField(value = message, onValueChange = { message = it }, enabled = !state.loading, label = { Text(tr("Commit message")) }, singleLine = true)
+        Text(tr("Upload mode"), fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = mode == UploadMode.ALL, onClick = { mode = UploadMode.ALL }); Text(tr("Upload All — one Git commit")) }
+        Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = mode == UploadMode.INDIVIDUALLY, onClick = { mode = UploadMode.INDIVIDUALLY }); Text(tr("Upload Individually — one commit per file")) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = overwrite, onCheckedChange = { overwrite = it }); Text(tr("Allow overwrite of existing files")) }
     } }, confirmButton = { TextButton(enabled = !state.loading, onClick = {
         val base = destination.trim().trim('/')
         val queue = localFiles.map { file -> UploadQueueItem(name = file.name, path = listOfNotNull(base.takeIf(String::isNotBlank), file.relativePath).joinToString("/"), bytes = file.bytes) }
         viewModel.prepareUpload(queue, base, mode, branch, message, overwrite)
         viewModel.uploadSelected()
-    }) { Text(if (state.loading) "Uploading…" else "Upload") } }, dismissButton = { TextButton(enabled = !state.loading, onClick = { showUploadDialog = false }) { Text("Cancel") } })
+    }) { Text(if (state.loading) "Uploading…" else "Upload") } }, dismissButton = { TextButton(enabled = !state.loading, onClick = { showUploadDialog = false }) { Text(tr("Cancel")) } })
 }
 
 private suspend fun readUriFile(uri: Uri, fallback: String, context: Context): LocalUploadFile = withContext(Dispatchers.IO) {

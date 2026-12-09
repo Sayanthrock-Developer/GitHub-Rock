@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -243,7 +245,7 @@ fun RepositoryHubContent(
             translationError?.let { message ->
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                        Text("Translation unavailable", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Text(tr("Translation unavailable"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -314,11 +316,11 @@ private fun TranslationPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Translate README") },
+        title = { Text(tr("Translate README")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Text(
-                    "Google translation runs on-device after the language model is downloaded.",
+                    tr("Google translation runs on-device after the language model is downloaded."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -328,20 +330,20 @@ private fun TranslationPickerDialog(
                 ) {
                     item {
                         TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Original", modifier = Modifier.weight(1f))
-                            if (selectedLanguage == null) Text("✓")
+                            Text(tr("Original"), modifier = Modifier.weight(1f))
+                            if (selectedLanguage == null) Text(tr("✓"))
                         }
                     }
                     items(GoogleTranslationService.supportedLanguages, key = { it.code }) { language ->
                         TextButton(onClick = { onSelect(language.code) }, modifier = Modifier.fillMaxWidth()) {
                             Text(language.label, modifier = Modifier.weight(1f))
-                            if (selectedLanguage == language.code) Text("✓")
+                            if (selectedLanguage == language.code) Text(tr("✓"))
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }
     )
 }
 
@@ -373,7 +375,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                     RepositoryHubIcon(repository = repository)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("@" + repository.owner.login, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tr("@") + repository.owner.login, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(repository.language ?: "Repository", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
                     RepositoryKindPill(repository)
@@ -381,7 +383,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                        Text("REPOSITORY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(tr("REPOSITORY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Text(repository.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -573,7 +575,7 @@ private fun RepositoryReleasePanel(
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
             RepositorySectionHeader("Get the app")
             Text(
-                "Choose a platform, version, and file from the publisher's GitHub Release.",
+                tr("Choose a platform, version, and file from the publisher's GitHub Release."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -596,7 +598,7 @@ private fun RepositoryReleasePanel(
         when {
             loading -> GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                    Text("Loading releases…")
+                    Text(tr("Loading releases…"))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
@@ -627,7 +629,7 @@ private fun RepositoryReleasePanel(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         Text(
-                            "Choose a file",
+                            tr("Choose a file"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -755,9 +757,9 @@ private fun ReleasePlatformSelector(
             ReleaseAssetClassifier.assetsForPlatform(assets, ReleasePlatform.Other).isNotEmpty()
     }
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        Text("Choose your platform", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(tr("Choose your platform"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Available files are detected from the release asset names.",
+            tr("Available files are detected from the release asset names."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
@@ -847,7 +849,7 @@ private fun EmptyPlatformDownload(platform: ReleasePlatform) {
         ) {
             Text("No ${platform.label} file in this release", fontWeight = FontWeight.Bold)
             Text(
-                "Choose another platform or version. GitHub Rock only shows files the publisher actually uploaded.",
+                tr("Choose another platform or version. GitHub Rock only shows files the publisher actually uploaded."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -944,14 +946,14 @@ private fun ReleaseProtectionCard(
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp)) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                Text("Standard download protection", fontWeight = FontWeight.Bold)
+                Text(tr("Standard download protection"), fontWeight = FontWeight.Bold)
                 Text(
                     explanation,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "A local fingerprint proves file consistency, not publisher identity, unless it is compared with a trusted checksum or signature.",
+                    tr("A local fingerprint proves file consistency, not publisher identity, unless it is compared with a trusted checksum or signature."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -1069,7 +1071,7 @@ private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl
         ) {
             Icon(Icons.Default.Description, contentDescription = null)
             Spacer(Modifier.width(RockSpacing.xs))
-            Text("Issues")
+            Text(tr("Issues"))
         }
         OutlinedButton(
             onClick = { onOpenUrl("$base/security") },
@@ -1078,7 +1080,7 @@ private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl
         ) {
             Icon(Icons.Default.Security, contentDescription = null)
             Spacer(Modifier.width(RockSpacing.xs))
-            Text("Security")
+            Text(tr("Security"))
         }
     }
 }
@@ -1101,10 +1103,10 @@ private fun ContributorsSection(
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                 ) {
                     Text(error, color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = onRetry) { Text("Try again") }
+                    OutlinedButton(onClick = onRetry) { Text(tr("Try again")) }
                 }
                 contributors.isEmpty() -> Text(
-                    "No contributors yet.",
+                    tr("No contributors yet."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 else -> FlowRow(
@@ -1165,15 +1167,15 @@ private fun ContributorAvatar(contributor: Contributor) {
         }
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             DropdownMenuItem(
-                text = { Text("Open profile") },
+                text = { Text(tr("Open profile")) },
                 onClick = { showMenu = false; openReadmeExternalLink(context, profileUrl) }
             )
             DropdownMenuItem(
-                text = { Text("Copy profile link") },
+                text = { Text(tr("Copy profile link")) },
                 onClick = { showMenu = false; copyReadmeText(context, "Contributor profile", profileUrl) }
             )
             DropdownMenuItem(
-                text = { Text("Share profile") },
+                text = { Text(tr("Share profile")) },
                 onClick = { showMenu = false; shareReadmeText(context, profileUrl) }
             )
         }
@@ -1249,7 +1251,7 @@ private fun WhatsNewCard(
                             style = MaterialTheme.typography.bodySmall
                         )
                         TextButton(onClick = onTranslateClick, enabled = !translationLoading) {
-                            Text("Retry")
+                            Text(tr("Retry"))
                         }
                     }
                 }
@@ -1260,7 +1262,7 @@ private fun WhatsNewCard(
                     blocks.forEachIndexed { index, block ->
                         MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
                     }
-                } ?: Text("No release notes were provided.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } ?: Text(tr("No release notes were provided."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1279,16 +1281,16 @@ private fun WhatsNewTranslationPickerDialog(
     var selected by rememberSaveable(selectedLanguage) { mutableStateOf(selectedLanguage ?: "en") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Translate What’s New") },
+        title = { Text(tr("Translate What’s New")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Text(
-                    "Translate the release title and notes on-device. The original English source stays unchanged.",
+                    tr("Translate the release title and notes on-device. The original English source stays unchanged."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    "Target language",
+                    tr("Target language"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1303,7 +1305,7 @@ private fun WhatsNewTranslationPickerDialog(
                             enabled = !loading
                         ) {
                             Text(language.label, modifier = Modifier.weight(1f))
-                            if (selected == language.code) Text("✓")
+                            if (selected == language.code) Text(tr("✓"))
                         }
                     }
                 }
@@ -1330,9 +1332,9 @@ private fun WhatsNewTranslationPickerDialog(
         dismissButton = {
             Row {
                 if (selectedLanguage != null) {
-                    TextButton(onClick = onClear, enabled = !loading) { Text("Original") }
+                    TextButton(onClick = onClear, enabled = !loading) { Text(tr("Original")) }
                 }
-                TextButton(onClick = onDismiss, enabled = !loading) { Text("Cancel") }
+                TextButton(onClick = onDismiss, enabled = !loading) { Text(tr("Cancel")) }
             }
         }
     )
@@ -1360,8 +1362,8 @@ private fun ReadmeTitle(
             }
             Spacer(Modifier.width(RockSpacing.md))
             Column {
-                Text("README.md", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Project documentation", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("README.md"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(tr("Project documentation"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Surface(
@@ -1436,7 +1438,7 @@ private fun MarkdownBlockView(
             }
         }
         MarkdownBlockKind.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-            Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text(tr("•"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Task -> Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.Top) {
@@ -1524,7 +1526,7 @@ private fun RepositoryErrorCard(message: String, onRetry: () -> Unit) {
             OutlinedButton(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(Modifier.width(RockSpacing.xs))
-                Text("Try again")
+                Text(tr("Try again"))
             }
         }
     }

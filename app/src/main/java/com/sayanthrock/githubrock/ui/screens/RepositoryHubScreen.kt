@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -181,8 +183,8 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
             onDismissRequest = { confirmUninstall = false },
             title = { Text("Uninstall ${uninstallTarget.appName}?") },
             text = { Text("Android will open its uninstall confirmation for ${uninstallTarget.packageName}. GitHub Rock cannot remove an app silently.") },
-            confirmButton = { TextButton(onClick = { confirmUninstall = false; requestRepositoryAppUninstall(context, uninstallTarget).onFailure { problem -> scope.launch { snackbar.showSnackbar(problem.message ?: "Android could not open the uninstall screen.") } } }) { Text("Continue") } },
-            dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { confirmUninstall = false; requestRepositoryAppUninstall(context, uninstallTarget).onFailure { problem -> scope.launch { snackbar.showSnackbar(problem.message ?: "Android could not open the uninstall screen.") } } }) { Text(tr("Continue")) } },
+            dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -197,13 +199,13 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
                 Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch, applicationStatus).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = "Back") } },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = tr("Back")) } },
         actions = {
             repository?.let {
                 Icon(if (it.private) RockIcon.Lock.vector() else RockIcon.Public.vector(selected = true), contentDescription = if (it.private) "Private repository" else "Public repository", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                IconButton(onClick = onOpenManager, enabled = repositoryReady) { Icon(RockIcon.Code.vector(), contentDescription = "Manage repository") }
-                IconButton(onClick = onOpenFiles, enabled = repositoryReady) { Icon(RockIcon.FolderOpen.vector(), contentDescription = "Browse repository files") }
-                IconButton(onClick = onOpenGitHub, enabled = repositoryReady) { Icon(RockIcon.OpenInNew.vector(), contentDescription = "Open on GitHub") }
+                IconButton(onClick = onOpenManager, enabled = repositoryReady) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
+                IconButton(onClick = onOpenFiles, enabled = repositoryReady) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
+                IconButton(onClick = onOpenGitHub, enabled = repositoryReady) { Icon(RockIcon.OpenInNew.vector(), contentDescription = tr("Open on GitHub")) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)

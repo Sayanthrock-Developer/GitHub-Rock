@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -124,8 +126,8 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Tap an application name to open its repository inside GitHub Rock.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Downloads"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(tr("Tap an application name to open its repository inside GitHub Rock."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -140,7 +142,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
                 Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(32.dp))
-                        Text("Nothing here", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("Nothing here"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -233,7 +235,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
                     Text(if (state?.installed == true) "Installed" else "Not installed")
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedApk = null }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { selectedApk = null }) { Text(tr("Close")) } }
         )
     }
 
@@ -241,9 +243,9 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
         AlertDialog(
             onDismissRequest = { errorMessage = null },
             icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) },
-            title = { Text("Action unavailable") },
+            title = { Text(tr("Action unavailable")) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } }
         )
     }
 }
@@ -291,7 +293,7 @@ private fun ApplicationDownloadCard(
                     Text("${state?.downloadedVersionName?.let { "v$it" } ?: "Version unavailable"} · ${formatDownloadBytes(item.totalBytes.takeIf { it > 0 } ?: item.downloadedBytes)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (repository != null) Text("${repository.first}/${repository.second}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
-                IconButton(onClick = onInspect) { Icon(Icons.Default.MoreHoriz, contentDescription = "Application details") }
+                IconButton(onClick = onInspect) { Icon(Icons.Default.MoreHoriz, contentDescription = tr("Application details")) }
             }
             if (item.status !in setOf("completed", "installable")) LinearProgressIndicator(progress = { downloadProgressPercent(item) / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp))
             Text(
@@ -310,7 +312,7 @@ private fun ApplicationDownloadCard(
                     Icon(when (primaryLabel) { "Open" -> Icons.Default.PlayArrow; "Install", "Update", "Download again" -> Icons.Default.Android; "Resume" -> Icons.Default.PlayArrow; "Retry" -> Icons.Default.Refresh; else -> Icons.Default.Pause }, contentDescription = null)
                     Spacer(Modifier.width(6.dp)); Text(primaryLabel)
                 }
-                OutlinedButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete download") }
+                OutlinedButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = tr("Delete download")) }
             }
         }
     }
@@ -325,8 +327,8 @@ private fun FileDownloadCard(item: DownloadEntity, onPrimary: () -> Unit, onDele
                 Text(item.fileName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${item.status.replaceFirstChar { it.uppercase() }} · ${formatDownloadBytes(item.totalBytes.takeIf { it > 0 } ?: item.downloadedBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onPrimary) { Icon(when (item.status) { "paused" -> Icons.Default.PlayArrow; "failed", "cancelled" -> Icons.Default.Refresh; "completed", "installable" -> Icons.Default.Share; else -> Icons.Default.Pause }, contentDescription = "File action") }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete file") }
+            IconButton(onClick = onPrimary) { Icon(when (item.status) { "paused" -> Icons.Default.PlayArrow; "failed", "cancelled" -> Icons.Default.Refresh; "completed", "installable" -> Icons.Default.Share; else -> Icons.Default.Pause }, contentDescription = tr("File action")) }
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = tr("Delete file")) }
         }
     }
 }
@@ -334,8 +336,8 @@ private fun FileDownloadCard(item: DownloadEntity, onPrimary: () -> Unit, onDele
 @Composable
 private fun AppIcon(icon: Drawable?) {
     Surface(Modifier.size(64.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        if (icon == null) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = "Application", modifier = Modifier.size(32.dp)) }
-        else Image(bitmap = remember(icon) { drawableToBitmap(icon).asImageBitmap() }, contentDescription = "Application icon", modifier = Modifier.padding(7.dp).fillMaxSize())
+        if (icon == null) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = tr("Application"), modifier = Modifier.size(32.dp)) }
+        else Image(bitmap = remember(icon) { drawableToBitmap(icon).asImageBitmap() }, contentDescription = tr("Application icon"), modifier = Modifier.padding(7.dp).fillMaxSize())
     }
 }
 

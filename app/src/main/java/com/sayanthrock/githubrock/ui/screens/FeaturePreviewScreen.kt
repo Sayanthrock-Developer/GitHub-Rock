@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,10 +138,10 @@ fun FeaturePreviewScreen(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 TopAppBar(
-                    title = { Text("All GitHub") },
+                    title = { Text(tr("All GitHub")) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.Default.ArrowBack, contentDescription = tr("Back"))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -187,12 +189,12 @@ fun FeaturePreviewScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            "Native product coverage",
+                            tr("Native product coverage"),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "See which workflows are native today, require a connected account, or remain on the native roadmap.",
+                            tr("See which workflows are native today, require a connected account, or remain on the native roadmap."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -238,13 +240,13 @@ private fun GitHubWebSearch(
                 .fillMaxWidth()
                 .semantics { contentDescription = "Search GitHub tools" },
             singleLine = true,
-            label = { Text("Find a GitHub tool") },
-            placeholder = { Text("Notifications, tokens, Codespaces…") },
+            label = { Text(tr("Find a GitHub tool")) },
+            placeholder = { Text(tr("Notifications, tokens, Codespaces…")) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear GitHub tool search")
+                        Icon(Icons.Default.Close, contentDescription = tr("Clear GitHub tool search"))
                     }
                 }
             }
@@ -263,7 +265,7 @@ private fun EmptyGitHubWebSearch(query: String) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("No GitHub tool matches “${query.trim()}”", fontWeight = FontWeight.Bold)
             Text(
-                "Try a shorter name such as issues, security, billing, or apps.",
+                tr("Try a shorter name such as issues, security, billing, or apps."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -296,7 +298,7 @@ private fun FeaturePreviewHero(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .26f))
         ) {
             Text(
-                text = "GITHUB ROCK · PRODUCT PREVIEW",
+                text = tr("GITHUB ROCK · PRODUCT PREVIEW"),
                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelMedium,
@@ -304,12 +306,12 @@ private fun FeaturePreviewHero(
             )
         }
         Text(
-            text = "Native tools plus the complete GitHub website",
+            text = tr("Native tools plus the complete GitHub website"),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Use GitHub Rock's native developer workflows, then open any remaining GitHub service securely on its official website without hunting through browser menus.",
+            text = tr("Use GitHub Rock's native developer workflows, then open any remaining GitHub service securely on its official website without hunting through browser menus."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge
         )
@@ -317,7 +319,7 @@ private fun FeaturePreviewHero(
             onClick = { onOpenGitHubUrl(GITHUB_HOME_URL) },
             modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
-            Text("Open GitHub.com", fontWeight = FontWeight.Bold)
+            Text(tr("Open GitHub.com"), fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(8.dp))
             Icon(Icons.Default.OpenInNew, contentDescription = null)
         }
@@ -367,9 +369,9 @@ private fun GitHubWebAccessNote() {
                 tint = MaterialTheme.colorScheme.tertiary
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Complete access, safely", fontWeight = FontWeight.Bold)
+                Text(tr("Complete access, safely"), fontWeight = FontWeight.Bold)
                 Text(
-                    "Native workflows stay inside GitHub Rock. Billing, passkeys, tokens, Marketplace purchases, Codespaces, and other website-only tools open in a trusted GitHub Custom Tab. GitHub Rock never sees credentials or payment details.",
+                    tr("Native workflows stay inside GitHub Rock. Billing, passkeys, tokens, Marketplace purchases, Codespaces, and other website-only tools open in a trusted GitHub Custom Tab. GitHub Rock never sees credentials or payment details."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -479,7 +481,7 @@ private fun GitHubWebDestinationRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "GitHub web",
+                    tr("GitHub web"),
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
@@ -498,7 +500,7 @@ private fun GitHubWebDestinationRow(
 @Composable
 private fun FeatureFilterRow(selected: FeatureFilter, onSelected: (FeatureFilter) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("Explore capabilities", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(tr("Explore capabilities"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(FeatureFilter.entries, key = { it.name }) { filter ->
                 FilterChip(
@@ -623,9 +625,9 @@ private fun availabilityColor(availability: FeatureAvailability): Color = when (
 private fun CustomerWorkflowSection() {
     val workflows = customerWorkflows
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Text("Customer workflows", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(tr("Customer workflows"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            "Designed to serve individual developers, open-source maintainers, teams, and Android release managers.",
+            tr("Designed to serve individual developers, open-source maintainers, teams, and Android release managers."),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         workflows.forEach { workflow -> CustomerWorkflowCard(workflow) }
@@ -678,9 +680,9 @@ private fun HonestPreviewNote() {
         ) {
             Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Clear feature status", fontWeight = FontWeight.Bold)
+                Text(tr("Clear feature status"), fontWeight = FontWeight.Bold)
                 Text(
-                    "Ready features are available in the current app. Connected features require GitHub authorization and repository permissions. Roadmap items are preview concepts and are not presented as finished functionality.",
+                    tr("Ready features are available in the current app. Connected features require GitHub authorization and repository permissions. Roadmap items are preview concepts and are not presented as finished functionality."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )

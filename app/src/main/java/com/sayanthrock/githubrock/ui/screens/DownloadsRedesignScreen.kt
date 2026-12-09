@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
@@ -183,10 +185,10 @@ fun DownloadsRedesignScreen(
         val completedCount = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
         AlertDialog(
             onDismissRequest = { confirmClearCompleted = false },
-            title = { Text("Clear completed downloads?") },
+            title = { Text(tr("Clear completed downloads?")) },
             text = { Text("This deletes $completedCount completed download${if (completedCount == 1) "" else "s"} and their local files to free storage. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { viewModel.clearCompleted(downloads); confirmClearCompleted = false }) { Text("Clear completed") } },
-            dismissButton = { TextButton(onClick = { confirmClearCompleted = false }) { Text("Keep") } }
+            confirmButton = { TextButton(onClick = { viewModel.clearCompleted(downloads); confirmClearCompleted = false }) { Text(tr("Clear completed")) } },
+            dismissButton = { TextButton(onClick = { confirmClearCompleted = false }) { Text(tr("Keep")) } }
         )
     }
 
@@ -219,16 +221,16 @@ fun DownloadsRedesignScreen(
             )
         }
     }
-    if (inspectionLoading) AlertDialog(onDismissRequest = {}, icon = { CircularProgressIndicator(modifier = Modifier.size(28.dp)) }, title = { Text("Inspecting APK") }, text = { Text("Reading the application identity, SDK, signature, hash, and permissions.") }, confirmButton = {})
+    if (inspectionLoading) AlertDialog(onDismissRequest = {}, icon = { CircularProgressIndicator(modifier = Modifier.size(28.dp)) }, title = { Text(tr("Inspecting APK")) }, text = { Text(tr("Reading the application identity, SDK, signature, hash, and permissions.")) }, confirmButton = {})
     inspection?.let { apk -> ApkSummaryDialog(apk = apk, onDismiss = { inspection = null }) }
     cancelTarget?.let { item ->
-        AlertDialog(onDismissRequest = { cancelTargetId = null }, title = { Text("Cancel download?") }, text = { Text("The partial file will be removed. You can restart this download later.") }, confirmButton = { TextButton(onClick = { viewModel.cancel(item); cancelTargetId = null }) { Text("Cancel download") } }, dismissButton = { TextButton(onClick = { cancelTargetId = null }) { Text("Keep downloading") } })
+        AlertDialog(onDismissRequest = { cancelTargetId = null }, title = { Text(tr("Cancel download?")) }, text = { Text(tr("The partial file will be removed. You can restart this download later.")) }, confirmButton = { TextButton(onClick = { viewModel.cancel(item); cancelTargetId = null }) { Text(tr("Cancel download")) } }, dismissButton = { TextButton(onClick = { cancelTargetId = null }) { Text(tr("Keep downloading")) } })
     }
     deleteTarget?.let { item ->
-        AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text("Delete download?") }, text = { Text("This removes the local file and its download history. This cannot be undone.") }, confirmButton = { TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text("Keep") } })
+        AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text(tr("Delete download?")) }, text = { Text(tr("This removes the local file and its download history. This cannot be undone.")) }, confirmButton = { TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) { Text(tr("Delete")) } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text(tr("Keep")) } })
     }
     errorMessage?.takeIf(String::isNotBlank)?.let { message ->
-        AlertDialog(onDismissRequest = { errorMessage = null }, icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) }, title = { Text("Action unavailable") }, text = { Text(message) }, confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("Close") } })
+        AlertDialog(onDismissRequest = { errorMessage = null }, icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) }, title = { Text(tr("Action unavailable")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } })
     }
 }
 
@@ -258,7 +260,7 @@ internal fun DownloadsRedesignContent(
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        placeholder = { Text("Search downloads…") }
+                        placeholder = { Text(tr("Search downloads…")) }
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         items(DownloadSort.entries, key = { it.name }) { option ->
@@ -305,9 +307,9 @@ private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, 
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text("LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(tr("LIBRARY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
-                        Text("Downloads", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                        Text(tr("Downloads"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                         Text(
                             if (selectedFilter == DownloadListFilter.All) "Files from GitHub, ready when you are." else selectedFilter.label + " downloads",
                             style = MaterialTheme.typography.bodyMedium,
@@ -364,7 +366,7 @@ private fun DownloadBulkActionsRow(
     if (active == 0 && paused == 0 && failed == 0 && completed == 0) return
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
         Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-            Text("Manage downloads", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Manage downloads"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 if (active > 0) item { FilterChip(selected = false, onClick = onPauseAll, label = { Text("Pause all ($active)") }, leadingIcon = { Icon(Icons.Default.Pause, null, Modifier.size(16.dp)) }) }
                 if (paused > 0) item { FilterChip(selected = false, onClick = onResumeAll, label = { Text("Resume all ($paused)") }, leadingIcon = { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)) }) }
@@ -424,9 +426,9 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
                 LinearProgressIndicator(progress = { animatedProgress }, Modifier.fillMaxWidth().height(7.dp), color = accent, trackColor = accent.copy(alpha = .14f))
             }
             if (state == DownloadState.DOWNLOADING || state == DownloadState.RETRYING || state == DownloadState.PAUSED) TransferMeta(item)
-            if (isTerminal && item.sha256 != null) Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text("Verified ✓", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            if (isTerminal && item.sha256 != null) Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text(tr("Verified ✓"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             if (state == DownloadState.FAILED && !item.errorMessage.isNullOrBlank()) Text(item.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (isTerminal && item.isApkDownload() && !localFileExists) Text("APK file is missing. Retry to download it again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            if (isTerminal && item.isApkDownload() && !localFileExists) Text(tr("APK file is missing. Retry to download it again."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Button(onClick = onPrimaryAction, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = RockSpacing.md, vertical = RockSpacing.xs), colors = ButtonDefaults.buttonColors(containerColor = accent), enabled = state != DownloadState.VERIFYING) { Icon(primaryActionIcon(item), null); Spacer(Modifier.width(RockSpacing.xxs)); Text(primaryActionLabel(item), fontWeight = FontWeight.Bold) }; IconButton(onClick = onOpenActions) { Icon(Icons.Default.MoreHoriz, "More actions for ${item.fileName}") } }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Schedule, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Text("Added ${formatDownloadTimestamp(item.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -459,7 +461,7 @@ private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onRe
 }
 
 @Composable private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit, destructive: Boolean = false) { val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary; Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraLarge, color = tint.copy(alpha = .08f), border = BorderStroke(1.dp, tint.copy(alpha = .20f))) { Row(Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = tint); Text(title, color = tint, fontWeight = FontWeight.Bold) } } }
-@Composable private fun ApkSummaryDialog(apk: ApkInspection, onDismiss: () -> Unit) { AlertDialog(onDismissRequest = onDismiss, title = { Text(apk.appName) }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { SummaryRow("Package", apk.packageName); SummaryRow("Version", "${apk.versionName} (${apk.versionCode})"); SummaryRow("SDK", "API ${apk.minSdk}–${apk.targetSdk}"); SummaryRow("Size", formatDownloadBytes(apk.fileSize)); SummaryRow("Permissions", apk.permissions.size.toString()) } }, confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }) }
+@Composable private fun ApkSummaryDialog(apk: ApkInspection, onDismiss: () -> Unit) { AlertDialog(onDismissRequest = onDismiss, title = { Text(apk.appName) }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { SummaryRow("Package", apk.packageName); SummaryRow("Version", "${apk.versionName} (${apk.versionCode})"); SummaryRow("SDK", "API ${apk.minSdk}–${apk.targetSdk}"); SummaryRow("Size", formatDownloadBytes(apk.fileSize)); SummaryRow("Permissions", apk.permissions.size.toString()) } }, confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }) }
 @Composable private fun SummaryRow(label: String, value: String) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)); Text(value, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.2f), maxLines = 2, overflow = TextOverflow.Ellipsis) } }
 
 @Composable

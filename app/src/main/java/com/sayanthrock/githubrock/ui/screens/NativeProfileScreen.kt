@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -286,7 +288,7 @@ fun NativeProfileScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = tr("Back"))
                     }
                 },
                 actions = {
@@ -300,11 +302,11 @@ fun NativeProfileScreen(
                                 context.startActivity(Intent.createChooser(share, "Share profile"))
                             }
                         ) {
-                            Icon(Icons.Default.Share, contentDescription = "Share profile")
+                            Icon(Icons.Default.Share, contentDescription = tr("Share profile"))
                         }
                     }
                     IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh profile")
+                        Icon(Icons.Default.Refresh, contentDescription = tr("Refresh profile"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -379,7 +381,7 @@ fun NativeProfileScreen(
                                 OutlinedButton(onClick = viewModel::refresh) {
                                     Icon(Icons.Default.Refresh, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Retry")
+                                    Text(tr("Retry"))
                                 }
                             }
                         }

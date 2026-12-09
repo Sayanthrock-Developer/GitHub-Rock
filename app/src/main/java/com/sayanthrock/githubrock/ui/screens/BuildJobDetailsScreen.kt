@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -54,18 +56,18 @@ fun BuildJobDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runI
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") }
-                Column { Text("Job details", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column { Text(tr("Job details"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         state.job?.let { job ->
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(job.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${job.status} · ${job.conclusion ?: "in progress"}", color = MaterialTheme.colorScheme.primary); Text("Job ID: ${job.id}", color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
-            item { Text("Steps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text(tr("Steps"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             items(job.steps.size) { index -> val step = job.steps[index]; GlassCard { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("${index + 1}. ${step.name}", Modifier.weight(1f)); Text(step.conclusion ?: step.status, color = if (step.conclusion == "failure") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) } } }
         }
         state.logs?.let { logs ->
-            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Logs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); IconButton(onClick = { clipboard.setText(AnnotatedString(logs)) }) { Icon(RockIcon.Copy.vector(), "Copy logs") } } }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(tr("Logs"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); IconButton(onClick = { clipboard.setText(AnnotatedString(logs)) }) { Icon(RockIcon.Copy.vector(), "Copy logs") } } }
             item { GlassCard { Text(logs, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) } }
         }
     }

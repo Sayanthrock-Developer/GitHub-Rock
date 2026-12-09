@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -255,7 +257,7 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Contribution activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Contribution activity"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     "$total this year",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -264,13 +266,13 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
             }
             if (days.isEmpty()) {
                 Text(
-                    "Contribution details are unavailable for this profile.",
+                    tr("Contribution details are unavailable for this profile."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 ContributionGrid(days)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Less", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Less"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(6.dp))
                     repeat(5) { index ->
                         Surface(
@@ -280,7 +282,7 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
                         ) {}
                         Spacer(Modifier.width(4.dp))
                     }
-                    Text("More", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("More"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -436,7 +438,7 @@ internal fun ProfileRepositoryToolbar(
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search repositories…") },
+            placeholder = { Text(tr("Search repositories…")) },
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge
         )
@@ -497,7 +499,7 @@ internal fun ProfileRepositoryCard(repository: GitHubRepositoryModel, onClick: (
                         color = MaterialTheme.colorScheme.primary.copy(alpha = .10f)
                     ) {
                         Text(
-                            "APP",
+                            tr("APP"),
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelSmall,

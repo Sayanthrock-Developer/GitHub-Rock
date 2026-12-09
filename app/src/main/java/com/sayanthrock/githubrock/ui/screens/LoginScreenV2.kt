@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -181,7 +183,7 @@ fun LoginScreenV2(
                 }
             }
             Text(
-                "GitHub Rock · secure developer access",
+                tr("GitHub Rock · secure developer access"),
                 color = colors.onSurfaceVariant.copy(alpha = .72f),
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center
@@ -201,11 +203,11 @@ private fun RockLogoHeader() {
             border = BorderStroke(1.dp, colors.primary.copy(alpha = .32f))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(RockIcon.Code.vector(), contentDescription = "GitHub Rock", tint = colors.primary, modifier = Modifier.size(36.dp))
+                Icon(RockIcon.Code.vector(), contentDescription = tr("GitHub Rock"), tint = colors.primary, modifier = Modifier.size(36.dp))
             }
         }
-        Text("GitHub Rock", color = colors.onBackground, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-        Text("Your GitHub. Your style.", color = colors.onSurfaceVariant, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Text(tr("GitHub Rock"), color = colors.onBackground, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Your GitHub. Your style."), color = colors.onSurfaceVariant, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -221,14 +223,14 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
     ) {
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Application Login", color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Application Login"), color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Sign in securely with GitHub. GitHub Rock never asks for your GitHub password.",
+                tr("Sign in securely with GitHub. GitHub Rock never asks for your GitHub password."),
                 color = colors.onSurfaceVariant,
                 fontSize = 14.sp
             )
             SecurityRow()
-            Text("Supported login options", color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Supported login options"), color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             // 1. Primary: the normal quick login — one-time device code with
             // direct verification and automatic polling. This must never be
             // blocked by the optional browser OAuth backend configuration.
@@ -245,7 +247,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
             Text(
-                "Quick sign-in · approve the one-time code on GitHub and return to the app.",
+                tr("Quick sign-in · approve the one-time code on GitHub and return to the app."),
                 color = colors.onSurfaceVariant,
                 fontSize = 12.sp
             )
@@ -265,8 +267,8 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 ) {
                     Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(21.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("One-time code", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("Enter the code on GitHub", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        Text(tr("One-time code"), color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(tr("Enter the code on GitHub"), color = colors.onSurfaceVariant, fontSize = 12.sp)
                     }
                     Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
@@ -289,8 +291,8 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                     ) {
                         Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(21.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Browser sign-in", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Approve on GitHub in your browser", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            Text(tr("Browser sign-in"), color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(tr("Approve on GitHub in your browser"), color = colors.onSurfaceVariant, fontSize = 12.sp)
                         }
                         Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
@@ -312,8 +314,8 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                     ) {
                         Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(21.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Personal access token", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Paste a token created on GitHub", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                            Text(tr("Personal access token"), color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(tr("Paste a token created on GitHub"), color = colors.onSurfaceVariant, fontSize = 12.sp)
                         }
                         Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
@@ -322,14 +324,14 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                             value = token,
                             onValueChange = { token = it },
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "GitHub personal access token" },
-                            label = { Text("Token") },
+                            label = { Text(tr("Token")) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             enabled = !loading
                         )
                         Text(
-                            "The token is checked with GitHub and stored encrypted on this device. Never send it in chat.",
+                            tr("The token is checked with GitHub and stored encrypted on this device. Never send it in chat."),
                             color = colors.onSurfaceVariant,
                             fontSize = 12.sp
                         )
@@ -340,13 +342,13 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
                         ) {
-                            Text("Sign in with token", fontWeight = FontWeight.Bold)
+                            Text(tr("Sign in with token"), fontWeight = FontWeight.Bold)
                         }
                         TextButton(
                             onClick = { onOpenGitHubUrl("https://github.com/settings/tokens") },
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Text("Create a token on GitHub", color = colors.primary, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Create a token on GitHub"), color = colors.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -363,7 +365,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             ) {
                 Icon(RockIcon.Security.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
-                Text("Continue with GitLab", fontWeight = FontWeight.Bold)
+                Text(tr("Continue with GitLab"), fontWeight = FontWeight.Bold)
             }
             Surface(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
@@ -374,12 +376,12 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .70f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("Continue without an account", color = colors.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Continue without an account"), color = colors.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (!configured) {
                 Text(
-                    "GitHub authorization is not configured in this build. Public repository access remains available.",
+                    tr("GitHub authorization is not configured in this build. Public repository access remains available."),
                     color = colors.error,
                     fontSize = 12.sp
                 )
@@ -392,7 +394,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
 private fun PermissionList() {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("What authorization enables", color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(tr("What authorization enables"), color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         permissionItems.forEach { item ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -432,8 +434,8 @@ private fun SecurityRow() {
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Secure application login", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("Device Flow · no OAuth client secret in the app", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                Text(tr("Secure application login"), color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(tr("Device Flow · no OAuth client secret in the app"), color = colors.onSurfaceVariant, fontSize = 12.sp)
             }
             Icon(RockIcon.Check.vector(), contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
         }
@@ -498,7 +500,7 @@ private fun BrowserAuthorizationCard(
                 Text(openText, fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onRestart, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Start over", color = colors.onSurfaceVariant)
+                Text(tr("Start over"), color = colors.onSurfaceVariant)
             }
             if (onCancel != null) {
                 TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -530,7 +532,7 @@ private fun AuthorizationCard(
         border = BorderStroke(1.dp, colors.primary.copy(alpha = .18f))
     ) {
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Authorize GitHub Rock", color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Authorize GitHub Rock"), color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(status ?: "Complete the one-time authorization in GitHub.", color = colors.onSurfaceVariant, fontSize = 14.sp)
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -542,7 +544,7 @@ private fun AuthorizationCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("ONE-TIME CODE", color = colors.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text(tr("ONE-TIME CODE"), color = colors.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text(code.userCode, color = colors.onSurface, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     val minutes = remainingSeconds / 60
                     val seconds = remainingSeconds % 60
@@ -573,7 +575,7 @@ private fun AuthorizationCard(
             ) {
                 Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
-                Text("Open GitHub authorization", fontWeight = FontWeight.Bold)
+                Text(tr("Open GitHub authorization"), fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onCheckAuthorization,
@@ -591,10 +593,10 @@ private fun AuthorizationCard(
                 Text(if (loading) "Checking authorization…" else "I already authorized", fontWeight = FontWeight.Bold)
             }
             TextButton(onClick = onRestart, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Start over", color = colors.onSurfaceVariant)
+                Text(tr("Start over"), color = colors.onSurfaceVariant)
             }
             TextButton(onClick = onGuest, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Continue without an account", color = colors.onSurfaceVariant)
+                Text(tr("Continue without an account"), color = colors.onSurfaceVariant)
             }
         }
     }
@@ -619,7 +621,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                     Icon(RockIcon.Error.vector(), contentDescription = null, tint = colors.error, modifier = Modifier.size(30.dp))
                 }
             }
-            Text("Authorization needs another try", color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Authorization needs another try"), color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Text(message, color = colors.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center)
             Button(
                 onClick = onRetry,
@@ -627,7 +629,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
-                Text("Try again", fontWeight = FontWeight.Bold)
+                Text(tr("Try again"), fontWeight = FontWeight.Bold)
             }
         }
     }

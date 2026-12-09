@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -77,9 +79,9 @@ fun AppInformationContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("App information") },
+                title = { Text(tr("App information")) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = "Back") }
+                    IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = tr("Back")) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
@@ -147,7 +149,7 @@ fun AppInformationContent(
                 ) {
                     Icon(RockIcon.Security.vector(), contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Android capabilities & permissions", fontWeight = FontWeight.Bold)
+                    Text(tr("Android capabilities & permissions"), fontWeight = FontWeight.Bold)
                 }
             }
             item {
@@ -157,7 +159,7 @@ fun AppInformationContent(
                 ) {
                     Icon(RockIcon.OpenInNew.vector(), contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Open Android app settings", fontWeight = FontWeight.Bold)
+                    Text(tr("Open Android app settings"), fontWeight = FontWeight.Bold)
                 }
             }
         }

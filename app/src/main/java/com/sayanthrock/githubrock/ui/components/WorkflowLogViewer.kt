@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -121,7 +123,7 @@ private fun WorkflowLogDialog(title: String, log: String, onDismiss: () -> Unit)
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Close") }
+                    TextButton(onClick = onDismiss) { Text(tr("Close")) }
                 }
             }
         }

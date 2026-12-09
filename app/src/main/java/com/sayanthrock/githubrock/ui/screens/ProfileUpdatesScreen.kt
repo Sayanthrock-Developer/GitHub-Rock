@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -199,16 +201,16 @@ private fun WhatsNewTranslationCard(
                     )
                 }
                 Column {
-                    Text("Translate", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(tr("Translate"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        "Translate the What's New content without changing the original English source.",
+                        tr("Translate the What's New content without changing the original English source."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Text(
-                "Target language",
+                tr("Target language"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -274,7 +276,7 @@ private fun WhatsNewTranslationCard(
 
             error?.let {
                 Text(
-                    "Translation unavailable: " + it,
+                    tr("Translation unavailable: ") + it,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -310,7 +312,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Column { Text("Notifications", fontWeight = FontWeight.Bold); Text(if (state.unreadCount == 0) "All caught up" else "${state.unreadCount} unread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                title = { Column { Text(tr("Notifications"), fontWeight = FontWeight.Bold); Text(if (state.unreadCount == 0) "All caught up" else "${state.unreadCount} unread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = "Back") } },
                 actions = { IconButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), contentDescription = "Refresh") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -319,22 +321,22 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = state.filter is NotificationsFilter.All, onClick = { viewModel.setFilter(NotificationsFilter.All) }, label = { Text("All") })
+                FilterChip(selected = state.filter is NotificationsFilter.All, onClick = { viewModel.setFilter(NotificationsFilter.All) }, label = { Text(tr("All")) })
                 FilterChip(selected = state.filter is NotificationsFilter.Unread, onClick = { viewModel.setFilter(NotificationsFilter.Unread) }, label = { Text("Unread ${state.unreadCount}") })
-                if (state.unreadCount > 0) AssistChip(onClick = viewModel::markAllRead, label = { Text("Mark all read") })
+                if (state.unreadCount > 0) AssistChip(onClick = viewModel::markAllRead, label = { Text(tr("Mark all read")) })
             }
             if (!notificationPermissionGranted) {
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("App notifications are off", fontWeight = FontWeight.Bold)
-                            Text("Allow notifications so new GitHub activity reaches this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("App notifications are off"), fontWeight = FontWeight.Bold)
+                            Text(tr("Allow notifications so new GitHub activity reaches this device."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         AssistChip(onClick = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
-                        }, label = { Text("Enable notifications") })
+                        }, label = { Text(tr("Enable notifications")) })
                     }
                 }
             }
@@ -344,7 +346,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                 Row(Modifier.fillMaxWidth().padding(32.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
             } else if (state.visibleItems.isEmpty()) {
                 Surface(Modifier.fillMaxWidth().padding(16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("No notifications", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("GitHub has nothing matching this filter.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(tr("No notifications"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(tr("GitHub has nothing matching this filter."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -382,6 +384,6 @@ private fun NotificationCard(notification: GitHubNotification, onRead: () -> Uni
 @Composable
 private fun LoadMoreRow(loading: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center) {
-        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else AssistChip(onClick = onClick, label = { Text("Load more") })
+        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else AssistChip(onClick = onClick, label = { Text(tr("Load more")) })
     }
 }

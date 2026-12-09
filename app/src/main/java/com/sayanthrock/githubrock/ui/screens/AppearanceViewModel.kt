@@ -64,7 +64,11 @@ class AppearanceViewModel @Inject constructor(
     fun setFontSize(size: FontSize) = viewModelScope.launch { preferences.setFontSize(size) }
     fun setFontWeight(weight: FontWeightStyle) = viewModelScope.launch { preferences.setFontWeight(weight) }
     fun setFontFamily(family: AppFontFamily) = viewModelScope.launch { preferences.setFontFamily(family) }
-    fun setAppLanguage(tag: String?) = viewModelScope.launch { preferences.setAppLanguage(tag) }
+    fun setAppLanguage(tag: String?) = viewModelScope.launch {
+        preferences.setAppLanguage(tag)
+        // Content translation (release notes / What's new) follows the app language.
+        preferences.setWhatsNewTranslationLanguage(tag?.substringBefore('-'))
+    }
     fun setLoadingStyle(style: LoadingStyle) = viewModelScope.launch { preferences.setLoadingStyle(style) }
     fun setAnimationStyle(style: AnimationStyle) = viewModelScope.launch { preferences.setAnimationStyle(style) }
     fun setAnimationSpeed(speed: Float) = viewModelScope.launch { preferences.setAnimationSpeed(speed) }

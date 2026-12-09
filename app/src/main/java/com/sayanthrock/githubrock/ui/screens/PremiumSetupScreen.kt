@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -113,12 +115,12 @@ fun PremiumSetupScreen(
                 Spacer(Modifier.size(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "GitHub Rock",
+                        tr("GitHub Rock"),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Quick setup",
+                        tr("Quick setup"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -127,21 +129,21 @@ fun PremiumSetupScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "Ready in a moment.",
+                    tr("Ready in a moment."),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Choose how the app looks, review optional permissions, and get started.",
+                    tr("Choose how the app looks, review optional permissions, and get started."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("Appearance"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Pick a starting look. You can change it anytime in Settings.",
+                    tr("Pick a starting look. You can change it anytime in Settings."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -170,9 +172,9 @@ fun PremiumSetupScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Optional permissions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("Optional permissions"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Only allow what you need. You can also do this later when a feature needs it.",
+                    tr("Only allow what you need. You can also do this later when a feature needs it."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -212,10 +214,10 @@ fun PremiumSetupScreen(
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Get started")
+                Text(tr("Get started"))
             }
             Text(
-                "You can finish permissions and personalize everything later in Settings.",
+                tr("You can finish permissions and personalize everything later in Settings."),
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -259,7 +261,7 @@ private fun ThemeCard(
             if (selected) {
                 Icon(
                     imageVector = RockIcon.Check.vector(),
-                    contentDescription = "Selected",
+                    contentDescription = tr("Selected"),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -324,7 +326,7 @@ private fun PermissionCard(
                 Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (granted) {
-                Icon(RockIcon.Check.vector(), contentDescription = "Allowed", tint = MaterialTheme.colorScheme.primary)
+                Icon(RockIcon.Check.vector(), contentDescription = tr("Allowed"), tint = MaterialTheme.colorScheme.primary)
             } else {
                 OutlinedButton(onClick = action, shape = RoundedCornerShape(12.dp)) {
                     Text(actionLabel)

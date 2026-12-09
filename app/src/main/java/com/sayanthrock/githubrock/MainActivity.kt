@@ -18,6 +18,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
+import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
+import com.sayanthrock.githubrock.core.translation.ProvideUiTranslation
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
@@ -37,6 +39,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appPreferences: AppPreferences
+    @Inject lateinit var translationService: GoogleTranslationService
     private val viewModel: MainViewModel by viewModels()
     private var selectedRefreshRate: DisplayRefreshRate = DisplayRefreshRate.Automatic
     private var refreshRateLoaded = false
@@ -144,7 +147,9 @@ class MainActivity : ComponentActivity() {
                         isAppearanceLightNavigationBars = !useDarkTheme
                     }
                 }
-                GitHubRockRoot(viewModel)
+                ProvideUiTranslation(appearance.appLanguageTag, translationService) {
+                    GitHubRockRoot(viewModel)
+                }
             }
         }
     }

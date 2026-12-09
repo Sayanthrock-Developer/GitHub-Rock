@@ -1,0 +1,149 @@
+package com.sayanthrock.githubrock.core.translation
+
+import android.content.Context
+import android.text.TextUtils
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * Runtime UI translation: [tr] returns the selected-language version of a UI
+ * string, translating once via [GoogleTranslationService] and caching the
+ * result in memory and on disk, so repeat visits and restarts are instant
+ * and work offline. While a translation is loading — or if the network
+ * fails — the original English is shown, so screens never break; a later
+ * visit retries after a cooldown.
+ */
+class UiTranslator(
+    private val service: GoogleTranslationService,
+    val targetLanguage: String?,
+    context: Context,
+    private val scope: CoroutineScope,
+) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val cache = mutableStateMapOf<String, String>()
+    private val inFlight = mutableSetOf<String>()
+    private val failedAt = mutableMapOf<String, Long>()
+
+    val isActive: Boolean =
+        !targetLanguage.isNullOrBlank() &&
+            GoogleTranslationService.normalizeLanguageCode(targetLanguage) != "en" &&
+            GoogleTranslationService.isSupported(targetLanguage)
+
+    init {
+        if (isActive) {
+            // Restore this language's cached UI strings (bounded).
+            val prefix = "$targetLanguage|"
+            prefs.all.entries.asSequence()
+                .filter { it.key.startsWith(prefix) }
+                .take(MAX_PERSISTED_ENTRIES)
+                .forEach { (key, value) ->
+                    (value as? String)?.let { cache[key.removePrefix(prefix)] = it }
+                }
+        }
+    }
+
+    fun cached(text: String): String? = cache[text]
+
+    fun request(text: String) {
+        if (!isActive || !shouldTranslate(text)) return
+        synchronized(inFlight) {
+            if (text in cache || text in inFlight) return
+            val lastFailure = failedAt[text]
+            if (lastFailure != null && System.currentTimeMillis() - lastFailure < FAILURE_COOLDOWN_MS) return
+            inFlight += text
+        }
+        scope.launch {
+            runCatching {
+                service.translate(text, targetLanguage!!, sourceLanguage = "en")
+            }.onSuccess { translated ->
+                if (translated.isNotBlank() && translated != text) {
+                    cache[text] = translated
+                    prefs.edit().putString("$targetLanguage|$text", translated).apply()
+                } else {
+                    cache[text] = text
+                }
+            }.onFailure {
+                // Keep showing English; retry on a later visit.
+                synchronized(inFlight) { failedAt[text] = System.currentTimeMillis() }
+            }
+            synchronized(inFlight) { inFlight -= text }
+        }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "ui_translation_cache"
+        private const val MAX_PERSISTED_ENTRIES = 2_000
+        private const val FAILURE_COOLDOWN_MS = 60_000L
+
+        /** Skips strings that must never be machine-translated. */
+        fun shouldTranslate(text: String): Boolean {
+            val trimmed = text.trim()
+            if (trimmed.length < 2) return false
+            if (!trimmed.any { it.isLetter() }) return false
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return false
+            if (trimmed.contains('@') && !trimmed.contains(' ')) return false
+            if (trimmed in NEVER_TRANSLATE) return false
+            return true
+        }
+
+        private val NEVER_TRANSLATE = setOf("GitHub Rock", "GITHUB ROCK", "GR", "GitHub", "GitLab")
+    }
+}
+
+val LocalUiTranslator = staticCompositionLocalOf<UiTranslator?> { null }
+
+/** Translated UI string for the selected app language (English while loading). */
+@Composable
+fun tr(text: String): String {
+    val translator = LocalUiTranslator.current ?: return text
+    if (!translator.isActive || !UiTranslator.shouldTranslate(text)) return text
+    val translated = translator.cached(text)
+    if (translated == null) {
+        LaunchedEffect(translator, text) { translator.request(text) }
+    }
+    return translated ?: text
+}
+
+/**
+ * Provides [tr] for [languageTag] (null = follow system) and flips layout
+ * direction for RTL languages.
+ */
+@Composable
+fun ProvideUiTranslation(
+    languageTag: String?,
+    service: GoogleTranslationService,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val effectiveTag = languageTag?.takeIf { it.isNotBlank() }
+        ?: Locale.getDefault().toLanguageTag()
+    val translator = remember(effectiveTag, service) {
+        UiTranslator(service, effectiveTag, context.applicationContext, scope)
+    }
+    val layoutDirection = remember(effectiveTag) {
+        if (TextUtils.getLayoutDirectionFromLocale(Locale.forLanguageTag(effectiveTag)) ==
+            android.view.View.LAYOUT_DIRECTION_RTL
+        ) {
+            LayoutDirection.Rtl
+        } else {
+            LayoutDirection.Ltr
+        }
+    }
+    CompositionLocalProvider(
+        LocalUiTranslator provides translator,
+        LocalLayoutDirection provides layoutDirection,
+        content = content,
+    )
+}

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -231,7 +233,7 @@ fun RepositoryOperationLoader(
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                 )
                 androidx.compose.material3.Text(
-                    "Syncing with GitHub",
+                    tr("Syncing with GitHub"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

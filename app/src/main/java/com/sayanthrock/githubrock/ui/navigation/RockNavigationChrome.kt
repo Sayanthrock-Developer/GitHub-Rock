@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -489,7 +491,7 @@ private fun PremiumNavItem(
             if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
                 if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
                 Text(
-                    text = destination.label,
+                    text = tr(destination.label),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,

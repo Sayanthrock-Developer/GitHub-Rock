@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,7 +39,7 @@ fun BuildDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runId: 
     val preferences by appearanceViewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(repository.id, runId, mode) { if (mode == AppMode.Connected) viewModel.loadAndroidBuild(repository, runId) else viewModel.resetBuild() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = StandardScreenPadding, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") }; Column(Modifier.weight(1f)) { Text("Build details", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
+        item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") }; Column(Modifier.weight(1f)) { Text(tr("Build details"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
         state.error?.let { item { StatusCard(it, true) } }
         state.message?.let { item { StatusCard(it, false) } }
         state.run?.let { run ->
@@ -48,10 +50,10 @@ fun BuildDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runId: 
             item { RunUsageCard(run) }
         } ?: item { GlassCard { Text(if (state.loading) "Loading build details…" else "Build run details are unavailable.") } }
         if (state.tracking) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        item { Text("Jobs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        if (state.jobs.isEmpty()) item { GlassCard { Text("No job details returned yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) } } else items(state.jobs, key = { it.id }) { job -> JobDetailsCard(job, preferences) { onOpenJob(runId, job.id) } }
-        item { Text("Artifacts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        if (state.artifacts.isEmpty()) item { GlassCard { Text("No downloadable artifacts were published for this run.", color = MaterialTheme.colorScheme.onSurfaceVariant) } } else items(state.artifacts, key = { it.id }) { artifact -> ArtifactButton(artifact) { onOpenArtifact(runId, artifact.id) } }
+        item { Text(tr("Jobs"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        if (state.jobs.isEmpty()) item { GlassCard { Text(tr("No job details returned yet."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else items(state.jobs, key = { it.id }) { job -> JobDetailsCard(job, preferences) { onOpenJob(runId, job.id) } }
+        item { Text(tr("Artifacts"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        if (state.artifacts.isEmpty()) item { GlassCard { Text(tr("No downloadable artifacts were published for this run."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else items(state.artifacts, key = { it.id }) { artifact -> ArtifactButton(artifact) { onOpenArtifact(runId, artifact.id) } }
     }
 }
 
@@ -59,8 +61,8 @@ fun BuildDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runId: 
 private fun AndroidCiSummary(run: WorkflowRun, workflowName: String?, jobs: List<WorkflowJob>, artifacts: List<WorkflowArtifact>) {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Verify Android summary", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("GitHub Actions API data", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(tr("Verify Android summary"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("GitHub Actions API data"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             HorizontalDivider()
             SummaryField("Workflow", workflowName ?: run.name ?: "Android build")
             SummaryField("Build outcome", run.conclusion ?: run.status)
@@ -68,9 +70,9 @@ private fun AndroidCiSummary(run: WorkflowRun, workflowName: String?, jobs: List
                 SummaryField("Job", job.name)
                 SummaryField("Job outcome", job.conclusion ?: job.status)
             }
-            Text("Artifacts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(tr("Artifacts"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             if (artifacts.isEmpty()) {
-                Text("No artifact data was returned by GitHub for this run.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("No artifact data was returned by GitHub for this run."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 artifacts.forEach { artifact ->
                     Surface(
@@ -125,14 +127,14 @@ private fun RunUsageCard(run: WorkflowRun) {
     LaunchedEffect(run.id, running) { if (running) { while (true) { now = Instant.now(); delay(1000) } } }
     val duration = run.runTime(now)
     GlassCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Icon(RockIcon.Timer.vector(), null, tint = MaterialTheme.colorScheme.primary); Column(Modifier.weight(1f)) { Text("Usage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("Run details", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Icon(RockIcon.Timer.vector(), null, tint = MaterialTheme.colorScheme.primary); Column(Modifier.weight(1f)) { Text(tr("Usage"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(tr("Run details"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Icon(RockIcon.Timer.vector(), null, tint = MaterialTheme.colorScheme.primary); Column(Modifier.weight(1f)) { Text("Run time", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(duration?.formatRunTime() ?: if (run.displayState() == WorkflowDisplayState.Queued) "Not started" else "Unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }; if (running && duration != null) Text("Live", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Icon(RockIcon.Timer.vector(), null, tint = MaterialTheme.colorScheme.primary); Column(Modifier.weight(1f)) { Text(tr("Run time"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(duration?.formatRunTime() ?: if (run.displayState() == WorkflowDisplayState.Queued) "Not started" else "Unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }; if (running && duration != null) Text(tr("Live"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
         }
     } }
 }
 
-@Composable private fun BuildActionRow(run: WorkflowRun, enabled: Boolean, onRefresh: () -> Unit, onCancel: () -> Unit, onRerun: () -> Unit) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton(onClick = onRefresh, enabled = enabled, modifier = Modifier.weight(1f)) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(6.dp)); Text("Refresh") }; if (run.displayState() == WorkflowDisplayState.Queued || run.displayState() == WorkflowDisplayState.Running) Button(onClick = onCancel, enabled = enabled, modifier = Modifier.weight(1f)) { Icon(RockIcon.Stop.vector(), null); Spacer(Modifier.width(6.dp)); Text("Cancel") } else Button(onClick = onRerun, enabled = enabled, modifier = Modifier.weight(1f)) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(6.dp)); Text("Re-run") } } }
+@Composable private fun BuildActionRow(run: WorkflowRun, enabled: Boolean, onRefresh: () -> Unit, onCancel: () -> Unit, onRerun: () -> Unit) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton(onClick = onRefresh, enabled = enabled, modifier = Modifier.weight(1f)) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(6.dp)); Text(tr("Refresh")) }; if (run.displayState() == WorkflowDisplayState.Queued || run.displayState() == WorkflowDisplayState.Running) Button(onClick = onCancel, enabled = enabled, modifier = Modifier.weight(1f)) { Icon(RockIcon.Stop.vector(), null); Spacer(Modifier.width(6.dp)); Text(tr("Cancel")) } else Button(onClick = onRerun, enabled = enabled, modifier = Modifier.weight(1f)) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(6.dp)); Text(tr("Re-run")) } } }
 @Composable private fun BuildRunHeader(run: WorkflowRun, workflowName: String?, preferences: AppearancePreferences) { val state = run.displayState(); val accent = buildRunColor(state); GlassCard { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { BuildStatusIcon(state, accent); Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); workflowName?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } }; Text("#${run.id}", color = accent, fontWeight = FontWeight.Bold) } } }
 @Composable private fun BuildMetadata(run: WorkflowRun) { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Metadata("Status", run.displayState().name); Metadata("Branch", run.headBranch); Metadata("Event", run.event); Metadata("Run", "#${run.id}"); Metadata("Created (IST)", formatBuildTimeIst(run.createdAt)); Metadata("Started (IST)", formatBuildTimeIst(run.runStartedAt)); Metadata("Ended (IST)", if (run.status == "completed") formatBuildTimeIst(run.updatedAt) else null) } } }
 @Composable private fun Metadata(label: String, value: String?) { Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value?.ifBlank { "—" } ?: "—") } }
