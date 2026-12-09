@@ -16,7 +16,9 @@ import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
+import com.sayanthrock.githubrock.ui.theme.displayBackgroundAlpha
 import com.sayanthrock.githubrock.ui.theme.glassBlurOpacityDelta
+import com.sayanthrock.githubrock.ui.theme.glassSurfaceAlphaFactor
 import com.sayanthrock.githubrock.ui.theme.liquidGlassSurfaceTokens
 import com.sayanthrock.githubrock.ui.theme.resolvedDisplayBackgroundStyle
 import org.junit.Assert.assertEquals
@@ -80,6 +82,11 @@ class AppearancePreferencesTest {
         assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = true))
         assertEquals(DisplayBackgroundStyle.Plain, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = false))
         assertEquals(DisplayBackgroundStyle.Gradient, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Gradient, liquidGlass = true))
+        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Plain, true, true, GlassBlur.High), 0f)
+        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Auto, false, false, GlassBlur.High), 0f)
+        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.High) < displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.Off))
+        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, true, GlassBlur.Medium) < displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, false, GlassBlur.Medium))
+        assertTrue(glassSurfaceAlphaFactor(GlassBlur.Off, false) > glassSurfaceAlphaFactor(GlassBlur.High, false))
     }
 
     @Test fun storedAccentValuesSupportCompletePaletteAndSafeFallback() {

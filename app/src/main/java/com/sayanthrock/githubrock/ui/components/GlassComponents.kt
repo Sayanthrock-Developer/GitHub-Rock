@@ -19,6 +19,8 @@ import androidx.compose.foundation.BorderStroke
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.ui.theme.LocalGlassBlur
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
+import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
+import com.sayanthrock.githubrock.ui.theme.LocalDisplayBackgroundStyle
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlassBeta
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
@@ -99,7 +101,9 @@ fun GlassCard(
 /** Applies the standard Rock background used by every screen. */
 @Composable
 fun Modifier.rockBackground(): Modifier =
-    if (!LocalLiquidGlass.current) this else this.background(
+    if (!LocalLiquidGlass.current && LocalDisplayBackgroundStyle.current == DisplayBackgroundStyle.Auto ||
+        LocalDisplayBackgroundStyle.current == DisplayBackgroundStyle.Plain
+    ) this else this.background(
         Brush.verticalGradient(
             colors = listOf(
                 MaterialTheme.colorScheme.background,

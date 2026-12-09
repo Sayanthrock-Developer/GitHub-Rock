@@ -215,6 +215,8 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
+    val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
     val colors = when {
         systemColors && darkTheme -> dynamicDarkColorScheme(context)
         systemColors -> dynamicLightColorScheme(context)
@@ -223,13 +225,12 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     }
         .applyStyle(themeStyle, darkTheme)
         .applyTrueBlack(darkTheme, trueBlack)
+        .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur)
         // Glass surfaces may blend with content beneath them, so validate the final
         // semantic text tokens after every theme/style transformation.
         .ensureTextContrast()
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
-    val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
-    val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
     // Liquid glass uses large refractive radii so the whole app looks new.
     val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else it }
     val safeSurfaceOpacity = surfaceOpacity.safeFinite(1f, 0.55f, 1f)
@@ -285,4 +286,33 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
             ) { content() }
         }
     }
+}
+/**
+ * Full-application glass treatment: screen, scaffold and header backgrounds
+ * become translucent over the root display canvas, and card/sheet/dialog/
+ * navigation surface colours follow the Blur control. This reaches screens
+ * that paint Material background/surface colours directly, without editing
+ * every screen or using per-item real-time blur.
+ */
+private fun ColorScheme.withGlassTreatment(
+    backgroundStyle: DisplayBackgroundStyle,
+    liquidGlass: Boolean,
+    liquidGlassBeta: Boolean,
+    blur: GlassBlur
+): ColorScheme {
+    val backgroundAlpha = displayBackgroundAlpha(backgroundStyle, liquidGlass, liquidGlassBeta, blur)
+    val surfaceFactor = glassSurfaceAlphaFactor(blur, liquidGlassBeta)
+    fun Color.scaled(): Color = copy(alpha = (alpha * surfaceFactor).coerceIn(0.62f, 1f))
+    return copy(
+        background = background.copy(alpha = backgroundAlpha),
+        surface = surface.scaled(),
+        surfaceVariant = surfaceVariant.scaled(),
+        surfaceContainerLowest = surfaceContainerLowest.scaled(),
+        surfaceContainerLow = surfaceContainerLow.scaled(),
+        surfaceContainer = surfaceContainer.scaled(),
+        surfaceContainerHigh = surfaceContainerHigh.scaled(),
+        surfaceContainerHighest = surfaceContainerHighest.scaled(),
+        outline = outline.copy(alpha = (outline.alpha * if (liquidGlassBeta) 1.15f else 1f).coerceIn(0f, 1f)),
+        outlineVariant = outlineVariant.copy(alpha = (outlineVariant.alpha * if (liquidGlassBeta) 1.2f else 1f).coerceIn(0f, 1f))
+    )
 }

@@ -85,15 +85,15 @@ fun RockDisplayBackground(
     Box(
         Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(colors.background.copy(alpha = 1f))
             .then(
                 if (showGradient) {
                     Modifier.background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                colors.background,
+                                colors.background.copy(alpha = 1f),
                                 colors.primary.copy(alpha = (if (darkTheme) 0.22f else 0.16f) * betaBoost),
-                                colors.background,
+                                colors.background.copy(alpha = 1f),
                                 colors.tertiary.copy(alpha = (if (darkTheme) 0.18f else 0.12f) * betaBoost)
                             )
                         )
@@ -128,4 +128,37 @@ fun RockDisplayBackground(
                 glow(colors.primary, 0.55f + drift / 2f, 0.96f, 0.90f, glowAlpha * 0.85f)
             }
     ) { content() }
+}
+
+/**
+ * Alpha for screen/scaffold/header backgrounds. Translucent enough for the
+ * root glow/gradient/glass canvas to show through every screen, while the
+ * root canvas itself stays opaque and text contrast is validated in theme.
+ */
+internal fun displayBackgroundAlpha(
+    style: DisplayBackgroundStyle,
+    liquidGlass: Boolean,
+    liquidGlassBeta: Boolean,
+    blur: GlassBlur
+): Float {
+    val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
+    if (resolved == DisplayBackgroundStyle.Plain) return 1f
+    val base = when (blur) {
+        GlassBlur.Off -> 0.92f
+        GlassBlur.Low -> 0.84f
+        GlassBlur.Medium -> 0.76f
+        GlassBlur.High -> 0.68f
+    }
+    return (base - if (liquidGlassBeta) 0.06f else 0f).coerceIn(0.62f, 1f)
+}
+
+/** Surface alpha multiplier for cards, sheets, dialogs and navigation. */
+internal fun glassSurfaceAlphaFactor(blur: GlassBlur, liquidGlassBeta: Boolean): Float {
+    val blurFactor = when (blur) {
+        GlassBlur.Off -> 1.18f
+        GlassBlur.Low -> 1.08f
+        GlassBlur.Medium -> 1f
+        GlassBlur.High -> 0.92f
+    }
+    return blurFactor * if (liquidGlassBeta) 0.94f else 1f
 }
