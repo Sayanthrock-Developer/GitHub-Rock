@@ -5,7 +5,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,13 +20,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.platform.TextToolbar
+import androidx.compose.ui.platform.TextToolbarStatus
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.*
@@ -43,13 +64,13 @@ import com.sayanthrock.githubrock.core.util.MarkdownBlock
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.MarkdownTable
+import com.sayanthrock.githubrock.core.util.ReadmeUrlResolver
 import com.sayanthrock.githubrock.core.util.SyntaxTokenKind
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
-import java.net.URI
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,7 +145,11 @@ fun RepositoryShowcaseContent(
     val openLink: (String) -> Unit = remember(context, repository, onOpenNativeLink) {
         { raw ->
             val resolved = resolveReadmeUrl(raw, repository)
-            if (resolved != null && !onOpenNativeLink(resolved)) openHttpsBrowser(context, resolved)
+            val opened = resolved != null &&
+                (onOpenNativeLink(resolved) || openReadmeExternalLink(context, resolved))
+            if (!opened) {
+                Toast.makeText(context, "This link cannot be opened", Toast.LENGTH_SHORT).show()
+            }
         }
     }
     val readmeListState = rememberLazyListState()
@@ -279,12 +304,13 @@ private fun TranslationPickerDialog(
 }
 
 @Composable
-private fun RenderMarkdownBlock(
+internal fun RenderMarkdownBlock(
     block: MarkdownBlock,
     openLink: (String) -> Unit,
     repository: GitHubRepositoryModel?,
     displayText: String = block.text
 ) {
+    val linkResolver: (String) -> String? = { raw -> resolveReadmeUrl(raw, repository) }
     when (block.kind) {
         MarkdownBlockKind.Heading -> {
             val style = when (block.level) {
@@ -295,25 +321,25 @@ private fun RenderMarkdownBlock(
                 5 -> MaterialTheme.typography.titleMedium
                 else -> MaterialTheme.typography.titleSmall
             }
-            InlineMarkdownText(displayText, style.copy(fontWeight = FontWeight.Bold), openLink)
+            InlineMarkdownText(displayText, style.copy(fontWeight = FontWeight.Bold), openLink, linkResolver = linkResolver)
         }
-        MarkdownBlockKind.Paragraph -> InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink)
+        MarkdownBlockKind.Paragraph -> InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink, linkResolver = linkResolver)
         MarkdownBlockKind.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (block.ordered) "${block.level}." else "•")
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink, Modifier.weight(1f))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Task -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Icon(
                 imageVector = if (block.checked) RockIcon.CheckBox.vector() else RockIcon.CheckBoxOutlineBlank.vector(),
                 contentDescription = if (block.checked) "Completed task" else "Task"
             )
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink, Modifier.weight(1f))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Quote -> Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
-            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, openLink, Modifier.padding(12.dp))
+            InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, openLink, Modifier.padding(12.dp), linkResolver)
         }
         MarkdownBlockKind.Alert -> Surface(
             shape = RoundedCornerShape(16.dp),
@@ -322,15 +348,15 @@ private fun RenderMarkdownBlock(
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("GitHub alert", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, openLink)
+                InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, openLink, linkResolver = linkResolver)
             }
         }
         MarkdownBlockKind.Code -> CodeBlock(block, repository)
         MarkdownBlockKind.Divider -> HorizontalDivider()
-        MarkdownBlockKind.Image -> MarkdownImage(block.image, repository)
-        MarkdownBlockKind.ImageRow -> MarkdownImageRow(block.imageRow, repository)
+        MarkdownBlockKind.Image -> MarkdownImage(block.image, repository, openLink)
+        MarkdownBlockKind.ImageRow -> MarkdownImageRow(block.imageRow, repository, openLink)
         MarkdownBlockKind.Details -> MarkdownDetails(block.details, openLink, repository)
-        MarkdownBlockKind.Table -> ResponsiveMarkdownTable(block.table, openLink)
+        MarkdownBlockKind.Table -> ResponsiveMarkdownTable(block.table, openLink, linkResolver)
     }
 }
 
@@ -399,30 +425,225 @@ private fun CodeBlock(block: MarkdownBlock, repository: GitHubRepositoryModel?) 
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MarkdownImage(metadata: com.sayanthrock.githubrock.core.util.ImageMetadata?, repository: GitHubRepositoryModel?) {
+internal fun MarkdownImage(
+    metadata: com.sayanthrock.githubrock.core.util.ImageMetadata?,
+    repository: GitHubRepositoryModel?,
+    onOpenLink: (String) -> Unit = {}
+) {
     if (metadata == null) return
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     // Follow the app's resolved theme (including forced Light/Dark), not the
     // system setting, so README artwork matches the surrounding UI.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val raw = if (dark) metadata.darkUrl ?: metadata.lightUrl ?: metadata.fallbackUrl
               else metadata.lightUrl ?: metadata.darkUrl ?: metadata.fallbackUrl
     val model = raw?.let { resolveReadmeUrl(it, repository, image = true) }
-    if (model == null) Text(metadata.alt.ifBlank { "Unavailable image" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    else SubcomposeAsyncImage(
-        model = model,
-        contentDescription = metadata.alt,
-        modifier = Modifier.fillMaxWidth(),
-        contentScale = ContentScale.Inside,
-        loading = { Box(Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } },
-        error = { Text("Image unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    )
+    val link = metadata.linkUrl?.let { resolveReadmeUrl(it, repository) }
+    var showViewer by remember(model) { mutableStateOf(false) }
+    var showMenu by remember(model) { mutableStateOf(false) }
+    if (model == null) {
+        Text(metadata.alt.ifBlank { "Unavailable image" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    Box(Modifier.fillMaxWidth()) {
+        SubcomposeAsyncImage(
+            model = model,
+            contentDescription = metadata.alt.ifBlank { "README image" },
+            modifier = Modifier.fillMaxWidth()
+                .semantics {
+                    contentDescription = metadata.alt.ifBlank { "README image" } +
+                        if (link != null) ". Tap to open link, long-press for image options"
+                        else ". Tap to zoom, long-press for copy and share"
+                }
+                .combinedClickable(
+                    onClick = { if (link != null) onOpenLink(metadata.linkUrl!!) else showViewer = true },
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showMenu = true
+                    }
+                ),
+            contentScale = ContentScale.Inside,
+            loading = { Box(Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } },
+            error = {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Image unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (metadata.alt.isNotBlank()) {
+                        Text(metadata.alt, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        )
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("View image") },
+                onClick = { showMenu = false; showViewer = true }
+            )
+            DropdownMenuItem(
+                text = { Text("Copy image URL") },
+                onClick = { showMenu = false; copyReadmeText(context, "README image URL", model) }
+            )
+            DropdownMenuItem(
+                text = { Text("Share image") },
+                onClick = {
+                    showMenu = false
+                    shareReadmeText(context, listOf(metadata.alt, model).filter { it.isNotBlank() }.joinToString("\n"))
+                }
+            )
+            if (link != null) {
+                DropdownMenuItem(
+                    text = { Text("Open link") },
+                    onClick = { showMenu = false; onOpenLink(metadata.linkUrl!!) }
+                )
+                DropdownMenuItem(
+                    text = { Text("Copy link") },
+                    onClick = { showMenu = false; copyReadmeText(context, "README link", link) }
+                )
+                DropdownMenuItem(
+                    text = { Text("Share link") },
+                    onClick = { showMenu = false; shareReadmeText(context, link) }
+                )
+            }
+        }
+    }
+    if (showViewer) {
+        ReadmeImageViewer(
+            model = model,
+            alt = metadata.alt,
+            link = link,
+            onDismiss = { showViewer = false }
+        )
+    }
 }
 
 @Composable
-private fun MarkdownImageRow(images: List<com.sayanthrock.githubrock.core.util.ImageMetadata>, repository: GitHubRepositoryModel?) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        images.forEach { metadata -> Box(Modifier.weight(1f)) { MarkdownImage(metadata, repository) } }
+private fun ReadmeImageViewer(model: String, alt: String, link: String?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var scale by remember(model) { mutableFloatStateOf(1f) }
+    var offset by remember(model) { mutableStateOf(Offset.Zero) }
+    var attempt by remember(model) { mutableIntStateOf(0) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            Box(Modifier.fillMaxSize()) {
+                key(attempt) {
+                    SubcomposeAsyncImage(
+                        model = model,
+                        contentDescription = alt.ifBlank { "README image" },
+                        modifier = Modifier.fillMaxSize()
+                            .pointerInput(model) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    scale = (scale * zoom).coerceIn(1f, 5f)
+                                    offset = if (scale <= 1f) Offset.Zero else offset + pan
+                                }
+                            }
+                            .pointerInput(model) {
+                                detectTapGestures(onDoubleTap = {
+                                    if (scale > 1f) {
+                                        scale = 1f; offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                })
+                            }
+                            .graphicsLayer(
+                                scaleX = scale,
+                                scaleY = scale,
+                                translationX = offset.x,
+                                translationY = offset.y
+                            ),
+                        contentScale = ContentScale.Fit,
+                        loading = {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color.White)
+                            }
+                        },
+                        error = {
+                            Column(
+                                Modifier.fillMaxSize().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("Image unavailable", color = Color.White, fontWeight = FontWeight.Bold)
+                                if (alt.isNotBlank()) Text(alt, color = Color.White.copy(alpha = .75f))
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { attempt++ }) { Text("Retry") }
+                                    OutlinedButton(onClick = { copyReadmeText(context, "README image URL", model) }) {
+                                        Text("Copy URL")
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+                Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        .background(Color.Black.copy(alpha = .55f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(RockIcon.Close.vector(), "Close image", tint = Color.White)
+                    }
+                    Text(
+                        alt.ifBlank { "README image" },
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { copyReadmeText(context, "README image URL", model) }) {
+                        Text("Copy", color = Color.White)
+                    }
+                    TextButton(onClick = {
+                        shareReadmeText(context, listOf(alt, model).filter { it.isNotBlank() }.joinToString("\n"))
+                    }) { Text("Share", color = Color.White) }
+                    if (link != null) {
+                        TextButton(onClick = { openReadmeExternalLink(context, link) }) {
+                            Text("Open link", color = Color.White)
+                        }
+                    }
+                }
+                Text(
+                    "Pinch to zoom • Double-tap to reset",
+                    color = Color.White.copy(alpha = .75f),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MarkdownImageRow(
+    images: List<com.sayanthrock.githubrock.core.util.ImageMetadata>,
+    repository: GitHubRepositoryModel?,
+    onOpenLink: (String) -> Unit = {}
+) {
+    if (images.size > 4) {
+        // Contributor avatar / badge grids wrap instead of squeezing into
+        // one row; each avatar keeps its own tap and long-press actions.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            images.forEach { metadata ->
+                Box(Modifier.width(72.dp)) { MarkdownImage(metadata, repository, onOpenLink) }
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            images.forEach { metadata -> Box(Modifier.weight(1f)) { MarkdownImage(metadata, repository, onOpenLink) } }
+        }
     }
 }
 
@@ -445,48 +666,211 @@ private fun MarkdownDetails(details: com.sayanthrock.githubrock.core.util.Detail
     }
 }
 
+internal fun copyReadmeText(context: Context, label: String, text: String) {
+    if (text.isBlank()) return
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+}
+
+internal fun shareReadmeText(context: Context, text: String) {
+    if (text.isBlank()) return
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(intent, "Share")
+    if (context !is android.app.Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(chooser) }
+        .onFailure { Toast.makeText(context, "Unable to share", Toast.LENGTH_SHORT).show() }
+}
+
 @Composable
 internal fun InlineMarkdownText(
     text: String,
     style: TextStyle,
     onOpenLink: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    linkResolver: (String) -> String? = { it }
 ) {
+    val context = LocalContext.current
     val linkColor = MaterialTheme.colorScheme.primary
-    // ClickableText does not consistently inherit Material's LocalContentColor.
-    // Resolve an explicit foreground so README and release Markdown remain
-    // readable in dark, light, dynamic, and custom themes.
     val resolvedStyle = if (style.color == Color.Unspecified) {
         style.copy(color = MaterialTheme.colorScheme.onSurface)
     } else {
         style
     }
     val annotated = remember(text, linkColor) { buildMarkdownAnnotatedString(text, linkColor) }
-    ClickableText(
-        text = annotated,
-        modifier = modifier,
-        style = resolvedStyle,
-        onClick = { offset -> annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { onOpenLink(it.item) } }
-    )
+    var layout by remember(annotated) { mutableStateOf<TextLayoutResult?>(null) }
+    // Partial selection with handles: long-press starts selection, drag the
+    // handles to choose from where to where, then Copy/Share act on exactly
+    // the selected portion via the custom text toolbar below.
+    val toolbar = remember(context, annotated, linkResolver) { ReadmeSelectionToolbar(context, annotated, linkResolver) }
+    CompositionLocalProvider(LocalTextToolbar provides toolbar) {
+        Box(modifier) {
+            SelectionContainer {
+                Text(
+                    text = annotated,
+                    style = resolvedStyle,
+                    onTextLayout = { layout = it },
+                    modifier = Modifier.pointerInput(annotated, onOpenLink) {
+                        detectTapGestures(
+                            onTap = { position ->
+                                val offset = layout?.getOffsetForPosition(position)
+                                    ?: return@detectTapGestures
+                                annotated.getStringAnnotations("URL", offset, offset)
+                                    .firstOrNull()?.let { onOpenLink(it.item) }
+                            }
+                        )
+                    }
+                )
+            }
+            toolbar.Menu()
+        }
+    }
 }
 
-private fun buildMarkdownAnnotatedString(text: String, linkColor: androidx.compose.ui.graphics.Color): AnnotatedString = buildAnnotatedString {
-    val pattern = Regex("(\\*\\*|__)(.+?)(\\1)|(`)(.+?)(\\4)|(~~)(.+?)(\\6)|(?<!\\*)\\*([^*]+)\\*(?!\\*)|(?<!_)_([^_]+)_(?!_)|\\[([^]]+)]\\(([^)]+)\\)")
+/**
+ * Selection toolbar for README text: Copy and Share act on the selected
+ * portion only. Share first copies the selection through the platform
+ * callback, then shares that exact text via the Android share sheet.
+ */
+private class ReadmeSelectionToolbar(
+    private val context: Context,
+    private val annotated: AnnotatedString,
+    private val linkResolver: (String) -> String?
+) : TextToolbar {
+    private var menuRect by mutableStateOf<Rect?>(null)
+    private var onCopyRequested: (() -> Unit)? = null
+    private var onSelectAllRequested: (() -> Unit)? = null
+
+    override val status: TextToolbarStatus
+        get() = if (menuRect != null) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
+
+    override fun showMenu(
+        rect: Rect,
+        onCopyRequested: (() -> Unit)?,
+        onPasteRequested: (() -> Unit)?,
+        onCutRequested: (() -> Unit)?,
+        onSelectAllRequested: (() -> Unit)?
+    ) {
+        menuRect = rect
+        this.onCopyRequested = onCopyRequested
+        this.onSelectAllRequested = onSelectAllRequested
+    }
+
+    override fun hideMenu() {
+        menuRect = null
+        onCopyRequested = null
+        onSelectAllRequested = null
+    }
+
+    @Composable
+    fun Menu() {
+        val rect = menuRect ?: return
+        val density = LocalDensity.current
+        val offset = with(density) {
+            DpOffset(rect.left.toDp(), rect.bottom.toDp())
+        }
+        DropdownMenu(expanded = true, onDismissRequest = { hideMenu() }, offset = offset) {
+            DropdownMenuItem(
+                text = { Text("Copy") },
+                onClick = {
+                    val copy = onCopyRequested
+                    hideMenu()
+                    copy?.invoke()
+                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Share") },
+                onClick = {
+                    val copy = onCopyRequested
+                    hideMenu()
+                    copy?.invoke()
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val selected = clipboard?.primaryClip
+                        ?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)?.coerceToText(context)?.toString()
+                    if (!selected.isNullOrBlank()) {
+                        // Selecting a whole link shares its resolved URL;
+                        // any other selection shares the exact selected text.
+                        val link = annotated.getStringAnnotations("URL", 0, annotated.length)
+                            .firstOrNull { annotated.text.substring(it.start, it.end) == selected }
+                            ?.item?.let(linkResolver)
+                        shareReadmeText(context, link ?: selected)
+                    } else {
+                        Toast.makeText(context, "Unable to share", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Select all") },
+                onClick = {
+                    val selectAll = onSelectAllRequested
+                    selectAll?.invoke()
+                }
+            )
+        }
+    }
+}
+
+private fun buildMarkdownAnnotatedString(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
+    val pattern = Regex(
+        "(`)(?<code>[^`]+)\\1" +
+            "|<a\\b[^>]*href\\s*=\\s*[\"'](?<href>[^\"']+)[\"'][^>]*>(?<htmlText>.*?)</a>" +
+            "|!\\[(?<imgAlt>[^]]*)\\]\\(\\s*(?<imgUrl><[^>]+>|[^\\s)]+)(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)" +
+            "|\\[(?<linkText>[^]]+)\\]\\(\\s*(?<linkUrl><[^>]+>|[^\\s)]+)(?:\\s+[\"'][^\"']*[\"'])?\\s*\\)" +
+            "|<(?<autoUrl>(?:https?://|mailto:)[^>\\s]+)>" +
+            "|\\b(?<bareUrl>(?:https?://|www\\.)[^\\s<>()\\[\\]]+)" +
+            "|\\b(?<email>[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b" +
+            "|(?<boldMark>\\*\\*|__)(?<bold>.+?)\\k<boldMark>" +
+            "|(?<strikeMark>~~)(?<strike>.+?)\\k<strikeMark>" +
+            "|(?<!\\*)\\*(?<italicStar>[^*]+)\\*(?!\\*)" +
+            "|(?<!_)_(?<italicUnder>[^_]+)_(?!_)",
+        RegexOption.IGNORE_CASE
+    )
+    fun appendLink(label: String, rawUrl: String) {
+        val url = rawUrl.trim().removePrefix("<").removeSuffix(">")
+        pushStringAnnotation("URL", url)
+        withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) {
+            append(MarkdownRenderer.cleanInline(label).ifBlank { url })
+        }
+        pop()
+    }
     var cursor = 0
     pattern.findAll(text).forEach { match ->
         append(text.substring(cursor, match.range.first))
+        // Group indices: 2 code, 3 href, 4 htmlText, 5 imgAlt, 6 imgUrl,
+        // 7 linkText, 8 linkUrl, 9 autoUrl, 10 bareUrl, 11 email,
+        // 13 bold, 15 strike, 16 italicStar, 17 italicUnder.
         val g = match.groupValues
         when {
-            g[1].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[2]) }
-            g[4].isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(g[5]) }
-            g[7].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[8]) }
-            g[9].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[9]) }
-            g[10].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[10]) }
-            g[11].isNotEmpty() -> {
-                pushStringAnnotation("URL", g[12])
-                withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) { append(g[11]) }
-                pop()
+            g[2].isNotEmpty() ->
+                withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(g[2]) }
+            g[3].isNotEmpty() -> appendLink(g[4], g[3])
+            g[6].isNotEmpty() -> appendLink(g[5].ifBlank { "Image" }, g[6])
+            g[8].isNotEmpty() -> appendLink(g[7], g[8])
+            g[9].isNotEmpty() -> appendLink(g[9], g[9])
+            g[10].isNotEmpty() -> {
+                var url = g[10]
+                var suffix = ""
+                while (url.isNotEmpty() && url.last() in ".,;:!?") {
+                    suffix = url.last() + suffix
+                    url = url.dropLast(1)
+                }
+                appendLink(url, if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url)
+                append(suffix)
             }
+            g[11].isNotEmpty() -> appendLink(g[11], "mailto:${g[11]}")
+            g[13].isNotEmpty() ->
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[13]) }
+            g[15].isNotEmpty() ->
+                withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[15]) }
+            g[16].isNotEmpty() ->
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[16]) }
+            g[17].isNotEmpty() ->
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[17]) }
             else -> append(match.value)
         }
         cursor = match.range.last + 1
@@ -495,19 +879,19 @@ private fun buildMarkdownAnnotatedString(text: String, linkColor: androidx.compo
 }
 
 @Composable
-private fun ResponsiveMarkdownTable(table: MarkdownTable?, openLink: (String) -> Unit) {
+private fun ResponsiveMarkdownTable(table: MarkdownTable?, openLink: (String) -> Unit, linkResolver: (String) -> String? = { it }) {
     if (table == null) return
     val width = 180.dp
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Row { table.headers.forEach { MarkdownTableCell(it, width, true, openLink) } }
+        Row { table.headers.forEach { MarkdownTableCell(it, width, true, openLink, linkResolver) } }
         table.rows.forEach { row ->
-            Row { table.headers.indices.forEach { i -> MarkdownTableCell(row.getOrElse(i) { "" }, width, false, openLink) } }
+            Row { table.headers.indices.forEach { i -> MarkdownTableCell(row.getOrElse(i) { "" }, width, false, openLink, linkResolver) } }
         }
     }
 }
 
 @Composable
-private fun MarkdownTableCell(text: String, width: Dp, header: Boolean, openLink: (String) -> Unit) {
+private fun MarkdownTableCell(text: String, width: Dp, header: Boolean, openLink: (String) -> Unit, linkResolver: (String) -> String? = { it }) {
     Surface(
         modifier = Modifier.width(width),
         color = if (header) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -517,7 +901,8 @@ private fun MarkdownTableCell(text: String, width: Dp, header: Boolean, openLink
             text,
             MaterialTheme.typography.bodySmall.copy(fontWeight = if (header) FontWeight.Bold else FontWeight.Normal),
             openLink,
-            Modifier.padding(10.dp)
+            Modifier.padding(10.dp),
+            linkResolver
         )
     }
 }
@@ -546,24 +931,27 @@ private fun RepositoryDescriptionCard(repository: GitHubRepositoryModel) {
     }
 }
 
-internal fun resolveReadmeUrl(url: String, repository: GitHubRepositoryModel?, image: Boolean = false): String? {
-    if (url.isBlank() || url.startsWith("#")) return null
-    if (url.startsWith("http://")) return null
-    if (url.startsWith("https://")) return url
-    if (url.startsWith("//")) return "https:$url"
-    repository ?: return null
-    val base = if (image) {
-        "https://raw.githubusercontent.com/${repository.owner.login}/${repository.name}/${repository.defaultBranch}/"
-    } else {
-        "https://github.com/${repository.owner.login}/${repository.name}/blob/${repository.defaultBranch}/"
-    }
-    return runCatching { URI(base).resolve(url.removePrefix("./")).toString() }.getOrNull()
-}
+internal fun resolveReadmeUrl(url: String, repository: GitHubRepositoryModel?, image: Boolean = false): String? =
+    ReadmeUrlResolver.resolve(
+        rawUrl = url,
+        owner = repository?.owner?.login,
+        repository = repository?.name,
+        defaultBranch = repository?.defaultBranch,
+        image = image
+    )
 
-private fun openHttpsBrowser(context: Context, rawUrl: String): Boolean {
+internal fun openReadmeExternalLink(context: Context, rawUrl: String): Boolean {
     val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
-    if (!uri.scheme.equals("https", true) || uri.host.isNullOrBlank() || uri.userInfo != null) return false
-    val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+    val intent = when {
+        uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() && uri.userInfo == null ->
+            Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        uri.scheme.equals("mailto", true) ->
+            Intent(Intent.ACTION_SENDTO, uri)
+        else -> return false
+    }
     if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return runCatching { context.startActivity(intent); true }.getOrDefault(false)
 }
+
+private fun openHttpsBrowser(context: Context, rawUrl: String): Boolean =
+    openReadmeExternalLink(context, rawUrl)

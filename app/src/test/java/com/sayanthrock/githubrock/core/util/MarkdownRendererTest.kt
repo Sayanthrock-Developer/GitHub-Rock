@@ -138,11 +138,11 @@ class MarkdownRendererTest {
     @Test fun `render multiple html images from README line`() {
         val markdown = "<p><a href=\"https://example.com/release\"><img src=\"https://example.com/release.png\" alt=\"Release\"></a><a href=\"https://example.com/build\"><img src=\"https://example.com/build.png\" alt=\"Build\"></a></p>"
         val result = MarkdownRenderer.render(markdown)
-        assertEquals(2, result.size)
-        assertEquals("https://example.com/release.png", result[0].url)
-        assertEquals("Release", result[0].text)
-        assertEquals("https://example.com/build.png", result[1].url)
-        assertEquals("Build", result[1].text)
+        assertEquals(1, result.size)
+        assertEquals(MarkdownBlockKind.ImageRow, result[0].kind)
+        assertEquals(listOf("https://example.com/release.png", "https://example.com/build.png"), result[0].imageRow.map { it.fallbackUrl })
+        assertEquals(listOf("Release", "Build"), result[0].imageRow.map { it.alt })
+        assertEquals(listOf("https://example.com/release", "https://example.com/build"), result[0].imageRow.map { it.linkUrl })
     }
 
     @Test fun `normalize CRLF and CR line endings`() {
@@ -197,4 +197,21 @@ class MarkdownRendererTest {
         assertEquals("A & B < 2² H₂O", MarkdownRenderer.cleanInline("A &amp; B &lt; 2<sup>2</sup> H<sub>2</sub>O"))
     }
 
+
+    @Test fun `linked badge image keeps its link`() {
+        val result = MarkdownRenderer.render("[![Build](badge.svg)](https://example.com/actions)")
+        assertEquals(1, result.size)
+        assertEquals(MarkdownBlockKind.Image, result[0].kind)
+        assertEquals("badge.svg", result[0].image?.fallbackUrl)
+        assertEquals("https://example.com/actions", result[0].image?.linkUrl)
+    }
+
+    @Test fun `html linked image keeps its link`() {
+        val result = MarkdownRenderer.render(
+            "<a href=\"https://example.com/release\"><img src=\"release.png\" alt=\"Release\"></a>"
+        )
+        assertEquals(1, result.size)
+        assertEquals("release.png", result[0].image?.fallbackUrl)
+        assertEquals("https://example.com/release", result[0].image?.linkUrl)
+    }
 }

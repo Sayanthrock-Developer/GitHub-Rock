@@ -8,7 +8,8 @@ data class Contributor(
     val login: String,
     val id: Long,
     @SerialName("avatar_url") val avatarUrl: String = "",
-    val contributions: Int
+    @SerialName("html_url") val htmlUrl: String = "",
+    val contributions: Int = 0
 )
 
 @Serializable
@@ -16,3 +17,4 @@ data class UserSearchResponse(
     @SerialName("total_count") val totalCount: Int,
     val items: List<GitHubUser>
 )
+
