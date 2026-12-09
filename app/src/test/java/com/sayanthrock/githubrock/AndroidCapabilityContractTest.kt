@@ -20,6 +20,9 @@ class AndroidCapabilityContractTest {
         assertTrue("android.permission.RECEIVE_BOOT_COMPLETED" in manifest)
         assertTrue("android.permission.REQUEST_INSTALL_PACKAGES" in manifest)
         assertTrue("android.permission.REQUEST_DELETE_PACKAGES" in manifest)
+        assertTrue("android.permission.ACCESS_LOCAL_NETWORK" in manifest)
+        assertTrue("@xml/network_security_config" in manifest)
+        assertFalse("android:usesCleartextTraffic" in manifest)
         assertFalse("com.termux.permission.RUN_COMMAND" in manifest)
     }
 
@@ -43,7 +46,7 @@ class AndroidCapabilityContractTest {
 
     @Test fun capabilityReadinessCountsCoreDownloadSupportAndGrantedOptions() {
         assertEquals(
-            4,
+            5,
             AndroidCapabilityState(
                 notificationsEnabled = true,
                 apkInstallAllowed = true,
@@ -55,7 +58,8 @@ class AndroidCapabilityContractTest {
             AndroidCapabilityState(
                 notificationsEnabled = false,
                 apkInstallAllowed = false,
-                batteryUnrestricted = false
+                batteryUnrestricted = false,
+                localNetworkAllowed = false
             ).readyCount
         )
     }

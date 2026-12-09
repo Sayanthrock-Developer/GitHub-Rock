@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.sayanthrock.githubrock.core.util.Android17Support
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
@@ -59,14 +60,17 @@ import com.sayanthrock.githubrock.ui.icons.RockIcon
 internal data class AndroidCapabilityState(
     val notificationsEnabled: Boolean,
     val apkInstallAllowed: Boolean,
-    val batteryUnrestricted: Boolean
+    val batteryUnrestricted: Boolean,
+    val deviceSdk: Int = Build.VERSION.SDK_INT,
+    val localNetworkAllowed: Boolean = true
 ) {
     val readyCount: Int
         get() = listOf(
             true,
             notificationsEnabled,
             apkInstallAllowed,
-            batteryUnrestricted
+            batteryUnrestricted,
+            localNetworkAllowed
         ).count { it }
 }
 
@@ -81,6 +85,9 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { refresh() }
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
 
@@ -102,6 +109,11 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
                 openNotificationSettings(context)
             }
         },
+        onRequestLocalNetwork = {
+            if (Build.VERSION.SDK_INT >= Android17Support.API_LEVEL) {
+                localNetworkPermissionLauncher.launch(Android17Support.LOCAL_NETWORK_PERMISSION)
+            }
+        },
         onOpenInstallPermission = { openUnknownSourcesSettings(context) },
         onOpenBatterySettings = { openBatterySettings(context) },
         onOpenAppSettings = { openAppDetails(context) }
@@ -114,6 +126,7 @@ private fun AndroidCapabilityCenterContent(
     state: AndroidCapabilityState,
     onBack: () -> Unit,
     onRequestNotifications: () -> Unit,
+    onRequestLocalNetwork: () -> Unit,
     onOpenInstallPermission: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenAppSettings: () -> Unit
@@ -165,7 +178,7 @@ private fun AndroidCapabilityCenterContent(
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                "${state.readyCount} of 4 ready",
+                                "${state.readyCount} of 5 ready",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -223,6 +236,29 @@ private fun AndroidCapabilityCenterContent(
                     status = if (state.batteryUnrestricted) "Unrestricted (optional)" else "System managed",
                     actionLabel = "Open battery settings",
                     onAction = onOpenBatterySettings
+                )
+            }
+
+            item {
+                CapabilityCard(
+                    icon = RockIcon.Security.vector(),
+                    title = "Android 17 local network",
+                    description = when {
+                        state.deviceSdk >= Android17Support.API_LEVEL ->
+                            "Android 17 requires approval before GitHub Rock can reach a self-hosted Forgejo/Gitea host on your local network. Public GitHub, GitLab and Codeberg hosts do not need this."
+                        else ->
+                            "This device is below Android 17, so no local-network approval is required. The option is ready when the device updates."
+                    },
+                    ready = state.localNetworkAllowed,
+                    status = when {
+                        state.deviceSdk < Android17Support.API_LEVEL -> "Not required on this Android version"
+                        state.localNetworkAllowed -> "Allowed"
+                        else -> "Approval needed"
+                    },
+                    actionLabel = if (
+                        state.deviceSdk >= Android17Support.API_LEVEL && !state.localNetworkAllowed
+                    ) "Allow local network" else null,
+                    onAction = onRequestLocalNetwork
                 )
             }
 
@@ -337,10 +373,18 @@ internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityStat
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName)
 
+    val localNetworkAllowed = Build.VERSION.SDK_INT < Android17Support.API_LEVEL ||
+        ContextCompat.checkSelfPermission(
+            context,
+            Android17Support.LOCAL_NETWORK_PERMISSION
+        ) == PackageManager.PERMISSION_GRANTED
+
     return AndroidCapabilityState(
         notificationsEnabled = notificationsEnabled,
         apkInstallAllowed = apkInstallAllowed,
-        batteryUnrestricted = batteryUnrestricted
+        batteryUnrestricted = batteryUnrestricted,
+        deviceSdk = Build.VERSION.SDK_INT,
+        localNetworkAllowed = localNetworkAllowed
     )
 }
 
