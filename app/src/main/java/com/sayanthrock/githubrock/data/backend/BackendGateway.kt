@@ -53,7 +53,10 @@ class BackendGateway @Inject constructor(private val json: Json, @Named("authCli
         // Starting browser authorization must not depend on a live /v1/config request.
         // The authorization page is opened explicitly by the user, so let the backend
         // perform its own OAuth feature/version validation when that URL is requested.
-        return "${endpoint.trimEnd('/')}/v1/auth/github/start?state=${URLEncoder.encode(state, Charsets.UTF_8.name())}&code_challenge=${URLEncoder.encode(codeChallenge, Charsets.UTF_8.name())}&code_challenge_method=S256"
+        // prompt=select_account asks GitHub to show its account chooser
+        // (Continue / Select another account / Use a different account); the
+        // backend forwards it to GitHub's authorize endpoint.
+        return webOAuthStartUrl(endpoint, state, codeChallenge)
     }
     suspend fun exchangeWebOAuth(code: String, codeVerifier: String): DeviceTokenResponse {
         require(code.length in 10..4096 && codeVerifier.length in 43..128) { "Invalid OAuth exchange parameters." }
@@ -74,3 +77,16 @@ internal fun validateBackendForApp(config: BackendPublicConfigResponse, required
 internal fun isVersionAtLeast(current: String, minimum: String): Boolean { val a = versionParts(current); val b = versionParts(minimum); val width = maxOf(a.size, b.size); return (0 until width).firstNotNullOfOrNull { i -> when { a.getOrElse(i) { 0 } > b.getOrElse(i) { 0 } -> true; a.getOrElse(i) { 0 } < b.getOrElse(i) { 0 } -> false; else -> null } } ?: true }
 private fun versionParts(value: String): List<Int> = value.trim().removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
 internal fun BackendDeviceTokenResponse.toDeviceTokenResponse(): DeviceTokenResponse = when (state) { "authorized" -> DeviceTokenResponse(accessToken = accessToken, tokenType = tokenType, scope = scope, expiresIn = expiresIn, refreshToken = refreshToken, refreshTokenExpiresIn = refreshTokenExpiresIn); "pending" -> DeviceTokenResponse(error = "authorization_pending", errorDescription = message); "slow_down" -> DeviceTokenResponse(error = "slow_down", errorDescription = message); "expired" -> DeviceTokenResponse(error = "expired_token", errorDescription = message); "denied" -> DeviceTokenResponse(error = "access_denied", errorDescription = message); else -> DeviceTokenResponse(error = "backend_error", errorDescription = message ?: "GitHub Rock Backend could not complete authentication.") }
+
+
+/**
+ * Backend browser-OAuth start URL. `prompt=select_account` is GitHub's
+ * supported parameter to force the account picker; the backend must forward
+ * it unchanged to `https://github.com/login/oauth/authorize`.
+ */
+internal fun webOAuthStartUrl(endpoint: String, state: String, codeChallenge: String): String =
+    "${endpoint.trimEnd('/')}/v1/auth/github/start" +
+        "?state=${URLEncoder.encode(state, Charsets.UTF_8.name())}" +
+        "&code_challenge=${URLEncoder.encode(codeChallenge, Charsets.UTF_8.name())}" +
+        "&code_challenge_method=S256" +
+        "&prompt=select_account"

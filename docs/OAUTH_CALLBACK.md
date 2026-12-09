@@ -11,8 +11,13 @@ gitlab.com application keeps working.
 - **Continue with GitHub** remains the normal quick login: Device
   Authorization Flow with a one-time code. It is separate from browser OAuth
   callbacks and is never blocked by browser-backend configuration.
-- Optional browser sign-in uses authorization code + PKCE (S256) and a
-  cryptographically secure `state`. The GitHub OAuth App callback terminates
+- Optional browser sign-in uses authorization code + PKCE (S256), a
+  cryptographically secure `state`, and GitHub's
+  `prompt=select_account` parameter so GitHub shows its account chooser
+  (Continue / Select another account / Use a different account) in the
+  browser/Custom Tab before redirecting back to the app. The backend start
+  endpoint must forward `prompt=select_account` to GitHub's authorize
+  endpoint. The GitHub OAuth App callback terminates
   at the GitHub Rock backend, which redirects to
   `githubrock://oauth/callback`; the app validates state in constant time,
   checks the 10-minute pending window, and exchanges the code through the
