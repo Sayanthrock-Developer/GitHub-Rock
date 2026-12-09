@@ -24,6 +24,7 @@ data class TrackedAppEntity(
     val latestVersionName: String? = null,
     val latestVersionCode: Long? = null,
     val latestReleaseUrl: String? = null,
+    val latestReleasePublishedAt: String? = null,
     val latestApkUrl: String? = null,
     val releaseNotes: String? = null,
     val ignoredVersion: String? = null,
@@ -46,8 +47,8 @@ interface TrackedAppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: TrackedAppEntity): Long
 
-    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt WHERE id = :id")
-    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, apkUrl: String?, notes: String?, checkedAt: Long)
+    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestReleasePublishedAt = :publishedAt, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt WHERE id = :id")
+    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, publishedAt: String?, apkUrl: String?, notes: String?, checkedAt: Long)
 
     @Query("UPDATE tracked_apps SET installedVersionName = :versionName, installedVersionCode = :versionCode, packageName = :packageName WHERE id = :id")
     suspend fun updateInstalledVersion(id: Long, packageName: String, versionName: String?, versionCode: Long?)

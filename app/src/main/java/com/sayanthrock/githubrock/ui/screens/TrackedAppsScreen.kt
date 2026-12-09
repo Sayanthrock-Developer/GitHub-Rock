@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
@@ -54,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +92,8 @@ fun TrackedAppsScreen(
     var showInstalledPicker by rememberSaveable { mutableStateOf(false) }
     var installedSearch by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
+    var hideUpdateList by rememberSaveable { mutableStateOf(false) }
+    var showLinkForm by rememberSaveable { mutableStateOf(false) }
     var showLibraryMenu by remember { mutableStateOf(false) }
     var obtainiumExport by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -160,7 +165,14 @@ fun TrackedAppsScreen(
                     Text("RELEASES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
                 Text("App updates", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Manage apps linked to GitHub releases", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Last checked: " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = { showLinkForm = !showLinkForm }) {
+                Icon(Icons.Default.Add, contentDescription = "Add app for updates")
             }
             IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
                 Icon(Icons.Default.Refresh, contentDescription = "Check all apps")
@@ -194,6 +206,7 @@ fun TrackedAppsScreen(
             }
         }
 
+        if (showLinkForm || apps.isEmpty()) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
             Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,6 +244,7 @@ fun TrackedAppsScreen(
             }
         }
 
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { showInstalledPicker = true }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Android, contentDescription = null)
@@ -281,19 +295,41 @@ fun TrackedAppsScreen(
             app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
                 GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
         }
-        if (apps.isNotEmpty()) {
+        if (updateCount > 0) {
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "$updateCount update${if (updateCount == 1) "" else "s"} available",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Review or update everything at once",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = viewModel::updateAll, enabled = busyIds.isEmpty()) {
+                            Text("Update All")
+                        }
+                        OutlinedButton(onClick = { hideUpdateList = !hideUpdateList }) {
+                            Text(if (hideUpdateList) "Show list" else "Hide list")
+                        }
+                    }
+                }
+            }
+        } else if (apps.isNotEmpty()) {
             Button(
                 onClick = viewModel::updateAll,
                 enabled = busyIds.isEmpty(),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (updateCount > 0) "Update all ($updateCount)" else "Check & update all")
-            }
+            ) { Text("Check & update all") }
         }
-
-        Text("Last checked: " + (apps.mapNotNull { it.lastCheckedAt }.maxOrNull()?.let { timestamp ->
-            android.text.format.DateUtils.getRelativeTimeSpanString(timestamp, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
-        } ?: "not yet"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (visibleApps.isEmpty()) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -307,27 +343,65 @@ fun TrackedAppsScreen(
                 }
             }
         } else {
+            val updateApps = visibleApps.filter { app ->
+                app.latestVersionName != app.ignoredVersion &&
+                    GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+            }
+            val otherApps = visibleApps - updateApps.toSet()
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(visibleApps, key = { it.id }) { app ->
-                    TrackedAppCard(
-                        app = app,
-                        busy = app.id in busyIds,
-                        onCheck = { viewModel.check(app) },
-                        onDownload = { viewModel.download(app) },
-                        onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
-                        onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
-                        onRemove = { viewModel.remove(app) },
-                        onOpen = {
-                            app.packageName?.let { pkg ->
-                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                if (!hideUpdateList) {
+                    items(updateApps, key = { "update-" + it.id }) { app ->
+                        TrackedAppCard(
+                            app = app,
+                            busy = app.id in busyIds,
+                            onCheck = { viewModel.check(app) },
+                            onDownload = { viewModel.download(app) },
+                            onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                            onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                            onRemove = { viewModel.remove(app) },
+                            onOpen = {
+                                app.packageName?.let { pkg ->
+                                    packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                                }
+                            },
+                            onUninstall = {
+                                app.packageName?.let { pkg ->
+                                    context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                                }
                             }
-                        },
-                        onUninstall = {
-                            app.packageName?.let { pkg ->
-                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                        )
+                    }
+                }
+                if (otherApps.isNotEmpty()) {
+                    item(key = "up-to-date-header") {
+                        Text(
+                            "Up to date · ${otherApps.size}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    items(otherApps, key = { "other-" + it.id }) { app ->
+                        TrackedAppCard(
+                            app = app,
+                            busy = app.id in busyIds,
+                            onCheck = { viewModel.check(app) },
+                            onDownload = { viewModel.download(app) },
+                            onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                            onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                            onRemove = { viewModel.remove(app) },
+                            onOpen = {
+                                app.packageName?.let { pkg ->
+                                    packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                                }
+                            },
+                            onUninstall = {
+                                app.packageName?.let { pkg ->
+                                    context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -400,19 +474,65 @@ private fun TrackedAppCard(
 ) {
     val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
     val context = LocalContext.current
+    var showCardMenu by remember { mutableStateOf(false) }
+    val appLabel = remember(app.packageName, app.repository) {
+        app.packageName?.let { pkg ->
+            runCatching {
+                @Suppress("DEPRECATION")
+                val info = context.packageManager.getApplicationInfo(pkg, 0)
+                context.packageManager.getApplicationLabel(info).toString()
+            }.getOrNull()
+        }?.takeIf(String::isNotBlank) ?: app.repository
+    }
+    val appIcon = remember(app.packageName) {
+        app.packageName?.let { pkg ->
+            runCatching {
+                val drawable = context.packageManager.getApplicationIcon(pkg)
+                val width = drawable.intrinsicWidth.coerceIn(1, 192)
+                val height = drawable.intrinsicHeight.coerceIn(1, 192)
+                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bitmap)
+                drawable.setBounds(0, 0, width, height)
+                drawable.draw(canvas)
+                bitmap.asImageBitmap()
+            }.getOrNull()
+        }
+    }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(Modifier.size(52.dp), shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .32f))) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    Box(contentAlignment = Alignment.Center) {
+                        if (appIcon != null) {
+                            Image(appIcon, contentDescription = null, modifier = Modifier.size(40.dp))
+                        } else {
+                            Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(app.repository, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(app.owner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(appLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${app.owner} · ${app.repository}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp))
                 else Surface(Modifier.size(38.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
                     Box(contentAlignment = Alignment.Center) { IconButton(onClick = onCheck) { Icon(Icons.Default.Refresh, contentDescription = "Check updates", modifier = Modifier.size(19.dp)) } }
+                }
+                Box {
+                    IconButton(onClick = { showCardMenu = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "More actions for $appLabel")
+                    }
+                    DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
+                        DropdownMenuItem(text = { Text("Check for updates") }, onClick = { showCardMenu = false; onCheck() })
+                        if (app.packageName != null) {
+                            DropdownMenuItem(text = { Text("Open app") }, onClick = { showCardMenu = false; onOpen() })
+                            DropdownMenuItem(text = { Text("Uninstall") }, onClick = { showCardMenu = false; onUninstall() })
+                        }
+                        if (hasUpdate) {
+                            DropdownMenuItem(text = { Text("Ignore this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
+                        }
+                        DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
+                    }
                 }
             }
             Surface(shape = RoundedCornerShape(50), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
@@ -432,6 +552,14 @@ private fun TrackedAppCard(
                     color = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!app.installedVersionName.isNullOrBlank() && !app.latestVersionName.isNullOrBlank()) {
+                Text(
+                    "${app.installedVersionName} → ${app.latestVersionName}" +
+                        (releaseDateLabel(app.latestReleasePublishedAt)?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             app.lastCheckedAt?.let { checkedAt ->
@@ -495,4 +623,27 @@ private fun TrackedAppCard(
             }
         }
     }
+}
+
+
+private fun lastCheckedLabel(timestamp: Long?): String {
+    if (timestamp == null) return "not yet"
+    val elapsed = System.currentTimeMillis() - timestamp
+    return when {
+        elapsed < 60_000 -> "just now"
+        elapsed < 3_600_000 -> "${elapsed / 60_000} min ago"
+        elapsed < 86_400_000 -> "${elapsed / 3_600_000} h ago"
+        else -> android.text.format.DateUtils.getRelativeTimeSpanString(
+            timestamp, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS
+        ).toString()
+    }
+}
+
+private fun releaseDateLabel(publishedAt: String?): String? {
+    if (publishedAt.isNullOrBlank()) return null
+    return runCatching {
+        java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+            .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+            .format(java.time.Instant.parse(publishedAt))
+    }.getOrNull()
 }

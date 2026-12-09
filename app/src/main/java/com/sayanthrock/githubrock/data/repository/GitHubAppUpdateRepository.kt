@@ -73,10 +73,11 @@ class GitHubAppUpdateRepository @Inject constructor(
         val releaseUrl = forge?.releaseUrl(release.tagName)
             ?: "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
         val checkedAt = System.currentTimeMillis()
-        trackedApps.updateRelease(app.id, version, releaseUrl, apk, release.body, checkedAt)
+        trackedApps.updateRelease(app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt)
         val refreshed = app.copy(
             latestVersionName = version,
             latestReleaseUrl = releaseUrl,
+            latestReleasePublishedAt = release.publishedAt,
             latestApkUrl = apk,
             releaseNotes = release.body,
             lastCheckedAt = checkedAt
