@@ -42,6 +42,25 @@ class DownloadsRedesignTest {
     }
 
     @Test
+    fun etaAndTimestampAreClearAndIndianTime() {
+        assertEquals("45 sec", formatEta(45))
+        assertEquals("2 min 30 sec", formatEta(150))
+        assertEquals("1 h 5 min", formatEta(3900))
+        // 2026-12-09T02:48:51Z is 8:18:51 AM IST.
+        assertEquals("09 Dec 2026 · 8:18 AM IST", formatDownloadTimestamp(1796784531000L))
+    }
+
+    @Test
+    fun storageBytesCountsCompletedAndPartialDownloads() {
+        val items = listOf(
+            DownloadEntity(id = 1, fileName = "a.apk", sourceUrl = "https://example.com/a.apk", status = "completed", totalBytes = 1000, downloadedBytes = 1000),
+            DownloadEntity(id = 2, fileName = "b.zip", sourceUrl = "https://example.com/b.zip", status = "downloading", totalBytes = 5000, downloadedBytes = 700),
+            DownloadEntity(id = 3, fileName = "c.zip", sourceUrl = "https://example.com/c.zip", status = "failed", totalBytes = 900, downloadedBytes = 0)
+        )
+        assertEquals(1700L, downloadStorageBytes(items))
+    }
+
+    @Test
     fun downloadRepositoryOwnerExtractsGitHubLogin() {
         assertEquals("Sayanthrock-Developer", downloadRepositoryOwner("Sayanthrock-Developer/GitHub-Rock"))
         assertEquals("example", downloadRepositoryOwner("example/project"))
