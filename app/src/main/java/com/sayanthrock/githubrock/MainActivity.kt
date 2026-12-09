@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
         if (uri.scheme.equals("githubrock", true) && uri.host.equals("oauth", true) && uri.path == "/callback") {
-            viewModel.handleWebOAuthCallback(uri)
+            viewModel.handleSharedOAuthCallback(uri)
             incomingIntent.data = null
             return true
         }

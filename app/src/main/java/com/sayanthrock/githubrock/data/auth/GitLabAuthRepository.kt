@@ -32,23 +32,38 @@ class GitLabAuthRepository @Inject constructor(
     private val accountStore: GitLabAccountStore
 ) {
     val isConfigured: Boolean get() = BuildConfig.GITLAB_CLIENT_ID.isNotBlank()
+
+    /**
+     * Redirect URI registered for this build's GitLab application. Defaults
+     * to the bundled legacy callback; the shared callback is used only when
+     * explicitly configured for a registration that accepts it.
+     */
+    val redirectUri: String
+        get() = GitLabOAuth.supportedRedirectUri(BuildConfig.GITLAB_REDIRECT_URI)
     val accounts: List<GitLabStoredAccount> get() = accountStore.accounts()
     val activeAccountId: String? get() = accountStore.activeAccountId()
     val activeAccount: GitLabStoredAccount? get() = accountStore.activeAccount()
 
     fun authorizationUrl(state: String, codeChallenge: String): String {
         if (!isConfigured) throw GitLabAuthException(GitLabOAuth.NOT_CONFIGURED_MESSAGE)
-        return GitLabOAuth.authorizeUrl(BuildConfig.GITLAB_CLIENT_ID, state, codeChallenge)
+        return GitLabOAuth.authorizeUrl(BuildConfig.GITLAB_CLIENT_ID, state, codeChallenge, redirectUri)
     }
 
-    suspend fun completeLogin(code: String, codeVerifier: String): GitLabStoredAccount {
+    suspend fun completeLogin(
+        code: String,
+        codeVerifier: String,
+        redirectUri: String = this.redirectUri
+    ): GitLabStoredAccount {
         if (!isConfigured) throw GitLabAuthException(GitLabOAuth.NOT_CONFIGURED_MESSAGE)
+        require(redirectUri in GitLabOAuth.SUPPORTED_REDIRECT_URIS) {
+            "Unsupported GitLab redirect URI."
+        }
         val token = exchange(
             FormBody.Builder()
                 .add("client_id", BuildConfig.GITLAB_CLIENT_ID.trim())
                 .add("code", code)
                 .add("grant_type", "authorization_code")
-                .add("redirect_uri", GitLabOAuth.REDIRECT_URI)
+                .add("redirect_uri", redirectUri)
                 .add("code_verifier", codeVerifier)
                 .build()
         )
@@ -70,7 +85,7 @@ class GitLabAuthRepository @Inject constructor(
                     .add("client_id", BuildConfig.GITLAB_CLIENT_ID.trim())
                     .add("refresh_token", refreshToken)
                     .add("grant_type", "refresh_token")
-                    .add("redirect_uri", GitLabOAuth.REDIRECT_URI)
+                    .add("redirect_uri", redirectUri)
                     .build()
             )
             accountStore.updateTokens(account.id, token.toStoredTokens(previousRefreshToken = refreshToken))

@@ -28,6 +28,15 @@ the bundled ID at build time with `GITLAB_CLIENT_ID`, using one of:
 
 Never commit a client secret, access token, or password.
 
+### Optional shared callback URI
+
+The app also accepts the shared `githubrock://oauth/callback` deep link for
+GitLab, routed by the independently generated OAuth `state`. Use it only
+after adding that exact URI to the GitLab application registration, then
+build with `GITLAB_REDIRECT_URI=githubrock://oauth/callback`. Without that
+configuration the registered legacy callback above remains the default, so
+existing GitLab login is not broken. See `docs/OAUTH_CALLBACK.md`.
+
 ## Flow
 
 - **Continue with GitLab** on the login screen (or **Add GitLab account** in

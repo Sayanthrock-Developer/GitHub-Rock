@@ -75,6 +75,18 @@ class GitLabOAuthTest {
         assertEquals("access_denied", callback.error)
         assertEquals("The user denied", callback.errorDescription)
         assertEquals("xyz", callback.state)
+
+        val shared = GitLabOAuth.parseCallback(
+            "githubrock://oauth/callback?code=shared-code&state=shared-state"
+        )
+        assertEquals("shared-code", shared.code)
+        assertEquals("shared-state", shared.state)
+
+        val duplicate = GitLabOAuth.parseCallback(
+            "githubrock://oauth/callback?code=one&code=two&state=xyz"
+        )
+        assertEquals(false, duplicate.isWellFormed)
+        assertNull(duplicate.code)
     }
 
     @Test

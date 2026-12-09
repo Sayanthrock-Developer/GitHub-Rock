@@ -1,0 +1,59 @@
+# OAuth callback system
+
+GitHub Rock registers the exact Android deep link
+`githubrock://oauth/callback` (`VIEW` + `DEFAULT` + `BROWSABLE`, scheme
+`githubrock`, host `oauth`, path `/callback`). The legacy GitLab callback
+`githubrock://oauth/gitlab/callback` remains registered so the existing
+gitlab.com application keeps working.
+
+## GitHub
+
+- **Continue with GitHub** remains the normal quick login: Device
+  Authorization Flow with a one-time code. It is separate from browser OAuth
+  callbacks and is never blocked by browser-backend configuration.
+- Optional browser sign-in uses authorization code + PKCE (S256) and a
+  cryptographically secure `state`. The GitHub OAuth App callback terminates
+  at the GitHub Rock backend, which redirects to
+  `githubrock://oauth/callback`; the app validates state in constant time,
+  checks the 10-minute pending window, and exchanges the code through the
+  backend with the PKCE verifier. No client secret is stored in the app.
+- Success loads the connected GitHub account and updates saved-account
+  information. Cancellation (`access_denied`), expired/invalid codes, and
+  malformed or unexpected callbacks show clear retry messages.
+
+## GitLab
+
+- Browser authorization uses OAuth 2.0 authorization code + PKCE (S256), an
+  independently generated secure `state`, code exchange at
+  `https://gitlab.com/oauth/token`, and `GET https://gitlab.com/api/v4/user`.
+- The bundled gitlab.com application is registered for
+  `githubrock://oauth/gitlab/callback`, so that remains the default.
+- To use the shared `githubrock://oauth/callback` for GitLab, first add that
+  exact URI to the GitLab application registration, then build with
+  `GITLAB_REDIRECT_URI=githubrock://oauth/callback` (local.properties,
+  environment, or `-PGITLAB_REDIRECT_URI=...`). Unsupported values fall back
+  to the legacy callback. Shared callbacks are routed to GitHub or GitLab
+  solely by which pending state matches.
+- GitLab accounts and tokens are stored separately from GitHub sessions.
+
+## Security
+
+- State and PKCE verifiers use `SecureRandom`; state comparison is
+  constant-time; pending callbacks expire after 10 minutes.
+- Duplicate callback deliveries are ignored after the first validated
+  delivery. Only a SHA-256 fingerprint is retained for duplicate detection;
+  codes, states, and tokens are never logged.
+- Strict callback parsing rejects duplicate parameters, fragments, and
+  malformed percent-encoding.
+- Tokens are stored in Android Keystore-backed encrypted storage
+  (`EncryptedSharedPreferences` with an AES-256-GCM master key), with
+  separate GitHub and GitLab stores. Multiple accounts, switching, logout,
+  and reconnect remain supported.
+
+## Remaining configuration
+
+- GitHub browser sign-in requires the GitHub Rock backend to be connected
+  and its GitHub OAuth App callback configured as documented in
+  `docs/GITHUB_AUTH_AND_SIGNING.md`. Device quick login does not.
+- GitLab shared-callback use requires the registration/build configuration
+  described above; without it, the working legacy GitLab callback is used.

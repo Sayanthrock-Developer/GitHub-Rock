@@ -40,6 +40,12 @@ class GitHubLoginOptionsTest {
         assertNull(denied.code)
         assertEquals("access_denied", denied.error)
         assertEquals("User denied", denied.errorDescription)
+
+        val duplicate = GitHubOAuthCallbackParser.parse(
+            "githubrock://oauth/callback?code=one&code=two&state=xyz"
+        )
+        assertEquals(false, duplicate.isWellFormed)
+        assertNull(duplicate.code)
     }
 
     @Test
