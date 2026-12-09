@@ -302,10 +302,14 @@ fun RepositoriesScreen(
         derivedStateOf {
             val info = listState.layoutInfo
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 4
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 8
         }
     }
-    LaunchedEffect(nearEnd) { if (nearEnd) onLoadMore() }
+    // Re-check after every page so short/filtered lists keep filling
+    // automatically instead of stopping after a single extra page.
+    LaunchedEffect(nearEnd, visibleRepositories.size, loadingMore, endReached) {
+        if (nearEnd && !loadingMore && !endReached) onLoadMore()
+    }
 
     LazyColumn(
         state = listState,
@@ -439,7 +443,7 @@ fun RepositoriesScreen(
         } else if (endReached && visibleRepositories.isNotEmpty()) {
             item {
                 Text(
-                    "You have seen everything for now. Unlimited repositories keep arriving — check back soon.",
+                    "End of these results. GitHub search returns up to 1,000 repositories per search — refine the filters to explore more.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )

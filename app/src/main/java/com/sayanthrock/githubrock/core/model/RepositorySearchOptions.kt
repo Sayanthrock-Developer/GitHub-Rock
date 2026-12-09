@@ -59,7 +59,7 @@ data class RepositorySearchOptions(
             RepositorySourceFilter.User -> sourceOwner.normalizedOwner()?.let { add("user:${it.asQualifierValue()}") }
             RepositorySourceFilter.Organization -> sourceOwner.normalizedOwner()?.let { add("org:${it.asQualifierValue()}") }
         }
-    }.distinct().joinToString(" ").ifBlank { "android stars:>1000" }
+    }.distinct().joinToString(" ").ifBlank { "is:public" }
 
     fun applyLocally(repositories: List<GitHubRepositoryModel>): List<GitHubRepositoryModel> {
         val owner = sourceOwner.normalizedOwner()
@@ -100,4 +100,45 @@ data class RepositorySearchOptions(
         ?.trim()
         ?.removePrefix("@")
         ?.takeIf { it.isNotBlank() && it.length <= 39 && it.all { character -> character.isLetterOrDigit() || character == '-' } }
+}
+
+
+/** One page of global repository search results. */
+data class RepositoryPage(
+    val repositories: List<GitHubRepositoryModel>,
+    val page: Int,
+    val perPage: Int,
+    val totalCount: Int,
+    val hasMore: Boolean
+)
+
+/**
+ * Paging rules for automatic global repository loading.
+ *
+ * GitHub's search API returns at most the first 1,000 results of any search,
+ * so automatic loading stops cleanly at that cap instead of requesting a
+ * page GitHub would reject. Refining the search or filters starts a new
+ * search with its own 1,000 results.
+ */
+object RepositoryPaging {
+    const val GITHUB_SEARCH_RESULT_LIMIT = 1000
+    const val PAGE_SIZE = 30
+
+    fun hasMore(page: Int, perPage: Int, totalCount: Int, rawItemCount: Int): Boolean {
+        if (rawItemCount <= 0 || perPage <= 0) return false
+        val reachable = minOf(totalCount, GITHUB_SEARCH_RESULT_LIMIT)
+        return page.coerceAtLeast(1) * perPage < reachable
+    }
+
+    /** Append a page without ever showing the same repository twice. */
+    fun merge(
+        existing: List<GitHubRepositoryModel>,
+        next: List<GitHubRepositoryModel>
+    ): List<GitHubRepositoryModel> = (existing + next).distinctBy { it.id }
+
+    /** Refresh puts the newest first page first, keeping loaded pages. */
+    fun mergeRefresh(
+        fresh: List<GitHubRepositoryModel>,
+        existing: List<GitHubRepositoryModel>
+    ): List<GitHubRepositoryModel> = (fresh + existing).distinctBy { it.id }
 }

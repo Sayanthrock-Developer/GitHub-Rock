@@ -5,6 +5,7 @@ import com.sayanthrock.githubrock.core.model.CommitSearchItem
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubUser
 import com.sayanthrock.githubrock.core.model.IssueSearchItem
+import com.sayanthrock.githubrock.core.model.RepositoryPaging
 import com.sayanthrock.githubrock.core.forge.ForgeApiClient
 import com.sayanthrock.githubrock.core.forge.ForgeHosts
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
@@ -55,37 +56,37 @@ class GitHubSearchRepository @Inject constructor(
             } else {
                 emptyList()
             }
-            RepositorySearchPage(response.items + forgeResults, page * perPage < response.totalCount)
+            RepositorySearchPage(response.items + forgeResults, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
     suspend fun owners(query: String, page: Int, perPage: Int = 30): OwnerSearchPage =
         withContext(Dispatchers.IO) {
             val response = api.searchUsers(query, perPage = perPage, page = page)
-            OwnerSearchPage(response.items, page * perPage < response.totalCount)
+            OwnerSearchPage(response.items, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
     suspend fun code(query: String, page: Int, perPage: Int = 30): CodeSearchPage =
         withContext(Dispatchers.IO) {
             val response = api.searchCode(query, perPage = perPage, page = page)
-            CodeSearchPage(response.items, page * perPage < response.totalCount)
+            CodeSearchPage(response.items, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
     suspend fun issues(query: String, page: Int, perPage: Int = 30): IssueSearchPage =
         withContext(Dispatchers.IO) {
             val response = api.searchIssues(query, perPage = perPage, page = page)
-            IssueSearchPage(response.items, page * perPage < response.totalCount)
+            IssueSearchPage(response.items, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
     suspend fun pullRequests(query: String, page: Int, perPage: Int = 30): IssueSearchPage =
         withContext(Dispatchers.IO) {
             val response = api.searchIssues("$query type:pr", perPage = perPage, page = page)
-            IssueSearchPage(response.items, response.items.size == perPage)
+            IssueSearchPage(response.items, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
     suspend fun commits(query: String, page: Int, perPage: Int = 30): CommitSearchPage =
         withContext(Dispatchers.IO) {
             val response = api.searchCommits(query, perPage = perPage, page = page)
-            CommitSearchPage(response.items, page * perPage < response.totalCount)
+            CommitSearchPage(response.items, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
     suspend fun topics(query: String, page: Int, perPage: Int = 30): RepositorySearchPage =

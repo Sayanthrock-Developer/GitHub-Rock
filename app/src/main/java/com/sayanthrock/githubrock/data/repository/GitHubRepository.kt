@@ -42,15 +42,31 @@ class GitHubRepository @Inject constructor(
     suspend fun publicRepositories(query: String): List<GitHubRepositoryModel> =
         publicRepositories(RepositorySearchOptions(query = query))
 
-    suspend fun publicRepositories(options: RepositorySearchOptions): List<GitHubRepositoryModel> = withContext(Dispatchers.IO) {
-        val repositories = api.searchRepositories(
+    suspend fun publicRepositories(options: RepositorySearchOptions): List<GitHubRepositoryModel> =
+        publicRepositoriesPage(options).repositories
+
+    /**
+     * One page of global repositories with real paging information.
+     * [RepositoryPage.hasMore] is based on GitHub's total count and the raw
+     * page size, so local filtering can never stop automatic loading early.
+     */
+    suspend fun publicRepositoriesPage(options: RepositorySearchOptions): RepositoryPage = withContext(Dispatchers.IO) {
+        val perPage = options.perPage.coerceIn(1, 100)
+        val page = options.page.coerceAtLeast(1)
+        val response = api.searchRepositories(
             query = options.githubQuery(),
             sort = options.sort.apiValue,
             order = "desc",
-            perPage = options.perPage.coerceIn(1, 100),
-            page = options.page.coerceAtLeast(1)
-        ).items
-        options.applyLocally(artworkResolver.attach(repositories))
+            perPage = perPage,
+            page = page
+        )
+        RepositoryPage(
+            repositories = options.applyLocally(artworkResolver.attach(response.items)),
+            page = page,
+            perPage = perPage,
+            totalCount = response.totalCount,
+            hasMore = RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size)
+        )
     }
 
     suspend fun repository(owner: String, repo: String): GitHubRepositoryModel = withContext(Dispatchers.IO) {
