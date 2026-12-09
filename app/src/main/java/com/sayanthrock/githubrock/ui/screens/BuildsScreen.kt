@@ -562,6 +562,7 @@ private fun BuildExecutionPanel(
                             Column(Modifier.weight(1f)) {
                                 Text(currentStep ?: currentRun.displayTitle.ifBlank { currentRun.name ?: "Android build" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("Run #".plus(currentRun.id).plus(" · ").plus(currentRun.headBranch.orEmpty()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text(buildRunTimeLine(currentRun), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Text(buildProgress.toString().padStart(2, '0').plus(" / 100"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
                         }
@@ -725,6 +726,7 @@ private fun RecentRunCard(run: WorkflowRun, preferences: AppearancePreferences, 
                 Text(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${run.event} • ${run.headBranch.orEmpty()} • Run ID ${run.id}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state.name, color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(buildRunTimeLine(run), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Surface(Modifier.size(32.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ChevronRight, "Open run details", Modifier.size(18.dp)) }
@@ -821,7 +823,7 @@ private fun BuildAuditLog(
                             Column(Modifier.weight(1f)) {
                                 Text(event.title, fontWeight = FontWeight.SemiBold)
                                 Text(event.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(event.timestamp.ifBlank { "Time unavailable" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                Text(event.timestamp.takeIf(String::isNotBlank)?.let(::formatBuildTimeIst) ?: "Time unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
                             Icon(Icons.Default.ChevronRight, contentDescription = "Open run")
                         }
@@ -904,7 +906,7 @@ private fun RunDetailsDialog(
                                     DetailRow("Event", run.event, Modifier.weight(1f))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                                    DetailRow("Started", run.runStartedAt.orEmpty(), Modifier.weight(1.4f))
+                                    DetailRow("Started (IST)", formatBuildTimeIst(run.runStartedAt), Modifier.weight(1.4f))
                                     DetailRow("Duration", run.runTime()?.formatRunTime() ?: if (state == WorkflowDisplayState.Queued) "Waiting for a runner" else "Unavailable", Modifier.weight(1f))
                                 }
                                 DetailRow("Run ID", run.id.toString(), Modifier.fillMaxWidth())
@@ -912,7 +914,10 @@ private fun RunDetailsDialog(
                                     DetailRow("Attempt", run.runAttempt.toString(), Modifier.weight(1f))
                                     DetailRow("Actor", run.actor?.login.orEmpty(), Modifier.weight(1f))
                                 }
-                                DetailRow("Created", run.createdAt, Modifier.fillMaxWidth())
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    DetailRow("Created (IST)", formatBuildTimeIst(run.createdAt), Modifier.weight(1f))
+                                    DetailRow("Ended (IST)", if (run.status == "completed") formatBuildTimeIst(run.updatedAt) else "", Modifier.weight(1f))
+                                }
                             }
                             }
                         }
@@ -1211,7 +1216,7 @@ internal fun artifactDetailLine(artifact: WorkflowArtifact): String {
     val size = formatBuildArtifactSize(artifact.sizeBytes)
     val expiry = when {
         artifact.expired -> "Expired"
-        !artifact.expiredAt.isNullOrBlank() -> "Expires ${artifact.expiredAt}"
+        !artifact.expiredAt.isNullOrBlank() -> "Expires ${formatBuildTimeIst(artifact.expiredAt)}"
         else -> "Expiry unavailable"
     }
     return "$size · $expiry"
@@ -1222,4 +1227,24 @@ private fun formatBuildArtifactSize(bytes: Long): String = when {
     bytes >= 1_048_576L -> "%.2f MB".format(bytes / 1_048_576.0)
     bytes >= 1_024L -> "%.1f KB".format(bytes / 1_024.0)
     else -> "$bytes bytes"
+}
+
+/** Formats a GitHub UTC timestamp in Indian time (Asia/Kolkata). */
+internal fun formatBuildTimeIst(timestamp: String?): String {
+    val value = timestamp?.takeIf(String::isNotBlank) ?: return ""
+    val instant = runCatching { java.time.Instant.parse(value) }.getOrNull() ?: return value
+    val formatter = java.time.format.DateTimeFormatter
+        .ofPattern("dd MMM yyyy, hh:mm a 'IST'", Locale.ENGLISH)
+        .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+    return formatter.format(instant)
+}
+
+internal fun buildRunTimeLine(run: WorkflowRun): String {
+    val started = formatBuildTimeIst(run.runStartedAt ?: run.createdAt)
+    val ended = if (run.status == "completed") formatBuildTimeIst(run.updatedAt) else ""
+    return when {
+        started.isNotBlank() && ended.isNotBlank() -> "Started $started · Ended $ended"
+        started.isNotBlank() -> "Started $started"
+        else -> "Start time unavailable"
+    }
 }
