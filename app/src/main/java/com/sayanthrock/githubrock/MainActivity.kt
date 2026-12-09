@@ -184,6 +184,11 @@ class MainActivity : ComponentActivity() {
 
     private fun consumeOAuthCallback(incomingIntent: Intent): Boolean {
         val uri = incomingIntent.data ?: return false
+        if (uri.scheme.equals("githubrock", true) && uri.host.equals("oauth", true) && uri.path == "/gitlab/callback") {
+            viewModel.handleGitLabOAuthCallback(uri)
+            incomingIntent.data = null
+            return true
+        }
         if (uri.scheme.equals("githubrock", true) && uri.host.equals("oauth", true) && uri.path == "/callback") {
             viewModel.handleWebOAuthCallback(uri)
             incomingIntent.data = null

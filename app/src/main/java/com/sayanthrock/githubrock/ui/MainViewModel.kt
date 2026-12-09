@@ -9,6 +9,8 @@ import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
+import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
+import com.sayanthrock.githubrock.data.auth.GitLabOAuth
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -30,14 +32,17 @@ private const val OAUTH_STATE_EXPIRY_MS = 10 * 60 * 1000L
 private const val OAUTH_STATE_KEY = "pending_web_oauth_state"
 private const val OAUTH_VERIFIER_KEY = "pending_web_oauth_verifier"
 private const val OAUTH_CREATED_AT_KEY = "pending_web_oauth_created_at"
+private const val GITLAB_OAUTH_STATE_KEY = "pending_gitlab_oauth_state"
+private const val GITLAB_OAUTH_VERIFIER_KEY = "pending_gitlab_oauth_verifier"
+private const val GITLAB_OAUTH_CREATED_AT_KEY = "pending_gitlab_oauth_created_at"
 
 enum class AppMode { Connected, Guest }
-data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false)
+data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val gitLabAuthorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false, val retryWithGitLab: Boolean = false)
 data class ProfileExplorerState(val snapshot: GitHubProfileSnapshot? = null, val loading: Boolean = false, val error: String? = null)
 data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null, val loadingMoreRepositories: Boolean = false, val repositoriesEndReached: Boolean = false, val unreadNotificationCount: Int = 0)
 
 @HiltViewModel
-class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAuthRepository, private val githubRepository: GitHubRepository, private val monitorScheduler: WorkflowMonitorScheduler, private val notificationsRepository: GitHubNotificationsRepository, private val notificationScheduler: NotificationSyncScheduler, private val savedStateHandle: SavedStateHandle) : ViewModel() {
+class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAuthRepository, private val gitLabAuthRepository: GitLabAuthRepository, private val githubRepository: GitHubRepository, private val monitorScheduler: WorkflowMonitorScheduler, private val notificationsRepository: GitHubNotificationsRepository, private val notificationScheduler: NotificationSyncScheduler, private val savedStateHandle: SavedStateHandle) : ViewModel() {
     // Resolve the session synchronously so a returning user never sees the
     // login screen for a frame before the home screen appears.
     private val _state = MutableStateFlow(
@@ -50,6 +55,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     val state: StateFlow<MainUiState> = _state.asStateFlow()
     val loginConfigured: Boolean get() = authRepository.isConfigured
     val browserLoginConfigured: Boolean get() = authRepository.isWebOAuthConfigured
+    val gitLabLoginConfigured: Boolean get() = gitLabAuthRepository.isConfigured
     private var authJob: Job? = null
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
@@ -140,6 +146,100 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                 authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }
                 loadConnectedDashboard()
             } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error, retryWithBrowser = true) }
+        }
+    }
+
+    fun startGitLabLogin() {
+        authJob?.cancel()
+        if (!gitLabAuthRepository.isConfigured) {
+            gitLabAuthError(GitLabOAuth.NOT_CONFIGURED_MESSAGE)
+            return
+        }
+        val verifier = GitLabOAuth.generateCodeVerifier()
+        val state = GitLabOAuth.generateState()
+        savedStateHandle[GITLAB_OAUTH_STATE_KEY] = state
+        savedStateHandle[GITLAB_OAUTH_VERIFIER_KEY] = verifier
+        savedStateHandle[GITLAB_OAUTH_CREATED_AT_KEY] = System.currentTimeMillis()
+        try {
+            val url = gitLabAuthRepository.authorizationUrl(state, GitLabOAuth.codeChallenge(verifier))
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    message = null,
+                    auth = DeviceAuthState(
+                        gitLabAuthorizationUrl = url,
+                        status = "Waiting for GitLab authorization…"
+                    )
+                )
+            }
+        } catch (error: Exception) {
+            clearPendingGitLabOAuth()
+            gitLabAuthError(error.message ?: "GitLab login could not be started.")
+        }
+    }
+
+    fun cancelGitLabLogin() {
+        clearPendingGitLabOAuth()
+        _state.update { it.copy(isLoading = false, auth = DeviceAuthState()) }
+    }
+
+    fun handleGitLabOAuthCallback(uri: Uri) {
+        val callback = GitLabOAuth.parseCallback(uri.toString())
+        val expected = savedStateHandle.get<String>(GITLAB_OAUTH_STATE_KEY)
+        val verifier = savedStateHandle.get<String>(GITLAB_OAUTH_VERIFIER_KEY)
+        val created = savedStateHandle.get<Long>(GITLAB_OAUTH_CREATED_AT_KEY) ?: 0L
+        val now = System.currentTimeMillis()
+        if (expected.isNullOrBlank() || verifier.isNullOrBlank() || callback.state != expected ||
+            created <= 0L || created > now || now - created > OAUTH_STATE_EXPIRY_MS
+        ) {
+            clearPendingGitLabOAuth()
+            gitLabAuthError("GitLab sign-in could not be verified. Start GitLab login again.")
+            return
+        }
+        clearPendingGitLabOAuth()
+        if (callback.error != null || callback.code.isNullOrBlank()) {
+            gitLabAuthError(
+                when (callback.error) {
+                    "access_denied" -> "GitLab login was cancelled."
+                    null -> "GitLab authorization did not return a code."
+                    else -> callback.errorDescription ?: "GitLab authorization failed (${callback.error})."
+                }
+            )
+            return
+        }
+        authJob?.cancel()
+        authJob = viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Completing GitLab sign-in…")) }
+            try {
+                val account = gitLabAuthRepository.completeLogin(callback.code, verifier)
+                val connectedMessage = "GitLab account @${account.username} connected."
+                if (authRepository.hasSession) {
+                    authRepository.setGuestMode(false)
+                    _state.update {
+                        it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, message = connectedMessage)
+                    }
+                    loadConnectedDashboard()
+                } else {
+                    // No GitHub session: enter the app as Guest with the GitLab
+                    // account saved in account management.
+                    continueAsGuest()
+                    _state.update { it.copy(message = connectedMessage) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                gitLabAuthError(error.message ?: "GitLab login failed. Please retry.")
+            }
+        }
+    }
+
+    private fun gitLabAuthError(message: String) {
+        _state.update {
+            if (it.mode == null) {
+                it.copy(isLoading = false, auth = DeviceAuthState(error = message, retryWithGitLab = true))
+            } else {
+                it.copy(isLoading = false, auth = DeviceAuthState(), message = message)
+            }
         }
     }
 
@@ -250,6 +350,11 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }
     }
 
+    private fun clearPendingGitLabOAuth() {
+        savedStateHandle[GITLAB_OAUTH_STATE_KEY] = null
+        savedStateHandle[GITLAB_OAUTH_VERIFIER_KEY] = null
+        savedStateHandle[GITLAB_OAUTH_CREATED_AT_KEY] = null
+    }
     private fun clearPendingWebOAuth() {
         savedStateHandle[OAUTH_STATE_KEY] = null
         savedStateHandle[OAUTH_VERIFIER_KEY] = null

@@ -41,6 +41,18 @@ object GitHubUrlPolicy {
             uri.path == "/v1/auth/github/start" &&
             uri.query.orEmpty().isNotBlank()
     }
+
+    /** Only the GitLab OAuth authorize endpoint may be handed to a browser intent. */
+    fun isGitLabOAuthAuthorizeUrl(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
+        return uri.scheme?.equals("https", ignoreCase = true) == true &&
+            uri.host?.equals("gitlab.com", ignoreCase = true) == true &&
+            (uri.port == -1 || uri.port == 443) &&
+            uri.userInfo == null &&
+            uri.fragment == null &&
+            uri.path == "/oauth/authorize" &&
+            uri.query.orEmpty().isNotBlank()
+    }
 }
 
 internal fun isExternalBrowserPackage(candidatePackage: String?, applicationPackage: String): Boolean = !candidatePackage.isNullOrBlank() && candidatePackage != applicationPackage
@@ -54,6 +66,16 @@ object GitHubExternalLinkLauncher {
         val customTabsPackage = findCustomTabsPackage(context) ?: return false
         if (!isExternalBrowserPackage(customTabsPackage, context.packageName)) return false
         return launchCustomTab(context, rawUrl, customTabsPackage, false)
+    }
+
+    /** Opens the GitLab OAuth authorize page in a browser Custom Tab. */
+    fun openGitLabOAuthUrl(context: Context, rawUrl: String): Boolean {
+        if (!GitHubUrlPolicy.isGitLabOAuthAuthorizeUrl(rawUrl)) return false
+        val customTabsPackage = findCustomTabsPackage(context)
+        if (isExternalBrowserPackage(customTabsPackage, context.packageName) &&
+            launchCustomTab(context, rawUrl, requireNotNull(customTabsPackage), false)
+        ) return true
+        return launchBrowserIntent(context, rawUrl)
     }
 
     fun openOAuthUrl(context: Context, rawUrl: String): Boolean {
