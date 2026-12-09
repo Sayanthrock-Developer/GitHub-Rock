@@ -89,7 +89,7 @@ class LoginScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Sign in with browser OAuth").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Continue with GitHub").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(browserLoginStarted) }
     }
 

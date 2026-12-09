@@ -125,6 +125,8 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
                 browserLoginConfigured = viewModel.browserLoginConfigured,
                 onGitLabLogin = viewModel::startGitLabLogin,
                 onCancelGitLabLogin = viewModel::cancelGitLabLogin,
+                onCancelBrowserLogin = viewModel::cancelBrowserLogin,
+                onTokenLogin = viewModel::loginWithPersonalAccessToken,
                 onOpenGitLabUrl = { url -> GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, url) }
             )
         } else {

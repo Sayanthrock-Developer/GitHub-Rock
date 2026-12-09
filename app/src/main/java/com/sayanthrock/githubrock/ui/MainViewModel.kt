@@ -9,19 +9,19 @@ import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
+import com.sayanthrock.githubrock.data.auth.GitHubOAuthCallbackParser
+import com.sayanthrock.githubrock.data.auth.GitHubPkce
 import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
 import com.sayanthrock.githubrock.data.auth.GitLabOAuth
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,7 +37,7 @@ private const val GITLAB_OAUTH_VERIFIER_KEY = "pending_gitlab_oauth_verifier"
 private const val GITLAB_OAUTH_CREATED_AT_KEY = "pending_gitlab_oauth_created_at"
 
 enum class AppMode { Connected, Guest }
-data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val gitLabAuthorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false, val retryWithGitLab: Boolean = false)
+data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val gitLabAuthorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false, val retryWithGitLab: Boolean = false, val retryWithToken: Boolean = false)
 data class ProfileExplorerState(val snapshot: GitHubProfileSnapshot? = null, val loading: Boolean = false, val error: String? = null)
 data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null, val loadingMoreRepositories: Boolean = false, val repositoriesEndReached: Boolean = false, val unreadNotificationCount: Int = 0)
 
@@ -57,6 +57,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     val browserLoginConfigured: Boolean get() = authRepository.isWebOAuthConfigured
     val gitLabLoginConfigured: Boolean get() = gitLabAuthRepository.isConfigured
     private var authJob: Job? = null
+    private var webOAuthTimeoutJob: Job? = null
     private var searchJob: Job? = null
     private var refreshJob: Job? = null
     private var sessionJob: Job? = null
@@ -83,9 +84,9 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                 )
             }
             try {
-                val (verifier, challenge) = generatePkcePair()
-                val state = Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+                val verifier = GitHubPkce.generateCodeVerifier()
+                val challenge = GitHubPkce.codeChallenge(verifier)
+                val state = GitHubPkce.generateState()
                 savedStateHandle[OAUTH_STATE_KEY] = state
                 savedStateHandle[OAUTH_VERIFIER_KEY] = verifier
                 savedStateHandle[OAUTH_CREATED_AT_KEY] = System.currentTimeMillis()
@@ -100,6 +101,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                         )
                     )
                 }
+                startWebOAuthWatchdog()
             } catch (cancelled: CancellationException) {
                 clearPendingWebOAuth()
                 throw cancelled
@@ -125,13 +127,49 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }
     }
 
+    fun cancelBrowserLogin() {
+        clearPendingWebOAuth()
+        _state.update { it.copy(isLoading = false, auth = DeviceAuthState()) }
+    }
+
+    /** Last-resort sign-in with a personal access token pasted in the app. */
+    fun loginWithPersonalAccessToken(token: String) {
+        cancelDataJobs()
+        authJob?.cancel()
+        authJob = viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, auth = DeviceAuthState(status = "Checking token with GitHub…")) }
+            try {
+                val validation = authRepository.loginWithPersonalAccessToken(token)
+                authRepository.setGuestMode(false)
+                _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = "Signed in as @${validation.login}.") }
+                loadConnectedDashboard()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = error.userMessage(), retryWithToken = true)) }
+            }
+        }
+    }
+
+    private fun startWebOAuthWatchdog() {
+        webOAuthTimeoutJob?.cancel()
+        webOAuthTimeoutJob = viewModelScope.launch {
+            delay(OAUTH_STATE_EXPIRY_MS)
+            if (savedStateHandle.get<String>(OAUTH_STATE_KEY) != null) {
+                clearPendingWebOAuth()
+                _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = "GitHub browser sign-in timed out. Start sign-in again, or use a one-time code.", retryWithBrowser = true)) }
+            }
+        }
+    }
+
     fun handleWebOAuthCallback(uri: Uri) {
         val expected = savedStateHandle.get<String>(OAUTH_STATE_KEY)
         val verifier = savedStateHandle.get<String>(OAUTH_VERIFIER_KEY)
         val created = savedStateHandle.get<Long>(OAUTH_CREATED_AT_KEY) ?: 0L
-        val code = uri.getQueryParameter("code")
-        val state = uri.getQueryParameter("state")
-        val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+        val callback = GitHubOAuthCallbackParser.parse(uri.toString())
+        val code = callback.code
+        val state = callback.state
+        val error = callback.errorDescription ?: callback.error
         val now = System.currentTimeMillis()
         if (expected.isNullOrBlank() || verifier.isNullOrBlank() || state != expected || created <= 0L || created > now || now - created > OAUTH_STATE_EXPIRY_MS) {
             clearPendingWebOAuth(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = "GitHub sign-in could not be verified. Start sign-in again.", retryWithBrowser = true)) }; return
@@ -356,6 +394,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[GITLAB_OAUTH_CREATED_AT_KEY] = null
     }
     private fun clearPendingWebOAuth() {
+        webOAuthTimeoutJob?.cancel(); webOAuthTimeoutJob = null
         savedStateHandle[OAUTH_STATE_KEY] = null
         savedStateHandle[OAUTH_VERIFIER_KEY] = null
         savedStateHandle[OAUTH_CREATED_AT_KEY] = null
@@ -371,7 +410,6 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
     private fun cancelDataJobs() { searchJob?.cancel(); refreshJob?.cancel(); sessionJob?.cancel(); rememberJob?.cancel(); profileJob?.cancel(); searchJob = null; refreshJob = null; sessionJob = null; rememberJob = null; profileJob = null }
     private fun cancelAllJobs() { authJob?.cancel(); authJob = null; cancelDataJobs() }
-    private fun generatePkcePair(): Pair<String, String> { val bytes = ByteArray(32); SecureRandom().nextBytes(bytes); val verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.UTF_8)); return verifier to Base64.getUrlEncoder().withoutPadding().encodeToString(digest) }
 }
 
 private fun Throwable.userMessage(): String = when (this) { is retrofit2.HttpException -> when (code()) { 401 -> "GitHub rejected this session. Please sign in again."; 403 -> "GitHub denied this request or the API rate limit was reached."; 404 -> "The requested GitHub resource was not found."; 429 -> "GitHub is receiving too many requests. Wait briefly and retry."; in 500..599 -> "GitHub is temporarily unavailable. Please retry."; else -> "GitHub request failed (HTTP ${code()})." }; is java.io.IOException -> "Network unavailable. Check your connection and retry."; else -> message ?: "Something went wrong. Please retry." }
