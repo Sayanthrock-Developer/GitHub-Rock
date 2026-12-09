@@ -495,6 +495,7 @@ private fun NavigationBarStyleControl(
     onSelected: (NavigationBarStyle) -> Unit
 ) = GlassCard {
     val descriptions = mapOf(
+        NavigationBarStyle.Signature to "New neat bar; every tab gets its own selected style",
         NavigationBarStyle.Premium to "Floating dock with a sliding active indicator",
         NavigationBarStyle.Classic to "Traditional full-width bar with clear labels",
         NavigationBarStyle.Compact to "Smaller dock that gives content more room",
@@ -539,6 +540,7 @@ private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
     Surface(
         Modifier.width(76.dp).height(if (style == NavigationBarStyle.Compact) 34.dp else 42.dp),
         shape = when (style) {
+            NavigationBarStyle.Signature -> RoundedCornerShape(18.dp)
             NavigationBarStyle.Classic -> MaterialTheme.shapes.medium
             NavigationBarStyle.Compact -> RoundedCornerShape(12.dp)
             NavigationBarStyle.IconOnly -> CircleShape
@@ -555,7 +557,13 @@ private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
         Row(Modifier.fillMaxSize().padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
             repeat(3) { index ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Surface(Modifier.size(if (index == 1) 8.dp else 6.dp), shape = CircleShape, color = if (index == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)) {}
+                    Surface(Modifier.size(if (index == 1) 8.dp else 6.dp), shape = CircleShape, color = when {
+                            style == NavigationBarStyle.Signature && index == 0 -> MaterialTheme.colorScheme.primary
+                            style == NavigationBarStyle.Signature && index == 1 -> MaterialTheme.colorScheme.secondary
+                            style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.tertiary
+                            index == 1 -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)
+                        }) {}
                     if (style != NavigationBarStyle.IconOnly && style != NavigationBarStyle.Compact) {
                         Spacer(Modifier.height(3.dp))
                         Surface(Modifier.width(10.dp).height(2.dp), shape = CircleShape, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)) {}
@@ -1167,6 +1175,6 @@ private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace"; AppFontFamily.Inter -> "Inter"; AppFontFamily.Poppins -> "Poppins"; AppFontFamily.SpaceGrotesk -> "Space Grotesk"; AppFontFamily.PlayfairDisplay -> "Playfair Display"; AppFontFamily.JetBrainsMono -> "JetBrains Mono" }
-private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
+private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Signature -> "Signature"; NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }

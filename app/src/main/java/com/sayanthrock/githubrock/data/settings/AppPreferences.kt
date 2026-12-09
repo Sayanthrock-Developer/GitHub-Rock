@@ -32,10 +32,10 @@ enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, RockFlow; compa
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
 enum class NavigationBarStyle {
-    Premium, Classic, Compact, IconOnly, GlassDock, NeonGlow, PillLabel, DotIndicator, GradientBar;
+    Signature, Premium, Classic, Compact, IconOnly, GlassDock, NeonGlow, PillLabel, DotIndicator, GradientBar;
     companion object {
         fun fromStored(value: String?): NavigationBarStyle =
-            entries.firstOrNull { it.name == value } ?: Premium
+            entries.firstOrNull { it.name == value } ?: Signature
     }
 }
 
@@ -92,7 +92,7 @@ data class AppearancePreferences(
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
     // User-selectable navigation presentation; Premium remains the migration-safe default.
-    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Premium,
+    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Signature,
     val navigationItems: List<String> = NavigationItems.default,
     val dynamicColor: Boolean = true,
     val trueBlack: Boolean = false,

@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Guards bottom-bar highlighting and customised destination resolution. */
@@ -40,5 +41,30 @@ class NavigationRoutingTest {
             listOf(TopDestinationV2.Home, TopDestinationV2.Profile),
             navigationDestinationsFor(listOf("home", "home", "profile"))
         )
+    }
+
+    @Test
+    fun signatureTreatmentsAreDistinctForMainTabs() {
+        val treatments = listOf(
+            TopDestinationV2.Home,
+            TopDestinationV2.Repositories,
+            TopDestinationV2.Builds,
+            TopDestinationV2.Downloads,
+            TopDestinationV2.Profile
+        ).map(::signatureTabTreatment)
+        assertEquals(treatments.size, treatments.distinct().size)
+    }
+
+    @Test
+    fun badgeFallsBackWhenProfileIsNotInBar() {
+        assertEquals(
+            TopDestinationV2.Profile.route,
+            navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Profile))
+        )
+        assertEquals(
+            TopDestinationV2.Options.route,
+            navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Options))
+        )
+        assertNull(navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Downloads)))
     }
 }

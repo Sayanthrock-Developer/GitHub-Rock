@@ -85,8 +85,10 @@ class AppearancePreferencesTest {
     }
 
     @Test fun navigationStylesPersistAndUnknownValuesFallBackSafely() {
-        assertEquals(NavigationBarStyle.Premium, AppearancePreferences().navigationBarStyle)
-        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored(null))
+        assertEquals(NavigationBarStyle.Signature, AppearancePreferences().navigationBarStyle)
+        assertEquals(NavigationBarStyle.Signature, NavigationBarStyle.fromStored(null))
+        assertEquals(NavigationBarStyle.Signature, NavigationBarStyle.fromStored("Signature"))
+        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("Premium"))
         assertEquals(NavigationBarStyle.Classic, NavigationBarStyle.fromStored("Classic"))
         assertEquals(NavigationBarStyle.Compact, NavigationBarStyle.fromStored("Compact"))
         assertEquals(NavigationBarStyle.IconOnly, NavigationBarStyle.fromStored("IconOnly"))
@@ -95,8 +97,8 @@ class AppearancePreferencesTest {
         assertEquals(NavigationBarStyle.PillLabel, NavigationBarStyle.fromStored("PillLabel"))
         assertEquals(NavigationBarStyle.DotIndicator, NavigationBarStyle.fromStored("DotIndicator"))
         assertEquals(NavigationBarStyle.GradientBar, NavigationBarStyle.fromStored("GradientBar"))
-        assertEquals(9, NavigationBarStyle.entries.size)
-        assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("unknown"))
+        assertEquals(10, NavigationBarStyle.entries.size)
+        assertEquals(NavigationBarStyle.Signature, NavigationBarStyle.fromStored("unknown"))
     }
 
     @Test fun navigationItemsKeepOrderDropUnknownRoutesAndRespectLimits() {
