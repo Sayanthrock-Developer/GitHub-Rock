@@ -1,0 +1,135 @@
+package com.sayanthrock.githubrock.data.auth
+
+import com.sayanthrock.githubrock.BuildConfig
+import java.net.URLDecoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Named
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * Komi Store-style GitHub sign-in paths, implemented independently for
+ * GitHub Rock: web OAuth with PKCE (primary), device flow (fallback) and a
+ * personal access token paste (last resort). No third-party backend or
+ * handoff service is used; web OAuth goes through the GitHub Rock backend
+ * that already terminates the OAuth App callback.
+ */
+object GitHubPkce {
+    fun generateCodeVerifier(): String = randomUrlSafe(32)
+
+    fun generateState(): String = randomUrlSafe(32)
+
+    fun codeChallenge(codeVerifier: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(codeVerifier.toByteArray(Charsets.UTF_8))
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+    }
+
+    private fun randomUrlSafe(byteCount: Int): String =
+        Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(ByteArray(byteCount).also { SecureRandom().nextBytes(it) })
+}
+
+data class GitHubOAuthCallback(
+    val code: String?,
+    val state: String?,
+    val error: String?,
+    val errorDescription: String?
+)
+
+object GitHubOAuthCallbackParser {
+    fun parse(uri: String): GitHubOAuthCallback {
+        val query = uri.substringAfter('?', "").substringBefore('#')
+        val params = query.split('&').filter { it.isNotBlank() }.associate { pair ->
+            val key = pair.substringBefore('=')
+            val value = pair.substringAfter('=', "")
+            decode(key) to decode(value)
+        }
+        return GitHubOAuthCallback(
+            code = params["code"]?.takeIf { it.isNotBlank() },
+            state = params["state"]?.takeIf { it.isNotBlank() },
+            error = params["error"]?.takeIf { it.isNotBlank() },
+            errorDescription = params["error_description"]?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    private fun decode(value: String): String =
+        runCatching { URLDecoder.decode(value, Charsets.UTF_8.name()) }.getOrDefault(value)
+}
+
+data class PersonalAccessTokenValidation(
+    val login: String,
+    val name: String?,
+    val avatarUrl: String?,
+    val scopes: List<String>
+)
+
+object PersonalAccessTokens {
+    /** Returns the trimmed token, or null when it cannot be a GitHub token. */
+    fun normalize(raw: String): String? {
+        val token = raw.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
+        if (token.length < 20 || token.any { it.isWhitespace() }) return null
+        return token
+    }
+
+    fun parseValidation(userJson: String, scopesHeader: String?): PersonalAccessTokenValidation? {
+        val root = runCatching { Json.parseToJsonElement(userJson).jsonObject }.getOrNull()
+            ?: return null
+        val login = root["login"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: return null
+        return PersonalAccessTokenValidation(
+            login = login,
+            name = root["name"]?.jsonPrimitive?.contentOrNull,
+            avatarUrl = root["avatar_url"]?.jsonPrimitive?.contentOrNull,
+            scopes = parseScopes(scopesHeader)
+        )
+    }
+
+    fun parseScopes(scopesHeader: String?): List<String> =
+        scopesHeader.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+}
+
+/**
+ * Validates a pasted personal access token directly against GitHub's
+ * `/user` endpoint. Uses the plain auth client so a previously stored
+ * session token can never replace the token being checked. The token is
+ * only ever entered in the app UI and stored in encrypted storage.
+ */
+@Singleton
+class GitHubPersonalAccessTokenValidator @Inject constructor(
+    @Named("authClient") private val client: OkHttpClient
+) {
+    suspend fun validate(token: String): PersonalAccessTokenValidation =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("https://api.github.com/user")
+                .header("Accept", "application/vnd.github+json")
+                .header("Authorization", "Bearer $token")
+                .header("X-GitHub-API-Version", BuildConfig.GITHUB_API_VERSION)
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw DeviceFlowException(
+                        when (response.code) {
+                            401 -> "GitHub rejected this token. Check that it is complete and has not expired or been revoked."
+                            403 -> "GitHub denied this token or the API rate limit was reached. Please retry later."
+                            else -> "GitHub could not validate this token (HTTP ${response.code})."
+                        }
+                    )
+                }
+                PersonalAccessTokens.parseValidation(body, response.header("X-OAuth-Scopes"))
+                    ?: throw DeviceFlowException("GitHub did not return an account for this token.")
+            }
+        }
+}

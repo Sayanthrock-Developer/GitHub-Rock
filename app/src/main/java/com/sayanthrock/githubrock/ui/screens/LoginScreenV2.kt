@@ -34,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +86,8 @@ fun LoginScreenV2(
     browserLoginConfigured: Boolean = configured,
     onGitLabLogin: () -> Unit = {},
     onCancelGitLabLogin: () -> Unit = {},
+    onCancelBrowserLogin: () -> Unit = {},
+    onTokenLogin: (String) -> Unit = {},
     onOpenGitLabUrl: (String) -> Unit = onOpenGitHubUrl,
 ) {
     val context = LocalContext.current
@@ -135,7 +141,9 @@ fun LoginScreenV2(
                     authorizationUrl = authorizationUrl,
                     status = auth.status,
                     onOpen = onOpenGitHubUrl,
-                    onRestart = onLogin
+                    onRestart = onLogin,
+                    onCancel = onCancelBrowserLogin,
+                    cancelText = "Cancel browser sign-in"
                 )
             }
             AnimatedVisibility(visible = gitLabAuthorizationUrl != null, enter = fadeIn(), exit = fadeOut()) {
@@ -168,8 +176,8 @@ fun LoginScreenV2(
             }
             AnimatedVisibility(visible = authorizationUrl == null && gitLabAuthorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
-                    auth.error != null -> ErrorCard(auth.error, when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin })
-                    else -> WelcomeCard(configured, loading, onLogin, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onGitLabLogin)
+                    auth.error != null -> ErrorCard(auth.error, when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin })
+                    else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onGitLabLogin, onTokenLogin, onOpenGitHubUrl)
                 }
             }
             Text(
@@ -202,8 +210,10 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Unit, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onGitLabLogin: () -> Unit = {}) {
+private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onGitLabLogin: () -> Unit = {}, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
+    var tokenExpanded by remember { mutableStateOf(false) }
+    var token by remember { mutableStateOf("") }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
@@ -213,38 +223,32 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Application Login", color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Sign in securely with GitHub using a one-time device code or browser authorization. GitHub Rock never asks for your GitHub password.",
+                "Sign in securely with GitHub. GitHub Rock never asks for your GitHub password.",
                 color = colors.onSurfaceVariant,
                 fontSize = 14.sp
             )
             SecurityRow()
             Text("Supported login options", color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            // 1. Primary: web OAuth with PKCE in the browser.
             Button(
-                onClick = onDeviceCodeLogin,
-                enabled = configured && !loading,
+                onClick = onBrowserLogin,
+                enabled = browserLoginConfigured && !loading,
                 modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Continue with GitHub" },
                 shape = RoundedCornerShape(19.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp, color = colors.onPrimary)
-                else Icon(RockIcon.Security.vector(), contentDescription = null)
+                else Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
                 Spacer(Modifier.width(9.dp))
                 Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
-            Button(
-                onClick = onGitLabLogin,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Continue with GitLab" },
-                shape = RoundedCornerShape(19.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.surfaceContainerHigh,
-                    contentColor = colors.onSurface
-                )
-            ) {
-                Icon(RockIcon.Security.vector(), contentDescription = null)
-                Spacer(Modifier.width(9.dp))
-                Text("Continue with GitLab", fontWeight = FontWeight.Bold)
-            }
+            Text(
+                if (browserLoginConfigured) "Recommended · browser sign-in with PKCE, approve on GitHub and return to the app."
+                else "Browser sign-in needs the GitHub Rock Backend. Use a one-time code or a token below.",
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+            // 2. Fallback: one-time device code.
             Surface(
                 modifier = Modifier.fillMaxWidth().height(56.dp)
                     .clickable(enabled = configured && !loading, onClick = onDeviceCodeLogin)
@@ -266,12 +270,74 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onLogin: () -> Un
                     Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
-            TextButton(
-                onClick = onBrowserLogin,
-                enabled = browserLoginConfigured && !loading,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Sign in with browser OAuth" }
+            // 3. Last resort: personal access token paste.
+            Surface(
+                modifier = Modifier.fillMaxWidth()
+                    .semantics { contentDescription = "Sign in with a personal access token" },
+                shape = RoundedCornerShape(19.dp),
+                color = colors.surfaceContainerHigh,
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f))
             ) {
-                Text("Use browser sign-in", color = colors.primary, fontWeight = FontWeight.SemiBold)
+                Column(modifier = Modifier.padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !loading) { tokenExpanded = !tokenExpanded },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(21.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Personal access token", color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Paste a token created on GitHub", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        }
+                        Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                    if (tokenExpanded) {
+                        OutlinedTextField(
+                            value = token,
+                            onValueChange = { token = it },
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "GitHub personal access token" },
+                            label = { Text("Token") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            enabled = !loading
+                        )
+                        Text(
+                            "The token is checked with GitHub and stored encrypted on this device. Never send it in chat.",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                        Button(
+                            onClick = { onTokenLogin(token); token = "" },
+                            enabled = token.isNotBlank() && !loading,
+                            modifier = Modifier.fillMaxWidth().height(50.dp).semantics { contentDescription = "Sign in with token" },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                        ) {
+                            Text("Sign in with token", fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            onClick = { onOpenGitHubUrl("https://github.com/settings/tokens") },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text("Create a token on GitHub", color = colors.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = onGitLabLogin,
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Continue with GitLab" },
+                shape = RoundedCornerShape(19.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.surfaceContainerHigh,
+                    contentColor = colors.onSurface
+                )
+            ) {
+                Icon(RockIcon.Security.vector(), contentDescription = null)
+                Spacer(Modifier.width(9.dp))
+                Text("Continue with GitLab", fontWeight = FontWeight.Bold)
             }
             Surface(
                 modifier = Modifier.fillMaxWidth().height(52.dp)
@@ -357,7 +423,8 @@ private fun BrowserAuthorizationCard(
     title: String = "Waiting for GitHub",
     openText: String = "Open GitHub authorization",
     waitingText: String = "Authorization is waiting for your GitHub approval.",
-    onCancel: (() -> Unit)? = null
+    onCancel: (() -> Unit)? = null,
+    cancelText: String = "Cancel GitLab login"
 ) {
     val colors = MaterialTheme.colorScheme
     val url = authorizationUrl ?: return
@@ -409,7 +476,7 @@ private fun BrowserAuthorizationCard(
             }
             if (onCancel != null) {
                 TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("Cancel GitLab login", color = colors.onSurfaceVariant)
+                    Text(cancelText, color = colors.onSurfaceVariant)
                 }
             }
         }

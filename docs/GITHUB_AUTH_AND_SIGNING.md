@@ -4,6 +4,21 @@ This guide matches the production architecture used by GitHub Rock.
 
 GitHub Rock is a native Android application that uses **GitHub OAuth App Device Flow**. Device Flow needs only a public Client ID. GitHub Rock never embeds a Client Secret, private key, access token, signing key, or password.
 
+The login screen offers three GitHub sign-in paths, in order:
+
+1. **Browser sign-in (primary)** — web OAuth with PKCE (S256) and state
+   validation. The browser opens the GitHub Rock backend start URL, GitHub
+   authorizes the user, the backend callback redirects to
+   `githubrock://oauth/callback`, and the app exchanges the code through the
+   backend with the PKCE verifier. No client secret is stored in the app.
+   A watchdog times the attempt out after 10 minutes.
+2. **One-time code (fallback)** — GitHub OAuth App Device Flow, which needs
+   only the public Client ID.
+3. **Personal access token (last resort)** — the user pastes a token in the
+   app; it is validated against GitHub's `/user` endpoint and stored in
+   Android Keystore-backed encrypted storage. Tokens must never be sent in
+   chat or committed to the repository.
+
 ## TL;DR
 
 1. Create/manage the GitHub OAuth App **under the `Sayanthrock-Developer` organization**.

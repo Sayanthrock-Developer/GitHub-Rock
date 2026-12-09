@@ -22,7 +22,7 @@ internal const val GITHUB_OAUTH_SCOPES = "repo workflow read:user user:email rea
 private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton
-class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthApi, private val tokenStore: TokenStore, private val backendGateway: BackendGateway) {
+class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthApi, private val tokenStore: TokenStore, private val backendGateway: BackendGateway, private val personalAccessTokenValidator: GitHubPersonalAccessTokenValidator) {
     val isConfigured: Boolean get() = backendGateway.isConfigured || BuildConfig.GITHUB_CLIENT_ID.isNotBlank()
     val isWebOAuthConfigured: Boolean get() = backendGateway.isConfigured
     val hasSession: Boolean get() = tokenStore.read() != null
@@ -43,6 +43,22 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
     }
 
     suspend fun startWebAuthorization(state: String, codeChallenge: String): String { require(backendGateway.isConfigured) { "Connect GitHub Rock Backend to use browser-based GitHub sign-in." }; return backendGateway.startWebOAuth(state, codeChallenge) }
+    /**
+     * Last-resort sign-in: validate a pasted personal access token against
+     * GitHub, then save it in encrypted storage as the active account.
+     */
+    suspend fun loginWithPersonalAccessToken(rawToken: String): PersonalAccessTokenValidation {
+        val token = PersonalAccessTokens.normalize(rawToken)
+            ?: throw DeviceFlowException("Enter a complete GitHub personal access token.")
+        val validation = personalAccessTokenValidator.validate(token)
+        tokenStore.addAccount(
+            StoredTokens(token, null, null, null),
+            login = validation.login,
+            name = validation.name,
+            avatarUrl = validation.avatarUrl
+        )
+        return validation
+    }
     suspend fun exchangeWebAuthorizationCode(code: String, codeVerifier: String, save: Boolean = true): StoredTokens { val response = backendGateway.exchangeWebOAuth(code, codeVerifier); val token = response.accessToken?.takeUnless { it.isBlank() } ?: throw DeviceFlowException(response.errorDescription ?: "GitHub browser authorization failed."); return response.toStoredTokens(token).also { if (save) tokenStore.save(it) } }
     suspend fun poll(device: DeviceCodeResponse, save: Boolean = true, onStatus: (String?) -> Unit = {}): StoredTokens { val deadline = Instant.now().epochSecond + device.expiresIn; while (Instant.now().epochSecond < deadline) { val response = try { requestTokenAtAllowedInterval(device) } catch (cancelled: CancellationException) { throw cancelled } catch (_: IOException) { onStatus("GitHub connection interrupted. Retrying…"); delay(1_000L); continue }; response.accessToken?.let { token -> return response.toStoredTokens(token).also { if (save) tokenStore.save(it) } }; when (response.error) { "authorization_pending" -> onStatus("Waiting for approval on GitHub…"); "slow_down" -> onStatus("GitHub requested slower polling. Still waiting…"); "expired_token" -> throw DeviceFlowException("The device code expired. Start login again."); "access_denied" -> throw DeviceFlowException("GitHub login was denied."); "device_flow_disabled" -> throw DeviceFlowException("Device Flow is disabled for this GitHub OAuth App. Enable it in the OAuth App settings."); "incorrect_client_credentials" -> throw DeviceFlowException("This build or backend has an invalid GitHub OAuth client configuration."); else -> throw DeviceFlowException(response.errorDescription ?: "GitHub authentication failed.") } }; throw DeviceFlowException("The device code expired. Start login again.") }
     fun addAccount(tokens: StoredTokens, login: String? = null, name: String? = null, avatarUrl: String? = null): String = tokenStore.addAccount(tokens, login, name, avatarUrl)
