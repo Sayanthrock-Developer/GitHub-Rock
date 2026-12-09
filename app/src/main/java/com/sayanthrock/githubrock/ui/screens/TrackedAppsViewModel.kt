@@ -199,6 +199,50 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /** Queue the newest APK for every tracked app that has an update available. */
+    fun updateAll() {
+        val pending = apps.value.filter { app ->
+            app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
+                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+        }
+        if (pending.isEmpty()) {
+            _message.value = "No updates available to download."
+            return
+        }
+        viewModelScope.launch {
+            var queued = 0
+            pending.forEach { app ->
+                runCatching {
+                    downloads.enqueue(
+                        url = app.latestApkUrl!!,
+                        fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+                        expectedPackage = app.packageName,
+                        repositoryFullName = "${app.owner}/${app.repository}",
+                        releaseName = app.latestVersionName,
+                        releaseUrl = app.latestReleaseUrl
+                    )
+                }.onSuccess { queued++ }
+            }
+            _message.value = "Queued $queued update${if (queued == 1) "" else "s"} in Downloads."
+        }
+    }
+
+    /** Skip the currently offered version; a newer release will be offered again. */
+    fun ignoreUpdate(app: TrackedAppEntity) {
+        val version = app.latestVersionName ?: return
+        viewModelScope.launch {
+            dao.ignoreVersion(app.id, version)
+            _message.value = "Ignored ${app.repository} $version."
+        }
+    }
+
+    fun unignoreUpdate(app: TrackedAppEntity) {
+        viewModelScope.launch {
+            dao.ignoreVersion(app.id, null)
+            _message.value = "Updates for ${app.repository} will be shown again."
+        }
+    }
+
     fun remove(app: TrackedAppEntity) {
         viewModelScope.launch { updates.remove(app.id); _message.value = "App source unlinked." }
     }

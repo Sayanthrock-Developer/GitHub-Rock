@@ -126,7 +126,7 @@ fun TrackedAppsScreen(
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
                 app.packageName.orEmpty().contains(search, true)
-            val hasUpdate = GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+            val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
             matchesSearch && when (filter) {
                 "Updates" -> hasUpdate
                 "Up to date" -> !hasUpdate
@@ -251,6 +251,16 @@ fun TrackedAppsScreen(
         }
         }
 
+        val updateCount = apps.count { app ->
+            app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
+                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+        }
+        if (updateCount > 0) {
+            Button(onClick = viewModel::updateAll, modifier = Modifier.fillMaxWidth()) {
+                Text("Update all ($updateCount)")
+            }
+        }
+
         Text("Last checked: " + (apps.mapNotNull { it.lastCheckedAt }.maxOrNull()?.let { timestamp ->
             android.text.format.DateUtils.getRelativeTimeSpanString(timestamp, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
         } ?: "not yet"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -271,6 +281,8 @@ fun TrackedAppsScreen(
                         busy = app.id in busyIds,
                         onCheck = { viewModel.check(app) },
                         onDownload = { viewModel.download(app) },
+                        onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                        onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
                         onRemove = { viewModel.remove(app) },
                         onOpen = {
                             app.packageName?.let { pkg ->
@@ -341,11 +353,13 @@ private fun TrackedAppCard(
     busy: Boolean,
     onCheck: () -> Unit,
     onDownload: () -> Unit,
+    onIgnoreUpdate: () -> Unit,
+    onUnignoreUpdate: () -> Unit,
     onRemove: () -> Unit,
     onOpen: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val hasUpdate = GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+    val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
     val context = LocalContext.current
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -378,20 +392,38 @@ private fun TrackedAppCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            app.lastCheckedAt?.let { checkedAt ->
+                Text(
+                    "Last checked " + java.time.format.DateTimeFormatter
+                        .ofPattern("dd MMM yyyy · h:mm a 'IST'", java.util.Locale.ENGLISH)
+                        .withZone(java.time.ZoneId.of("Asia/Kolkata"))
+                        .format(java.time.Instant.ofEpochMilli(checkedAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
+                var expanded by rememberSaveable(app.id) { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Hide what's new" else "What's new")
+                }
+                if (expanded) {
+                    Text(
+                        notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 12,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             app.packageName?.let { Text("Linked package: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (app.latestApkUrl == null && app.latestVersionName != null) {
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (hasUpdate) {
-                    Button(
-                        onClick = {
-                            app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            } ?: onDownload()
-                        },
-                        shape = RoundedCornerShape(50)
-                    ) {
+                    Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
                         Icon(Icons.Default.Download, contentDescription = null)
                         Text("Update")
                     }
@@ -406,6 +438,18 @@ private fun TrackedAppCard(
                     TextButton(onClick = onUninstall) { Text("Uninstall") }
                 }
                 TextButton(onClick = onRemove) { Text("Unlink") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
+                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                        Text("Release notes")
+                    }
+                }
+                if (hasUpdate) {
+                    TextButton(onClick = onIgnoreUpdate) { Text("Ignore this version") }
+                } else if (app.ignoredVersion != null && app.ignoredVersion == app.latestVersionName) {
+                    TextButton(onClick = onUnignoreUpdate) { Text("Show ignored update") }
+                }
             }
         }
     }

@@ -3,7 +3,9 @@ package com.sayanthrock.githubrock.download
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -196,6 +198,7 @@ class DownloadWorker @AssistedInject constructor(
 
             val terminalState = if (name.endsWith(".apk", ignoreCase = true)) DownloadState.INSTALLABLE else DownloadState.COMPLETED
             repository.updateProgress(id, terminalState, final.length(), final.length(), final.absolutePath, finalizedSha, 0L, 0L, null)
+            notifyFinished(id, name, success = true)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -213,7 +216,10 @@ class DownloadWorker @AssistedInject constructor(
                 null,
                 error.message ?: "Download failed"
             )
-            if (willRetry) Result.retry() else Result.failure()
+            if (willRetry) Result.retry() else {
+                notifyFinished(id, name, success = false)
+                Result.failure()
+            }
         }
     }
 
@@ -332,6 +338,33 @@ class DownloadWorker @AssistedInject constructor(
             .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ForegroundInfo(notificationId(downloadId), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(notificationId(downloadId), notification)
+    }
+
+    /** Posts a tappable completion/failure notification once the transfer ends. */
+    private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean) {
+        ensureDownloadChannel()
+        val launchIntent = applicationContext.packageManager
+            .getLaunchIntentForPackage(applicationContext.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pendingIntent = launchIntent?.let {
+            PendingIntent.getActivity(
+                applicationContext, notificationId(downloadId), it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+        val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (success) "Download complete" else "Download failed")
+            .setContentText(
+                if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
+            )
+            .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .apply { pendingIntent?.let(::setContentIntent) }
+            .build()
+        val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(notificationId(downloadId), notification)
     }
 
     private fun ensureDownloadChannel() {

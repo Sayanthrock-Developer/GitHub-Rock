@@ -143,10 +143,24 @@ class MainActivity : ComponentActivity() {
     /** Requests a refresh rate for this activity window; Android may choose another supported mode. */
     private fun applyRefreshRate(selection: DisplayRefreshRate) {
         val requestedHz = selection.hz?.toFloat() ?: 0f
+        // Pin the actual supported display mode (resolution + refresh rate) closest
+        // to the request, preferring the current resolution. Automatic, or a rate
+        // this display does not report, falls back to the system default.
+        @Suppress("DEPRECATION")
+        val display = windowManager.defaultDisplay
+        val current = display.mode
+        val mode = if (requestedHz > 0f) {
+            display.supportedModes
+                .filter { kotlin.math.abs(it.refreshRate - requestedHz) <= 1.0f }
+                .minWithOrNull(
+                    compareBy<android.view.Display.Mode> {
+                        if (it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight) 0 else 1
+                    }.thenBy { kotlin.math.abs(it.refreshRate - requestedHz) }
+                )
+        } else null
         window.attributes = window.attributes.apply {
-            // Do not pin a mode ID: let Android select the best matching supported mode.
-            preferredDisplayModeId = 0
-            preferredRefreshRate = requestedHz
+            preferredDisplayModeId = mode?.modeId ?: 0
+            preferredRefreshRate = if (mode == null) requestedHz else 0f
         }
     }
 
