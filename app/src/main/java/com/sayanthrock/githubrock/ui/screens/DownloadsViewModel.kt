@@ -69,6 +69,33 @@ class DownloadsViewModel @Inject constructor(
     /** Retry a failed/cancelled transfer without discarding a valid partial file. */
     fun retry(download: DownloadEntity) = viewModelScope.launch { repository.resume(download) }
 
+    /** Pause every queued/downloading/retrying transfer; partial files are kept for resume. */
+    fun pauseAll(downloads: List<DownloadEntity>) = viewModelScope.launch {
+        downloads.filter {
+            it.status in setOf(DownloadState.QUEUED.wireValue, DownloadState.DOWNLOADING.wireValue, DownloadState.RETRYING.wireValue)
+        }.forEach { repository.pause(it) }
+    }
+
+    /** Resume every paused transfer from its partial file. */
+    fun resumeAll(downloads: List<DownloadEntity>) = viewModelScope.launch {
+        downloads.filter { it.status == DownloadState.PAUSED.wireValue }
+            .forEach { repository.resume(it) }
+    }
+
+    /** Retry every failed/cancelled transfer. */
+    fun retryFailed(downloads: List<DownloadEntity>) = viewModelScope.launch {
+        downloads.filter {
+            it.status == DownloadState.FAILED.wireValue || it.status == DownloadState.CANCELLED.wireValue
+        }.forEach { repository.resume(it) }
+    }
+
+    /** Delete completed downloads and their local files to free storage. */
+    fun clearCompleted(downloads: List<DownloadEntity>) = viewModelScope.launch {
+        downloads.filter {
+            it.status == DownloadState.COMPLETED.wireValue || it.status == DownloadState.INSTALLABLE.wireValue
+        }.forEach { repository.delete(it) }
+    }
+
     fun inspectApk(file: File, callback: (Result<ApkInspection>) -> Unit) {
         viewModelScope.launch { callback(repository.inspectApk(file)) }
     }
