@@ -81,7 +81,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
         }
     }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
-        val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
+        val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isGitHubDeviceVerificationUrl(url) || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
         val opened = if (isAuthenticationUrl) {
             if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
             else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)

@@ -1,9 +1,13 @@
 package com.sayanthrock.githubrock
 
+import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
 import com.sayanthrock.githubrock.core.model.DeviceTokenResponse
+import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceFlowResponseTest {
@@ -23,5 +27,24 @@ class DeviceFlowResponseTest {
         assertEquals(28_800L, response.expiresIn)
         assertEquals("refresh", response.refreshToken)
     }
-}
 
+    @Test fun directVerificationUriUsesCompleteUrlFromGitHub() {
+        val response = json.decodeFromString<DeviceCodeResponse>(
+            """{"device_code":"d","user_code":"ABCD-EFGH","verification_uri":"https://github.com/login/device","verification_uri_complete":"https://github.com/login/device?user_code=ABCD-EFGH","expires_in":900,"interval":5}"""
+        )
+        assertEquals("https://github.com/login/device?user_code=ABCD-EFGH", response.directVerificationUri)
+    }
+
+    @Test fun directVerificationUriPrefillsCodeWhenCompleteUrlMissing() {
+        val response = DeviceCodeResponse("d", "ABCD-EFGH", "https://github.com/login/device", 900, 5)
+        assertEquals("https://github.com/login/device?user_code=ABCD-EFGH", response.directVerificationUri)
+    }
+
+    @Test fun deviceVerificationUrlPolicyAcceptsOnlyGitHubDevicePage() {
+        assertTrue(GitHubUrlPolicy.isGitHubDeviceVerificationUrl("https://github.com/login/device"))
+        assertTrue(GitHubUrlPolicy.isGitHubDeviceVerificationUrl("https://github.com/login/device?user_code=ABCD-EFGH"))
+        assertFalse(GitHubUrlPolicy.isGitHubDeviceVerificationUrl("https://github.com/login/device?next=/settings"))
+        assertFalse(GitHubUrlPolicy.isGitHubDeviceVerificationUrl("https://evil.example/login/device?user_code=ABCD-EFGH"))
+        assertFalse(GitHubUrlPolicy.isGitHubDeviceVerificationUrl("http://github.com/login/device"))
+    }
+}

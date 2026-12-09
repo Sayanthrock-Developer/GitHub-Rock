@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -93,7 +95,8 @@ data class AccountSwitcherUiState(
 data class AccountAuthUiState(
     val code: DeviceCodeResponse? = null,
     val status: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val checking: Boolean = false
 )
 
 @HiltViewModel
@@ -105,44 +108,57 @@ class AccountSwitcherViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(AccountSwitcherUiState())
     val state: StateFlow<AccountSwitcherUiState> = _state.asStateFlow()
-    private var job: Job? = null
+    private var loadJob: Job? = null
+    private var authJob: Job? = null
+    private var authDeadlineEpochSeconds: Long = 0L
+    private var pendingOnChanged: (() -> Unit)? = null
 
     fun load(connected: Boolean) {
         // Saved accounts and organizations stay switchable from Guest too:
         // organizations load through the active saved session when one exists.
         if (!authRepository.hasSession) {
-            _state.value = AccountSwitcherUiState(
-                accounts = authRepository.accounts,
-                        gitLabAccounts = gitLabAuthRepository.accounts,
-                        activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
-                activeAccountId = authRepository.activeAccountId,
-                activeOrganization = authRepository.activeOrganization
-            )
+            // Preserve any in-progress add-account authorization: returning
+            // from the browser must not wipe the device-code dialog.
+            _state.update {
+                it.copy(
+                    accounts = authRepository.accounts,
+                    gitLabAccounts = gitLabAuthRepository.accounts,
+                    activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
+                    activeAccountId = authRepository.activeAccountId,
+                    activeOrganization = authRepository.activeOrganization
+                )
+            }
             return
         }
-        job?.cancel()
-        job = viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatchingPreservingCancellation { nativeProfileRepository.organizations() }
                 .onSuccess { organizations ->
-                    _state.value = AccountSwitcherUiState(
-                        accounts = authRepository.accounts,
-                        gitLabAccounts = gitLabAuthRepository.accounts,
-                        activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
-                        organizations = organizations,
-                        activeAccountId = authRepository.activeAccountId,
-                        activeOrganization = authRepository.activeOrganization
-                    )
+                    _state.update {
+                        it.copy(
+                            accounts = authRepository.accounts,
+                            gitLabAccounts = gitLabAuthRepository.accounts,
+                            activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
+                            organizations = organizations,
+                            activeAccountId = authRepository.activeAccountId,
+                            activeOrganization = authRepository.activeOrganization,
+                            loading = false
+                        )
+                    }
                 }
                 .onFailure { error ->
-                    _state.value = AccountSwitcherUiState(
-                        accounts = authRepository.accounts,
-                        gitLabAccounts = gitLabAuthRepository.accounts,
-                        activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
-                        activeAccountId = authRepository.activeAccountId,
-                        activeOrganization = authRepository.activeOrganization,
-                        error = error.accountMessage()
-                    )
+                    _state.update {
+                        it.copy(
+                            accounts = authRepository.accounts,
+                            gitLabAccounts = gitLabAuthRepository.accounts,
+                            activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
+                            activeAccountId = authRepository.activeAccountId,
+                            activeOrganization = authRepository.activeOrganization,
+                            loading = false,
+                            error = error.accountMessage()
+                        )
+                    }
                 }
         }
     }
@@ -183,13 +199,26 @@ class AccountSwitcherViewModel @Inject constructor(
         onChanged()
     }
 
-    fun startAddAccount() {
-        job?.cancel()
-        job = viewModelScope.launch {
-            _state.update { it.copy(auth = AccountAuthUiState(status = "Requesting a device code…"), error = null) }
+    fun startAddAccount(onChanged: () -> Unit = {}) {
+        pendingOnChanged = onChanged
+        authJob?.cancel()
+        authJob = viewModelScope.launch {
+            _state.update { it.copy(auth = AccountAuthUiState(status = "Requesting a device code…", checking = true), error = null) }
             try {
                 val code = authRepository.begin()
-                _state.update { it.copy(auth = AccountAuthUiState(code = code, status = "Approve this account on GitHub.")) }
+                authDeadlineEpochSeconds = System.currentTimeMillis() / 1_000L + code.expiresIn.coerceAtLeast(0)
+                _state.update {
+                    it.copy(
+                        auth = AccountAuthUiState(
+                            code = code,
+                            status = "Tap Open GitHub and approve GitHub Rock. This screen checks automatically.",
+                            checking = true
+                        )
+                    )
+                }
+                // Poll automatically, like the main login flow, so approving in
+                // the browser adds the account without a manual check tap.
+                pollAddAccount(code)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -199,37 +228,74 @@ class AccountSwitcherViewModel @Inject constructor(
     }
 
     fun checkAddAccount(onChanged: () -> Unit) {
-        val code = _state.value.auth.code ?: return
-        job?.cancel()
-        job = viewModelScope.launch {
-            _state.update { it.copy(auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }
+        pendingOnChanged = onChanged
+        val auth = _state.value.auth
+        val code = auth.code ?: return
+        if (auth.checking) {
+            // Automatic polling is already running; do not restart it, which
+            // would reset GitHub's required polling interval.
+            _state.update {
+                it.copy(auth = it.auth.copy(status = "Waiting for approval on GitHub…", error = null))
+            }
+            return
+        }
+        authJob?.cancel()
+        authJob = viewModelScope.launch {
+            _state.update { it.copy(auth = it.auth.copy(status = "Checking GitHub authorization…", error = null, checking = true)) }
             try {
-                val tokens = authRepository.poll(code, onStatus = { status ->
-                    _state.update { it.copy(auth = it.auth.copy(status = status, error = null)) }
-                }, save = false)
-                authRepository.addAccount(tokens)
-                val dashboard = githubRepository.dashboard()
-                authRepository.updateActiveAccount(
-                    login = dashboard.profile.login,
-                    name = dashboard.profile.name,
-                    avatarUrl = dashboard.profile.avatarUrl
-                )
-                _state.update {
-                    it.copy(
-                        accounts = authRepository.accounts,
-                        gitLabAccounts = gitLabAuthRepository.accounts,
-                        activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
-                        activeAccountId = authRepository.activeAccountId,
-                        activeOrganization = null,
-                        auth = AccountAuthUiState()
-                    )
-                }
-                onChanged()
+                pollAddAccount(code)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(auth = it.auth.copy(error = error.accountMessage())) }
+                _state.update { it.copy(auth = it.auth.copy(error = error.accountMessage(), checking = false)) }
             }
+        }
+    }
+
+    private suspend fun pollAddAccount(code: DeviceCodeResponse) {
+        val remaining = (authDeadlineEpochSeconds - System.currentTimeMillis() / 1_000L).toInt()
+        if (remaining <= 0) {
+            _state.update {
+                it.copy(
+                    auth = it.auth.copy(
+                        error = "The device code expired. Start again to get a new code.",
+                        checking = false
+                    )
+                )
+            }
+            return
+        }
+        try {
+            val tokens = authRepository.poll(code.copy(expiresIn = remaining), onStatus = { status ->
+                _state.update { it.copy(auth = it.auth.copy(status = status, error = null, checking = true)) }
+            }, save = false)
+            authRepository.addAccount(tokens)
+            // Identity lookup is best-effort: the account is already added and
+            // active, so a dashboard failure must not report login failure.
+            runCatchingPreservingCancellation { githubRepository.dashboard() }
+                .onSuccess { dashboard ->
+                    authRepository.updateActiveAccount(
+                        login = dashboard.profile.login,
+                        name = dashboard.profile.name,
+                        avatarUrl = dashboard.profile.avatarUrl
+                    )
+                }
+            _state.update {
+                it.copy(
+                    accounts = authRepository.accounts,
+                    gitLabAccounts = gitLabAuthRepository.accounts,
+                    activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
+                    activeAccountId = authRepository.activeAccountId,
+                    activeOrganization = null,
+                    auth = AccountAuthUiState()
+                )
+            }
+            pendingOnChanged?.invoke()
+            pendingOnChanged = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            _state.update { it.copy(auth = it.auth.copy(error = error.accountMessage(), checking = false)) }
         }
     }
 
@@ -247,8 +313,8 @@ class AccountSwitcherViewModel @Inject constructor(
     }
 
     fun removeGitLabAccount(accountId: String) {
-        job?.cancel()
-        job = viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 gitLabAuthRepository.removeAccount(accountId)
                 _state.update {
@@ -265,7 +331,11 @@ class AccountSwitcherViewModel @Inject constructor(
         }
     }
 
-    fun clearAuth() = _state.update { it.copy(auth = AccountAuthUiState()) }
+    fun clearAuth() {
+        authJob?.cancel()
+        pendingOnChanged = null
+        _state.update { it.copy(auth = AccountAuthUiState()) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -280,7 +350,6 @@ fun AccountSwitcherScreen(
     onOpenGitHubUrl: (String) -> Unit,
     viewModel: AccountSwitcherViewModel = hiltViewModel()
 ) {
-    val clipboardManager = LocalClipboardManager.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     var accountToRemove by remember { mutableStateOf<StoredAccount?>(null) }
     var gitLabAccountToRemove by remember { mutableStateOf<GitLabStoredAccount?>(null) }
@@ -353,7 +422,7 @@ fun AccountSwitcherScreen(
                             }
                             Text(state.accounts.size.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
-                        Button(onClick = viewModel::startAddAccount, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                        Button(onClick = { viewModel.startAddAccount(onContextChanged) }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(8.dp))
                             Text("Add another account")
@@ -487,59 +556,13 @@ fun AccountSwitcherScreen(
     }
 
     state.auth.code?.let { code ->
-        AlertDialog(
-            onDismissRequest = viewModel::clearAuth,
-            title = { Text("Add GitHub account") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        "Follow these steps to connect another account:",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("1. Open the official GitHub device page.")
-                        Text("2. Copy this one-time code and enter it on GitHub.")
-                        Text("3. Approve GitHub Rock, then return here.")
-                    }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("YOUR DEVICE CODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                code.userCode,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            OutlinedButton(
-                                onClick = { clipboardManager.setText(AnnotatedString(code.userCode)) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Copy code")
-                            }
-                        }
-                    }
-                    Text(
-                        "GitHub verification page",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(code.verificationUri, color = MaterialTheme.colorScheme.primary)
-                    state.auth.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    state.auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { onOpenGitHubUrl(code.verificationUri) }) { Text("Open GitHub") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.checkAddAccount(onContextChanged) }) { Text("I've approved — Check") }
-            }
+        AddGitHubAccountDialog(
+            code = code,
+            auth = state.auth,
+            onOpenGitHubUrl = onOpenGitHubUrl,
+            onCheck = { viewModel.checkAddAccount(onContextChanged) },
+            onStartOver = { viewModel.startAddAccount(onContextChanged) },
+            onCancel = viewModel::clearAuth
         )
     }
 
@@ -548,7 +571,8 @@ fun AccountSwitcherScreen(
             onDismissRequest = viewModel::clearAuth,
             title = { Text("Account login failed") },
             text = { Text(error) },
-            confirmButton = { TextButton(onClick = viewModel::clearAuth) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { viewModel.startAddAccount(onContextChanged) }) { Text("Start over") } },
+            dismissButton = { TextButton(onClick = viewModel::clearAuth) { Text("Close") } }
         )
     }
 
@@ -685,4 +709,96 @@ private fun Throwable.accountMessage(): String = when (this) {
     }
     is java.io.IOException -> "Network unavailable. Check your connection and retry."
     else -> message ?: "Unable to manage GitHub accounts."
+}
+
+/**
+ * Add-account device authorization dialog shared by the account screens.
+ * "Open GitHub" uses the direct verification link with the code pre-filled,
+ * and authorization is polled automatically while the dialog is shown.
+ */
+@Composable
+internal fun AddGitHubAccountDialog(
+    code: DeviceCodeResponse,
+    auth: AccountAuthUiState,
+    onOpenGitHubUrl: (String) -> Unit,
+    onCheck: () -> Unit,
+    onStartOver: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val clipboardManager = LocalClipboardManager.current
+    var copied by remember(code.userCode) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Add GitHub account") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    "Tap Open GitHub — your one-time code is filled in for you. Approve GitHub Rock, then return here; the account is added automatically.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("YOUR DEVICE CODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            code.userCode,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                clipboardManager.setText(AnnotatedString(code.userCode))
+                                copied = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (copied) "Copied" else "Copy code")
+                        }
+                    }
+                }
+                Text(
+                    "GitHub verification page",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(code.verificationUri, color = MaterialTheme.colorScheme.primary)
+                if (auth.checking) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            auth.status ?: "Waiting for approval on GitHub…",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    auth.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                auth.error?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = onStartOver, modifier = Modifier.fillMaxWidth()) {
+                        Text("Start over")
+                    }
+                }
+                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                    Text("Cancel")
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onOpenGitHubUrl(code.directVerificationUri) }) { Text("Open GitHub") }
+        },
+        dismissButton = {
+            TextButton(onClick = onCheck) { Text("I've approved — Check") }
+        }
+    )
 }

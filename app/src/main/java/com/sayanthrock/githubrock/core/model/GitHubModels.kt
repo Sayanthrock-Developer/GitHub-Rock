@@ -129,7 +129,23 @@ fun Duration.formatRunTime(): String {
 )
 @Serializable data class RateLimitResponse(val rate: RateLimit)
 @Serializable data class RateLimit(val limit: Int, val remaining: Int, val reset: Long)
-@Serializable data class DeviceCodeResponse(@SerialName("device_code") val deviceCode: String, @SerialName("user_code") val userCode: String, @SerialName("verification_uri") val verificationUri: String, @SerialName("expires_in") val expiresIn: Int, val interval: Int = 5)
+@Serializable data class DeviceCodeResponse(@SerialName("device_code") val deviceCode: String, @SerialName("user_code") val userCode: String, @SerialName("verification_uri") val verificationUri: String, @SerialName("expires_in") val expiresIn: Int, val interval: Int = 5, @SerialName("verification_uri_complete") val verificationUriComplete: String? = null) {
+    /** Direct verification link with the one-time code already filled in on GitHub. */
+    val directVerificationUri: String
+        get() = deviceVerificationUrl(verificationUri, verificationUriComplete, userCode)
+}
+
+internal fun deviceVerificationUrl(verificationUri: String, verificationUriComplete: String?, userCode: String): String {
+    verificationUriComplete?.takeIf { it.isNotBlank() }?.let { return it }
+    val base = verificationUri.trimEnd('/')
+    // GitHub's device page accepts ?user_code= so the code is pre-filled even
+    // when a backend proxy omits verification_uri_complete from its response.
+    return if (base == "https://github.com/login/device" && userCode.isNotBlank()) {
+        "$base?user_code=$userCode"
+    } else {
+        verificationUri
+    }
+}
 @Serializable data class DeviceTokenResponse(@SerialName("access_token") val accessToken: String? = null, @SerialName("token_type") val tokenType: String? = null, val scope: String? = null, @SerialName("expires_in") val expiresIn: Long? = null, @SerialName("refresh_token") val refreshToken: String? = null, val error: String? = null, val errorDescription: String? = null, @SerialName("refresh_token_expires_in") val refreshTokenExpiresIn: Long? = null)
 @Serializable data class CreateIssueRequest(val title: String, val body: String? = null)
 @Serializable data class UpdateIssueRequest(val state: String? = null, val title: String? = null, val body: String? = null, val labels: List<String>? = null, val assignees: List<String>? = null, val milestone: Int? = null)
