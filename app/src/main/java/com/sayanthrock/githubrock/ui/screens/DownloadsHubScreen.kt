@@ -1,19 +1,20 @@
 package com.sayanthrock.githubrock.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -29,12 +30,21 @@ fun DownloadsHubScreen(
         TrackedAppsScreen(onBack = { showAppUpdates = false })
     } else {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+            // Keep the updating option prominent at the top of Downloads so it is
+            // easy to find: this is where installed apps are linked to their
+            // GitHub/forge source and new versions are downloaded and installed.
+            Button(
+                onClick = { showAppUpdates = true },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)
             ) {
-                Button(onClick = { showAppUpdates = true }) { Text("App updates") }
+                Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text("App updates", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Check installed apps · download & install new versions",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
             DownloadsRedesignScreen(viewModel = viewModel, onOpenProfile = onOpenProfile)
         }

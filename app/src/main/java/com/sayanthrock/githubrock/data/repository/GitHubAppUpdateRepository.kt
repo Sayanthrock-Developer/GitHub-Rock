@@ -3,6 +3,9 @@ package com.sayanthrock.githubrock.data.repository
 import com.sayanthrock.githubrock.core.forge.ForgeApiClient
 import com.sayanthrock.githubrock.core.forge.ForgeUrlParser
 import com.sayanthrock.githubrock.core.model.Release
+import com.sayanthrock.githubrock.core.model.ReleaseAsset
+import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
+import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import kotlinx.coroutines.flow.first
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
@@ -65,14 +68,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         if (release.draft || release.prerelease) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
-        val apk = release.assets
-            .filter { asset ->
-                asset.name.endsWith(".apk", ignoreCase = true) &&
-                    !asset.name.contains("alpine", ignoreCase = true) &&
-                    !asset.name.contains("apk-tools", ignoreCase = true)
-            }
-            .maxByOrNull { it.size }
-            ?.browserDownloadUrl
+        val apk = selectApkAsset(release.assets)?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         val releaseUrl = forge?.releaseUrl(release.tagName)
             ?: "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
@@ -88,8 +84,12 @@ class GitHubAppUpdateRepository @Inject constructor(
         AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName))
     }
 
-    suspend fun setInstalledVersion(id: Long, packageName: String, versionName: String?) =
-        trackedApps.updateInstalledVersion(id, packageName, versionName, null)
+    suspend fun setInstalledVersion(
+        id: Long,
+        packageName: String,
+        versionName: String?,
+        versionCode: Long? = null
+    ) = trackedApps.updateInstalledVersion(id, packageName, versionName, versionCode)
 
     suspend fun remove(id: Long) = trackedApps.delete(id)
 
@@ -142,8 +142,28 @@ class GitHubAppUpdateRepository @Inject constructor(
             return latestPre.size > installedPre.size
         }
 
+        /**
+         * Pick the installable Android APK from a release: prefer the device
+         * architecture/universal build (via the shared classifier) instead of
+         * simply the largest file, and never pick Alpine/apk-tools packages.
+         */
+        fun selectApkAsset(assets: List<ReleaseAsset>): ReleaseAsset? {
+            val apks = assets.filter { asset ->
+                asset.name.endsWith(".apk", ignoreCase = true) &&
+                    !asset.name.contains("alpine", ignoreCase = true) &&
+                    !asset.name.contains("apk-tools", ignoreCase = true) &&
+                    !asset.browserDownloadUrl.isNullOrBlank()
+            }
+            return ReleaseAssetClassifier.preferredAsset(apks, ReleasePlatform.Android)
+                ?: apks.maxByOrNull { it.size }
+        }
+
         private fun parseVersion(value: String): Pair<List<Long>, List<String>?>? {
-            val normalized = value.trim().removePrefix("v").removePrefix("V").substringBefore('+')
+            // Accept common tag shapes: v1.2.3, release-1.2.3, app-v1.2.3.
+            val raw = value.trim()
+            val versionStart = Regex("\\d+(\\.\\d+)+").find(raw)?.range?.first
+            val normalized = (if (versionStart != null && versionStart > 0) raw.substring(versionStart) else raw)
+                .removePrefix("v").removePrefix("V").substringBefore('+')
             val core = normalized.substringBefore('-')
             if (core.isBlank() || !core.matches(Regex("\\d+(\\.\\d+)*"))) return null
             val numbers = core.split('.').map { it.toLongOrNull() ?: return null }

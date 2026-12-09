@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,6 +101,10 @@ fun TrackedAppsScreen(
             context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { viewModel.importLibrary(it.readText()) }
         }
     }
+
+    // Refresh real installed versions whenever this screen opens, so apps
+    // installed/updated since the last visit show the correct state.
+    LaunchedEffect(Unit) { viewModel.refreshInstalled() }
 
     val installedApps = remember(packageManager, showInstalledPicker) {
         if (!showInstalledPicker) emptyList() else runCatching {
@@ -226,6 +231,27 @@ fun TrackedAppsScreen(
             }
         }
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showInstalledPicker = true }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Android, contentDescription = null)
+                Text("Add installed app")
+            }
+            OutlinedButton(
+                onClick = viewModel::checkAll,
+                enabled = busyIds.isEmpty(),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+                Text("Check all apps")
+            }
+        }
+        Text(
+            "Every linked app is checked against its GitHub/forge releases. " +
+                "Installed apps without a linked source are listed under Add installed app.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -255,9 +281,13 @@ fun TrackedAppsScreen(
             app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
                 GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
         }
-        if (updateCount > 0) {
-            Button(onClick = viewModel::updateAll, modifier = Modifier.fillMaxWidth()) {
-                Text("Update all ($updateCount)")
+        if (apps.isNotEmpty()) {
+            Button(
+                onClick = viewModel::updateAll,
+                enabled = busyIds.isEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (updateCount > 0) "Update all ($updateCount)" else "Check & update all")
             }
         }
 
@@ -270,7 +300,10 @@ fun TrackedAppsScreen(
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Android, contentDescription = null)
                     Text(if (apps.isEmpty()) "No linked apps yet" else "No matching apps", style = MaterialTheme.typography.titleMedium)
-                    Text(if (apps.isEmpty()) "Scan installed apps and link a GitHub, Codeberg, Forgejo or Gitea repository to begin." else "Change the search or filter to see more apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (apps.isEmpty()) "Tap Add installed app, choose an installed app, then paste its GitHub, Codeberg, Forgejo or Gitea repository URL and tap Link and check releases. New versions will then appear here with Download and Install." else "Change the search or filter to see more apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (apps.isEmpty()) {
+                        Button(onClick = { showInstalledPicker = true }) { Text("Add installed app") }
+                    }
                 }
             }
         } else {
@@ -326,7 +359,13 @@ fun TrackedAppsScreen(
                             ) {
                                 Column(Modifier.fillMaxWidth()) {
                                     Text(item.label, fontWeight = FontWeight.SemiBold)
-                                    Text("Installed · ${item.packageName} · ${item.versionName ?: "unknown"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val linked = apps.any { it.packageName == item.packageName }
+                                    Text(
+                                        if (linked) "Already linked for updates · ${item.versionName ?: "unknown"}"
+                                        else "Not linked yet — tap to add its update source · ${item.versionName ?: "unknown"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -379,10 +418,13 @@ private fun TrackedAppCard(
             Surface(shape = RoundedCornerShape(50), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
                 Text(
                     when {
-                        app.latestVersionName == null -> "Not checked yet"
-                        app.installedVersionName.isNullOrBlank() -> "Latest release: ${app.latestVersionName}"
-                        app.latestVersionName == app.installedVersionName -> "Up to date · ${app.latestVersionName}"
-                        else -> "Release available · ${app.latestVersionName} (installed ${app.installedVersionName})"
+                        app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
+                        app.packageName.isNullOrBlank() ->
+                            "Latest ${app.latestVersionName} · link the installed app to detect updates"
+                        app.installedVersionName.isNullOrBlank() ->
+                            "Latest ${app.latestVersionName} · app not installed on this phone"
+                        hasUpdate -> "Update available · ${app.installedVersionName} → ${app.latestVersionName}"
+                        else -> "Up to date · installed ${app.installedVersionName}"
                     },
                     Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
@@ -425,7 +467,7 @@ private fun TrackedAppCard(
                 if (hasUpdate) {
                     Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
                         Icon(Icons.Default.Download, contentDescription = null)
-                        Text("Update")
+                        Text("Download update")
                     }
                 } else {
                     Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {

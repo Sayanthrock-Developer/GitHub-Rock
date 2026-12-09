@@ -93,6 +93,20 @@ object InstalledApkStateResolver {
             ?: runCatching { pm.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
     }
 
+    /** Signing certificate bytes as comparable strings; empty when unavailable. */
+    @Suppress("DEPRECATION")
+    internal fun signingCertificates(info: PackageInfo): Set<String> = runCatching {
+        if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+                ?.map { android.util.Base64.encodeToString(it.toByteArray(), android.util.Base64.NO_WRAP) }
+                ?.toSet().orEmpty()
+        } else {
+            info.signatures
+                ?.map { android.util.Base64.encodeToString(it.toByteArray(), android.util.Base64.NO_WRAP) }
+                ?.toSet().orEmpty()
+        }
+    }.getOrDefault(emptySet())
+
     fun launchInstalledApp(context: Context, state: InstalledApkState): Boolean {
         val intent = state.launchIntent ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -105,6 +119,7 @@ object InstalledApkStateResolver {
      * The file is revalidated immediately before the installer handoff. This prevents a stale,
      * missing, non-APK, or replaced file from being presented as installable by the Downloads UI.
      */
+    @Suppress("DEPRECATION")
     fun launchInstaller(context: Context, apkFile: File): Result<Unit> = runCatching {
         require(apkFile.isFile && apkFile.length() > 0L) {
             "The downloaded APK file is no longer available. Download it again."
@@ -117,6 +132,34 @@ object InstalledApkStateResolver {
         val archive = resolveArchive(packageManager, apkFile)
             ?: error("Android could not parse the downloaded APK. Download it again.")
         require(archive.packageName.isNotBlank()) { "Downloaded APK has no package name." }
+
+        // Clear pre-checks so downgrade / signature problems are explained
+        // instead of failing silently inside the system installer.
+        val installed = runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(
+                archive.packageName,
+                if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+                else PackageManager.GET_SIGNATURES
+            )
+        }.getOrNull()
+        if (installed != null) {
+            val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode
+                else archive.versionCode.toLong()
+            val installedCode = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode
+                else installed.versionCode.toLong()
+            require(archiveCode >= installedCode) {
+                "This APK (${archive.versionName ?: archiveCode}) is older than the installed " +
+                    "version (${installed.versionName ?: installedCode}). Android does not allow " +
+                    "downgrading; uninstall the app first if you really want the older version."
+            }
+            val archiveCerts = signingCertificates(archive)
+            val installedCerts = signingCertificates(installed)
+            require(archiveCerts.isEmpty() || installedCerts.isEmpty() || archiveCerts == installedCerts) {
+                "This APK is signed with a different key than the installed app, so Android " +
+                    "cannot update it. Uninstall the existing app first, then install this APK."
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             val settingsIntent = Intent(

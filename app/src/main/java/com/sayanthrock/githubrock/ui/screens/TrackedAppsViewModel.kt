@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import android.content.Context
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,12 +41,47 @@ class TrackedAppsViewModel @Inject constructor(
     private val _busyIds = MutableStateFlow<Set<Long>>(emptySet())
     val busyIds = _busyIds.asStateFlow()
 
+    /** Real installed version from PackageManager, or null when not installed. */
+    @Suppress("DEPRECATION")
+    private fun installedInfo(packageName: String): Pair<String?, Long?>? = runCatching {
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode
+            else info.versionCode.toLong()
+        info.versionName to code
+    }.getOrNull()
+
+    /**
+     * Re-read every linked app's installed version from the phone. Without
+     * this, an app updated outside GitHub Rock (or just installed from
+     * Downloads) keeps showing a stale "update available" state.
+     */
+    suspend fun refreshInstalledVersions() {
+        withContext(Dispatchers.IO) {
+            dao.observeAll().first().forEach { app ->
+                val pkg = app.packageName?.takeIf(String::isNotBlank) ?: return@forEach
+                val info = installedInfo(pkg)
+                updates.setInstalledVersion(app.id, pkg, info?.first, info?.second)
+            }
+        }
+    }
+
+    fun refreshInstalled() {
+        viewModelScope.launch { runCatching { refreshInstalledVersions() } }
+    }
+
     fun addRepository(url: String, packageName: String, installedVersion: String) {
         viewModelScope.launch {
             runCatching {
                 val app = updates.addRepository(url)
                 if (packageName.isNotBlank()) {
-                    updates.setInstalledVersion(app.id, packageName.trim(), installedVersion.trim().ifBlank { null })
+                    val pkg = packageName.trim()
+                    val info = withContext(Dispatchers.IO) { installedInfo(pkg) }
+                    updates.setInstalledVersion(
+                        app.id, pkg,
+                        info?.first ?: installedVersion.trim().ifBlank { null },
+                        info?.second
+                    )
                 }
                 updates.checkForUpdate(app.id)
             }.onSuccess { _message.value = "App source added and checked." }
@@ -54,7 +92,7 @@ class TrackedAppsViewModel @Inject constructor(
     fun check(app: TrackedAppEntity) {
         viewModelScope.launch {
             _busyIds.value = _busyIds.value + app.id
-            runCatching { updates.checkForUpdate(app.id) }
+            runCatching { refreshInstalledVersions(); updates.checkForUpdate(app.id) }
                 .onSuccess { _message.value = "Checked ${app.owner}/${app.repository}." }
                 .onFailure { _message.value = it.message ?: "Update check failed." }
             _busyIds.value = _busyIds.value - app.id
@@ -63,13 +101,34 @@ class TrackedAppsViewModel @Inject constructor(
 
     fun checkAll() {
         viewModelScope.launch {
-            val current = apps.value
+            // Read from the database, not the UI state: apps.value can still be
+            // empty right after opening the screen.
+            refreshInstalledVersions()
+            val current = dao.observeAll().first().filter { it.enabled }
+            if (current.isEmpty()) {
+                _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
+                    "then add its GitHub, Codeberg, Forgejo or Gitea repository URL."
+                return@launch
+            }
+            var failures = 0
             current.forEach { app ->
                 _busyIds.value = _busyIds.value + app.id
-                runCatching { updates.checkForUpdate(app.id) }
+                runCatching { updates.checkForUpdate(app.id) }.onFailure { failures++ }
                 _busyIds.value = _busyIds.value - app.id
             }
-            _message.value = "Finished checking ${current.size} tracked apps."
+            val refreshed = dao.observeAll().first()
+            val updateCount = refreshed.count { app ->
+                app.enabled && app.latestApkUrl != null &&
+                    app.latestVersionName != app.ignoredVersion &&
+                    GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+            }
+            _message.value = when {
+                failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
+                    "$updateCount update${if (updateCount == 1) "" else "s"} available."
+                updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available. " +
+                    "Tap Update on an app, or Update all."
+                else -> "All ${current.size} linked apps are up to date."
+            }
         }
     }
 
@@ -185,45 +244,70 @@ class TrackedAppsViewModel @Inject constructor(
     fun download(app: TrackedAppEntity) {
         val url = app.latestApkUrl ?: run { _message.value = "This release has no APK asset."; return }
         viewModelScope.launch {
+            // NonCancellable: leaving this screen must not cancel the queueing.
             runCatching {
-                downloads.enqueue(
-                    url = url,
-                    fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
-                    expectedPackage = app.packageName,
-                    repositoryFullName = "${app.owner}/${app.repository}",
-                    releaseName = app.latestVersionName,
-                    releaseUrl = app.latestReleaseUrl
-                )
-            }.onSuccess { _message.value = "APK added to Downloads for verification." }
-                .onFailure { _message.value = it.message ?: "Could not queue this APK." }
-        }
-    }
-
-    /** Queue the newest APK for every tracked app that has an update available. */
-    fun updateAll() {
-        val pending = apps.value.filter { app ->
-            app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
-                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
-        }
-        if (pending.isEmpty()) {
-            _message.value = "No updates available to download."
-            return
-        }
-        viewModelScope.launch {
-            var queued = 0
-            pending.forEach { app ->
-                runCatching {
+                withContext(NonCancellable) {
                     downloads.enqueue(
-                        url = app.latestApkUrl!!,
+                        url = url,
                         fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
                         expectedPackage = app.packageName,
                         repositoryFullName = "${app.owner}/${app.repository}",
                         releaseName = app.latestVersionName,
                         releaseUrl = app.latestReleaseUrl
                     )
-                }.onSuccess { queued++ }
+                }
+            }.onSuccess {
+                _message.value = "Downloading ${app.repository} ${app.latestVersionName ?: ""}. " +
+                    "When it finishes, open Downloads and tap Install to install the new version."
             }
-            _message.value = "Queued $queued update${if (queued == 1) "" else "s"} in Downloads."
+                .onFailure { _message.value = it.message ?: "Could not queue this APK." }
+        }
+    }
+
+    /**
+     * Check every linked app (GitHub and forge), then queue the newest APK
+     * for each app that has an update available.
+     */
+    fun updateAll() {
+        viewModelScope.launch {
+            runCatching {
+                withContext(NonCancellable) {
+                    refreshInstalledVersions()
+                    dao.observeAll().first().filter { it.enabled }.forEach { app ->
+                        _busyIds.value = _busyIds.value + app.id
+                        runCatching { updates.checkForUpdate(app.id) }
+                        _busyIds.value = _busyIds.value - app.id
+                    }
+                    val pending = dao.observeAll().first().filter { app ->
+                        app.enabled && app.latestApkUrl != null &&
+                            app.latestVersionName != app.ignoredVersion &&
+                            GitHubAppUpdateRepository.isNewerVersion(
+                                app.latestVersionName, app.installedVersionName
+                            )
+                    }
+                    var queued = 0
+                    pending.forEach { app ->
+                        runCatching {
+                            downloads.enqueue(
+                                url = app.latestApkUrl!!,
+                                fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+                                expectedPackage = app.packageName,
+                                repositoryFullName = "${app.owner}/${app.repository}",
+                                releaseName = app.latestVersionName,
+                                releaseUrl = app.latestReleaseUrl
+                            )
+                        }.onSuccess { queued++ }
+                    }
+                    queued
+                }
+            }.onSuccess { queued ->
+                _message.value = if (queued == 0) {
+                    "No updates available. All linked apps are up to date."
+                } else {
+                    "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
+                        "When each download finishes, tap Install there to install the new version."
+                }
+            }.onFailure { _message.value = it.message ?: "Update all failed." }
         }
     }
 
