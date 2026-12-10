@@ -54,6 +54,17 @@ Secret scanning, Secrets, Security events, Starring, Commit statuses, User
 events (read), User issue fields/types, User models (read), Vulnerability
 alerts, Watching, and Workflows.
 
+Required for GitHub-Rock features and already granted on the public
+registration (verified): metadata read; contents, issues, pull requests,
+Actions, workflows, checks, commit statuses, deployments, discussions,
+packages, Pages, administration, secrets, environments, repository and
+organization projects write; members read; profile, email addresses,
+followers, starring, watching, gists, and blocking write. In code these are
+listed as `GitHubAppConfig.requiredPermissions` for in-app guidance. The
+Android app cannot grant GitHub-side permissions itself; only the app owner
+can allow/change them in the GitHub App settings, and installation owners
+must re-approve permission increases.
+
 Missing / notable:
 
 - **No notifications permission exists for GitHub Apps.** A GitHub App user

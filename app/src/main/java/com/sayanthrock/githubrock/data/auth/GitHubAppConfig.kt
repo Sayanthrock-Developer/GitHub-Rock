@@ -19,6 +19,23 @@ object GitHubAppConfig {
     val appId: String get() = BuildConfig.GITHUB_APP_ID
     val clientId: String get() = BuildConfig.GITHUB_APP_CLIENT_ID
 
+    /**
+     * Fine-grained permissions GitHub-Rock features require from this GitHub
+     * App. The public app registration already grants these (verified via
+     * GET /apps/sayanth-rock-mobile); they are listed here for in-app
+     * guidance. GitHub Apps have no notifications permission, so the
+     * Notifications API is not available to a GitHub App user token.
+     */
+    val requiredPermissions: List<String> = listOf(
+        "metadata:read", "contents:write", "issues:write", "pull_requests:write",
+        "actions:write", "workflows:write", "checks:write", "statuses:write",
+        "deployments:write", "discussions:write", "packages:write", "pages:write",
+        "administration:write", "secrets:write", "environments:write",
+        "repository_projects:write", "organization_projects:write",
+        "members:read", "profile:write", "emails:write", "followers:write",
+        "starring:write", "watching:write", "gists:write", "blocking:write"
+    )
+
     val publicPageUrl: String get() = "https://github.com/apps/$slug"
     val installUrl: String get() = "https://github.com/apps/$slug/installations/new"
     val manageInstallationsUrl: String get() = "https://github.com/settings/installations"
