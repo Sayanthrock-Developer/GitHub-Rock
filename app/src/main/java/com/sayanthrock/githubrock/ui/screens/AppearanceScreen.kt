@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
@@ -130,6 +131,7 @@ import java.util.Locale
 fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val forgeHosts by viewModel.forgeHosts.collectAsStateWithLifecycle()
+    val downloadsWifiOnly by viewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
     AppearanceContent(
         state = state,
         onBack = onBack,
@@ -161,6 +163,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         forgeHosts = forgeHosts,
         onAddForgeHost = viewModel::addForgeHost,
         onRemoveForgeHost = viewModel::removeForgeHost,
+        downloadsWifiOnly = downloadsWifiOnly,
+        onDownloadsWifiOnly = viewModel::setDownloadsWifiOnly,
     )
 }
 
@@ -206,6 +210,8 @@ fun AppearanceContent(
     forgeHosts: Set<String> = emptySet(),
     onAddForgeHost: (String) -> Unit = {},
     onRemoveForgeHost: (String) -> Unit = {},
+    downloadsWifiOnly: Boolean = false,
+    onDownloadsWifiOnly: (Boolean) -> Unit = {},
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var showAccentPicker by remember { mutableStateOf(false) }
@@ -284,6 +290,7 @@ fun AppearanceContent(
             item { AppearanceSectionHeader(tr("Tweaks")) }
             item { AppearanceSectionHeader(tr("Network")) }
             item { ForgeHostsCard(forgeHosts, onAddForgeHost, onRemoveForgeHost) }
+            item { GlassCard { ToggleRow(Icons.Default.Wifi, tr("Downloads on Wi-Fi only"), tr("Downloads wait for an unmetered network instead of using mobile data"), downloadsWifiOnly, onDownloadsWifiOnly) } }
             item { AppearanceSectionHeader(tr("Loading")) }
             item { ChoiceCard(tr("Loading animation"), tr("Applied to repository operations"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text(tr("Live loading preview"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
