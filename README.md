@@ -35,10 +35,14 @@ The goal is straightforward: make everyday GitHub work easier to follow on a pho
 
 ## Contents
 
+- [Highlights](#highlights)
 - [Features](#features)
+- [Sign-in and accounts](#sign-in-and-accounts)
+- [Downloads and app updates](#downloads-and-app-updates)
+- [Personalisation and languages](#personalisation-and-languages)
 - [Navigation](#navigation)
 - [Design and experience](#design-and-experience)
-- [README translation](#readme-translation)
+- [Translation](#translation)
 - [Architecture and technology](#architecture-and-technology)
 - [Security and reliability](#security-and-reliability)
 - [Android requirements](#android-requirements)
@@ -46,7 +50,20 @@ The goal is straightforward: make everyday GitHub work easier to follow on a pho
 - [Build the project](#build-the-project)
 - [Project documentation](#project-documentation)
 - [Development approach](#development-approach)
+- [Contributing](#contributing)
 - [Project status](#project-status)
+- [License](#license)
+
+---
+
+## Highlights
+
+- **Real GitHub data** — repositories, issues, pull requests, Actions builds, releases, notifications, and profiles from the GitHub API, not simulated content.
+- **Quick sign-in** — GitHub device-flow sign-in with a direct verification link and automatic polling, plus GitLab sign-in and Guest mode.
+- **Downloads and app updates** — pause, resume, retry, and install release APKs in the app, with update checks for installed apps.
+- **Make it yours** — many complete light/dark theme styles, design styles including Liquid Glass, navigation styles, fonts, and 106 interface languages.
+- **More than GitHub** — Codeberg, Forgejo, and Gitea repository and app-update support.
+- **At a glance** — notifications with an unread badge and a home-screen widget for notifications, downloads, and shortcuts.
 
 ---
 
@@ -63,6 +80,10 @@ GitHub Rock brings several GitHub areas together in one app.
 | **Actions and builds** | View workflows, runs, jobs, steps, logs, and artifacts; use supported dispatch, cancel, and rerun actions. |
 | **Releases** | Explore releases and assets, with platform classification and supported download flows. |
 | **Search** | Find repositories and use supported content, issue, and pull-request searches. |
+| **Explore** | Trending, popular, and new repositories, with automatic loading as you scroll. |
+| **Downloads** | Download release files with progress, pause/resume, retry, storage view, and install actions. |
+| **App updates** | Check installed apps linked to GitHub or a forge, see installed → new version, then download and install. |
+| **Notifications** | GitHub notifications with background sync, an unread badge, and deep-link opening. |
 | **Profile** | View connected-account information, repositories, organizations, and supported profile data. |
 
 **Important:** Feature availability can depend on GitHub permissions, API support, network access, and the current app implementation. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the implementation details.
@@ -74,6 +95,46 @@ The main app destinations are:
 **Home · Repositories · Builds · Downloads · Profile**
 
 The navigation is designed to keep common GitHub tasks easy to reach. Explore and Settings are separate from the primary bottom-navigation destinations.
+
+---
+
+## Sign-in and accounts
+
+GitHub Rock supports several real sign-in paths; saved sessions are restored on launch and multiple accounts can be switched.
+
+- **Continue with GitHub** — quick one-time-code device-flow sign-in: open the pre-filled verification link, approve, and the app signs you in automatically. The Sayanth Rock Mobile GitHub App is used for this flow when it is configured with Device Flow enabled; otherwise the existing backend fallback is used so sign-in is not blocked.
+- **Browser sign-in** — where a backend callback is configured, GitHub's account chooser and Authorize page open in the browser and return to the app through `githubrock://oauth/callback` with PKCE and state validation.
+- **Continue with GitLab** — browser OAuth 2.0 with PKCE, kept separate from GitHub sessions.
+- **Guest mode** — browse public content without signing in.
+- **Personal access token** — paste a token as a last-resort sign-in option.
+
+Tokens are stored with Android Keystore-backed encryption, GitHub and GitLab sessions are kept separate, and tokens are never written to logs. See [docs/OAUTH_CALLBACK.md](docs/OAUTH_CALLBACK.md), [docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md](docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md), and [docs/GITLAB_LOGIN.md](docs/GITLAB_LOGIN.md).
+
+> Maintainers: for the GitHub App flow, enable **Device Flow** in the GitHub App settings, register the callback URL `githubrock://oauth/callback`, and install the app on the repositories it should access. Never put a client secret or private key in the Android app.
+
+---
+
+## Downloads and app updates
+
+The **Downloads** tab is a full download manager, not just a list of files:
+
+- Real progress with speed and ETA, plus progress notifications.
+- Pause (the partial file is kept), resume with HTTP Range, retry, cancel, and bulk actions.
+- Fallback URLs, checksum verification, and APK inspection where supported.
+- Search, sort, storage usage, and an optional **Downloads on Wi-Fi only** setting (Settings → Tweaks → Network).
+
+**App updates** lives at the top of Downloads. Add an installed app, link it to its GitHub, Codeberg, Forgejo, or Gitea repository, and GitHub Rock checks for new releases, shows installed → new version, downloads the correct-architecture APK, and opens the Android installer. **Update All**, ignore-version, and clear error states (for example signature mismatch or downgrade) are supported. Installation always goes through Android's installer — the app does not silently install anything.
+
+---
+
+## Personalisation and languages
+
+Selecting a theme changes the whole app, not just an accent colour:
+
+- Complete light/dark theme styles (including Emerald forest, Crimson noir, Arctic ice, Sunset dune, and Electric lime), true-black appearance, and design styles such as Liquid Glass and Liquid Glass (Beta) with blur, background-style, and animated-glow options.
+- Navigation-bar styles, including the per-tab **Signature** style, plus downloadable font styles.
+- Loading animations, refresh-rate options, and reduced-motion support.
+- **106 interface languages** (including Malayalam) under Settings → Appearance → Language, with a searchable picker and right-to-left layout support. The first translation of a language needs a network connection; afterwards it works offline from cache.
 
 ---
 
@@ -101,11 +162,11 @@ The app aims for a predictable launch and responsive navigation. Theme-aware lau
 
 ---
 
-## README translation
+## Translation
 
-The native README viewer supports translation using the existing Google ML Kit on-device translation integration.
+Interface text can be translated into 106 languages (see [Personalisation and languages](#personalisation-and-languages)). The native README and release-notes viewers also support translation, using on-device ML Kit where a model exists and network translation otherwise, with timeout, retry, and caching so a network problem shows a clear error instead of hanging.
 
-- Choose from supported translation languages.
+- Choose from 106 supported languages, including Malayalam.
 - Detect the source language automatically, with README-context fallback for short headings and labels.
 - Translate supported headings, paragraphs, lists, task lists, quotes, and alerts.
 - Keep code blocks, images, and tables unchanged.
@@ -113,7 +174,7 @@ The native README viewer supports translation using the existing Google ML Kit o
 - Show model download, loading, error, and retry states.
 - Switch back to **Original** to restore the source content.
 
-Translation availability depends on the relevant on-device language model being available. The app should show the actual model state rather than displaying a pretend translation.
+Dynamic or template strings may remain in English. The app shows the actual translation state rather than displaying a pretend translation.
 
 ---
 
@@ -167,6 +228,8 @@ Read [SECURITY.md](SECURITY.md) for security guidance and [BUILD.md](BUILD.md) f
 | Build JDK | 17 |
 | Android SDK | 36 |
 | Primary platform | Android |
+
+Android 17 (API 37) compatibility work is included — for example the local-network permission option for self-hosted forge hosts, network-security/Certificate Transparency configuration, and large-screen resizability — while compile/target SDK remain at 36 until the build toolchain supports API 37. See [docs/ANDROID_17_SUPPORT.md](docs/ANDROID_17_SUPPORT.md).
 
 The repository may also contain companion, web, or desktop-oriented components. Their availability and capabilities are separate from the native Android app.
 
@@ -248,6 +311,12 @@ Use these documents for more detailed information.
 | [SECURITY.md](SECURITY.md) | Security policy and reporting |
 | [SUPPORT.md](SUPPORT.md) | Help and support |
 | [TERMS.md](TERMS.md) | Terms |
+| [docs/OAUTH_CALLBACK.md](docs/OAUTH_CALLBACK.md) | OAuth callback design and security |
+| [docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md](docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md) | Sayanth Rock Mobile GitHub App setup |
+| [docs/GITLAB_LOGIN.md](docs/GITLAB_LOGIN.md) | GitLab sign-in |
+| [docs/GITHUB_API_COVERAGE.md](docs/GITHUB_API_COVERAGE.md) | GitHub API coverage audit |
+| [docs/ANDROID_17_SUPPORT.md](docs/ANDROID_17_SUPPORT.md) | Android 17 support notes |
+| [docs/KOMI_STORE_AUDIT.md](docs/KOMI_STORE_AUDIT.md) | Komi Store feature audit |
 
 ---
 
@@ -272,6 +341,17 @@ A visible button, screen, route, API method, or roadmap item is not proof that t
 
 ---
 
+## Contributing
+
+Issues and pull requests are welcome. Please:
+
+1. Check [existing issues](https://github.com/Sayanthrock-Developer/GitHub-Rock/issues) before opening a new one.
+2. Keep changes focused, preserve existing options and behaviour, and add tests where practical.
+3. Never commit tokens, signing keys, keystores, passwords, or `local.properties`.
+4. Make sure the verification tasks above pass before requesting review.
+
+---
+
 ## Project status
 
 GitHub Rock is actively developed. This README introduces the project and its design goals; it does not claim that every listed workflow is available in every build or account.
@@ -285,6 +365,12 @@ Useful links:
 - [Issues and bug reports](https://github.com/Sayanthrock-Developer/GitHub-Rock/issues)
 - [Pull requests](https://github.com/Sayanthrock-Developer/GitHub-Rock/pulls)
 - [GitHub Actions](https://github.com/Sayanthrock-Developer/GitHub-Rock/actions)
+
+---
+
+## License
+
+Licensed under the Apache License 2.0. See [LICENSE](LICENSE).
 
 ---
 
