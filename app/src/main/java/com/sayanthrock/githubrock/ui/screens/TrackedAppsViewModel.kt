@@ -107,7 +107,7 @@ class TrackedAppsViewModel @Inject constructor(
             val current = dao.observeAll().first().filter { it.enabled }
             if (current.isEmpty()) {
                 _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
-                    "then add its GitHub, Codeberg, Forgejo or Gitea repository URL."
+                    "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
                 return@launch
             }
             var failures = 0

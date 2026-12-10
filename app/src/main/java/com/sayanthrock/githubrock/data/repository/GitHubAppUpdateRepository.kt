@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.first
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
+import com.sayanthrock.githubrock.data.source.AppSourceKind
+import com.sayanthrock.githubrock.data.source.AppSourceProviders
+import okhttp3.OkHttpClient
+import javax.inject.Named
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,19 +36,27 @@ data class AppReleaseCheck(
 class GitHubAppUpdateRepository @Inject constructor(
     private val api: GitHubRestApi,
     private val trackedApps: TrackedAppDao,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    @Named("authClient") private val publicSourceClient: OkHttpClient
 ) {
     private val forgeApi = ForgeApiClient()
     private val checkMutex = Mutex()
     suspend fun addRepository(sourceUrl: String): TrackedAppEntity {
         val selfHostedHosts = preferences.forgeHosts.first()
         val forge = ForgeUrlParser.parse(sourceUrl, selfHostedHosts)
-        val parsed = forge?.let { it.owner to it.repository } ?: parseGitHubRepository(sourceUrl)
+        val gitLab = if (forge == null && AppSourceProviders.detect(sourceUrl) == AppSourceKind.GITLAB_RELEASES) {
+            parseGitLabRepository(sourceUrl)
+        } else null
+        val parsed = forge?.let { it.owner to it.repository }
+            ?: gitLab
+            ?: parseGitHubRepository(sourceUrl)
             ?: throw IllegalArgumentException(
-                "Enter a valid public GitHub, Codeberg, Forgejo or Gitea repository URL. " +
+                "Enter a valid HTTPS GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL. " +
                     "For a self-hosted forge, add its host under Tweaks > Network first."
             )
-        val canonicalUrl = forge?.sourceUrl ?: "https://github.com/${parsed.first}/${parsed.second}"
+        val canonicalUrl = forge?.sourceUrl
+            ?: gitLab?.let { AppSourceProviders.normalize(sourceUrl) }
+            ?: "https://github.com/${parsed.first}/${parsed.second}"
         val existing = trackedApps.findBySource(parsed.first, parsed.second)
         if (existing != null && existing.sourceUrl.equals(canonicalUrl, ignoreCase = true)) return existing
         val created = TrackedAppEntity(
@@ -59,18 +71,41 @@ class GitHubAppUpdateRepository @Inject constructor(
     suspend fun checkForUpdate(id: Long): AppReleaseCheck = checkMutex.withLock {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
-        val release = if (forge != null) {
-            forgeApi.latestStableRelease(forge)
+        val release = when {
+            forge != null -> forgeApi.latestStableRelease(forge)
                 ?: throw IllegalStateException("No stable release found on ${forge.host}.")
-        } else {
-            api.latestRelease(app.owner, app.repository)
+            AppSourceProviders.detect(app.sourceUrl) == AppSourceKind.GITLAB_RELEASES -> {
+                val provider = AppSourceProviders.provider(app.sourceUrl)
+                    ?: throw IllegalStateException("GitLab release provider is unavailable.")
+                val metadata = provider.latestRelease(app.sourceUrl, publicSourceClient)
+                val apkAsset = metadata.apkUrl?.let { url ->
+                    ReleaseAsset(
+                        id = 0L,
+                        name = url.substringBefore('?').substringAfterLast('/').ifBlank { "release.apk" },
+                        size = 0L,
+                        downloadUrl = url,
+                        browserDownloadUrl = url
+                    )
+                }
+                Release(
+                    id = 0L,
+                    tagName = metadata.version.orEmpty(),
+                    name = metadata.version,
+                    body = metadata.notes,
+                    htmlUrl = metadata.releaseUrl,
+                    assets = listOfNotNull(apkAsset)
+                )
+            }
+            else -> api.latestRelease(app.owner, app.repository)
         }
         if (release.draft || release.prerelease) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
         val apk = selectApkAsset(release.assets)?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
-        val releaseUrl = forge?.releaseUrl(release.tagName)
+        require(version.isNotBlank()) { "The source did not provide a release version." }
+        val releaseUrl = release.htmlUrl
+            ?: forge?.releaseUrl(release.tagName)
             ?: "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
         val checkedAt = System.currentTimeMillis()
         trackedApps.updateRelease(app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt)
@@ -95,6 +130,20 @@ class GitHubAppUpdateRepository @Inject constructor(
     suspend fun remove(id: Long) = trackedApps.delete(id)
 
     companion object {
+        /** Accepts gitlab.com/group/subgroup/repo with optional release-page suffix. */
+        fun parseGitLabRepository(raw: String): Pair<String, String>? = runCatching {
+            val uri = URI(raw.trim().let { if ("://" in it) it else "https://$it" })
+            if (!uri.scheme.equals("https", true) || !uri.host.equals("gitlab.com", true)) return null
+            val parts = uri.path.trim('/').split('/').filter(String::isNotBlank)
+                .takeWhile { it != "-" }
+            if (parts.size < 2) return null
+            val owner = parts.dropLast(1).joinToString("/")
+            val repo = parts.last().removeSuffix(".git")
+            if (owner.split('/').any { !it.matches(Regex("[A-Za-z0-9_.-]{1,64}")) } ||
+                !repo.matches(Regex("[A-Za-z0-9_.-]{1,100}"))) return null
+            owner to repo
+        }.getOrNull()
+
         /** Accepts github.com/owner/repo with optional .git suffix and trailing path. */
         fun parseGitHubRepository(raw: String): Pair<String, String>? = runCatching {
             val uri = URI(raw.trim().let { if ("://" in it) it else "https://$it" })

@@ -16,7 +16,15 @@ class GitHubAppUpdateRepositoryTest {
         assertEquals("owner" to "project", GitHubAppUpdateRepository.parseGitHubRepository("https://github.com/owner/project.git/releases"))
     }
 
+    @Test fun parsesGitLabNamespacesIncludingSubgroupsAndReleaseUrls() {
+        assertEquals("group/subgroup" to "project", GitHubAppUpdateRepository.parseGitLabRepository("https://gitlab.com/group/subgroup/project"))
+        assertEquals("group/subgroup" to "project", GitHubAppUpdateRepository.parseGitLabRepository("https://gitlab.com/group/subgroup/project/-/releases"))
+        assertEquals("group" to "project", GitHubAppUpdateRepository.parseGitLabRepository("https://gitlab.com/group/project.git"))
+    }
+
     @Test fun rejectsNonGitHubAndMalformedUrls() {
+        assertNull(GitHubAppUpdateRepository.parseGitLabRepository("http://gitlab.com/group/project"))
+        assertNull(GitHubAppUpdateRepository.parseGitLabRepository("https://gitlab.com/group"))
         assertNull(GitHubAppUpdateRepository.parseGitHubRepository("https://gitlab.com/owner/project"))
         assertNull(GitHubAppUpdateRepository.parseGitHubRepository("https://github.com/owner"))
         assertNull(GitHubAppUpdateRepository.parseGitHubRepository("http://github.com/owner/project"))
