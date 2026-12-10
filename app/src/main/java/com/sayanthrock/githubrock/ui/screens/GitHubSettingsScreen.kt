@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -292,13 +294,13 @@ private fun BuildSettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Builds & Actions")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 BuildSettingSwitch("Workflow preview", "Show workflow source and health information", workflowPreview, onWorkflowPreview)
                 BuildSettingSwitch("Job & step details", "Show jobs and expandable step information", workflowStepDetails, onWorkflowStepDetails)
                 BuildSettingSwitch("Status colors", "Use success, failure, and running status accents", statusColors, onStatusColors)
                 BuildSettingSwitch("Actions controls", "Allow refresh, dispatch, cancel, and re-run controls", actionsControls, onActionsControls)
                 BuildSettingSwitch("Repository manager", "Allow changing the active Builds repository", repositoryManager, onRepositoryManager)
-                BuildSettingSwitch("File tools", "Enable repository file-related build tools", fileTools, onFileTools)
+                BuildSettingSwitch("File tools", "Enable workflow file copy and creation tools", fileTools, onFileTools)
                 BuildSettingSwitch("Compact build cards", "Reduce spacing in build cards", compactCards, onCompactCards)
             }
         },

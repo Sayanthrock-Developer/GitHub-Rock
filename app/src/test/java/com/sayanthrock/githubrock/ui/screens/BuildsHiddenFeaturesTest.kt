@@ -3,6 +3,8 @@ package com.sayanthrock.githubrock.ui.screens
 import com.sayanthrock.githubrock.core.model.WorkflowArtifact
 import com.sayanthrock.githubrock.core.model.WorkflowRun
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BuildsHiddenFeaturesTest {
@@ -56,5 +58,14 @@ class BuildsHiddenFeaturesTest {
             "Started 09 Dec 2026, 08:02 AM IST · Ended 09 Dec 2026, 08:10 AM IST",
             buildRunTimeLine(run)
         )
+    }
+
+    @Test
+    fun canRerunFailedJobsOnlyForCompletedFailures() {
+        assertTrue(canRerunFailedJobs(WorkflowRun(id = 1, status = "completed", conclusion = "failure", createdAt = "2026-12-09T02:30:00Z")))
+        assertTrue(canRerunFailedJobs(WorkflowRun(id = 2, status = "completed", conclusion = "timed_out", createdAt = "2026-12-09T02:30:00Z")))
+        assertFalse(canRerunFailedJobs(WorkflowRun(id = 3, status = "completed", conclusion = "success", createdAt = "2026-12-09T02:30:00Z")))
+        assertFalse(canRerunFailedJobs(WorkflowRun(id = 4, status = "completed", conclusion = "cancelled", createdAt = "2026-12-09T02:30:00Z")))
+        assertFalse(canRerunFailedJobs(WorkflowRun(id = 5, status = "in_progress", conclusion = null, createdAt = "2026-12-09T02:30:00Z")))
     }
 }

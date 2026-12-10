@@ -128,7 +128,7 @@ fun BuildsScreen(
             item { RockReveal(2) { BuildFilterRow(filter) { filter = it } } }
             item {
                 RockReveal(3) {
-                    RepositoryPicker(repositories, selectedRepository) {
+                    RepositoryPicker(repositories, selectedRepository, preferences.repositoryManager) {
                         selectedRepository = it
                         onSelectRepository(it)
                     }
@@ -211,6 +211,7 @@ fun BuildsScreen(
                 detailsLoaded = actionState.run?.id == selectedRun.id,
                 onRefresh = { viewModel.loadAndroidBuild(selectedRepo, selectedRun.id) },
                 onRerun = { viewModel.rerunRun(selectedRepo, selectedRun.id) },
+                onRerunFailedJobs = { viewModel.rerunFailedJobs(selectedRepo, selectedRun.id) },
                 onCancel = { viewModel.cancelRun(selectedRepo, selectedRun.id) },
                 onDownload = { artifact ->
                     downloadsViewModel.enqueue(artifact.archiveDownloadUrl, "${selectedRepo.name}-${artifact.name}-${artifact.id}.zip")
@@ -297,6 +298,7 @@ private fun buildHealthSummary(runs: List<WorkflowRun>, artifactCount: Int): Bui
 @Composable
 private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePreferences) {
     val statusAccent = when {
+        !preferences.statusColors -> MaterialTheme.colorScheme.primary
         health.failed > 0 -> MaterialTheme.colorScheme.error
         health.running > 0 -> MaterialTheme.colorScheme.primary
         health.successful > 0 -> statusColor(false, true, preferences)
@@ -320,9 +322,9 @@ private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePref
             )
         ) {
             Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(statusAccent.copy(alpha = .12f)))
-            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Column(Modifier.padding(if (preferences.compactCards) RockSpacing.sm else RockSpacing.md), verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.sm)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .4f))) {
+                    Surface(Modifier.size(if (preferences.compactCards) 40.dp else 48.dp), shape = RoundedCornerShape(16.dp), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .4f))) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Build, null, tint = statusAccent) }
                     }
                     Column(Modifier.weight(1f)) {
@@ -333,7 +335,7 @@ private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePref
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                     CompactHealthMetric("Success", health.successRate?.let { "$it%" } ?: "—", statusAccent, Modifier.weight(1f))
-                    CompactHealthMetric("Failed", health.failed.toString(), if (health.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+                    CompactHealthMetric("Failed", health.failed.toString(), if (health.failed > 0 && preferences.statusColors) MaterialTheme.colorScheme.error else if (health.failed > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
                     CompactHealthMetric("CI", health.ciChecks, statusAccent, Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
@@ -380,7 +382,7 @@ private fun BuildFilterRow(selected: BuildFilter, onFilter: (BuildFilter) -> Uni
 }
 
 @Composable
-private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected: GitHubRepositoryModel?, onSelect: (GitHubRepositoryModel) -> Unit) {
+private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected: GitHubRepositoryModel?, enabled: Boolean, onSelect: (GitHubRepositoryModel) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
         BuildsSectionHeader("Repository")
         if (repositories.isEmpty()) {
@@ -395,6 +397,7 @@ private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected
                 repositories.forEach { repo ->
                     FilterChip(
                         selected = selected?.id == repo.id,
+                        enabled = enabled,
                         onClick = { onSelect(repo) },
                         label = { Text(repo.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = if (selected?.id == repo.id) {
@@ -403,6 +406,9 @@ private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected
                         modifier = Modifier.heightIn(min = 40.dp)
                     )
                 }
+            }
+            if (!enabled) {
+                Text(tr("Repository manager is off in Account settings, so the active Builds repository cannot be changed."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -421,6 +427,15 @@ private fun StatusMessageCard(message: String, problem: Boolean, preferences: Ap
 
 @Composable
 private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: AppearancePreferences) {
+    if (!preferences.workflowPreview) {
+        GlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                Text(tr("Workflow code"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Workflow preview is off in Account settings, so workflow source and health information are hidden."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        return
+    }
     val clipboard = LocalClipboardManager.current
     val source = actionState.workflowSource.orEmpty()
     val report = remember(source, actionState.run, actionState.jobs, actionState.workflowSourceError) {
@@ -447,10 +462,10 @@ private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: Appea
                 source.isBlank() -> Text(actionState.workflowSourceError ?: "No active workflow code is available.", Modifier.padding(RockSpacing.md))
                 else -> WorkflowCodeViewer(source, preferences.compactCards)
             }
-            OutlinedButton({ clipboard.setText(AnnotatedString(source)) }, Modifier.fillMaxWidth().padding(RockSpacing.md).heightIn(min = 52.dp), enabled = source.isNotBlank(), shape = RoundedCornerShape(50)) {
+            OutlinedButton({ clipboard.setText(AnnotatedString(source)) }, Modifier.fillMaxWidth().padding(RockSpacing.md).heightIn(min = 52.dp), enabled = source.isNotBlank() && preferences.fileTools, shape = RoundedCornerShape(50)) {
                 Icon(Icons.Default.ContentCopy, null)
                 Spacer(Modifier.width(RockSpacing.xs))
-                Text(tr("Copy workflow code"))
+                Text(if (preferences.fileTools) tr("Copy workflow code") else tr("File tools disabled"))
             }
         }
     }
@@ -626,7 +641,7 @@ private fun BuildExecutionPanel(
                     Text(tr("No merged Android build workflow is active."))
                     if (preferences.actionsControls) {
                         OutlinedButton(onClick = onRefresh, Modifier.fillMaxWidth()) { Text(tr("Refresh detection")) }
-                        CreateWorkflowPanel(actionState, onCreateWorkflowPullRequest)
+                        CreateWorkflowPanel(actionState, preferences, onCreateWorkflowPullRequest)
                     }
                 }
                 else -> {
@@ -737,13 +752,13 @@ private fun RecentRunCard(run: WorkflowRun, preferences: AppearancePreferences, 
     val accent = runColor(state, preferences)
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (preferences.compactCards) 60.dp else 72.dp),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
-        Row(Modifier.padding(RockSpacing.sm).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Surface(Modifier.size(44.dp), shape = RoundedCornerShape(14.dp), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) {
+        Row(Modifier.padding(if (preferences.compactCards) RockSpacing.xs else RockSpacing.sm).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Surface(Modifier.size(if (preferences.compactCards) 36.dp else 44.dp), shape = RoundedCornerShape(14.dp), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) {
                 Box(contentAlignment = Alignment.Center) { StatusIcon(state, accent) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -882,6 +897,7 @@ private fun RunDetailsDialog(
     detailsLoaded: Boolean = true,
     onRefresh: () -> Unit,
     onRerun: () -> Unit,
+    onRerunFailedJobs: () -> Unit = {},
     onCancel: () -> Unit,
     onDownload: (WorkflowArtifact) -> Unit
 ) {
@@ -893,8 +909,8 @@ private fun RunDetailsDialog(
     var selectedJobId by remember(run.id) { mutableStateOf<Long?>(null) }
     val jobViewModel: BuildJobDetailsViewModel = hiltViewModel()
     val jobState by jobViewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(repository.id, run.id, selectedJobId) {
-        selectedJobId?.let { jobViewModel.load(repository, run.id, it) }
+    LaunchedEffect(repository.id, run.id, selectedJobId, preferences.workflowStepDetails) {
+        if (preferences.workflowStepDetails) selectedJobId?.let { jobViewModel.load(repository, run.id, it) }
     }
     var liveNow by remember(run.id) { mutableStateOf(java.time.Instant.now()) }
     LaunchedEffect(run.id, run.status) {
@@ -926,7 +942,7 @@ private fun RunDetailsDialog(
                                 Text(tr("Run details"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh") }
+                            IconButton(onClick = onRefresh, enabled = preferences.actionsControls) { Icon(Icons.Default.Refresh, "Refresh") }
                             IconButton(onClick = { height = when (height) { DetailHeight.Compact -> DetailHeight.Expanded; DetailHeight.Expanded -> DetailHeight.Full; DetailHeight.Full -> DetailHeight.Compact } }) {
                                 Icon(if (height == DetailHeight.Full) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Resize")
                             }
@@ -987,21 +1003,34 @@ private fun RunDetailsDialog(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                            when {
-                                BuildRunTracker.isActive(run) -> {
-                                    OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Cancel, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Cancel")) }
+                    if (!preferences.actionsControls) {
+                        item { Text(tr("Actions controls are off in Account settings, so refresh, cancel and re-run are unavailable."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    } else {
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                when {
+                                    BuildRunTracker.isActive(run) -> {
+                                        OutlinedButton(onCancel, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Cancel, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Cancel")) }
+                                    }
+                                    run.status == "completed" -> {
+                                        OutlinedButton(onRerun, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Re-run")) }
+                                    }
                                 }
-                                run.status == "completed" -> {
-                                    OutlinedButton(onRerun, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Re-run")) }
+                                OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Refresh")) }
+                            }
+                        }
+                        if (canRerunFailedJobs(run)) {
+                            item {
+                                OutlinedButton(onRerunFailedJobs, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(50)) {
+                                    Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Re-run failed jobs"))
                                 }
                             }
-                            OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 48.dp)) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Refresh")) }
                         }
                     }
                     item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Box(Modifier.size(width = 4.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)); Text(tr("Jobs"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) } }
-                    if (detailsLoaded && jobs.isNotEmpty()) {
+                    if (!preferences.workflowStepDetails) {
+                        item { Text(tr("Job & step details are off in Account settings, so jobs and steps are hidden."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else if (detailsLoaded && jobs.isNotEmpty()) {
                         item {
                             val completedJobs = jobs.count { it.conclusion != null }
                             val jobPercent = completedJobs * 100 / jobs.size
@@ -1022,7 +1051,9 @@ private fun RunDetailsDialog(
                             }
                         }
                     }
-                    if (!detailsLoaded) {
+                    if (!preferences.workflowStepDetails) {
+                        // Jobs hidden by the Job & step details setting.
+                    } else if (!detailsLoaded) {
                         item { Text(tr("Open full build details to load this run's jobs, logs and artifacts."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     } else if (jobs.isEmpty()) {
                         item { Text(tr("No jobs are available for this run."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1034,10 +1065,10 @@ private fun RunDetailsDialog(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                                 border = BorderStroke(1.dp, if (selected) accent else MaterialTheme.colorScheme.outlineVariant)
                             ) {
-                                Row(Modifier.padding(RockSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                                Row(Modifier.padding(if (preferences.compactCards) RockSpacing.sm else RockSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                                     val failed = job.conclusion in failureConclusions
                                     val passed = job.conclusion == "success"
-                                    Icon(if (failed) Icons.Default.ErrorOutline else if (passed) Icons.Default.CheckCircle else Icons.Default.Sync, null, tint = if (failed) MaterialTheme.colorScheme.error else if (passed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+                                    Icon(if (failed) Icons.Default.ErrorOutline else if (passed) Icons.Default.CheckCircle else Icons.Default.Sync, null, tint = if (!preferences.statusColors) MaterialTheme.colorScheme.primary else if (failed) MaterialTheme.colorScheme.error else if (passed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                                         Text(job.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
@@ -1049,7 +1080,7 @@ private fun RunDetailsDialog(
                             }
                         }
                     }
-                    if (detailsLoaded && selectedJobId != null) {
+                    if (preferences.workflowStepDetails && detailsLoaded && selectedJobId != null) {
                         if (jobState.loading) item { LoadingRow("Loading job and real logs…") }
                         jobState.error?.let { error -> item { Text(error, color = MaterialTheme.colorScheme.error) } }
                         jobState.job?.let { job ->
@@ -1156,6 +1187,10 @@ private fun runColor(state: WorkflowDisplayState, preferences: AppearancePrefere
 }
 
 private val failureConclusions = setOf("failure", "timed_out", "action_required", "startup_failure")
+
+/** True only for a completed run whose conclusion GitHub allows re-running failed jobs for. */
+internal fun canRerunFailedJobs(run: WorkflowRun): Boolean =
+    run.status == "completed" && run.conclusion in failureConclusions
 /**
  * Surfaces the previously hidden Android workflow creation flow: the generator and
  * [BuildsViewModel.createWorkflowPullRequest] existed with no UI entry point, so a
@@ -1164,6 +1199,7 @@ private val failureConclusions = setOf("failure", "timed_out", "action_required"
 @Composable
 private fun CreateWorkflowPanel(
     actionState: BuildsActionState,
+    preferences: AppearancePreferences,
     onCreateWorkflowPullRequest: (String, String, AndroidArtifactType) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
@@ -1176,7 +1212,7 @@ private fun CreateWorkflowPanel(
         runCatching { AndroidWorkflowGenerator.generate(module, artifactType) }
     }
     val yaml = generated.getOrNull().orEmpty()
-    val canCreate = yaml.isNotBlank() &&
+    val canCreate = preferences.fileTools && yaml.isNotBlank() &&
         BuildRunTracker.isSafeRef(reviewBranch) &&
         !actionState.creatingPullRequest &&
         !actionState.loading
@@ -1233,7 +1269,7 @@ private fun CreateWorkflowPanel(
             OutlinedButton(
                 onClick = { showPreview = !showPreview },
                 Modifier.weight(1f).heightIn(min = 48.dp),
-                enabled = yaml.isNotBlank(),
+                enabled = yaml.isNotBlank() && preferences.workflowPreview,
                 shape = RoundedCornerShape(50)
             ) {
                 Icon(Icons.Default.Code, null)
@@ -1243,7 +1279,7 @@ private fun CreateWorkflowPanel(
             OutlinedButton(
                 onClick = { clipboard.setText(AnnotatedString(yaml)) },
                 Modifier.weight(1f).heightIn(min = 48.dp),
-                enabled = yaml.isNotBlank(),
+                enabled = yaml.isNotBlank() && preferences.fileTools,
                 shape = RoundedCornerShape(50)
             ) {
                 Icon(Icons.Default.ContentCopy, null)
@@ -1251,7 +1287,7 @@ private fun CreateWorkflowPanel(
                 Text(tr("Copy generated workflow"))
             }
         }
-        if (showPreview && yaml.isNotBlank()) WorkflowCodeViewer(yaml, compact = true)
+        if (showPreview && preferences.workflowPreview && yaml.isNotBlank()) WorkflowCodeViewer(yaml, compact = true)
         Button(
             onClick = { onCreateWorkflowPullRequest(reviewBranch, yaml, artifactType) },
             Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -1260,7 +1296,7 @@ private fun CreateWorkflowPanel(
         ) {
             Icon(Icons.Default.Add, null)
             Spacer(Modifier.width(RockSpacing.xs))
-            Text(if (actionState.creatingPullRequest) "Creating pull request…" else "Create workflow pull request")
+            Text(if (!preferences.fileTools) "File tools disabled" else if (actionState.creatingPullRequest) "Creating pull request…" else "Create workflow pull request")
         }
         actionState.pullRequestUrl?.let { url ->
             OutlinedButton(
