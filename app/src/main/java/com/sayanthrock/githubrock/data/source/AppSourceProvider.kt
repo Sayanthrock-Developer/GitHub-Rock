@@ -145,7 +145,7 @@ private object GitLabReleaseSource : AppSourceProvider {
         val tag = json.firstString("tag_name")
         return SourceRelease(
             tag,
-            "$normalized/-/releases/${tag.orEmpty()}",
+            "$normalized/-/releases/tag/${tag.orEmpty()}",
             apk,
             json.firstString("description")
         )
