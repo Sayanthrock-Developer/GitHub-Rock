@@ -189,6 +189,7 @@ private fun PremiumBottomBar(
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (destinations.isEmpty()) return
     val view = LocalView.current
     val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
@@ -296,7 +297,7 @@ private fun PremiumBottomBar(
                     animationSpec = colorSpec(animationStyle, reduceMotion, duration),
                     label = "nav-signature-indicator"
                 )
-                val indicatorWidth = if (style == NavigationBarStyle.DotIndicator) 6.dp else (itemWidth - 10.dp).coerceIn(44.dp, 72.dp)
+                val indicatorWidth = if (style == NavigationBarStyle.DotIndicator) 6.dp else (itemWidth - 10.dp).coerceIn(0.dp, 72.dp).coerceAtMost(itemWidth)
                 val indicatorOffset by animateDpAsState(
                     targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
                     animationSpec = indicatorSpec(animationStyle, reduceMotion, duration),
