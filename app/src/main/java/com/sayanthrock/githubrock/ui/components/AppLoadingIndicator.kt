@@ -169,6 +169,10 @@ fun AppLoadingIndicator(
             LoadingStyle.Prism -> {
                 PrismLoader(compact = compact, reduceMotion = reduceMotion)
             }
+
+            LoadingStyle.SignatureDots -> {
+                SignatureDotsLoader(compact = compact, reduceMotion = reduceMotion)
+            }
         }
     }
 }
@@ -707,4 +711,40 @@ private fun PulseDot(compact: Boolean, scale: Float, alpha: Float) {
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primary
     ) {}
+}
+
+
+/** iPhone-style three-dot loading effect; static when reduce-motion is on. */
+@Composable
+private fun SignatureDotsLoader(compact: Boolean, reduceMotion: Boolean) {
+    val dotSize = if (compact) 8.dp else 11.dp
+    val phase = if (reduceMotion) 0f else {
+        val transition = rememberInfiniteTransition(label = "signature-dots")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "signature-dots-phase"
+        )
+        value
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(3) { index ->
+            val local = ((phase * 3f) - index).coerceIn(0f, 1f)
+            val scale = if (reduceMotion) 1f else 0.72f + (0.28f * sin(local * 3.14159f))
+            val alpha = if (reduceMotion) 1f else 0.45f + (0.55f * sin(local * 3.14159f))
+            Box(
+                Modifier
+                    .size(dotSize)
+                    .graphicsLayer(scaleX = scale, scaleY = scale, alpha = alpha)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(percent = 50))
+            )
+        }
+    }
 }

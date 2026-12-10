@@ -180,6 +180,7 @@ class AppearancePreferencesTest {
         assertEquals(LoadingStyle.Ripple, LoadingStyle.fromStored("Ripple"))
         assertEquals(LoadingStyle.Helix, LoadingStyle.fromStored("Helix"))
         assertEquals(LoadingStyle.Prism, LoadingStyle.fromStored("Prism"))
+        assertEquals(LoadingStyle.SignatureDots, LoadingStyle.fromStored("SignatureDots"))
         assertEquals(CodeColorStyle.Classic, CodeColorStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Terminal, LogDisplayStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Dialog, LogDisplayStyle.fromStored("Dialog"))
