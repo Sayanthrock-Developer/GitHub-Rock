@@ -119,13 +119,19 @@ fun Duration.formatRunTime(): String {
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("withdrawn_at") val withdrawnAt: String? = null
 )
-@Serializable data class Release(val id: Long, @SerialName("tag_name") val tagName: String, val name: String? = null, val body: String? = null, val draft: Boolean = false, val prerelease: Boolean = false, @SerialName("published_at") val publishedAt: String? = null, val assets: List<ReleaseAsset> = emptyList())
+@Serializable data class Release(val id: Long, @SerialName("tag_name") val tagName: String, val name: String? = null, val body: String? = null, val draft: Boolean = false, val prerelease: Boolean = false, @SerialName("published_at") val publishedAt: String? = null, val assets: List<ReleaseAsset> = emptyList(), @SerialName("html_url") val htmlUrl: String? = null, @SerialName("created_at") val createdAt: String? = null, @SerialName("target_commitish") val targetCommitish: String? = null, @SerialName("tarball_url") val tarballUrl: String? = null, @SerialName("zipball_url") val zipballUrl: String? = null, @SerialName("assets_url") val assetsUrl: String? = null)
 @Serializable data class ReleaseAsset(
     val id: Long,
     val name: String,
     val size: Long,
     @SerialName("url") val downloadUrl: String,
-    @SerialName("browser_download_url") val browserDownloadUrl: String? = null
+    @SerialName("browser_download_url") val browserDownloadUrl: String? = null,
+    @SerialName("content_type") val contentType: String? = null,
+    val state: String? = null,
+    @SerialName("download_count") val downloadCount: Long = 0,
+    val digest: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null
 )
 @Serializable data class RateLimitResponse(val rate: RateLimit)
 @Serializable data class RateLimit(val limit: Int, val remaining: Int, val reset: Long)

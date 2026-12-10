@@ -102,5 +102,53 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/releases") suspend fun releases(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30): List<Release>
     @PATCH("repos/{owner}/{repo}/releases/{releaseId}") suspend fun updateRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Body request: UpdateReleaseRequest): Release
     @DELETE("repos/{owner}/{repo}/releases/{releaseId}") suspend fun deleteRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long): Response<Unit>
-}
 
+    // --- Sayanth Rock Mobile GitHub App connection state ---
+    @GET("apps/{slug}") suspend fun githubApp(@Path("slug") slug: String): JsonObject
+    @GET("user/installations") suspend fun userInstallations(@Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): JsonObject
+    @GET("user/installations/{installationId}/repositories") suspend fun installationRepositories(@Path("installationId") installationId: Long, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): JsonObject
+    @GET("user/emails") suspend fun userEmails(): List<JsonObject>
+    @GET("user/teams") suspend fun userTeams(@Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("user/subscriptions") suspend fun watchedRepositories(@Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<GitHubRepositoryModel>
+    @GET("user/gists") suspend fun userGists(@Query("per_page") perPage: Int = 100): List<JsonObject>
+    @POST("gists") suspend fun createGist(@Body body: JsonObject): JsonObject
+    @GET("meta") suspend fun meta(): JsonObject
+    @GET("emojis") suspend fun emojis(): JsonObject
+    @GET("licenses/{key}") suspend fun license(@Path("key") key: String): JsonObject
+    @GET("gitignore/templates/{name}") suspend fun gitignoreTemplate(@Path("name") name: String): JsonObject
+    @GET("search/topics") suspend fun searchTopics(@Query("q") query: String, @Query("per_page") perPage: Int = 30): JsonObject
+    @GET("search/labels") suspend fun searchLabels(@Query("q") query: String, @Query("repository_id") repositoryId: Long, @Query("per_page") perPage: Int = 30): JsonObject
+    @GET("orgs/{org}") suspend fun organization(@Path("org") org: String): JsonObject
+    @GET("orgs/{org}/members") suspend fun organizationMembers(@Path("org") org: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("orgs/{org}/teams") suspend fun organizationTeams(@Path("org") org: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/topics") suspend fun repositoryTopics(@Path("owner") owner: String, @Path("repo") repo: String): JsonObject
+    @PUT("repos/{owner}/{repo}/topics") suspend fun replaceRepositoryTopics(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
+    @GET("repos/{owner}/{repo}/languages") suspend fun repositoryLanguages(@Path("owner") owner: String, @Path("repo") repo: String): JsonObject
+    @GET("repos/{owner}/{repo}/tags") suspend fun repositoryTags(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/commits") suspend fun repositoryCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Query("sha") sha: String? = null, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("repos/{owner}/{repo}/compare/{basehead}") suspend fun compareCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "basehead", encoded = true) basehead: String): JsonObject
+    @GET("repos/{owner}/{repo}/collaborators") suspend fun collaborators(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/forks") suspend fun forks(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<GitHubRepositoryModel>
+    @GET("repos/{owner}/{repo}/stargazers") suspend fun stargazers(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/subscribers") suspend fun subscribers(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/subscription") suspend fun repositorySubscription(@Path("owner") owner: String, @Path("repo") repo: String): Response<JsonObject>
+    @PUT("repos/{owner}/{repo}/subscription") suspend fun watchRepository(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
+    @DELETE("repos/{owner}/{repo}/subscription") suspend fun unwatchRepository(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
+    @GET("repos/{owner}/{repo}/deployments") suspend fun deployments(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/environments") suspend fun environments(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
+    @GET("repos/{owner}/{repo}/pages") suspend fun pages(@Path("owner") owner: String, @Path("repo") repo: String): Response<JsonObject>
+    @GET("repos/{owner}/{repo}/dependabot/alerts") suspend fun dependabotAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
+    @GET("repos/{owner}/{repo}/code-scanning/alerts") suspend fun codeScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
+    @GET("repos/{owner}/{repo}/secret-scanning/alerts") suspend fun secretScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
+    @GET("repos/{owner}/{repo}/actions/artifacts") suspend fun actionsArtifacts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
+    @DELETE("repos/{owner}/{repo}/actions/artifacts/{artifactId}") suspend fun deleteActionsArtifact(@Path("owner") owner: String, @Path("repo") repo: String, @Path("artifactId") artifactId: Long): Response<Unit>
+    @GET("repos/{owner}/{repo}/actions/caches") suspend fun actionsCaches(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
+    @GET("repos/{owner}/{repo}/actions/secrets") suspend fun actionsSecrets(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
+    @GET("repos/{owner}/{repo}/actions/variables") suspend fun actionsVariables(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
+    @POST("repos/{owner}/{repo}/actions/runs/{runId}/rerun-failed-jobs") suspend fun rerunFailedJobs(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): Response<Unit>
+    @GET("repos/{owner}/{repo}/releases/tags/{tag}") suspend fun releaseByTag(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "tag", encoded = true) tag: String): Release
+    @GET("repos/{owner}/{repo}/releases/{releaseId}") suspend fun releaseById(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long): Release
+    @GET("repos/{owner}/{repo}/releases/assets/{assetId}") suspend fun releaseAsset(@Path("owner") owner: String, @Path("repo") repo: String, @Path("assetId") assetId: Long): ReleaseAsset
+    @POST("repos/{owner}/{repo}/releases/generate-notes") suspend fun generateReleaseNotes(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
+    @GET("repos/{owner}/{repo}/releases/{releaseId}/assets") suspend fun releaseAssets(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Query("per_page") perPage: Int = 100): List<JsonObject>
+}

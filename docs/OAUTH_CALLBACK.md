@@ -62,3 +62,17 @@ gitlab.com application keeps working.
   `docs/GITHUB_AUTH_AND_SIGNING.md`. Device quick login does not.
 - GitLab shared-callback use requires the registration/build configuration
   described above; without it, the working legacy GitLab callback is used.
+
+## Sayanth Rock Mobile GitHub App
+
+Quick GitHub login now defaults to the public client ID of the
+[Sayanth Rock Mobile GitHub App](https://github.com/apps/sayanth-rock-mobile)
+(`sayanth-rock-mobile`). GitHub Apps do not use OAuth scopes for user access
+tokens, so Device Flow requests only `offline_access` (expiring user token +
+refresh token); access is limited to the app's fine-grained permissions and
+to repositories where the app is installed. Enable **Device Flow** in the
+GitHub App settings for this path. Browser authorization for the GitHub App
+must register `githubrock://oauth/callback` as a Callback URL, and its code
+exchange still requires the client secret, so that exchange must stay on the
+trusted backend — never in the Android app. See
+`docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md` for the full options audit.
