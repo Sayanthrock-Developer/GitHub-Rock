@@ -188,7 +188,7 @@ class AppearancePreferencesTest {
 
     @Test fun allExistingAndNewLoadingOptionsRemainAvailable() {
         assertEquals(
-            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism"),
+            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism", "SignatureDots"),
             LoadingStyle.entries.map { it.name }
         )
     }
