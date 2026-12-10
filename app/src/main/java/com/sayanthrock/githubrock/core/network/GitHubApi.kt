@@ -146,6 +146,10 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/actions/secrets") suspend fun actionsSecrets(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @GET("repos/{owner}/{repo}/actions/variables") suspend fun actionsVariables(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @POST("repos/{owner}/{repo}/actions/runs/{runId}/rerun-failed-jobs") suspend fun rerunFailedJobs(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): Response<Unit>
+    @GET("repos/{owner}/{repo}/releases/tags/{tag}") suspend fun releaseByTag(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "tag", encoded = true) tag: String): Release
+    @GET("repos/{owner}/{repo}/releases/{releaseId}") suspend fun releaseById(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long): Release
+    @GET("repos/{owner}/{repo}/releases/assets/{assetId}") suspend fun releaseAsset(@Path("owner") owner: String, @Path("repo") repo: String, @Path("assetId") assetId: Long): ReleaseAsset
+    @POST("repos/{owner}/{repo}/releases/generate-notes") suspend fun generateReleaseNotes(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
     @GET("repos/{owner}/{repo}/releases/{releaseId}/assets") suspend fun releaseAssets(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("repos/{owner}/{repo}/discussions") suspend fun discussions(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/projects") suspend fun repositoryProjects(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
