@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -212,7 +214,7 @@ fun AppearanceContent(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(tr("Settings")) },
                 navigationIcon = {
                     Surface(
                         modifier = Modifier.padding(start = 12.dp).size(56.dp).clickable(onClick = onBack),
@@ -240,10 +242,10 @@ fun AppearanceContent(
                         Column(Modifier.padding(RockSpacing.lg), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                 Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                                Text("APPEARANCE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text(tr("APPEARANCE"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
-                            Text("Customize your experience", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                            Text("Choose the visual system, scale, typography, loading style, animation, and code presentation.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Customize your experience"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                            Text(tr("Choose the visual system, scale, typography, loading style, animation, and code presentation."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                 listOf(state.themeStyle.displayName, state.themeMode.name + " mode", state.fontFamily.name).forEach { label ->
                                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = .72f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
@@ -256,39 +258,39 @@ fun AppearanceContent(
                 }
             }
             item { LanguageSettingCard(state.appLanguageTag) { showLanguagePicker = true } }
-            item { AppearanceSectionHeader("Theme") }
+            item { AppearanceSectionHeader(tr("Theme")) }
             item { ThemePreview(state) }
-            item { ChoiceCard("Design style", "Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass", Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
+            item { ChoiceCard(tr("Design style"), tr("Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass"), Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
             item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages) }
-            item { AppearanceSectionHeader("Liquid Glass (Beta)") }
-            item { ChoiceCard("Blur", "Glass translucency and sheen intensity", Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
-            item { ChoiceCard("Display background style", "Background shown behind every screen", Icons.Default.Image, DisplayBackgroundStyle.entries.map { it to it.displayName }, state.displayBackgroundStyle, onDisplayBackgroundStyle) }
-            item { GlassCard { ToggleRow(Icons.Default.PlayArrow, "Glow animated", "Slow animated background glow · off with reduce motion", state.glowAnimated, onGlowAnimated) } }
-            item { AppearanceSectionHeader("Navigation") }
+            item { AppearanceSectionHeader(tr("Liquid Glass (Beta)")) }
+            item { ChoiceCard(tr("Blur"), tr("Glass translucency and sheen intensity"), Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
+            item { ChoiceCard(tr("Display background style"), tr("Background shown behind every screen"), Icons.Default.Image, DisplayBackgroundStyle.entries.map { it to it.displayName }, state.displayBackgroundStyle, onDisplayBackgroundStyle) }
+            item { GlassCard { ToggleRow(Icons.Default.PlayArrow, tr("Glow animated"), tr("Slow animated background glow · off with reduce motion"), state.glowAnimated, onGlowAnimated) } }
+            item { AppearanceSectionHeader(tr("Navigation")) }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
             item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
-            item { AppearanceSectionHeader("Display size") }
-            item { ChoiceCard("Interface scale", "Changes controls, cards, spacing, and navigation app-wide", Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }
-            item { AppearanceSectionHeader("Refresh rate") }
+            item { AppearanceSectionHeader(tr("Display size")) }
+            item { ChoiceCard(tr("Interface scale"), tr("Changes controls, cards, spacing, and navigation app-wide"), Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }
+            item { AppearanceSectionHeader(tr("Refresh rate")) }
             item { DisplayRefreshRateControl(state.refreshRate, onRefreshRate) }
-            item { AppearanceSectionHeader("Fonts") }
+            item { AppearanceSectionHeader(tr("Fonts")) }
             item { FontFamilyControl(state.fontFamily, onFontFamily) }
-            item { ChoiceCard("Font size", "Readable text scale", Icons.Default.FormatSize, listOf(FontSize.Small to "Small", FontSize.Default to "Default", FontSize.Large to "Large"), state.fontSize, onFontSize) }
-            item { ChoiceCard("Font weight", "Light, default, or stronger text", Icons.Default.FormatSize, listOf(FontWeightStyle.Light to "Light", FontWeightStyle.Default to "Default", FontWeightStyle.Bold to "Bold"), state.fontWeight, onFontWeight) }
+            item { ChoiceCard(tr("Font size"), tr("Readable text scale"), Icons.Default.FormatSize, listOf(FontSize.Small to "Small", FontSize.Default to "Default", FontSize.Large to "Large"), state.fontSize, onFontSize) }
+            item { ChoiceCard(tr("Font weight"), tr("Light, default, or stronger text"), Icons.Default.FormatSize, listOf(FontWeightStyle.Light to "Light", FontWeightStyle.Default to "Default", FontWeightStyle.Bold to "Bold"), state.fontWeight, onFontWeight) }
             item { TypographyPreview() }
-            item { AppearanceSectionHeader("Animation") }
+            item { AppearanceSectionHeader(tr("Animation")) }
             item { AnimationStyleControl(state.animationStyle, state.animationSpeed, state.reduceMotion, onAnimationStyle, onAnimationSpeed, onReduceMotion) }
-            item { AppearanceSectionHeader("Tweaks") }
-            item { AppearanceSectionHeader("Network") }
+            item { AppearanceSectionHeader(tr("Tweaks")) }
+            item { AppearanceSectionHeader(tr("Network")) }
             item { ForgeHostsCard(forgeHosts, onAddForgeHost, onRemoveForgeHost) }
-            item { AppearanceSectionHeader("Loading") }
-            item { ChoiceCard("Loading animation", "Applied to repository operations", Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
-            item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text("Live loading preview", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
-            item { OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth().height(52.dp)) { Icon(Icons.Default.RestartAlt, null); Spacer(Modifier.width(RockSpacing.xs)); Text("Reset settings") } }
+            item { AppearanceSectionHeader(tr("Loading")) }
+            item { ChoiceCard(tr("Loading animation"), tr("Applied to repository operations"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
+            item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text(tr("Live loading preview"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
+            item { OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth().height(52.dp)) { Icon(Icons.Default.RestartAlt, null); Spacer(Modifier.width(RockSpacing.xs)); Text(tr("Reset settings")) } }
         }
     }
-    if (confirmReset) AlertDialog(onDismissRequest = { confirmReset = false }, title = { Text("Reset settings?") }, text = { Text("Theme, accent, dynamic colors, AMOLED, remote images, navigation, display, fonts, loading, and animation will return to defaults.") }, confirmButton = { Button(onClick = { confirmReset = false; onReset() }) { Text("Reset") } }, dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } })
+    if (confirmReset) AlertDialog(onDismissRequest = { confirmReset = false }, title = { Text(tr("Reset settings?")) }, text = { Text(tr("Theme, accent, dynamic colors, AMOLED, remote images, navigation, display, fonts, loading, and animation will return to defaults.")) }, confirmButton = { Button(onClick = { confirmReset = false; onReset() }) { Text(tr("Reset")) } }, dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("Cancel")) } })
     if (showLanguagePicker) {
         LanguagePickerDialog(
             selectedTag = state.appLanguageTag,
@@ -312,9 +314,9 @@ private fun ForgeHostsCard(
     var hostInput by remember { mutableStateOf("") }
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Text("Codeberg / Forgejo / Gitea", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Codeberg / Forgejo / Gitea"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "Paste a Codeberg, Forgejo or Gitea repository URL in App updates to track releases and updates. " +
+                tr("Paste a Codeberg, Forgejo or Gitea repository URL in App updates to track releases and updates. ") +
                     "Add a self-hosted Forgejo/Gitea host here first, for example git.example.com.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
@@ -324,22 +326,22 @@ private fun ForgeHostsCard(
                     value = hostInput,
                     onValueChange = { hostInput = it },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Self-hosted host") },
-                    placeholder = { Text("git.example.com") },
+                    label = { Text(tr("Self-hosted host")) },
+                    placeholder = { Text(tr("git.example.com")) },
                     singleLine = true
                 )
                 Button(
                     onClick = { onAddForgeHost(hostInput); hostInput = "" },
                     enabled = hostInput.isNotBlank()
-                ) { Text("Add host") }
+                ) { Text(tr("Add host")) }
             }
             if (forgeHosts.isEmpty()) {
-                Text("No self-hosted hosts added. Codeberg works without setup.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(tr("No self-hosted hosts added. Codeberg works without setup."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             } else {
                 forgeHosts.sorted().forEach { host ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(host, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { onRemoveForgeHost(host) }) { Text("Remove") }
+                        TextButton(onClick = { onRemoveForgeHost(host) }) { Text(tr("Remove")) }
                     }
                 }
             }
@@ -365,8 +367,8 @@ private fun LanguageSettingCard(selectedTag: String?, onOpenPicker: () -> Unit) 
         ?: "Follow system"
 
     GlassCard {
-        StandardSettingsRow(Icons.Default.TextFields, "Language", selectedLabel) {
-            OutlinedButton(onClick = onOpenPicker) { Text("Change") }
+        StandardSettingsRow(Icons.Default.TextFields, tr("Language"), selectedLabel) {
+            OutlinedButton(onClick = onOpenPicker) { Text(tr("Change")) }
         }
     }
 }
@@ -384,18 +386,20 @@ private fun LanguagePickerDialog(
     val filtered = remember(query, languages) {
         val normalized = query.trim()
         if (normalized.isBlank()) languages else languages.filter {
-            it.displayName.contains(normalized, ignoreCase = true) ||
+it.displayName.contains(normalized, ignoreCase = true) ||
+                it.nativeName.contains(normalized, ignoreCase = true) ||
+                it.englishName.contains(normalized, ignoreCase = true) ||
                 it.tag.contains(normalized, ignoreCase = true)
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Language") },
+        title = { Text(tr("Language")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Text(
-                    "Choose any language available on this device, or follow the system language.",
+                    tr("Choose a language for the whole app, or follow the system language. First translation of each screen needs internet; after that it is cached and works offline."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -403,7 +407,7 @@ private fun LanguagePickerDialog(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    label = { Text("Search languages") },
+                    label = { Text(tr("Search languages")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 LazyColumn(
@@ -421,7 +425,7 @@ private fun LanguagePickerDialog(
                     items(filtered) { language ->
                         LanguageChoiceRow(
                             label = language.displayName,
-                            secondary = language.tag,
+                            secondary = "${language.nativeName} · ${language.tag}",
                             selected = selectedTag == language.tag,
                             onClick = { onSelect(language.tag); onDismiss() },
                         )
@@ -429,7 +433,7 @@ private fun LanguagePickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }
 
@@ -476,8 +480,8 @@ private fun FontFamilyControl(selected: AppFontFamily, onSelected: (AppFontFamil
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Icon(Icons.Default.TextFields, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
-                    Text("Font family", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Choose the app-wide interface typeface. Code surfaces keep their dedicated code font.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Font family"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Choose the app-wide interface typeface. Code surfaces keep their dedicated code font."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
             options.forEach { (family, label, description) ->
@@ -522,8 +526,8 @@ private fun NavigationBarStyleControl(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Icon(Icons.Default.ViewCompact, null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
-                Text("Navigation style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Choose how the app's main destinations appear. Your tab order and visibility are kept.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Navigation style"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Choose how the app's main destinations appear. Your tab order and visibility are kept."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         NavigationBarStyle.entries.forEach { style ->
@@ -595,7 +599,7 @@ private fun NavigationBarItemsControl(selectedRoutes: List<String>, onRoutesChan
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Icon(Icons.Default.ViewCompact, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
-                    Text("Navigation tabs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Navigation tabs"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Show ${NavigationItems.MIN}–${NavigationItems.MAX} destinations, reorder them, or hide the ones you never open.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -612,7 +616,7 @@ private fun NavigationBarItemsControl(selectedRoutes: List<String>, onRoutesChan
                 )
             }
             if (hidden.isNotEmpty()) {
-                Text("Hidden", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Hidden"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 hidden.forEach { destination ->
                     NavigationTabRow(
                         destination = destination,
@@ -627,7 +631,7 @@ private fun NavigationBarItemsControl(selectedRoutes: List<String>, onRoutesChan
             TextButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.RestartAlt, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(RockSpacing.xxs))
-                Text("Reset navigation")
+                Text(tr("Reset navigation"))
             }
         }
     }
@@ -655,7 +659,7 @@ private fun NavigationTabRow(
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xxs),
         ) {
             Icon(destination.icon, null, tint = if (visible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-            Text(destination.accessibilityLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(tr(destination.accessibilityLabel), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (visible) {
                 IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Move ${destination.accessibilityLabel} up") }
                 IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Move ${destination.accessibilityLabel} down") }
@@ -699,8 +703,8 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
     )
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Text("Choose your animation style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Select one of five motion styles. Your choice applies across navigation and supported screen transitions.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(tr("Choose your animation style"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Select one of five motion styles. Your choice applies across navigation and supported screen transitions."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             styles.forEach { style ->
                 val isSelected = selected == style
                 Surface(
@@ -740,7 +744,7 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
             StandardSettingsDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Animation speed", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Animation speed"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(if (speed < 0.85f) "Slow" else if (speed > 1.15f) "Fast" else "Normal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("${(speed * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
@@ -749,8 +753,8 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
             StandardSettingsDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Reduce motion", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("Minimize movement and transition effects throughout the app", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Reduce motion"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Minimize movement and transition effects throughout the app"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = reduceMotion, onCheckedChange = onReduceMotion)
             }
@@ -795,7 +799,7 @@ private fun AccentPicker(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Accent color", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Accent color"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         if (dynamicSelected) "System Dynamic is active" else "Choose the color that drives GitHub Rock",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -832,25 +836,25 @@ private fun AccentPicker(
                             if (dynamicSelected) {
                                 Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
                             } else {
-                                Text("A", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                                Text(tr("A"), color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     Column(Modifier.weight(1f)) {
-                        Text("System Dynamic", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(tr("System Dynamic"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Use your Android wallpaper palette automatically",
+                            tr("Use your Android wallpaper palette automatically"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (dynamicSelected) {
-                        Text("ACTIVE", color = activeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(tr("ACTIVE"), color = activeAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            Text("Preset colors", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Preset colors"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
 
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -911,13 +915,13 @@ private fun AccentPicker(
                     ),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("+", fontWeight = FontWeight.Bold, color = readableOn(customColor))
+                        Text(tr("+"), fontWeight = FontWeight.Bold, color = readableOn(customColor))
                     }
                 }
             }
 
             if (state.recentAccentColors.isNotEmpty()) {
-                Text("Recent", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Recent"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
@@ -965,15 +969,15 @@ private fun readableOn(color: Color): Color = if (0.2126f * color.red + 0.7152f 
     val valid = parseAccentHex(hexText) != null
     fun updateFromPoint(point: Offset) { if (pickerWidth <= 0 || pickerHeight <= 0) return; saturation = (point.x / pickerWidth.toFloat()).coerceIn(0f, 1f); brightness = (1f - point.y / pickerHeight.toFloat()).coerceIn(0f, 1f); hexText = selectedHex(hue, saturation, brightness) }
     fun updateFromHex(text: String) { val normalized = text.take(9).uppercase(); hexText = normalized; val color = parseAccentHex(normalized) ?: return; val next = FloatArray(3); android.graphics.Color.colorToHSV(color.toArgb(), next); hue = next[0]; saturation = next[1]; brightness = next[2] }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Custom accent color") }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(tr("Custom accent color")) }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Canvas(Modifier.fillMaxWidth().height(180.dp).onSizeChanged { pickerWidth = it.width; pickerHeight = it.height }.pointerInput(hueColor, pickerWidth, pickerHeight) { detectTapGestures { point -> updateFromPoint(point) } }.pointerInput(hueColor, pickerWidth, pickerHeight) { detectDragGestures(onDragStart = { point -> updateFromPoint(point) }, onDrag = { change, _ -> updateFromPoint(change.position); change.consume() }) }.semantics { contentDescription = "Saturation and brightness color picker" }) {
             drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))); val x = saturation.coerceIn(0f, 1f) * size.width; val y = (1f - brightness.coerceIn(0f, 1f)) * size.height; drawCircle(Color.White, 9.dp.toPx(), center = Offset(x, y))
         }
         Slider(value = hue, onValueChange = { hue = it; hexText = selectedHex(it, saturation, brightness) }, valueRange = 0f..360f, modifier = Modifier.semantics { contentDescription = "Hue slider" })
-        TextField(value = hexText, onValueChange = ::updateFromHex, label = { Text("HEX") }, singleLine = true, supportingText = { Text("Use #RRGGBB or #AARRGGBB") }, isError = hexText.isNotBlank() && !valid, modifier = Modifier.fillMaxWidth())
+        TextField(value = hexText, onValueChange = ::updateFromHex, label = { Text(tr("HEX")) }, singleLine = true, supportingText = { Text(tr("Use #RRGGBB or #AARRGGBB")) }, isError = hexText.isNotBlank() && !valid, modifier = Modifier.fillMaxWidth())
         Surface(Modifier.fillMaxWidth().height(52.dp), color = selected, shape = MaterialTheme.shapes.medium) {}
-        if (recentColors.isNotEmpty()) { Text("Recent", style = MaterialTheme.typography.labelLarge); Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { recentColors.forEach { recent -> val color = parseAccentHex(recent) ?: return@forEach; Surface(Modifier.size(34.dp).selectable(false, true, Role.Button) { updateFromHex(recent) }, shape = CircleShape, color = color, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {} } } }
-    } }, confirmButton = { Button(onClick = { if (valid) onApply(hexText) }, enabled = valid) { Text("Apply") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+        if (recentColors.isNotEmpty()) { Text(tr("Recent"), style = MaterialTheme.typography.labelLarge); Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { recentColors.forEach { recent -> val color = parseAccentHex(recent) ?: return@forEach; Surface(Modifier.size(34.dp).selectable(false, true, Role.Button) { updateFromHex(recent) }, shape = CircleShape, color = color, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {} } } }
+    } }, confirmButton = { Button(onClick = { if (valid) onApply(hexText) }, enabled = valid) { Text(tr("Apply")) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } })
 }
 
 private fun selectedHex(hue: Float, saturation: Float, brightness: Float): String { val color = Color.hsv(hue, saturation, brightness); return "#%02X%02X%02X".format((color.red * 255f).toInt().coerceIn(0, 255), (color.green * 255f).toInt().coerceIn(0, 255), (color.blue * 255f).toInt().coerceIn(0, 255)) }
@@ -983,8 +987,8 @@ private fun selectedHex(hue: Float, saturation: Float, brightness: Float): Strin
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Icon(Icons.Default.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
-                Text("Color mode", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text("System follows Android. Light and Dark stay fixed.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Color mode"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(tr("System follows Android. Light and Dark stay fixed."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         ColorModePreviewSelector(state.themeMode, onThemeMode, onTrueBlack)
@@ -1000,11 +1004,11 @@ private fun selectedHex(hue: Float, saturation: Float, brightness: Float): Strin
         )
     }
     StandardSettingsDivider()
-    ToggleRow(Icons.Default.Image, "Show remote images", "Avatars and repository artwork", state.showImages, onShowImages)
+    ToggleRow(Icons.Default.Image, tr("Show remote images"), tr("Avatars and repository artwork"), state.showImages, onShowImages)
     StandardSettingsDivider()
-    ToggleRow(Icons.Default.ColorLens, "System dynamic color", "Use the Android wallpaper palette", state.dynamicColor, onDynamicColor)
+    ToggleRow(Icons.Default.ColorLens, tr("System dynamic color"), tr("Use the Android wallpaper palette"), state.dynamicColor, onDynamicColor)
     StandardSettingsDivider()
-    ToggleRow(Icons.Default.DarkMode, "AMOLED", "True black #000000 in dark mode only", state.trueBlack && state.themeMode == ThemeMode.Dark, onTrueBlack)
+    ToggleRow(Icons.Default.DarkMode, tr("AMOLED"), tr("True black #000000 in dark mode only"), state.trueBlack && state.themeMode == ThemeMode.Dark, onTrueBlack)
 }
 
 @Composable
@@ -1130,8 +1134,8 @@ private fun SurfaceAndShapeControls(
 ) {
     StandardSettingsGroup {
         Column(Modifier.fillMaxWidth().padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Text("Surface treatment", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("One global surface language for cards, sheets, navigation, inputs, loading, and states.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(tr("Surface treatment"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(tr("One global surface language for cards, sheets, navigation, inputs, loading, and states."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 RockSurfaceStyle.entries.forEach { style ->
                     FilterChip(selected = state.surfaceStyle == style, onClick = { onSurfaceStyle(style) }, label = { Text(style.name) })
@@ -1139,18 +1143,18 @@ private fun SurfaceAndShapeControls(
             }
             Surface(Modifier.fillMaxWidth().height(92.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = state.surfaceOpacity), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = state.surfaceBorder)), tonalElevation = state.surfaceElevation.dp) {
                 Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    Text("Live surface preview", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Live surface preview"), fontWeight = FontWeight.SemiBold)
                     Text("${state.surfaceStyle.name} · ${state.surfaceOpacity.asPercent()} opacity · ${state.surfaceElevation.oneDecimal()}dp elevation", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Surface controls", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(tr("Surface controls"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             AppearanceSlider("Opacity", state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
             AppearanceSlider("Border", state.surfaceBorder, 0f..1f, onSurfaceBorder)
             AppearanceSlider("Elevation", state.surfaceElevation, 0f..12f, onSurfaceElevation)
             AppearanceSlider("Blur", state.surfaceBlur, 0f..24f, onSurfaceBlur)
             AppearanceSlider("Contrast", state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
             AppearanceSlider("Background depth", state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
-            Text("Shape", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(tr("Shape"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 RockShapePreset.entries.forEach { preset ->
                     FilterChip(selected = state.shapePreset == preset, onClick = { onShapePreset(preset) }, label = { Text(preset.name) })
@@ -1180,7 +1184,7 @@ private fun AppearanceSlider(label: String, value: Float, range: ClosedFloatingP
 private fun Float.asPercent(): String = "${(this * 100f).toInt()}%"
 private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
 
-@Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text("Interface preview", style = MaterialTheme.typography.headlineSmall); Text("Clean typography preview", style = MaterialTheme.typography.titleMedium); Text("Repositories, workflows, releases, and code remain readable at every selected size.", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+@Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text(tr("Interface preview"), style = MaterialTheme.typography.headlineSmall); Text(tr("Clean typography preview"), style = MaterialTheme.typography.titleMedium); Text(tr("Repositories, workflows, releases, and code remain readable at every selected size."), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { Switch(checked, onCheckedChange) } }
 
 private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.Spinner -> "Spinner"; LoadingStyle.Linear -> "Linear"; LoadingStyle.Pulse -> "Pulse"; LoadingStyle.Skeleton -> "Skeleton"; LoadingStyle.Liquid -> "Liquid"; LoadingStyle.Orbit -> "Orbit"; LoadingStyle.Shimmer -> "Shimmer"; LoadingStyle.Morph -> "Morph"; LoadingStyle.RockRing -> "Rock Ring"; LoadingStyle.AuroraWave -> "Aurora wave"; LoadingStyle.CometTrail -> "Comet trail"; LoadingStyle.Ripple -> "Ripple"; LoadingStyle.Helix -> "Helix"; LoadingStyle.Prism -> "Prism" }

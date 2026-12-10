@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -92,7 +94,7 @@ fun AccountSwitcherHubScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Accounts & organizations", fontWeight = FontWeight.Bold) },
+                title = { Text(tr("Accounts & organizations"), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") }
                 },
@@ -118,8 +120,8 @@ fun AccountSwitcherHubScreen(
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Search accounts and organizations") },
-                    placeholder = { Text("Username, account name, or organization") }
+                    label = { Text(tr("Search accounts and organizations")) },
+                    placeholder = { Text(tr("Username, account name, or organization")) }
                 )
             }
 
@@ -127,8 +129,8 @@ fun AccountSwitcherHubScreen(
                 if (!connected) {
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Guest", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Guest · Current workspace. Switch to a saved GitHub account or organization below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Guest"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(tr("Guest · Current workspace. Switch to a saved GitHub account or organization below."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else connectedProfile?.let { profile ->
@@ -142,9 +144,9 @@ fun AccountSwitcherHubScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("What do you want to do?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("What do you want to do?"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Choose one task, or manage everything from one place.",
+                        tr("Choose one task, or manage everything from one place."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -174,9 +176,9 @@ fun AccountSwitcherHubScreen(
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Manage everything", fontWeight = FontWeight.Bold)
+                                Text(tr("Manage everything"), fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Accounts, organizations, access and sessions",
+                                    tr("Accounts, organizations, access and sessions"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -227,10 +229,10 @@ fun AccountSwitcherHubScreen(
     state.auth.error?.takeIf { state.auth.code == null }?.let { error ->
         AlertDialog(
             onDismissRequest = viewModel::clearAuth,
-            title = { Text("Account login failed") },
+            title = { Text(tr("Account login failed")) },
             text = { Text(error) },
-            confirmButton = { TextButton(onClick = { viewModel.startAddAccount(onSwitchToConnected) }) { Text("Start over") } },
-            dismissButton = { TextButton(onClick = viewModel::clearAuth) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { viewModel.startAddAccount(onSwitchToConnected) }) { Text(tr("Start over")) } },
+            dismissButton = { TextButton(onClick = viewModel::clearAuth) { Text(tr("Close")) } }
         )
     }
 
@@ -238,14 +240,14 @@ fun AccountSwitcherHubScreen(
         AlertDialog(
             onDismissRequest = { accountToRemove = null },
             title = { Text("Remove @${account.login ?: account.id}?") },
-            text = { Text("This removes the encrypted session from GitHub Rock. It does not revoke the GitHub authorization itself.") },
+            text = { Text(tr("This removes the encrypted session from GitHub Rock. It does not revoke the GitHub authorization itself.")) },
             confirmButton = {
                 Button(onClick = {
                     accountToRemove = null
                     viewModel.removeAccount(account.id, onContextChanged)
-                }) { Text("Remove") }
+                }) { Text(tr("Remove")) }
             },
-            dismissButton = { TextButton(onClick = { accountToRemove = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { accountToRemove = null }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -388,7 +390,7 @@ private fun AccountSwitchPanel(state: AccountSwitcherUiState, searchQuery: Strin
                 onClick = onSwitchToGuest
             )
             if (state.accounts.isEmpty()) {
-                Text("No saved accounts are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("No saved accounts are available."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (accounts.isEmpty()) {
                 Text("No accounts match ‘$searchQuery’. Try another username or account name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -413,7 +415,7 @@ private fun AddAccountPanel(onAdd: () -> Unit, state: AccountSwitcherUiState) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PanelTitle(RockIcon.PersonAdd, "Add another account", "Sign in without replacing your current GitHub session.")
             Text(
-                "GitHub Rock uses the existing Device Flow. Your current account remains available while the new session is added.",
+                tr("GitHub Rock uses the existing Device Flow. Your current account remains available while the new session is added."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Button(onClick = onAdd, modifier = Modifier.fillMaxWidth().height(50.dp)) {
@@ -431,7 +433,7 @@ private fun SignUpPanel(onOpenGitHubUrl: (String) -> Unit, onSignIn: () -> Unit)
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PanelTitle(RockIcon.PersonAdd, "Create your GitHub account", "Join GitHub to manage repositories, organizations, Actions, releases, and more.")
             Text(
-                "GitHub Rock uses GitHub's official account creation experience. No GitHub password or separate signup system is stored in the app.",
+                tr("GitHub Rock uses GitHub's official account creation experience. No GitHub password or separate signup system is stored in the app."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Button(
@@ -440,7 +442,7 @@ private fun SignUpPanel(onOpenGitHubUrl: (String) -> Unit, onSignIn: () -> Unit)
             ) {
                 Icon(RockIcon.PersonAdd.vector(), null)
                 Spacer(Modifier.width(8.dp))
-                Text("Continue with GitHub")
+                Text(tr("Continue with GitHub"))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -448,11 +450,11 @@ private fun SignUpPanel(onOpenGitHubUrl: (String) -> Unit, onSignIn: () -> Unit)
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    "Already have an account?",
+                    tr("Already have an account?"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = onSignIn) { Text("Sign in") }
+                TextButton(onClick = onSignIn) { Text(tr("Sign in")) }
             }
         }
     }
@@ -485,9 +487,9 @@ private fun OrganizationPanel(
                 }
             } else if (state.error != null) {
                 Text(state.error, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = onRetry) { Text("Retry") }
+                OutlinedButton(onClick = onRetry) { Text(tr("Retry")) }
             } else if (state.organizations.isEmpty()) {
-                Text("No organization memberships were returned for this account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("No organization memberships were returned for this account."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (state.organizations.none { organization -> listOfNotNull(organization.login, organization.description).any { it.contains(searchQuery, ignoreCase = true) } }) {
                 Text("No organizations match ‘$searchQuery’. Try another name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -513,7 +515,7 @@ private fun AccessPanel(onOpenGitHubUrl: (String) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PanelTitle(RockIcon.Security, "Access & permissions", "Review GitHub-side authorization and security controls.")
             Text(
-                "GitHub Rock does not invent or mirror GitHub permission controls. Use GitHub's own security settings for authorization and access management.",
+                tr("GitHub Rock does not invent or mirror GitHub permission controls. Use GitHub's own security settings for authorization and access management."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedButton(
@@ -522,7 +524,7 @@ private fun AccessPanel(onOpenGitHubUrl: (String) -> Unit) {
             ) {
                 Icon(RockIcon.OpenInNew.vector(), null)
                 Spacer(Modifier.width(8.dp))
-                Text("Open GitHub security settings")
+                Text(tr("Open GitHub security settings"))
             }
         }
     }
@@ -541,7 +543,7 @@ private fun RemoveAccountPanel(
             PanelTitle(RockIcon.PersonRemove, "Remove a saved account", "Remove only the local encrypted session from GitHub Rock.")
             val accounts = state.accounts.filter { account -> searchQuery.isBlank() || listOfNotNull(account.login, account.name, account.id).any { it.contains(searchQuery, ignoreCase = true) } }
             if (state.accounts.isEmpty()) {
-                Text("No saved accounts are available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("No saved accounts are available."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (accounts.isEmpty()) {
                 Text("No accounts match ‘$searchQuery’. Try another username or account name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -560,7 +562,7 @@ private fun RemoveAccountPanel(
                 OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                     Icon(RockIcon.Logout.vector(), null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Log out of all accounts")
+                    Text(tr("Log out of all accounts"))
                 }
             }
         }
@@ -599,7 +601,7 @@ private fun AccountManagementRow(
             Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (onOpen != null) TextButton(onClick = onOpen) { Text("Open") }
+        if (onOpen != null) TextButton(onClick = onOpen) { Text(tr("Open")) }
         TextButton(onClick = onClick) { Text(actionLabel) }
     }
 }
@@ -629,8 +631,8 @@ private fun CurrentAccountHero(profile: GitHubUser, organization: String?, onOpe
 private fun EmptyAccountHero() {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("No GitHub account connected", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Choose Add account below to connect GitHub Rock.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("No GitHub account connected"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Choose Add account below to connect GitHub Rock."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

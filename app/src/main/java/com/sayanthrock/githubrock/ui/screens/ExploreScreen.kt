@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -140,18 +142,18 @@ fun ExploreScreen(
                     ) {
                         Icon(
                             RockIcon.Back.vector(),
-                            contentDescription = "Back",
+                            contentDescription = tr("Back"),
                             modifier = Modifier.padding(11.dp).size(20.dp),
                         )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text("DISCOVER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(tr("DISCOVER"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
-                        Text("Explore", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                        Text(tr("Explore"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Discover projects from the GitHub community",
+                            tr("Discover projects from the GitHub community"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -173,7 +175,7 @@ fun ExploreScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = { Icon(RockIcon.Search.vector(), contentDescription = null) },
-                    placeholder = { Text("Search repositories, topics…") },
+                    placeholder = { Text(tr("Search repositories, topics…")) },
                     shape = RoundedCornerShape(20.dp),
                 )
             }
@@ -216,7 +218,7 @@ fun ExploreScreen(
                         )
                     }
                     TextButton(onClick = { viewModel.load(ExploreViewModel.ExploreMode.Trending, query) }) {
-                        Text("Refresh")
+                        Text(tr("Refresh"))
                     }
                 }
             }
@@ -252,7 +254,7 @@ fun ExploreScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                            Text("Finding repositories…", fontWeight = FontWeight.SemiBold)
+                            Text(tr("Finding repositories…"), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -264,7 +266,7 @@ fun ExploreScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(RockIcon.Error.vector(), contentDescription = null)
                             Text(message)
-                            TextButton(onClick = { viewModel.clearError(); viewModel.load() }) { Text("Try again") }
+                            TextButton(onClick = { viewModel.clearError(); viewModel.load() }) { Text(tr("Try again")) }
                         }
                     }
                 }
@@ -274,13 +276,13 @@ fun ExploreScreen(
                 item {
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("No repositories found", fontWeight = FontWeight.Bold)
+                            Text(tr("No repositories found"), fontWeight = FontWeight.Bold)
                             Text(
-                                "Try another category or search term.",
+                                tr("Try another category or search term."),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             TextButton(onClick = { selectedCategory = ExploreCategory.All; query = ""; viewModel.search("") }) {
-                                Text("Clear filters")
+                                Text(tr("Clear filters"))
                             }
                         }
                     }
@@ -295,13 +297,13 @@ fun ExploreScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.size(8.dp))
-                        Text("Loading more repositories…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Loading more repositories…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else if (state.endReached && visibleRepositories.isNotEmpty()) {
                 item {
                     Text(
-                        "End of these results. GitHub search returns up to 1,000 repositories per search — try another search to explore more.",
+                        tr("End of these results. GitHub search returns up to 1,000 repositories per search — try another search to explore more."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -371,7 +373,7 @@ private fun ExploreRepositoryCard(
                     color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
-                        "Public",
+                        tr("Public"),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         style = MaterialTheme.typography.labelLarge,
@@ -422,7 +424,7 @@ private fun ExploreRepositoryCard(
                 ExploreMetric(RockIcon.Schedule.vector(), relativeRepositoryTime(repository.updatedAt))
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { onOpenProfile(repository.owner.login) }) {
-                    Text("Developer")
+                    Text(tr("Developer"))
                 }
                 Icon(
                     RockIcon.ChevronRight.vector(),

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,14 +101,14 @@ fun CopilotFusionEntryCard(onClick: () -> Unit) {
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Copilot Fusion", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Copilot Fusion"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "Select Fusion from the model picker and let Copilot handle model selection.",
+                    tr("Select Fusion from the model picker and let Copilot handle model selection."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            Icon(Icons.Default.OpenInNew, contentDescription = "Open Copilot Fusion")
+            Icon(Icons.Default.OpenInNew, contentDescription = tr("Open Copilot Fusion"))
         }
     }
 }
@@ -129,10 +131,10 @@ fun CopilotFusionScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Copilot Fusion") },
+                title = { Text(tr("Copilot Fusion")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = tr("Back"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -165,13 +167,13 @@ fun CopilotFusionScreen(
                             modifier = Modifier.size(34.dp)
                         )
                         Text(
-                            "Let Copilot handle model selection",
+                            tr("Let Copilot handle model selection"),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            "Copilot Fusion automatically routes each task to suitable models and, when needed, an execution pattern such as single, cascade or critique.",
+                            tr("Copilot Fusion automatically routes each task to suitable models and, when needed, an execution pattern such as single, cascade or critique."),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -183,9 +185,9 @@ fun CopilotFusionScreen(
                 item {
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Sign in required", fontWeight = FontWeight.Bold)
+                            Text(tr("Sign in required"), fontWeight = FontWeight.Bold)
                             Text(
-                                "You are browsing as Guest. Sign in with a GitHub account that has Copilot access before using Copilot Fusion in official Copilot.",
+                                tr("You are browsing as Guest. Sign in with a GitHub account that has Copilot access before using Copilot Fusion in official Copilot."),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -195,9 +197,9 @@ fun CopilotFusionScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Model picker", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(tr("Model picker"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        "Your choice is saved in GitHub Rock. Model availability is controlled by your Copilot plan and organisation policies.",
+                        tr("Your choice is saved in GitHub Rock. Model availability is controlled by your Copilot plan and organisation policies."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -233,7 +235,7 @@ fun CopilotFusionScreen(
             item {
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Tell Copilot what you need", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("Tell Copilot what you need"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = prompt,
                             onValueChange = {
@@ -242,8 +244,8 @@ fun CopilotFusionScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 4,
-                            label = { Text("Your request") },
-                            placeholder = { Text("Example: Explain this error and suggest a fix") }
+                            label = { Text(tr("Your request")) },
+                            placeholder = { Text(tr("Example: Explain this error and suggest a fix")) }
                         )
                         Text(
                             copilotChoiceSummary(choice),
@@ -265,7 +267,7 @@ fun CopilotFusionScreen(
                             Button(onClick = { onOpenGitHubUrl(OFFICIAL_COPILOT_URL) }) {
                                 Icon(Icons.Default.OpenInNew, contentDescription = null)
                                 Spacer(Modifier.size(8.dp))
-                                Text("Open Copilot")
+                                Text(tr("Open Copilot"))
                             }
                         }
                     }
@@ -275,14 +277,14 @@ fun CopilotFusionScreen(
             item {
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("How this works", fontWeight = FontWeight.Bold)
+                        Text(tr("How this works"), fontWeight = FontWeight.Bold)
                         Text(
-                            "GitHub does not provide a supported Android API for running Copilot Fusion inside a third-party app, and GitHub Models has been retired. GitHub Rock therefore saves your Fusion preference and opens official Copilot, where Fusion runs with your account, plan and policies. It does not fake Copilot responses in-app.",
+                            tr("GitHub does not provide a supported Android API for running Copilot Fusion inside a third-party app, and GitHub Models has been retired. GitHub Rock therefore saves your Fusion preference and opens official Copilot, where Fusion runs with your account, plan and policies. It does not fake Copilot responses in-app."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Copy your request here, open Copilot, select your saved Fusion effort in its model picker, then paste and send.",
+                            tr("Copy your request here, open Copilot, select your saved Fusion effort in its model picker, then paste and send."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -215,14 +217,14 @@ fun HomeScreen(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                                            Text("DISCOVER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                            Text(tr("DISCOVER"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                         }
-                                        Text("GitHub Rock", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                                        Text("Discover public repositories, releases and tools.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(tr("GitHub Rock"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                                        Text(tr("Discover public repositories, releases and tools."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if (onOpenExplore != null) {
                                         Surface(onClick = onOpenExplore, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-                                            Text("Explore", Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs), fontWeight = FontWeight.Bold)
+                                            Text(tr("Explore"), Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -329,11 +331,11 @@ fun HomeScreen(
     hiddenRepositoryName?.let { fullName ->
         ModalBottomSheet(onDismissRequest = { hiddenRepositoryName = null }, sheetState = rememberModalBottomSheetState()) {
             Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Hide repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Hide repository"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(fullName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("This removes the repository from Home and the normal Repositories feed. Installed/library data is not deleted.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { visibilityViewModel.hide(fullName); hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text("Hide repository") }
-                TextButton(onClick = { hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                Text(tr("This removes the repository from Home and the normal Repositories feed. Installed/library data is not deleted."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { visibilityViewModel.hide(fullName); hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text(tr("Hide repository")) }
+                TextButton(onClick = { hiddenRepositoryName = null }, modifier = Modifier.fillMaxWidth()) { Text(tr("Cancel")) }
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -363,7 +365,7 @@ private fun HomeBrowsingHeader(
     ) {
         Box(Modifier.size(width = 4.dp, height = 26.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
         Text(
-            text = "Browsing",
+            text = tr("Browsing"),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
@@ -391,7 +393,7 @@ private fun HomeBrowsingHeader(
                 )
                 Icon(
                     imageVector = RockIcon.ArrowDropDown.vector(),
-                    contentDescription = "Choose platform",
+                    contentDescription = tr("Choose platform"),
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -478,9 +480,9 @@ private fun LoadingWorkspaceCard() {
         ) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             Column {
-                Text("Loading your workspace…", fontWeight = FontWeight.Bold)
+                Text(tr("Loading your workspace…"), fontWeight = FontWeight.Bold)
                 Text(
-                    "Fetching public repositories and discovery metadata.",
+                    tr("Fetching public repositories and discovery metadata."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -692,7 +694,7 @@ private fun DiscoveryRepositoryCard(
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Open", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(tr("Open"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Icon(RockIcon.ChevronRight.vector(), contentDescription = "Open ${repository.name}", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -760,9 +762,9 @@ private fun HomePlatformPickerSheet(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                    Text("PLATFORM", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(tr("PLATFORM"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
-                Text(text = "Choose your OS", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(text = tr("Choose your OS"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
             HomePlatform.entries.chunked(2).forEach { rowPlatforms ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -783,7 +785,7 @@ private fun HomePlatformPickerSheet(
                                             Icon(platform.icon, contentDescription = null, tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                                         }
                                     }
-                                    if (isSelected) Icon(RockIcon.Check.vector(), contentDescription = "Selected", modifier = Modifier.size(22.dp))
+                                    if (isSelected) Icon(RockIcon.Check.vector(), contentDescription = tr("Selected"), modifier = Modifier.size(22.dp))
                                 }
                                 Text(platform.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -923,7 +925,7 @@ private val IOS_KEYWORDS = setOf("ios", "iphone", "ipad", "swiftui", "uikit")
 private fun SelfOwnedBadge() {
     Icon(
         imageVector = RockIcon.Check.vector(),
-        contentDescription = "Owned by your signed-in GitHub account",
+        contentDescription = tr("Owned by your signed-in GitHub account"),
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(18.dp),
     )

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,15 +117,15 @@ internal fun CreateRepositoryFormContent(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text("NEW REPOSITORY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text(tr("NEW REPOSITORY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
-                        Text(text = "Create repository", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text(text = "Create and configure a GitHub repository without leaving the app.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(text = tr("Create repository"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(text = tr("Create and configure a GitHub repository without leaving the app."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Surface(Modifier.size(40.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
                         Box(contentAlignment = Alignment.Center) {
                             IconButton(onClick = onCancel) {
-                                Icon(RockIcon.Close.vector(), contentDescription = "Close repository creation", modifier = Modifier.size(19.dp))
+                                Icon(RockIcon.Close.vector(), contentDescription = tr("Close repository creation"), modifier = Modifier.size(19.dp))
                             }
                         }
                     }
@@ -138,7 +140,7 @@ internal fun CreateRepositoryFormContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CircularProgressIndicator(modifier = Modifier.width(22.dp))
-                Text("Loading owner accounts and GitHub templates…")
+                Text(tr("Loading owner accounts and GitHub templates…"))
             }
             state.owners.isEmpty() -> StatusSurface(
                 text = state.error ?: "No repository owner account is available. Sign in to GitHub and retry.",
@@ -163,8 +165,8 @@ internal fun CreateRepositoryFormContent(
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.submitting,
             singleLine = true,
-            label = { Text("Repository name") },
-            supportingText = { Text("Letters, numbers, dots, hyphens, and underscores") },
+            label = { Text(tr("Repository name")) },
+            supportingText = { Text(tr("Letters, numbers, dots, hyphens, and underscores")) },
             shape = RoundedCornerShape(18.dp)
         )
 
@@ -175,7 +177,7 @@ internal fun CreateRepositoryFormContent(
             enabled = !state.submitting,
             minLines = 2,
             maxLines = 4,
-            label = { Text("Description") },
+            label = { Text(tr("Description")) },
             supportingText = { Text("${form.description.length} / 350") },
             shape = RoundedCornerShape(18.dp)
         )
@@ -234,7 +236,7 @@ internal fun CreateRepositoryFormContent(
             modifier = Modifier.fillMaxWidth(),
             enabled = form.initializeReadme && !state.submitting,
             singleLine = true,
-            label = { Text("Default branch") },
+            label = { Text(tr("Default branch")) },
             supportingText = {
                 Text(
                     if (form.initializeReadme) {
@@ -269,7 +271,7 @@ internal fun CreateRepositoryFormContent(
                     modifier = Modifier.weight(1f),
                     enabled = !state.submitting
                 ) {
-                    Text("Cancel")
+                    Text(tr("Cancel"))
                 }
                 Button(
                     onClick = onCreate,
@@ -282,11 +284,11 @@ internal fun CreateRepositoryFormContent(
                             strokeWidth = 2.dp
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Creating…")
+                        Text(tr("Creating…"))
                     } else {
                         Icon(RockIcon.Add.vector(), contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Create")
+                        Text(tr("Create"))
                     }
                 }
             }
@@ -306,7 +308,7 @@ private fun OwnerDropdown(
     var expanded by remember { mutableStateOf(false) }
     val selected = owners.firstOrNull { it.login == selectedLogin }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Owner", style = MaterialTheme.typography.labelLarge)
+        Text(tr("Owner"), style = MaterialTheme.typography.labelLarge)
         OutlinedButton(
             onClick = { expanded = true },
             modifier = Modifier.fillMaxWidth(),
@@ -370,7 +372,7 @@ private fun TemplateDropdown(
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("None") },
+                text = { Text(tr("None")) },
                 onClick = {
                     expanded = false
                     onSelected(null)

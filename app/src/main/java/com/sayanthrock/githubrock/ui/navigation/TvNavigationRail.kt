@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -66,7 +68,7 @@ internal fun TvNavigationRail(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "GITHUB ROCK",
+                    tr("GITHUB ROCK"),
                     modifier = Modifier.padding(bottom = 10.dp),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
@@ -102,7 +104,7 @@ internal fun TvNavigationRail(
                                 modifier = Modifier.size(30.dp)
                             )
                             Text(
-                                destination.accessibilityLabel,
+                                tr(destination.accessibilityLabel),
                                 maxLines = 1,
                                 fontSize = 16.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold

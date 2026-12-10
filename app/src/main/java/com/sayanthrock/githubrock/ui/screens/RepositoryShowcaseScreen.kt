@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -165,7 +167,7 @@ fun RepositoryShowcaseContent(
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(message, color = MaterialTheme.colorScheme.error)
-                        OutlinedButton(onClick = onRetry) { Text("Try again") }
+                        OutlinedButton(onClick = onRetry) { Text(tr("Try again")) }
                     }
                 }
             }
@@ -177,7 +179,7 @@ fun RepositoryShowcaseContent(
                 Button(onClick = onOpenGitHub, modifier = Modifier.fillMaxWidth()) {
                     Icon(RockIcon.OpenInNew.vector(), null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Open on GitHub")
+                    Text(tr("Open on GitHub"))
                 }
             }
         }
@@ -188,7 +190,7 @@ fun RepositoryShowcaseContent(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                    Text("README.md", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("README.md"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
                         translationTarget?.let { "Translated with Google • $it" } ?: "Project documentation",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -206,11 +208,11 @@ fun RepositoryShowcaseContent(
             item {
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Translation unavailable", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Text(tr("Translation unavailable"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         translationTarget?.let { target ->
                             OutlinedButton(onClick = { onTranslate(blocks, target) }, enabled = !translationLoading) {
-                                Text("Retry")
+                                Text(tr("Retry"))
                             }
                         }
                     }
@@ -226,15 +228,15 @@ fun RepositoryShowcaseContent(
             }
             readme != null -> item {
                 GlassCard {
-                    Text("This README is empty.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("This README is empty."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             readmeError != null -> item {
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Couldn't load README.md", color = MaterialTheme.colorScheme.error)
+                        Text(tr("Couldn't load README.md"), color = MaterialTheme.colorScheme.error)
                         Text(readmeError, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton(onClick = onRetry) { Text("Retry") }
+                        OutlinedButton(onClick = onRetry) { Text(tr("Retry")) }
                     }
                 }
             }
@@ -267,11 +269,11 @@ private fun TranslationPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Translate README") },
+        title = { Text(tr("Translate README")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Google translation runs on-device after the language model is downloaded.",
+                    tr("Google translation runs on-device after the language model is downloaded."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -281,8 +283,8 @@ private fun TranslationPickerDialog(
                 ) {
                     item {
                         TextButton(onClick = { onSelect(null) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Original", modifier = Modifier.weight(1f))
-                            if (selectedLanguage == null) Text("✓")
+                            Text(tr("Original"), modifier = Modifier.weight(1f))
+                            if (selectedLanguage == null) Text(tr("✓"))
                         }
                     }
                     items(
@@ -293,13 +295,13 @@ private fun TranslationPickerDialog(
                         TextButton(onClick = { onSelect(code) }, modifier = Modifier.fillMaxWidth()) {
                             Text(language.displayName, modifier = Modifier.weight(1f))
                             Text(language.tag, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (selectedLanguage == code) Text("✓")
+                            if (selectedLanguage == code) Text(tr("✓"))
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }
     )
 }
 
@@ -347,7 +349,7 @@ internal fun RenderMarkdownBlock(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("GitHub alert", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(tr("GitHub alert"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, openLink, linkResolver = linkResolver)
             }
         }
@@ -410,7 +412,7 @@ private fun CodeBlock(block: MarkdownBlock, repository: GitHubRepositoryModel?) 
                 }) {
                     Icon(RockIcon.Copy.vector(), null)
                     Spacer(Modifier.width(4.dp))
-                    Text("Copy")
+                    Text(tr("Copy"))
                 }
             }
             SelectionContainer {
@@ -473,7 +475,7 @@ internal fun MarkdownImage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Image unavailable", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Image unavailable"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (metadata.alt.isNotBlank()) {
                         Text(metadata.alt, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
@@ -482,15 +484,15 @@ internal fun MarkdownImage(
         )
         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             DropdownMenuItem(
-                text = { Text("View image") },
+                text = { Text(tr("View image")) },
                 onClick = { showMenu = false; showViewer = true }
             )
             DropdownMenuItem(
-                text = { Text("Copy image URL") },
+                text = { Text(tr("Copy image URL")) },
                 onClick = { showMenu = false; copyReadmeText(context, "README image URL", model) }
             )
             DropdownMenuItem(
-                text = { Text("Share image") },
+                text = { Text(tr("Share image")) },
                 onClick = {
                     showMenu = false
                     shareReadmeText(context, listOf(metadata.alt, model).filter { it.isNotBlank() }.joinToString("\n"))
@@ -498,15 +500,15 @@ internal fun MarkdownImage(
             )
             if (link != null) {
                 DropdownMenuItem(
-                    text = { Text("Open link") },
+                    text = { Text(tr("Open link")) },
                     onClick = { showMenu = false; onOpenLink(metadata.linkUrl!!) }
                 )
                 DropdownMenuItem(
-                    text = { Text("Copy link") },
+                    text = { Text(tr("Copy link")) },
                     onClick = { showMenu = false; copyReadmeText(context, "README link", link) }
                 )
                 DropdownMenuItem(
-                    text = { Text("Share link") },
+                    text = { Text(tr("Share link")) },
                     onClick = { showMenu = false; shareReadmeText(context, link) }
                 )
             }
@@ -569,13 +571,13 @@ private fun ReadmeImageViewer(model: String, alt: String, link: String?, onDismi
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Text("Image unavailable", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(tr("Image unavailable"), color = Color.White, fontWeight = FontWeight.Bold)
                                 if (alt.isNotBlank()) Text(alt, color = Color.White.copy(alpha = .75f))
                                 Spacer(Modifier.height(12.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { attempt++ }) { Text("Retry") }
+                                    OutlinedButton(onClick = { attempt++ }) { Text(tr("Retry")) }
                                     OutlinedButton(onClick = { copyReadmeText(context, "README image URL", model) }) {
-                                        Text("Copy URL")
+                                        Text(tr("Copy URL"))
                                     }
                                 }
                             }
@@ -599,19 +601,19 @@ private fun ReadmeImageViewer(model: String, alt: String, link: String?, onDismi
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { copyReadmeText(context, "README image URL", model) }) {
-                        Text("Copy", color = Color.White)
+                        Text(tr("Copy"), color = Color.White)
                     }
                     TextButton(onClick = {
                         shareReadmeText(context, listOf(alt, model).filter { it.isNotBlank() }.joinToString("\n"))
-                    }) { Text("Share", color = Color.White) }
+                    }) { Text(tr("Share"), color = Color.White) }
                     if (link != null) {
                         TextButton(onClick = { openReadmeExternalLink(context, link) }) {
-                            Text("Open link", color = Color.White)
+                            Text(tr("Open link"), color = Color.White)
                         }
                     }
                 }
                 Text(
-                    "Pinch to zoom • Double-tap to reset",
+                    tr("Pinch to zoom • Double-tap to reset"),
                     color = Color.White.copy(alpha = .75f),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
@@ -774,7 +776,7 @@ private class ReadmeSelectionToolbar(
         }
         DropdownMenu(expanded = true, onDismissRequest = { hide() }, offset = offset) {
             DropdownMenuItem(
-                text = { Text("Copy") },
+                text = { Text(tr("Copy")) },
                 onClick = {
                     val copy = onCopyRequested
                     hide()
@@ -783,7 +785,7 @@ private class ReadmeSelectionToolbar(
                 }
             )
             DropdownMenuItem(
-                text = { Text("Share") },
+                text = { Text(tr("Share")) },
                 onClick = {
                     val copy = onCopyRequested
                     hide()
@@ -805,7 +807,7 @@ private class ReadmeSelectionToolbar(
                 }
             )
             DropdownMenuItem(
-                text = { Text("Select all") },
+                text = { Text(tr("Select all")) },
                 onClick = {
                     val selectAll = onSelectAllRequested
                     selectAll?.invoke()
@@ -915,7 +917,7 @@ private fun RepositoryIdentityHero(repository: GitHubRepositoryModel) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(repository.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Application", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(tr("Application"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -925,7 +927,7 @@ private fun RepositoryIdentityHero(repository: GitHubRepositoryModel) {
 private fun RepositoryDescriptionCard(repository: GitHubRepositoryModel) {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("About this project", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("About this project"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(repository.description ?: "This repository does not have a description yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +85,7 @@ fun GitHubSettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Account settings", fontWeight = FontWeight.Bold) },
+                title = { Text(tr("Account settings"), fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
@@ -165,8 +167,8 @@ fun GitHubSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("App notifications", fontWeight = FontWeight.SemiBold)
-                            Text("Notify this device about new GitHub notifications", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("App notifications"), fontWeight = FontWeight.SemiBold)
+                            Text(tr("Notify this device about new GitHub notifications"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = appNotificationsEnabled, onCheckedChange = { enabled ->
                             notificationSettingsViewModel.setEnabled(enabled)
@@ -233,13 +235,13 @@ fun GitHubSettingsScreen(
             item {
                 GlassCard {
                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                        Text("Selected account", fontWeight = FontWeight.Bold)
+                        Text(tr("Selected account"), fontWeight = FontWeight.Bold)
                         Text(profile?.let { "@${it.login}" } ?: "No authenticated account", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Account sign-out is managed from the account switcher so other connected accounts can remain signed in.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Account sign-out is managed from the account switcher so other connected accounts can remain signed in."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(RockIcon.ChevronRight.vector(), null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.size(RockSpacing.xxs))
-                            Text("Open Accounts", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Open Accounts"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -288,7 +290,7 @@ private fun BuildSettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Builds & Actions") },
+        title = { Text(tr("Builds & Actions")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 BuildSettingSwitch("Workflow preview", "Show workflow source and health information", workflowPreview, onWorkflowPreview)
@@ -300,7 +302,7 @@ private fun BuildSettingsDialog(
                 BuildSettingSwitch("Compact build cards", "Reduce spacing in build cards", compactCards, onCompactCards)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } }
     )
 }
 
@@ -337,7 +339,7 @@ private fun ProfileHeader(profile: GitHubUser?, onOpen: () -> Unit) {
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    Text("ACCOUNT", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(tr("ACCOUNT"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(profile?.let { "@${it.login}" } ?: "Connect a GitHub account", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     profile?.bio?.takeIf(String::isNotBlank)?.let {

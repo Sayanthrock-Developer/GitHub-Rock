@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -105,10 +107,10 @@ fun ProfileLibraryScreen(section: ProfileLibrarySection, onBack: () -> Unit, onO
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ProfileLibrarySummary(section.icon, section.title, section.subtitle, state.repositories.size) }
-            item { OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search ${section.title.lowercase()}") }, placeholder = { Text("Name, owner, description, or language") }) }
+            item { OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search ${section.title.lowercase()}") }, placeholder = { Text(tr("Name, owner, description, or language")) }) }
             when {
                 state.loading -> item { Box(Modifier.fillMaxWidth().padding(vertical = 56.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                state.error != null -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(state.error!!, color = MaterialTheme.colorScheme.error); OutlinedButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(8.dp)); Text("Retry") } } } }
+                state.error != null -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(state.error!!, color = MaterialTheme.colorScheme.error); OutlinedButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(8.dp)); Text(tr("Retry")) } } } }
                 visibleRepositories.isEmpty() -> item { ProfileLibraryEmpty(section, query.isNotBlank()) }
                 else -> items(visibleRepositories, key = GitHubRepositoryModel::id) { repo -> ProfileLibraryRepositoryCard(repo, repo.profileLibraryKey() in state.favouriteKeys, { viewModel.toggleFavourite(repo) }) { onOpenRepository(repo) } }
             }

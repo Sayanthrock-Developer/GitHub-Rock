@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -371,9 +373,9 @@ fun AccountSwitcherScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Accounts & organizations", fontWeight = FontWeight.Bold)
+                        Text(tr("Accounts & organizations"), fontWeight = FontWeight.Bold)
                         Text(
-                            "Manage signed-in accounts and organization context",
+                            tr("Manage signed-in accounts and organization context"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -413,9 +415,9 @@ fun AccountSwitcherScreen(
                             Icon(Icons.Default.Login, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("GitHub accounts", fontWeight = FontWeight.Bold)
+                                Text(tr("GitHub accounts"), fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Keep multiple accounts signed in and switch instantly.",
+                                    tr("Keep multiple accounts signed in and switch instantly."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -425,14 +427,14 @@ fun AccountSwitcherScreen(
                         Button(onClick = { viewModel.startAddAccount(onContextChanged) }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Add another account")
+                            Text(tr("Add another account"))
                         }
                     }
                 }
             }
 
             if (state.accounts.isNotEmpty()) {
-                item { Text("Saved accounts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                item { Text(tr("Saved accounts"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(state.accounts, key = { it.id }) { account ->
                     AccountRow(
                         account = account,
@@ -450,9 +452,9 @@ fun AccountSwitcherScreen(
                             Icon(Icons.Default.Login, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("GitLab accounts", fontWeight = FontWeight.Bold)
+                                Text(tr("GitLab accounts"), fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Connect GitLab with browser authorization and manage saved accounts.",
+                                    tr("Connect GitLab with browser authorization and manage saved accounts."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -465,14 +467,14 @@ fun AccountSwitcherScreen(
                         ) {
                             Icon(Icons.Default.Add, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Add GitLab account")
+                            Text(tr("Add GitLab account"))
                         }
                     }
                 }
             }
 
             if (state.gitLabAccounts.isNotEmpty()) {
-                item { Text("Saved GitLab accounts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                item { Text(tr("Saved GitLab accounts"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                 items(state.gitLabAccounts, key = { "gitlab-" + it.id }) { account ->
                     GitLabAccountRow(
                         account = account,
@@ -490,7 +492,7 @@ fun AccountSwitcherScreen(
                             Icon(Icons.Default.Business, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Organization context", fontWeight = FontWeight.Bold)
+                                Text(tr("Organization context"), fontWeight = FontWeight.Bold)
                                 Text(
                                     state.activeOrganization?.let { "Showing repositories for @$it" } ?: "Personal account context",
                                     style = MaterialTheme.typography.bodySmall,
@@ -501,12 +503,12 @@ fun AccountSwitcherScreen(
                         OutlinedButton(
                             onClick = { viewModel.selectOrganization(null, onContextChanged) },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Personal account") }
+                        ) { Text(tr("Personal account")) }
                     }
                 }
             }
 
-            item { Text("Organizations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text(tr("Organizations"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             when {
                 state.loading -> item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
@@ -520,7 +522,7 @@ fun AccountSwitcherScreen(
                             OutlinedButton(onClick = { viewModel.load(connected) }) {
                                 Icon(Icons.Default.Refresh, null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Retry")
+                                Text(tr("Retry"))
                             }
                         }
                     }
@@ -528,7 +530,7 @@ fun AccountSwitcherScreen(
                 state.organizations.isEmpty() -> item {
                     GlassCard {
                         Text(
-                            "No organization memberships were returned for this account.",
+                            tr("No organization memberships were returned for this account."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -548,7 +550,7 @@ fun AccountSwitcherScreen(
                     OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Login, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Log out of all accounts")
+                        Text(tr("Log out of all accounts"))
                     }
                 }
             }
@@ -569,10 +571,10 @@ fun AccountSwitcherScreen(
     state.auth.error?.takeIf { state.auth.code == null }?.let { error ->
         AlertDialog(
             onDismissRequest = viewModel::clearAuth,
-            title = { Text("Account login failed") },
+            title = { Text(tr("Account login failed")) },
             text = { Text(error) },
-            confirmButton = { TextButton(onClick = { viewModel.startAddAccount(onContextChanged) }) { Text("Start over") } },
-            dismissButton = { TextButton(onClick = viewModel::clearAuth) { Text("Close") } }
+            confirmButton = { TextButton(onClick = { viewModel.startAddAccount(onContextChanged) }) { Text(tr("Start over")) } },
+            dismissButton = { TextButton(onClick = viewModel::clearAuth) { Text(tr("Close")) } }
         )
     }
 
@@ -580,14 +582,14 @@ fun AccountSwitcherScreen(
         AlertDialog(
             onDismissRequest = { accountToRemove = null },
             title = { Text("Remove @${account.login ?: account.id}?") },
-            text = { Text("This removes the encrypted session from GitHub Rock. It does not revoke the GitHub authorization itself.") },
+            text = { Text(tr("This removes the encrypted session from GitHub Rock. It does not revoke the GitHub authorization itself.")) },
             confirmButton = {
                 Button(onClick = {
                     accountToRemove = null
                     viewModel.removeAccount(account.id, onContextChanged)
-                }) { Text("Remove") }
+                }) { Text(tr("Remove")) }
             },
-            dismissButton = { TextButton(onClick = { accountToRemove = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { accountToRemove = null }) { Text(tr("Cancel")) } }
         )
     }
 
@@ -595,14 +597,14 @@ fun AccountSwitcherScreen(
         AlertDialog(
             onDismissRequest = { gitLabAccountToRemove = null },
             title = { Text("Remove @${account.username}?") },
-            text = { Text("This revokes the GitLab authorization when possible and removes the encrypted session from GitHub Rock.") },
+            text = { Text(tr("This revokes the GitLab authorization when possible and removes the encrypted session from GitHub Rock.")) },
             confirmButton = {
                 Button(onClick = {
                     gitLabAccountToRemove = null
                     viewModel.removeGitLabAccount(account.id)
-                }) { Text("Remove") }
+                }) { Text(tr("Remove")) }
             },
-            dismissButton = { TextButton(onClick = { gitLabAccountToRemove = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { gitLabAccountToRemove = null }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -618,7 +620,7 @@ private fun AccountRow(account: StoredAccount, active: Boolean, onSwitch: () -> 
                 Text("@${account.login ?: "unknown"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (active) Icon(Icons.Default.CheckCircle, "Active", tint = MaterialTheme.colorScheme.primary)
-            else TextButton(onClick = onSwitch) { Text("Switch") }
+            else TextButton(onClick = onSwitch) { Text(tr("Switch")) }
             IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, "Remove account") }
         }
     }
@@ -635,7 +637,7 @@ private fun GitLabAccountRow(account: GitLabStoredAccount, active: Boolean, onSw
                 Text("@${account.username} · GitLab", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (active) Icon(Icons.Default.CheckCircle, "Active GitLab account", tint = MaterialTheme.colorScheme.primary)
-            else TextButton(onClick = onSwitch) { Text("Switch") }
+            else TextButton(onClick = onSwitch) { Text(tr("Switch")) }
             IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, "Remove GitLab account") }
         }
     }
@@ -662,8 +664,8 @@ private fun OrganizationRow(
                 )
             }
             if (active) Icon(Icons.Default.CheckCircle, "Active organization", tint = MaterialTheme.colorScheme.primary)
-            else TextButton(onClick = onSelect) { Text("Use") }
-            TextButton(onClick = onOpen) { Text("Open") }
+            else TextButton(onClick = onSelect) { Text(tr("Use")) }
+            TextButton(onClick = onOpen) { Text(tr("Open")) }
         }
     }
 }
@@ -729,14 +731,14 @@ internal fun AddGitHubAccountDialog(
     var copied by remember(code.userCode) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Add GitHub account") },
+        title = { Text(tr("Add GitHub account")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    "Tap Open GitHub — your one-time code is filled in for you. Approve GitHub Rock, then return here; the account is added automatically.",
+                    tr("Tap Open GitHub — your one-time code is filled in for you. Approve GitHub Rock, then return here; the account is added automatically."),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Surface(
@@ -748,7 +750,7 @@ internal fun AddGitHubAccountDialog(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("YOUR DEVICE CODE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("YOUR DEVICE CODE"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             code.userCode,
                             style = MaterialTheme.typography.headlineMedium,
@@ -766,7 +768,7 @@ internal fun AddGitHubAccountDialog(
                     }
                 }
                 Text(
-                    "GitHub verification page",
+                    tr("GitHub verification page"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -786,19 +788,19 @@ internal fun AddGitHubAccountDialog(
                 auth.error?.let { error ->
                     Text(error, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = onStartOver, modifier = Modifier.fillMaxWidth()) {
-                        Text("Start over")
+                        Text(tr("Start over"))
                     }
                 }
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text("Cancel")
+                    Text(tr("Cancel"))
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onOpenGitHubUrl(code.directVerificationUri) }) { Text("Open GitHub") }
+            Button(onClick = { onOpenGitHubUrl(code.directVerificationUri) }) { Text(tr("Open GitHub")) }
         },
         dismissButton = {
-            TextButton(onClick = onCheck) { Text("I've approved — Check") }
+            TextButton(onClick = onCheck) { Text(tr("I've approved — Check")) }
         }
     )
 }

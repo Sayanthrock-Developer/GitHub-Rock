@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -145,13 +147,13 @@ fun RepositoryDetailScreen(
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                                Text("OVERVIEW", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text(tr("OVERVIEW"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
                             RepositoryDetailSelectableText(repository)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Star") }
-                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Unstar") }
-                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text("Fork") }
+                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text(tr("Star")) }
+                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text(tr("Unstar")) }
+                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text(tr("Fork")) }
                             }
                             OutlinedButton(
                                 onClick = {
@@ -172,9 +174,9 @@ fun RepositoryDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
-                                Text("Copy repository details")
+                                Text(tr("Copy repository details"))
                             }
-                            if (repository?.private == true) Text("Private repository", color = MaterialTheme.colorScheme.primary)
+                            if (repository?.private == true) Text(tr("Private repository"), color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     }
@@ -188,7 +190,7 @@ fun RepositoryDetailScreen(
                                         "Branch: ${state.currentBranch.ifBlank { repository?.defaultBranch ?: "main" }}",
                                         style = MaterialTheme.typography.titleMedium
                                     )
-                                    OutlinedButton(onClick = { showNewFile = true }) { Text("New text file") }
+                                    OutlinedButton(onClick = { showNewFile = true }) { Text(tr("New text file")) }
                                 }
                                 if (state.branches.isNotEmpty()) {
                                     Row(
@@ -215,7 +217,7 @@ fun RepositoryDetailScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (state.currentPath.isNotBlank()) {
-                                        TextButton(onClick = viewModel::openParentDirectory) { Text("Up one folder") }
+                                        TextButton(onClick = viewModel::openParentDirectory) { Text(tr("Up one folder")) }
                                     }
                                 }
                             }
@@ -228,21 +230,21 @@ fun RepositoryDetailScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             if (entry.type == "dir") {
-                                TextButton(onClick = { viewModel.openDirectory(entry.path) }) { Text("Open folder") }
+                                TextButton(onClick = { viewModel.openDirectory(entry.path) }) { Text(tr("Open folder")) }
                             } else {
-                                TextButton(onClick = { viewModel.openFile(entry.path) }) { Text("Open file") }
+                                TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Open file")) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = {
                                         fileMoveTarget = entry
                                         destinationPath = entry.path
                                         fileOperationBranch = "github-rock/move-${System.currentTimeMillis() / 1000}"
                                         fileOperationMessage = "Move ${entry.path}"
-                                    }) { Text("Rename / move") }
+                                    }) { Text(tr("Rename / move")) }
                                     TextButton(onClick = {
                                         fileDeleteTarget = entry
                                         fileOperationBranch = "github-rock/delete-${System.currentTimeMillis() / 1000}"
                                         fileOperationMessage = "Delete ${entry.path}"
-                                    }) { Text("Delete") }
+                                    }) { Text(tr("Delete")) }
                                 }
                             }
                         }
@@ -260,7 +262,7 @@ fun RepositoryDetailScreen(
                     }
                 }
                 RepoSection.Issues -> {
-                    item { OutlinedButton(onClick = { showCreateIssue = true }, Modifier.fillMaxWidth()) { Text("New issue") } }
+                    item { OutlinedButton(onClick = { showCreateIssue = true }, Modifier.fillMaxWidth()) { Text(tr("New issue")) } }
                     items(state.issues, key = { it.id }) { issue ->
                         SummaryCard("#${issue.number} ${issue.title}", "${issue.state} • ${issue.user.login} • ${issue.commentCount} comments")
                         TextButton(onClick = {
@@ -270,40 +272,40 @@ fun RepositoryDetailScreen(
                             issueAssigneesDraft = issue.assignees.joinToString(", ") { it.login }
                             issueMilestoneDraft = issue.milestone?.number?.toString().orEmpty()
                             viewModel.loadIssueComments(issue.number)
-                        }) { Text("Open issue") }
+                        }) { Text(tr("Open issue")) }
                     }
                 }
                 RepoSection.Pulls -> {
-                    item { OutlinedButton(onClick = { showCreatePull = true }, Modifier.fillMaxWidth()) { Text("New pull request") } }
+                    item { OutlinedButton(onClick = { showCreatePull = true }, Modifier.fillMaxWidth()) { Text(tr("New pull request")) } }
                     items(state.pulls, key = { it.id }) { pull ->
                         SummaryCard("#${pull.number} ${pull.title}", if (pull.draft) "Draft • ${pull.user.login}" else "${pull.state} • ${pull.user.login}")
-                        TextButton(onClick = { selectedPull = pull; reviewDraft = ""; viewModel.loadPullReviews(pull.number) }) { Text("Open reviews") }
+                        TextButton(onClick = { selectedPull = pull; reviewDraft = ""; viewModel.loadPullReviews(pull.number) }) { Text(tr("Open reviews")) }
                         if (pull.state == "open" && pull.draft != true) {
-                            TextButton(onClick = { mergePull = pull }) { Text("Merge…") }
+                            TextButton(onClick = { mergePull = pull }) { Text(tr("Merge…")) }
                         }
                     }
                 }
                 RepoSection.Actions -> {
                     items(state.workflows, key = { it.id }) { workflow ->
                         SummaryCard(workflow.name, workflow.path)
-                        TextButton(onClick = { dispatchWorkflow = workflow }) { Text("Run workflow") }
+                        TextButton(onClick = { dispatchWorkflow = workflow }) { Text(tr("Run workflow")) }
                     }
                     items(state.runs, key = { it.id }) { run ->
                         SummaryCard(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, "${run.status} • ${run.conclusion ?: "pending"}")
-                        if (run.htmlUrl.isNotBlank()) TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) }) { Text("Open on GitHub") }
-                        if (run.status == "in_progress" || run.status == "queued") TextButton(onClick = { runAction = run }) { Text("Cancel") }
-                        if (run.conclusion == "failure" || run.conclusion == "cancelled") TextButton(onClick = { runAction = run }) { Text("Rerun") }
+                        if (run.htmlUrl.isNotBlank()) TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) }) { Text(tr("Open on GitHub")) }
+                        if (run.status == "in_progress" || run.status == "queued") TextButton(onClick = { runAction = run }) { Text(tr("Cancel")) }
+                        if (run.conclusion == "failure" || run.conclusion == "cancelled") TextButton(onClick = { runAction = run }) { Text(tr("Rerun")) }
                     }
                     items(state.jobs, key = { it.id }) { job ->
                         SummaryCard(job.name, "${job.status} • ${job.conclusion ?: "running"} • ${job.steps.size} steps")
-                        TextButton(onClick = { logJob = job; viewModel.loadJobLog(job.id) }) { Text("View logs") }
+                        TextButton(onClick = { logJob = job; viewModel.loadJobLog(job.id) }) { Text(tr("View logs")) }
                     }
                     items(state.artifacts, key = { it.id }) { artifact ->
                         SummaryCard(artifact.name, "${artifact.sizeBytes / 1_048_576} MB • ${if (artifact.expired) "expired" else "available"}")
                         if (!artifact.expired) {
                             TextButton(onClick = {
                                 downloadsViewModel.enqueue(artifact.archiveDownloadUrl, "${artifact.name}-${artifact.id}.zip")
-                            }) { Text("Download artifact") }
+                            }) { Text(tr("Download artifact")) }
                         }
                     }
                 }
@@ -318,7 +320,7 @@ fun RepositoryDetailScreen(
                     )
                 }
                 RepoSection.Releases -> {
-                    item { OutlinedButton(onClick = { showCreateRelease = true }, Modifier.fillMaxWidth()) { Text("New draft release") } }
+                    item { OutlinedButton(onClick = { showCreateRelease = true }, Modifier.fillMaxWidth()) { Text(tr("New draft release")) } }
                     items(state.releases, key = { it.id }) { release ->
                         SummaryCard(release.name ?: release.tagName, "${release.tagName} • ${release.assets.size} assets")
                         TextButton(onClick = { expandedRelease = if (expandedRelease == release.id) null else release.id }) {
@@ -327,8 +329,8 @@ fun RepositoryDetailScreen(
                         if (expandedRelease == release.id) {
                             Text(release.body?.ifBlank { "No release notes." } ?: "No release notes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${if (release.draft) "Draft" else "Published"} • ${if (release.prerelease) "Prerelease" else "Stable"} • ${release.publishedAt ?: "Not published"}", style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { editReleaseTarget = release; editReleaseName = release.name.orEmpty(); editReleaseNotes = release.body.orEmpty(); editReleasePrerelease = release.prerelease }) { Text("Edit release") }
-                            TextButton(onClick = { deleteReleaseTarget = release }) { Text("Delete release") }
+                            TextButton(onClick = { editReleaseTarget = release; editReleaseName = release.name.orEmpty(); editReleaseNotes = release.body.orEmpty(); editReleasePrerelease = release.prerelease }) { Text(tr("Edit release")) }
+                            TextButton(onClick = { deleteReleaseTarget = release }) { Text(tr("Delete release")) }
                         }
                         release.assets.forEach { asset ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -340,7 +342,7 @@ fun RepositoryDetailScreen(
                                         asset.browserDownloadUrl?.takeIf(String::isNotBlank) ?: asset.downloadUrl
                                     }
                                     downloadsViewModel.enqueue(downloadUrl, asset.name)
-                                }) { Text("Download") }
+                                }) { Text(tr("Download")) }
                             }
                         }
                     }
@@ -352,11 +354,11 @@ fun RepositoryDetailScreen(
         AlertDialog(
             onDismissRequest = { mergePull = null },
             title = { Text("Merge pull request #${pull.number}?") },
-            text = { Text("GitHub will apply the default merge method. This action cannot be silently undone.") },
+            text = { Text(tr("GitHub will apply the default merge method. This action cannot be silently undone.")) },
             confirmButton = {
-                TextButton(onClick = { mergePull = null; viewModel.mergePullRequest(pull.number) }) { Text("Merge") }
+                TextButton(onClick = { mergePull = null; viewModel.mergePullRequest(pull.number) }) { Text(tr("Merge")) }
             },
-            dismissButton = { TextButton(onClick = { mergePull = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { mergePull = null }) { Text(tr("Cancel")) } }
         )
     }
     logJob?.let { job ->
@@ -374,16 +376,16 @@ fun RepositoryDetailScreen(
             title = { Text(if (cancel) "Cancel workflow?" else "Rerun workflow?") },
             text = { Text(if (cancel) "GitHub will stop this workflow run if cancellation is permitted." else "GitHub will start another run using the same workflow revision.") },
             confirmButton = { TextButton(onClick = { runAction = null; if (cancel) viewModel.cancelWorkflow(run.id) else viewModel.rerunWorkflow(run.id) }) { Text(if (cancel) "Cancel workflow" else "Rerun") } },
-            dismissButton = { TextButton(onClick = { runAction = null }) { Text("Keep") } }
+            dismissButton = { TextButton(onClick = { runAction = null }) { Text(tr("Keep")) } }
         )
     }
     dispatchWorkflow?.let { workflow ->
         AlertDialog(
             onDismissRequest = { dispatchWorkflow = null },
             title = { Text("Run ${workflow.name}?") },
-            text = { Text("GitHub will dispatch this workflow on the repository default branch. Any required workflow inputs must be configured in GitHub.") },
-            confirmButton = { TextButton(onClick = { dispatchWorkflow = null; viewModel.dispatchWorkflow(workflow.id, repository?.defaultBranch ?: "main") }) { Text("Run") } },
-            dismissButton = { TextButton(onClick = { dispatchWorkflow = null }) { Text("Cancel") } }
+            text = { Text(tr("GitHub will dispatch this workflow on the repository default branch. Any required workflow inputs must be configured in GitHub.")) },
+            confirmButton = { TextButton(onClick = { dispatchWorkflow = null; viewModel.dispatchWorkflow(workflow.id, repository?.defaultBranch ?: "main") }) { Text(tr("Run")) } },
+            dismissButton = { TextButton(onClick = { dispatchWorkflow = null }) { Text(tr("Cancel")) } }
         )
     }
     selectedIssue?.let { selected ->
@@ -406,15 +408,15 @@ fun RepositoryDetailScreen(
                             AssistChip(onClick = { viewModel.addIssueReaction(issue.number, reaction) }, label = { Text(label) })
                         }
                     }
-                    Text("Comments", fontWeight = FontWeight.SemiBold)
-                    if (state.issueComments.isEmpty()) Text("No comments yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Comments"), fontWeight = FontWeight.SemiBold)
+                    if (state.issueComments.isEmpty()) Text(tr("No comments yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.issueComments.takeLast(4).forEach { comment ->
                         Text("${comment.user.login}: ${comment.body}", style = MaterialTheme.typography.bodySmall)
                     }
                     OutlinedTextField(
                         value = issueCommentDraft,
                         onValueChange = { issueCommentDraft = it },
-                        label = { Text("Add a comment") },
+                        label = { Text(tr("Add a comment")) },
                         minLines = 2,
                         maxLines = 4
                     )
@@ -427,14 +429,14 @@ fun RepositoryDetailScreen(
                         issueAssigneesDraft = issue.assignees.joinToString(", ") { it.login }
                         issueMilestoneDraft = issue.milestone?.number?.toString().orEmpty()
                         showIssueMetadata = true
-                    }) { Text("Edit metadata") }
-                    TextButton(onClick = { viewModel.addIssueComment(issue.number, issueCommentDraft); issueCommentDraft = "" }) { Text("Comment") }
+                    }) { Text(tr("Edit metadata")) }
+                    TextButton(onClick = { viewModel.addIssueComment(issue.number, issueCommentDraft); issueCommentDraft = "" }) { Text(tr("Comment")) }
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { issueStateAction = issue }) { Text(if (issue.state == "open") "Close issue" else "Reopen") }
-                    TextButton(onClick = { selectedIssue = null }) { Text("Close") }
+                    TextButton(onClick = { selectedIssue = null }) { Text(tr("Close")) }
                 }
             }
         )
@@ -442,22 +444,22 @@ fun RepositoryDetailScreen(
     if (showIssueMetadata) {
         AlertDialog(
             onDismissRequest = { showIssueMetadata = false },
-            title = { Text("Edit issue metadata") },
+            title = { Text(tr("Edit issue metadata")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Leave labels or assignees empty to clear them. Milestone accepts a number; separate multiple values with commas.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = issueLabelsDraft, onValueChange = { issueLabelsDraft = it }, label = { Text("Labels") }, singleLine = true)
-                    OutlinedTextField(value = issueAssigneesDraft, onValueChange = { issueAssigneesDraft = it }, label = { Text("Assignees (usernames)") }, singleLine = true)
-                    OutlinedTextField(value = issueMilestoneDraft, onValueChange = { issueMilestoneDraft = it }, label = { Text("Milestone number") }, singleLine = true)
+                    Text(tr("Leave labels or assignees empty to clear them. Milestone accepts a number; separate multiple values with commas."), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = issueLabelsDraft, onValueChange = { issueLabelsDraft = it }, label = { Text(tr("Labels")) }, singleLine = true)
+                    OutlinedTextField(value = issueAssigneesDraft, onValueChange = { issueAssigneesDraft = it }, label = { Text(tr("Assignees (usernames)")) }, singleLine = true)
+                    OutlinedTextField(value = issueMilestoneDraft, onValueChange = { issueMilestoneDraft = it }, label = { Text(tr("Milestone number")) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     selectedIssue?.let { issue -> viewModel.updateIssueMetadata(issue.number, issueLabelsDraft, issueAssigneesDraft, issueMilestoneDraft) }
                     showIssueMetadata = false
-                }) { Text("Save metadata") }
+                }) { Text(tr("Save metadata")) }
             },
-            dismissButton = { TextButton(onClick = { showIssueMetadata = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showIssueMetadata = false }) { Text(tr("Cancel")) } }
         )
     }
     issueStateAction?.let { issue ->
@@ -467,7 +469,7 @@ fun RepositoryDetailScreen(
             title = { Text(if (closing) "Close issue #${issue.number}?" else "Reopen issue #${issue.number}?") },
             text = { Text(if (closing) "This changes the issue state on GitHub." else "This restores the issue to open state on GitHub.") },
             confirmButton = { TextButton(onClick = { issueStateAction = null; viewModel.updateIssueState(issue.number, if (closing) "closed" else "open"); selectedIssue = null }) { Text(if (closing) "Close issue" else "Reopen") } },
-            dismissButton = { TextButton(onClick = { issueStateAction = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { issueStateAction = null }) { Text(tr("Cancel")) } }
         )
     }
     selectedPull?.let { pull ->
@@ -476,15 +478,15 @@ fun RepositoryDetailScreen(
             title = { Text("#${pull.number} ${pull.title}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Reviews", fontWeight = FontWeight.SemiBold)
-                    if (state.pullReviews.isEmpty()) Text("No reviews yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Reviews"), fontWeight = FontWeight.SemiBold)
+                    if (state.pullReviews.isEmpty()) Text(tr("No reviews yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.pullReviews.takeLast(4).forEach { review ->
                         Text("${review.user.login}: ${review.state}${review.body?.let { " • $it" }.orEmpty()}", style = MaterialTheme.typography.bodySmall)
                     }
                     OutlinedTextField(
                         value = reviewDraft,
                         onValueChange = { reviewDraft = it },
-                        label = { Text("Review comment (optional)") },
+                        label = { Text(tr("Review comment (optional)")) },
                         minLines = 2,
                         maxLines = 4
                     )
@@ -492,97 +494,97 @@ fun RepositoryDetailScreen(
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { viewModel.submitPullReview(pull.number, "APPROVE", reviewDraft); reviewDraft = "" }) { Text("Approve") }
-                    TextButton(onClick = { viewModel.submitPullReview(pull.number, "REQUEST_CHANGES", reviewDraft); reviewDraft = "" }) { Text("Request changes") }
+                    TextButton(onClick = { viewModel.submitPullReview(pull.number, "APPROVE", reviewDraft); reviewDraft = "" }) { Text(tr("Approve")) }
+                    TextButton(onClick = { viewModel.submitPullReview(pull.number, "REQUEST_CHANGES", reviewDraft); reviewDraft = "" }) { Text(tr("Request changes")) }
                 }
             },
-            dismissButton = { TextButton(onClick = { selectedPull = null }) { Text("Close") } }
+            dismissButton = { TextButton(onClick = { selectedPull = null }) { Text(tr("Close")) } }
         )
     }
     if (showCreateIssue) {
         AlertDialog(
             onDismissRequest = { showCreateIssue = false },
-            title = { Text("New issue") },
+            title = { Text(tr("New issue")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = newIssueTitle, onValueChange = { newIssueTitle = it }, label = { Text("Title") }, singleLine = true)
-                    OutlinedTextField(value = newIssueBody, onValueChange = { newIssueBody = it }, label = { Text("Description (optional)") }, minLines = 3, maxLines = 6)
+                    OutlinedTextField(value = newIssueTitle, onValueChange = { newIssueTitle = it }, label = { Text(tr("Title")) }, singleLine = true)
+                    OutlinedTextField(value = newIssueBody, onValueChange = { newIssueBody = it }, label = { Text(tr("Description (optional)")) }, minLines = 3, maxLines = 6)
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.createIssue(newIssueTitle, newIssueBody); newIssueTitle = ""; newIssueBody = ""; showCreateIssue = false }) { Text("Create") } },
-            dismissButton = { TextButton(onClick = { showCreateIssue = false }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { viewModel.createIssue(newIssueTitle, newIssueBody); newIssueTitle = ""; newIssueBody = ""; showCreateIssue = false }) { Text(tr("Create")) } },
+            dismissButton = { TextButton(onClick = { showCreateIssue = false }) { Text(tr("Cancel")) } }
         )
     }
     if (showNewFile) {
         AlertDialog(
             onDismissRequest = { showNewFile = false },
-            title = { Text("New text file") },
+            title = { Text(tr("New text file")) },
             text = {
                 OutlinedTextField(
                     value = newFilePath,
                     onValueChange = { newFilePath = it },
-                    label = { Text("Relative path") },
-                    placeholder = { Text("docs/notes.md") },
+                    label = { Text(tr("Relative path")) },
+                    placeholder = { Text(tr("docs/notes.md")) },
                     singleLine = true
                 )
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.startNewFile(newFilePath.trim()); newFilePath = ""; showNewFile = false }) { Text("Create") }
+                TextButton(onClick = { viewModel.startNewFile(newFilePath.trim()); newFilePath = ""; showNewFile = false }) { Text(tr("Create")) }
             },
-            dismissButton = { TextButton(onClick = { showNewFile = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showNewFile = false }) { Text(tr("Cancel")) } }
         )
     }
     if (showCreatePull) {
         AlertDialog(
             onDismissRequest = { showCreatePull = false },
-            title = { Text("New pull request") },
+            title = { Text(tr("New pull request")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = newPullTitle, onValueChange = { newPullTitle = it }, label = { Text("Title") }, singleLine = true)
-                    OutlinedTextField(value = newPullHead, onValueChange = { newPullHead = it }, label = { Text("Source branch") }, singleLine = true)
+                    OutlinedTextField(value = newPullTitle, onValueChange = { newPullTitle = it }, label = { Text(tr("Title")) }, singleLine = true)
+                    OutlinedTextField(value = newPullHead, onValueChange = { newPullHead = it }, label = { Text(tr("Source branch")) }, singleLine = true)
                     Text("Base branch: ${repository?.defaultBranch ?: "main"}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = newPullBody, onValueChange = { newPullBody = it }, label = { Text("Description (optional)") }, minLines = 3, maxLines = 6)
+                    OutlinedTextField(value = newPullBody, onValueChange = { newPullBody = it }, label = { Text(tr("Description (optional)")) }, minLines = 3, maxLines = 6)
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.createPullRequest(newPullTitle, newPullHead, repository?.defaultBranch ?: "main", newPullBody); newPullTitle = ""; newPullHead = ""; newPullBody = ""; showCreatePull = false }) { Text("Create") } },
-            dismissButton = { TextButton(onClick = { showCreatePull = false }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { viewModel.createPullRequest(newPullTitle, newPullHead, repository?.defaultBranch ?: "main", newPullBody); newPullTitle = ""; newPullHead = ""; newPullBody = ""; showCreatePull = false }) { Text(tr("Create")) } },
+            dismissButton = { TextButton(onClick = { showCreatePull = false }) { Text(tr("Cancel")) } }
         )
     }
     if (showForkConfirmation) {
         AlertDialog(
             onDismissRequest = { showForkConfirmation = false },
             title = { Text("Fork ${repository?.name ?: "repository"}?") },
-            text = { Text("GitHub will create a separate repository copy in your account. This does not change the original repository.") },
-            confirmButton = { TextButton(onClick = { showForkConfirmation = false; viewModel.forkRepository() }) { Text("Fork") } },
-            dismissButton = { TextButton(onClick = { showForkConfirmation = false }) { Text("Cancel") } }
+            text = { Text(tr("GitHub will create a separate repository copy in your account. This does not change the original repository.")) },
+            confirmButton = { TextButton(onClick = { showForkConfirmation = false; viewModel.forkRepository() }) { Text(tr("Fork")) } },
+            dismissButton = { TextButton(onClick = { showForkConfirmation = false }) { Text(tr("Cancel")) } }
         )
     }
     if (showCreateRelease) {
         AlertDialog(
             onDismissRequest = { showCreateRelease = false },
-            title = { Text("New draft release") },
+            title = { Text(tr("New draft release")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = newReleaseTag, onValueChange = { newReleaseTag = it }, label = { Text("Tag") }, singleLine = true)
-                    OutlinedTextField(value = newReleaseName, onValueChange = { newReleaseName = it }, label = { Text("Release name (optional)") }, singleLine = true)
-                    OutlinedTextField(value = newReleaseNotes, onValueChange = { newReleaseNotes = it }, label = { Text("Release notes (optional)") }, minLines = 3, maxLines = 6)
+                    OutlinedTextField(value = newReleaseTag, onValueChange = { newReleaseTag = it }, label = { Text(tr("Tag")) }, singleLine = true)
+                    OutlinedTextField(value = newReleaseName, onValueChange = { newReleaseName = it }, label = { Text(tr("Release name (optional)")) }, singleLine = true)
+                    OutlinedTextField(value = newReleaseNotes, onValueChange = { newReleaseNotes = it }, label = { Text(tr("Release notes (optional)")) }, minLines = 3, maxLines = 6)
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = newReleasePrerelease, onCheckedChange = { newReleasePrerelease = it })
-                        Text("Mark as prerelease")
+                        Text(tr("Mark as prerelease"))
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.createDraftRelease(newReleaseTag, newReleaseName, newReleaseNotes, newReleasePrerelease); newReleaseTag = ""; newReleaseName = ""; newReleaseNotes = ""; newReleasePrerelease = false; showCreateRelease = false }) { Text("Create draft") } },
-            dismissButton = { TextButton(onClick = { showCreateRelease = false }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { viewModel.createDraftRelease(newReleaseTag, newReleaseName, newReleaseNotes, newReleasePrerelease); newReleaseTag = ""; newReleaseName = ""; newReleaseNotes = ""; newReleasePrerelease = false; showCreateRelease = false }) { Text(tr("Create draft")) } },
+            dismissButton = { TextButton(onClick = { showCreateRelease = false }) { Text(tr("Cancel")) } }
         )
     }
     deleteReleaseTarget?.let { release ->
         AlertDialog(
             onDismissRequest = { deleteReleaseTarget = null },
             title = { Text("Delete ${release.tagName}?") },
-            text = { Text("This permanently deletes the GitHub release. Release assets may no longer be available to users.") },
-            confirmButton = { TextButton(onClick = { deleteReleaseTarget = null; viewModel.deleteRelease(release.id) }) { Text("Delete release") } },
-            dismissButton = { TextButton(onClick = { deleteReleaseTarget = null }) { Text("Cancel") } }
+            text = { Text(tr("This permanently deletes the GitHub release. Release assets may no longer be available to users.")) },
+            confirmButton = { TextButton(onClick = { deleteReleaseTarget = null; viewModel.deleteRelease(release.id) }) { Text(tr("Delete release")) } },
+            dismissButton = { TextButton(onClick = { deleteReleaseTarget = null }) { Text(tr("Cancel")) } }
         )
     }
     editReleaseTarget?.let { release ->
@@ -591,37 +593,37 @@ fun RepositoryDetailScreen(
             title = { Text("Edit ${release.tagName}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = editReleaseName, onValueChange = { editReleaseName = it }, label = { Text("Release name") }, singleLine = true)
-                    OutlinedTextField(value = editReleaseNotes, onValueChange = { editReleaseNotes = it }, label = { Text("Release notes") }, minLines = 3, maxLines = 6)
+                    OutlinedTextField(value = editReleaseName, onValueChange = { editReleaseName = it }, label = { Text(tr("Release name")) }, singleLine = true)
+                    OutlinedTextField(value = editReleaseNotes, onValueChange = { editReleaseNotes = it }, label = { Text(tr("Release notes")) }, minLines = 3, maxLines = 6)
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = editReleasePrerelease, onCheckedChange = { editReleasePrerelease = it })
-                        Text("Mark as prerelease")
+                        Text(tr("Mark as prerelease"))
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.updateRelease(release.id, editReleaseName, editReleaseNotes, release.draft, editReleasePrerelease); editReleaseTarget = null }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editReleaseTarget = null }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { viewModel.updateRelease(release.id, editReleaseName, editReleaseNotes, release.draft, editReleasePrerelease); editReleaseTarget = null }) { Text(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { editReleaseTarget = null }) { Text(tr("Cancel")) } }
         )
     }
     fileMoveTarget?.let { entry ->
         AlertDialog(
             onDismissRequest = { fileMoveTarget = null },
-            title = { Text("Rename or move file?") },
+            title = { Text(tr("Rename or move file?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("The file will be copied to the destination and the original removed on a new review branch.")
-                    OutlinedTextField(value = destinationPath, onValueChange = { destinationPath = it }, label = { Text("Destination path") }, singleLine = true)
-                    OutlinedTextField(value = fileOperationBranch, onValueChange = { fileOperationBranch = it }, label = { Text("Review branch") }, singleLine = true)
-                    OutlinedTextField(value = fileOperationMessage, onValueChange = { fileOperationMessage = it }, label = { Text("Commit message") }, singleLine = true)
+                    Text(tr("The file will be copied to the destination and the original removed on a new review branch."))
+                    OutlinedTextField(value = destinationPath, onValueChange = { destinationPath = it }, label = { Text(tr("Destination path")) }, singleLine = true)
+                    OutlinedTextField(value = fileOperationBranch, onValueChange = { fileOperationBranch = it }, label = { Text(tr("Review branch")) }, singleLine = true)
+                    OutlinedTextField(value = fileOperationMessage, onValueChange = { fileOperationMessage = it }, label = { Text(tr("Commit message")) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.renameOrMoveFile(entry.path, destinationPath, fileOperationBranch, fileOperationMessage)
                     fileMoveTarget = null
-                }) { Text("Open pull request") }
+                }) { Text(tr("Open pull request")) }
             },
-            dismissButton = { TextButton(onClick = { fileMoveTarget = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { fileMoveTarget = null }) { Text(tr("Cancel")) } }
         )
     }
     fileDeleteTarget?.let { entry ->
@@ -630,18 +632,18 @@ fun RepositoryDetailScreen(
             title = { Text("Delete ${entry.path}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("GitHub Rock will create a review branch and pull request. The default branch will not be changed automatically.")
-                    OutlinedTextField(value = fileOperationBranch, onValueChange = { fileOperationBranch = it }, label = { Text("Review branch") }, singleLine = true)
-                    OutlinedTextField(value = fileOperationMessage, onValueChange = { fileOperationMessage = it }, label = { Text("Commit message") }, singleLine = true)
+                    Text(tr("GitHub Rock will create a review branch and pull request. The default branch will not be changed automatically."))
+                    OutlinedTextField(value = fileOperationBranch, onValueChange = { fileOperationBranch = it }, label = { Text(tr("Review branch")) }, singleLine = true)
+                    OutlinedTextField(value = fileOperationMessage, onValueChange = { fileOperationMessage = it }, label = { Text(tr("Commit message")) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteFile(entry.path, fileOperationBranch, fileOperationMessage)
                     fileDeleteTarget = null
-                }) { Text("Open pull request") }
+                }) { Text(tr("Open pull request")) }
             },
-            dismissButton = { TextButton(onClick = { fileDeleteTarget = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { fileDeleteTarget = null }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -756,7 +758,7 @@ private fun CodeEditorCard(
                                     )
                                 }
                                 if (diff.size > MAX_VISIBLE_DIFF_LINES) {
-                                    Text("Diff truncated for readability.", modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+                                    Text(tr("Diff truncated for readability."), modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -769,7 +771,7 @@ private fun CodeEditorCard(
                     minLines = 16,
                     maxLines = 28,
                     textStyle = LocalTextStyle.current.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                    label = { Text("File contents") }
+                    label = { Text(tr("File contents")) }
                 )
             }
             OutlinedTextField(
@@ -777,17 +779,17 @@ private fun CodeEditorCard(
                 onValueChange = { featureBranch = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Review branch") }
+                label = { Text(tr("Review branch")) }
             )
             OutlinedTextField(
                 value = commitMessage,
                 onValueChange = { commitMessage = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Commit message") }
+                label = { Text(tr("Commit message")) }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Close") }
+                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(tr("Close")) }
                 Button(
                     onClick = { onSave(featureBranch, commitMessage) },
                     enabled = changed && editor.pullRequestUrl == null && !loading && featureBranch.isNotBlank() && commitMessage.isNotBlank(),
@@ -796,7 +798,7 @@ private fun CodeEditorCard(
             }
             editor.pullRequestUrl?.let { url ->
                 val context = LocalContext.current
-                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Open created pull request") }
+                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text(tr("Open created pull request")) }
             }
         }
     }

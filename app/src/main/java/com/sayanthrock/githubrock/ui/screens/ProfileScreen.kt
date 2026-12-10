@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -157,10 +159,10 @@ fun ProfileScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                         Box(Modifier.size(width = 28.dp, height = 6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)))
-                        Text("GITHUB ROCK", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(tr("GITHUB ROCK"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text("Profile", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
-                    Text("Your account, libraries and app preferences.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Profile"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.ExtraBold)
+                    Text(tr("Your account, libraries and app preferences."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

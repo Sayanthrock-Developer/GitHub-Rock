@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
@@ -206,12 +208,12 @@ internal fun RepositoryAppInstallPanel(
                     OutlinedButton(onClick = onUninstall, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                         Icon(RockIcon.Delete.vector(), contentDescription = null)
                         Spacer(Modifier.width(7.dp))
-                        Text("Uninstall", fontWeight = FontWeight.Bold)
+                        Text(tr("Uninstall"), fontWeight = FontWeight.Bold)
                     }
                     Button(onClick = onOpen, enabled = state.openable, modifier = Modifier.weight(1f).height(56.dp)) {
                         Icon(RockIcon.Launch.vector(), contentDescription = null)
                         Spacer(Modifier.width(7.dp))
-                        Text("Open", fontWeight = FontWeight.Bold)
+                        Text(tr("Open"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -220,10 +222,10 @@ internal fun RepositoryAppInstallPanel(
                 OutlinedButton(onClick = onEnableInstallPermission, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Icon(RockIcon.InstallMobile.vector(), contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Allow APK installation", fontWeight = FontWeight.Bold)
+                    Text(tr("Allow APK installation"), fontWeight = FontWeight.Bold)
                 }
                 Text(
-                    "Android is blocking installs from GitHub Rock. Allow this app to install unknown apps, then return here and tap Install.",
+                    tr("Android is blocking installs from GitHub Rock. Allow this app to install unknown apps, then return here and tap Install."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )

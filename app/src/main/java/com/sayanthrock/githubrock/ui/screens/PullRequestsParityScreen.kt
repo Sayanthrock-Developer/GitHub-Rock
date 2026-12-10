@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -164,8 +166,8 @@ fun PullRequestsParityScreen(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Pull Requests", style = MaterialTheme.typography.headlineSmall)
-            TextButton(onClick = onBack) { Text("Back") }
+            Text(tr("Pull Requests"), style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = onBack) { Text(tr("Back")) }
         }
 
         if (state.loading || workspace.loading) AppLoadingIndicator(Modifier.fillMaxWidth(), compact = true)
@@ -178,7 +180,7 @@ fun PullRequestsParityScreen(
 
         if (!state.loading && state.pulls.isEmpty()) {
             Text(
-                "No pull requests found.",
+                tr("No pull requests found."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)
             )
@@ -210,13 +212,13 @@ fun PullRequestsParityScreen(
                                 reviewAction = "COMMENT"
                                 viewModel.loadPullReviews(pull.number)
                                 workspaceViewModel.load(pull.number)
-                            }) { Text("Review") }
+                            }) { Text(tr("Review")) }
                             if (pull.state == "open" && pull.draft != true) {
                                 OutlinedButton(onClick = {
                                     selectedPull = pull
                                     mergeMethod = "merge"
                                     showMergeConfirmation = true
-                                }) { Text("Merge") }
+                                }) { Text(tr("Merge")) }
                             }
                         }
                     }
@@ -251,14 +253,14 @@ fun PullRequestsParityScreen(
                     }
                     Text("Checks (${workspace.checks.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (workspace.checks.isEmpty()) {
-                        Text("No check runs reported for the head commit.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("No check runs reported for the head commit."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     workspace.checks.forEach { check ->
                         Text("• ${check.name}: ${check.conclusion ?: check.status}", style = MaterialTheme.typography.bodySmall)
                     }
                     Text("Changed files (${workspace.files.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (workspace.files.isEmpty()) {
-                        Text("No changed files reported.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("No changed files reported."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     workspace.files.forEach { file ->
                         GlassCard {
@@ -279,7 +281,7 @@ fun PullRequestsParityScreen(
                             }
                         }
                     }
-                    Text("Conversation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Conversation"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("+1" to "👍", "-1" to "👎", "laugh" to "😄", "hooray" to "🎉", "confused" to "😕", "heart" to "❤️", "rocket" to "🚀", "eyes" to "👀")
                             .forEach { (content, label) ->
@@ -308,16 +310,16 @@ fun PullRequestsParityScreen(
                         onValueChange = { commentDraft = it },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
-                        label = { Text("Reply / comment") }
+                        label = { Text(tr("Reply / comment")) }
                     )
                     OutlinedButton(
                         onClick = { workspaceViewModel.addComment(pull.number, commentDraft); commentDraft = "" },
                         enabled = !workspace.loading && commentDraft.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Comment") }
-                    Text("Reviews", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    ) { Text(tr("Comment")) }
+                    Text(tr("Reviews"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (state.pullReviews.isEmpty() && !state.loading) {
-                        Text("No submitted reviews yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("No submitted reviews yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     state.pullReviews.forEach { review ->
                         GlassCard {
@@ -327,18 +329,18 @@ fun PullRequestsParityScreen(
                             }
                         }
                     }
-                    Text("Submit review", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(tr("Submit review"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = reviewAction == "COMMENT", onClick = { reviewAction = "COMMENT" }, label = { Text("Comment") })
-                        FilterChip(selected = reviewAction == "APPROVE", onClick = { reviewAction = "APPROVE" }, label = { Text("Approve") })
-                        FilterChip(selected = reviewAction == "REQUEST_CHANGES", onClick = { reviewAction = "REQUEST_CHANGES" }, label = { Text("Changes") })
+                        FilterChip(selected = reviewAction == "COMMENT", onClick = { reviewAction = "COMMENT" }, label = { Text(tr("Comment")) })
+                        FilterChip(selected = reviewAction == "APPROVE", onClick = { reviewAction = "APPROVE" }, label = { Text(tr("Approve")) })
+                        FilterChip(selected = reviewAction == "REQUEST_CHANGES", onClick = { reviewAction = "REQUEST_CHANGES" }, label = { Text(tr("Changes")) })
                     }
                     OutlinedTextField(
                         value = reviewDraft,
                         onValueChange = { reviewDraft = it },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
-                        label = { Text("Review comment") }
+                        label = { Text(tr("Review comment")) }
                     )
                     Button(
                         onClick = {
@@ -347,7 +349,7 @@ fun PullRequestsParityScreen(
                         },
                         enabled = !state.loading && (reviewAction == "APPROVE" || reviewDraft.isNotBlank()),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Submit review") }
+                    ) { Text(tr("Submit review")) }
                 }
             }
         }
@@ -356,14 +358,14 @@ fun PullRequestsParityScreen(
     if (showMergeConfirmation) {
         AlertDialog(
             onDismissRequest = { showMergeConfirmation = false },
-            title = { Text("Merge pull request?") },
+            title = { Text(tr("Merge pull request?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Choose a merge method. GitHub will enforce repository permissions, required checks, reviews, and branch protection.")
+                    Text(tr("Choose a merge method. GitHub will enforce repository permissions, required checks, reviews, and branch protection."))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = mergeMethod == "merge", onClick = { mergeMethod = "merge" }, label = { Text("Merge") })
-                        FilterChip(selected = mergeMethod == "squash", onClick = { mergeMethod = "squash" }, label = { Text("Squash") })
-                        FilterChip(selected = mergeMethod == "rebase", onClick = { mergeMethod = "rebase" }, label = { Text("Rebase") })
+                        FilterChip(selected = mergeMethod == "merge", onClick = { mergeMethod = "merge" }, label = { Text(tr("Merge")) })
+                        FilterChip(selected = mergeMethod == "squash", onClick = { mergeMethod = "squash" }, label = { Text(tr("Squash")) })
+                        FilterChip(selected = mergeMethod == "rebase", onClick = { mergeMethod = "rebase" }, label = { Text(tr("Rebase")) })
                     }
                 }
             },
@@ -377,9 +379,9 @@ fun PullRequestsParityScreen(
                             viewModel.select(RepoSection.Pulls)
                         }
                     }
-                }) { Text("Merge") }
+                }) { Text(tr("Merge")) }
             },
-            dismissButton = { TextButton(onClick = { showMergeConfirmation = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showMergeConfirmation = false }) { Text(tr("Cancel")) } }
         )
     }
 }

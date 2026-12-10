@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,19 +23,19 @@ internal fun RepositorySecuritySection(repository: GitHubRepositoryModel?, advis
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Security", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Published security advisories and this repository's SECURITY.md policy.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Security"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Published security advisories and this repository's SECURITY.md policy."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (advisories.isEmpty()) {
-            GlassCard { Text("No published security advisories.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            GlassCard { Text(tr("No published security advisories."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             advisories.forEach { advisory -> SecurityAdvisoryCard(advisory, onOpenUrl) }
         }
         GlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Security policy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (securityPolicy == null) Text("No SECURITY.md policy was found in the default branch.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Security policy"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (securityPolicy == null) Text(tr("No SECURITY.md policy was found in the default branch."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else SecurityPolicyMarkdown(securityPolicy, onOpenUrl)
             }
         }
@@ -51,7 +53,7 @@ private fun SecurityAdvisoryCard(advisory: SecurityAdvisory, onOpenUrl: (String)
                 advisory.cveId?.takeIf(String::isNotBlank)?.let { cve -> Text(cve, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             advisory.description?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (advisory.htmlUrl.isNotBlank()) TextButton(onClick = { onOpenUrl(advisory.htmlUrl) }) { Text("Open advisory") }
+            if (advisory.htmlUrl.isNotBlank()) TextButton(onClick = { onOpenUrl(advisory.htmlUrl) }) { Text(tr("Open advisory")) }
         }
     }
 }

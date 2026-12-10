@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -134,7 +136,7 @@ private fun AndroidCapabilityCenterContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Android capabilities") },
+                title = { Text(tr("Android capabilities")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(RockIcon.Back.vector(), contentDescription = "Back")
@@ -183,7 +185,7 @@ private fun AndroidCapabilityCenterContent(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "GitHub Rock requests only capabilities that are connected to implemented features.",
+                                tr("GitHub Rock requests only capabilities that are connected to implemented features."),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -271,7 +273,7 @@ private fun AndroidCapabilityCenterContent(
                         ProtectedAction("Granting permissions without user approval")
                         ProtectedAction("Root, device-owner, or system-signed operations")
                         Text(
-                            "These limits cannot be removed by adding manifest permissions. Shizuku or root would require a separate, explicit feature with its own consent and safety design.",
+                            tr("These limits cannot be removed by adding manifest permissions. Shizuku or root would require a separate, explicit feature with its own consent and safety design."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -285,7 +287,7 @@ private fun AndroidCapabilityCenterContent(
                 ) {
                     Icon(RockIcon.Settings.vector(), contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Open Android app settings", fontWeight = FontWeight.Bold)
+                    Text(tr("Open Android app settings"), fontWeight = FontWeight.Bold)
                 }
             }
         }

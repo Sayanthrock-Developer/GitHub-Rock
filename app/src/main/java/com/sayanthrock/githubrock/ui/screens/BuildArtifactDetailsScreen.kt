@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.translation.tr
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +53,7 @@ fun BuildArtifactDetailsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") }
             Column {
-                Text("Artifact", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(tr("Artifact"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -59,8 +61,8 @@ fun BuildArtifactDetailsScreen(
             GlassCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(RockIcon.Archive.vector(), null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Verify Android summary", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("GitHub Actions API data", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Verify Android summary"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(tr("GitHub Actions API data"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
                     ArtifactSummaryRow("Name", item.name)
                     ArtifactSummaryRow("Size", formatArtifactSize(item.sizeBytes))
@@ -78,7 +80,7 @@ fun BuildArtifactDetailsScreen(
                     }
                 }
             }
-        } ?: Text("Artifact details are unavailable.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } ?: Text(tr("Artifact details are unavailable."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
