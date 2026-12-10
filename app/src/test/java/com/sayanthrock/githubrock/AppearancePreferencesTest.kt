@@ -34,6 +34,7 @@ class AppearancePreferencesTest {
     }
 
     @Test fun storedStyleValuesFallBackToClean() {
+        assertEquals(ThemeStyle.RockSignature, ThemeStyle.fromStored("RockSignature"))
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
         assertEquals(ThemeStyle.LiquidGlassBeta, ThemeStyle.fromStored("LiquidGlassBeta"))
         assertEquals(ThemeStyle.Midnight, ThemeStyle.fromStored("Midnight"))
@@ -48,7 +49,7 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.ArcticIce, ThemeStyle.fromStored("ArcticIce"))
         assertEquals(ThemeStyle.SunsetDune, ThemeStyle.fromStored("SunsetDune"))
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
-        assertEquals(18, ThemeStyle.entries.size)
+        assertEquals(19, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }
