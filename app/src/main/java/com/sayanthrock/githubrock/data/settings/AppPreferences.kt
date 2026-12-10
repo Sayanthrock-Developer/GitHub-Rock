@@ -184,6 +184,8 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val forgeHosts: Flow<Set<String>> = context.dataStore.data.map { it[FORGE_HOSTS].orEmpty() }
     /** System notifications for new GitHub threads (Settings > Notifications). */
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+    /** When true, downloads wait for an unmetered (Wi-Fi) network. */
+    val downloadsWifiOnly: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_WIFI_ONLY] ?: false }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
     /** Preferred Copilot Fusion effort/model-picker choice. */
@@ -253,6 +255,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setReduceMotion(enabled: Boolean) = context.dataStore.edit { it[REDUCE_MOTION] = enabled }
     suspend fun setBiometricLock(enabled: Boolean) = context.dataStore.edit { it[BIOMETRIC_LOCK] = enabled }
     suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
+    suspend fun setDownloadsWifiOnly(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_WIFI_ONLY] = enabled }
     suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
@@ -308,6 +311,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val HIDDEN_REPOSITORIES = stringSetPreferencesKey("hidden_repositories"); val REMOTE_IMAGES_ALL = booleanPreferencesKey("remote_images_all"); val REMOTE_IMAGES_AVATARS = stringPreferencesKey("remote_images_avatars"); val REMOTE_IMAGES_REPOSITORY_ARTWORK = stringPreferencesKey("remote_images_repository_artwork"); val REMOTE_IMAGES_PROFILE_REPOSITORY = stringPreferencesKey("remote_images_profile_repository"); val REMOTE_IMAGES_NETWORK = stringPreferencesKey("remote_images_network"); val REMOTE_IMAGES_QUALITY = stringPreferencesKey("remote_images_quality"); val REMOTE_IMAGES_CACHE = booleanPreferencesKey("remote_images_cache"); val REMOTE_IMAGES_SHAPE = stringPreferencesKey("remote_images_shape"); val REMOTE_IMAGES_SIZE = stringPreferencesKey("remote_images_size"); val REMOTE_IMAGES_PLACEHOLDER = stringPreferencesKey("remote_images_placeholder"); val REMOTE_IMAGES_ANIMATION = stringPreferencesKey("remote_images_animation")
         val WHATS_NEW_TRANSLATION_LANGUAGE = stringPreferencesKey("whats_new_translation_language")
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")
+        val DOWNLOADS_WIFI_ONLY = booleanPreferencesKey("downloads_wifi_only")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")

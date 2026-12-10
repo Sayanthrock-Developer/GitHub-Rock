@@ -16,6 +16,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.download.DownloadWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -25,6 +26,7 @@ import javax.inject.Named
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,7 +39,8 @@ class DownloadRepository @Inject constructor(
     private val dao: DownloadDao,
     @ApplicationContext context: Context,
     @Named("downloadClient") private val downloadClient: OkHttpClient,
-    private val json: Json
+    private val json: Json,
+    private val preferences: AppPreferences
 ) {
     private val applicationContext = context.applicationContext
     private val downloadsDirectory = File(applicationContext.filesDir, "downloads")
@@ -216,7 +219,7 @@ class DownloadRepository @Inject constructor(
      * Range request from the partial file, tries the fallback (mirror) URL when the
      * primary source fails, and retries automatically with backoff.
      */
-    fun schedule(download: DownloadEntity) {
+    private suspend fun schedule(download: DownloadEntity) {
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(
                 workDataOf(
@@ -231,7 +234,7 @@ class DownloadRepository @Inject constructor(
                 )
             )
             .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                Constraints.Builder().setRequiredNetworkType(downloadNetworkType(preferences.downloadsWifiOnly.first())).build()
             )
             .setBackoffCriteria(BackoffPolicy.LINEAR, 15, java.util.concurrent.TimeUnit.SECONDS)
             .addTag(DOWNLOAD_WORK_TAG)
@@ -320,3 +323,8 @@ class DownloadRepository @Inject constructor(
 }
 
 internal suspend fun findExistingDownload(dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) } ?: dao.findBySourceUrl(resolvedUrl)
+
+
+/** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */
+internal fun downloadNetworkType(wifiOnly: Boolean): NetworkType =
+    if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED

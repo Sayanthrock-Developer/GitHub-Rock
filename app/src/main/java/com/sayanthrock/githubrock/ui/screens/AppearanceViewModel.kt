@@ -39,6 +39,8 @@ class AppearanceViewModel @Inject constructor(
 ) : ViewModel() {
     val state: StateFlow<AppearancePreferences> = preferences.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppearancePreferences())
     val forgeHosts: StateFlow<Set<String>> = preferences.forgeHosts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val downloadsWifiOnly: StateFlow<Boolean> = preferences.downloadsWifiOnly.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setDownloadsWifiOnly(enabled: Boolean) = viewModelScope.launch { preferences.setDownloadsWifiOnly(enabled) }
     fun addForgeHost(host: String) = viewModelScope.launch { preferences.addForgeHost(host) }
     fun removeForgeHost(host: String) = viewModelScope.launch { preferences.removeForgeHost(host) }
 
