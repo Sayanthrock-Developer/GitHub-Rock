@@ -133,20 +133,20 @@ fun MoreOptionsScreen(
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text(tr("MORE OPTIONS"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                    Text(tr("All features, selectable"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text(tr("All features, selectable"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Text(
-                                tr("Choose the new Rock Signature look or keep your current style. Every setting below is saved and applied across the whole app."),
+                                tr("Full iPhone-style design: clean grouped lists, rounded cards, large titles and rounded icons across the whole app. Every setting below is saved and applied."),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             if (appearance.themeStyle != ThemeStyle.RockSignature) {
                                 Button(onClick = { appearanceViewModel.setThemeStyle(ThemeStyle.RockSignature) }) {
-                                    Text(tr("Apply Rock Signature"))
+                                    Text(tr("Apply iPhone style"))
                                 }
                             } else {
-                                Text(tr("Rock Signature is active"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text(tr("iPhone style is active"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -292,7 +292,7 @@ private fun MoreOptionLink(icon: RockIcon, title: String, subtitle: String, onCl
 private val ThemeStyle.moreOptionsLabel: String
     get() = when (this) {
         ThemeStyle.Clean -> "Clean"
-        ThemeStyle.RockSignature -> "Rock Signature"
+        ThemeStyle.RockSignature -> "iPhone style"
         ThemeStyle.LiquidGlass -> "Liquid glass"
         ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"
         ThemeStyle.Studio -> "Studio"
