@@ -29,6 +29,7 @@ class AppSourceProvidersTest {
     fun normalizesRepositoryUrlsAndRemovesGitSuffix() {
         assertEquals("https://github.com/owner/app", AppSourceProviders.normalize("https://github.com/owner/app.git/releases"))
         assertEquals("https://codeberg.org/owner/app", AppSourceProviders.normalize("https://codeberg.org/owner/app/issues"))
+        assertEquals("https://gitlab.com/group/subgroup/app", AppSourceProviders.normalize("https://gitlab.com/group/subgroup/app/-/releases"))
     }
 
     @Test
