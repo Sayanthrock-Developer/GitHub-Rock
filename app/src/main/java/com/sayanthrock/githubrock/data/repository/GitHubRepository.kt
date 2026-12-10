@@ -239,6 +239,9 @@ class GitHubRepository @Inject constructor(
     suspend fun rerun(owner: String, repo: String, runId: Long): Boolean =
         api.rerunWorkflow(owner, repo, runId).isSuccessful
 
+    suspend fun rerunFailedJobs(owner: String, repo: String, runId: Long): Boolean =
+        api.rerunFailedJobs(owner, repo, runId).isSuccessful
+
     suspend fun commitFileAndOpenPullRequest(
         owner: String,
         repo: String,

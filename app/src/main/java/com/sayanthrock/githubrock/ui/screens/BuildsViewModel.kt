@@ -137,6 +137,21 @@ class BuildsViewModel @Inject constructor(
             .onFailure { error -> _state.update { it.copy(loading = false, error = error.message ?: "Unable to re-run the build") } }
     }
 
+    fun rerunFailedJobs(selected: GitHubRepositoryModel, runId: Long) = viewModelScope.launch {
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        val current = runCatching { repository.run(selected.owner.login, selected.name, runId) }.getOrElse { error ->
+            _state.update { it.copy(loading = false, error = error.message ?: "Unable to load the build before re-running failed jobs") }
+            return@launch
+        }
+        if (!canRerunFailedJobs(current)) {
+            _state.update { it.copy(loading = false, run = current, error = "Only a completed failed build can re-run its failed jobs.") }
+            return@launch
+        }
+        runCatching { check(repository.rerunFailedJobs(selected.owner.login, selected.name, runId)) { "GitHub rejected the failed-jobs re-run" }; repository.run(selected.owner.login, selected.name, runId) }
+            .onSuccess { run -> _state.update { it.copy(loading = false, tracking = BuildRunTracker.isActive(run), run = run, recentRuns = it.recentRuns.upsertRun(run), message = "Failed jobs re-run requested") }; if (BuildRunTracker.isActive(run)) monitorRun(selected, run) else loadRunDetails(selected, run.id) }
+            .onFailure { error -> _state.update { it.copy(loading = false, error = error.message ?: "Unable to re-run failed jobs") } }
+    }
+
     fun loadRunDetails(selected: GitHubRepositoryModel, runId: Long) = viewModelScope.launch {
         runCatching {
             val run = repository.run(selected.owner.login, selected.name, runId)
