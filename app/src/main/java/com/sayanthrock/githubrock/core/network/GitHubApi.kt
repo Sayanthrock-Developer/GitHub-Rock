@@ -151,6 +151,4 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/releases/assets/{assetId}") suspend fun releaseAsset(@Path("owner") owner: String, @Path("repo") repo: String, @Path("assetId") assetId: Long): ReleaseAsset
     @POST("repos/{owner}/{repo}/releases/generate-notes") suspend fun generateReleaseNotes(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
     @GET("repos/{owner}/{repo}/releases/{releaseId}/assets") suspend fun releaseAssets(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Query("per_page") perPage: Int = 100): List<JsonObject>
-    @GET("repos/{owner}/{repo}/discussions") suspend fun discussions(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
-    @GET("repos/{owner}/{repo}/projects") suspend fun repositoryProjects(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
 }

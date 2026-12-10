@@ -35,7 +35,6 @@ creation helpers (gitignore templates, licenses list).
 - Actions: artifacts list/delete, caches, secrets list (names only),
   variables list, rerun failed jobs.
 - Releases: release assets list.
-- Discussions and repository projects list.
 
 These use the Sayanth Rock Mobile GitHub App permissions already granted on
 the public registration where applicable. Responses are exposed as JSON at
@@ -52,6 +51,7 @@ the API layer so screens can adopt them without new model churn.
 - Copilot, Codespaces lifecycle, and agent-task administration: permissions
   exist on the app registration, but there is no suitable mobile user flow in
   GitHub-Rock yet; adding raw unused endpoints was avoided.
+- Discussions list: no REST endpoint (GraphQL only), so no broken REST call was added.
 - Destructive administration (delete repository, transfer, archive toggles,
   secret values): secret values are never returned by GitHub; destructive
   repo administration is intentionally not exposed in the mobile UI.
