@@ -17,7 +17,15 @@ val localProperties = Properties().apply {
 }
 
 fun quotedBuildConfig(value: String): String = "\"${value.trim().trim('"').replace("\\", "\\\\").replace("\"", "\\\"")}\""
-val bundledGitHubClientId = "Ov23lim8WhLjeUMqvuMj"
+// Sayanth Rock Mobile GitHub App (https://github.com/apps/sayanth-rock-mobile).
+// Its client ID is a public identifier from the public GitHub App API, not a secret.
+val bundledGitHubAppClientId = "Iv23liBz9KwjI8S24igW"
+val bundledGitHubAppSlug = "sayanth-rock-mobile"
+val bundledGitHubAppId = "4284482"
+val githubAppClientId = sequenceOf(localProperties.getProperty("GITHUB_APP_CLIENT_ID"), System.getenv("GITHUB_APP_CLIENT_ID"), providers.gradleProperty("GITHUB_APP_CLIENT_ID").orNull, bundledGitHubAppClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val githubAppSlug = sequenceOf(localProperties.getProperty("GITHUB_APP_SLUG"), System.getenv("GITHUB_APP_SLUG"), providers.gradleProperty("GITHUB_APP_SLUG").orNull, bundledGitHubAppSlug).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val githubAppId = sequenceOf(localProperties.getProperty("GITHUB_APP_ID"), System.getenv("GITHUB_APP_ID"), providers.gradleProperty("GITHUB_APP_ID").orNull, bundledGitHubAppId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val bundledGitHubClientId = bundledGitHubAppClientId
 // OAuth client IDs are public identifiers (not secrets) and may be bundled in a native PKCE client.
 // Registered gitlab.com application "GitHub Rock" (callback githubrock://oauth/gitlab/callback,
 // scopes read_api + read_user, confidential: No). Build-time overrides remain available for forks
@@ -48,6 +56,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("String", "GITHUB_CLIENT_ID", quotedBuildConfig(githubClientId))
+        buildConfigField("String", "GITHUB_APP_CLIENT_ID", quotedBuildConfig(githubAppClientId))
+        buildConfigField("String", "GITHUB_APP_SLUG", quotedBuildConfig(githubAppSlug))
+        buildConfigField("String", "GITHUB_APP_ID", quotedBuildConfig(githubAppId))
         buildConfigField("String", "BACKEND_BASE_URL", quotedBuildConfig(backendBaseUrl))
         buildConfigField("String", "GITLAB_CLIENT_ID", quotedBuildConfig(gitlabClientId))
         buildConfigField("String", "GITLAB_REDIRECT_URI", quotedBuildConfig(gitlabRedirectUri))
