@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
 /** Native repository workspace. GitHub browsing stays inside GitHub Rock; only the explicit external action opens GitHub. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, initialTag: String? = null, viewModel: RepositoryHubViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
+fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, initialTag: String? = null, onOpenMoreOptions: () -> Unit = {}, viewModel: RepositoryHubViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val downloads by downloadsViewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -115,7 +115,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenGitHub = openGitHub, applicationStatus = appState?.statusLabel)
+            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenGitHub = openGitHub, onOpenMoreOptions = onOpenMoreOptions, applicationStatus = appState?.statusLabel)
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -191,21 +191,29 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenGitHub: () -> Unit = {}, applicationStatus: String? = null) {
+internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenGitHub: () -> Unit = {}, onOpenMoreOptions: () -> Unit = {}, applicationStatus: String? = null) {
+    // Owner and repository name get separate lines so long owner names
+    // (for example Sayanthrock-Developer) stay readable instead of truncating.
+    val ownerName = repository?.fullName?.substringBefore('/', "")?.takeIf(String::isNotBlank)
+    val repositoryName = repository?.fullName?.substringAfter('/', "")?.takeIf(String::isNotBlank)
+        ?: repository?.fullName ?: "Repository"
     TopAppBar(
         title = {
             Column {
-                Text(repository?.fullName ?: "Repository", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                ownerName?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+                Text(repositoryName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                 Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch, applicationStatus).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = tr("Back")) } },
         actions = {
             repository?.let {
-                Icon(if (it.private) RockIcon.Lock.vector() else RockIcon.Public.vector(selected = true), contentDescription = if (it.private) "Private repository" else "Public repository", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = onOpenManager, enabled = repositoryReady) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
                 IconButton(onClick = onOpenFiles, enabled = repositoryReady) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
                 IconButton(onClick = onOpenGitHub, enabled = repositoryReady) { Icon(RockIcon.OpenInNew.vector(), contentDescription = tr("Open on GitHub")) }
+                IconButton(onClick = onOpenMoreOptions) { Icon(RockIcon.Tune.vector(), contentDescription = tr("More options")) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)

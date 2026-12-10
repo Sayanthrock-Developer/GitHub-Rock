@@ -27,7 +27,8 @@ internal fun adaptiveDensityScale(requestedScale: Float, screenWidthDp: Int): Fl
     val safeRequested = if (requestedScale.isFinite()) requestedScale.coerceIn(0.80f, 1.20f) else 1f
     if (screenWidthDp <= 0) return safeRequested
     val maxScaleForFit = screenWidthDp / 320f
-    return minOf(safeRequested, maxScaleForFit).coerceAtLeast(0.80f)
+    // Very narrow / very high-DPI panels need a lower floor to still fit.
+    return minOf(safeRequested, maxScaleForFit).coerceAtLeast(0.70f)
 }
 
 /**
@@ -38,7 +39,8 @@ internal fun adaptiveDensityScale(requestedScale: Float, screenWidthDp: Int): Fl
 internal fun adaptiveFontScale(requestedScale: Float, screenWidthDp: Int): Float {
     val safeRequested = if (requestedScale.isFinite()) requestedScale.coerceAtLeast(0.70f) else 1f
     val cap = when {
-        screenWidthDp in 1..360 -> 1.30f
+        screenWidthDp in 1..320 -> 1.20f
+        screenWidthDp in 321..360 -> 1.30f
         screenWidthDp in 361..430 -> 1.40f
         else -> 1.55f
     }

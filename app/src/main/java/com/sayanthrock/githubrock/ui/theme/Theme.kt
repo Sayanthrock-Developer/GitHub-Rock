@@ -144,6 +144,7 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
 
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> this
+    ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
         // Liquid glass: a complete translucent surface system over a vivid
         // gradient/glow canvas (drawn in GitHubRockTheme), so the blur/glass
@@ -235,7 +236,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
     // Liquid glass uses large refractive radii so the whole app looks new.
-    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else it }
+    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else it }
     val safeSurfaceOpacity = surfaceOpacity.safeFinite(1f, 0.55f, 1f)
     val safeSurfaceBorder = surfaceBorder.safeFinite(0.38f, 0f, 1f)
     val safeSurfaceElevation = surfaceElevation.safeFinite(2f, 0f, 12f)

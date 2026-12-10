@@ -63,6 +63,7 @@ private const val APP_CUSTOMIZATION_ROUTE = "app-customization"
 private const val APP_INFORMATION_ROUTE = "app-information"
 private const val ACCOUNT_SWITCHER_ROUTE = "accounts-organizations"
 private const val NOTIFICATIONS_ROUTE = "notifications"
+private const val MORE_OPTIONS_ROUTE = "more-options"
 private const val BUILD_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}"
 private const val BUILD_JOB_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}/job/{jobId}"
 private const val BUILD_ARTIFACT_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}/artifact/{artifactId}"
@@ -269,7 +270,18 @@ fun MainNavigationV2(
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
                 { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
-                onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } }) }
+                onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
+                onOpenMoreOptions = { navController.navigate(MORE_OPTIONS_ROUTE) { launchSingleTop = true } }) }
+            composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
+                MoreOptionsScreen(
+                    onBack = navController::navigateUp,
+                    onOpenAppearance = { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
+                    onOpenDownloads = { openTopLevel(TopDestinationV2.Downloads.route) },
+                    onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
+                    onOpenAccounts = { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } },
+                    onOpenAbout = { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }
+                )
+            }
             composable(NOTIFICATIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://notifications" })) {
                 ProfileUpdatesScreen(ProfileUpdateSection.Announcements, navController::navigateUp)
             }
@@ -287,14 +299,14 @@ fun MainNavigationV2(
             composable(APP_INFORMATION_ROUTE) { AppInformationScreen(navController::navigateUp) }
             composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::navigateUp) }
             composable("repo/{owner}/{repo}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}" }, navDeepLink { uriPattern = "https://github.com/{owner}/{repo}" })) { e ->
-                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp)
+                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp, onOpenMoreOptions = { navController.navigate(MORE_OPTIONS_ROUTE) { launchSingleTop = true } })
             }
             composable("build/{owner}/{repo}/{runId}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://build/{owner}/{repo}/{runId}" })) { e ->
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
                     initialRepository = buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, initialRunId = e.arguments?.getLong("runId"))
             }
             composable("release/{owner}/{repo}/{tag}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("tag") { type = NavType.StringType })) { e ->
-                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp, e.arguments?.getString("tag"))
+                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp, e.arguments?.getString("tag"), onOpenMoreOptions = { navController.navigate(MORE_OPTIONS_ROUTE) { launchSingleTop = true } })
             }
         }
     }

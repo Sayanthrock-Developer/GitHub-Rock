@@ -34,6 +34,7 @@ class AppearancePreferencesTest {
     }
 
     @Test fun storedStyleValuesFallBackToClean() {
+        assertEquals(ThemeStyle.RockSignature, ThemeStyle.fromStored("RockSignature"))
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
         assertEquals(ThemeStyle.LiquidGlassBeta, ThemeStyle.fromStored("LiquidGlassBeta"))
         assertEquals(ThemeStyle.Midnight, ThemeStyle.fromStored("Midnight"))
@@ -48,7 +49,7 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.ArcticIce, ThemeStyle.fromStored("ArcticIce"))
         assertEquals(ThemeStyle.SunsetDune, ThemeStyle.fromStored("SunsetDune"))
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
-        assertEquals(18, ThemeStyle.entries.size)
+        assertEquals(19, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }
@@ -179,6 +180,7 @@ class AppearancePreferencesTest {
         assertEquals(LoadingStyle.Ripple, LoadingStyle.fromStored("Ripple"))
         assertEquals(LoadingStyle.Helix, LoadingStyle.fromStored("Helix"))
         assertEquals(LoadingStyle.Prism, LoadingStyle.fromStored("Prism"))
+        assertEquals(LoadingStyle.SignatureDots, LoadingStyle.fromStored("SignatureDots"))
         assertEquals(CodeColorStyle.Classic, CodeColorStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Terminal, LogDisplayStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Dialog, LogDisplayStyle.fromStored("Dialog"))
@@ -186,7 +188,7 @@ class AppearancePreferencesTest {
 
     @Test fun allExistingAndNewLoadingOptionsRemainAvailable() {
         assertEquals(
-            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism"),
+            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism", "SignatureDots"),
             LoadingStyle.entries.map { it.name }
         )
     }

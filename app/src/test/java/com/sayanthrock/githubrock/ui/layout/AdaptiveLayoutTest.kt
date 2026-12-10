@@ -18,9 +18,11 @@ class AdaptiveLayoutTest {
         assertEquals(1.12f, adaptiveDensityScale(1.12f, 412), 0.001f)
         assertEquals(0.90f, adaptiveDensityScale(0.90f, 320), 0.001f)
         assertTrue(adaptiveDensityScale(Float.NaN, 360) == 1f)
+        assertEquals(0.75f, adaptiveDensityScale(1.12f, 240), 0.001f)
     }
 
     @Test fun fontScaleIsCappedForFitButSmallTextIsPreserved() {
+        assertEquals(1.20f, adaptiveFontScale(1.51f, 320), 0.001f)
         assertEquals(1.30f, adaptiveFontScale(1.51f, 360), 0.001f)
         assertEquals(1.40f, adaptiveFontScale(1.51f, 412), 0.001f)
         assertEquals(0.90f, adaptiveFontScale(0.90f, 360), 0.001f)

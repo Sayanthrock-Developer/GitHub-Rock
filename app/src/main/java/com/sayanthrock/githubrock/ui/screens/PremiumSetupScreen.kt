@@ -50,9 +50,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
+import com.sayanthrock.githubrock.data.settings.LoadingStyle
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 
-private val SetupCardShape = RoundedCornerShape(20.dp)
+private val SetupCardShape = RoundedCornerShape(28.dp)
 
 @Composable
 fun PremiumSetupScreen(
@@ -96,19 +98,19 @@ fun PremiumSetupScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    modifier = Modifier.size(46.dp),
-                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.size(64.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Icon(
                         imageVector = RockIcon.Code.vector(),
                         contentDescription = null,
-                        modifier = Modifier.padding(11.dp),
+                        modifier = Modifier.padding(16.dp),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
@@ -120,7 +122,7 @@ fun PremiumSetupScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        tr("Quick setup"),
+                        tr("Premium iPhone-style setup"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -129,8 +131,8 @@ fun PremiumSetupScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    tr("Ready in a moment."),
-                    style = MaterialTheme.typography.headlineMedium,
+                    tr("Welcome to GitHub Rock"),
+                    style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -164,8 +166,26 @@ fun PremiumSetupScreen(
                     onTrueBlack(true)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StyleChip("iPhone style", ThemeStyle.RockSignature, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
                     StyleChip("Liquid Glass", ThemeStyle.LiquidGlass, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
                     StyleChip("Clean", ThemeStyle.Clean, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = SetupCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(tr("Loading effect"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        AppLoadingIndicator(
+                            compact = true,
+                            style = LoadingStyle.SignatureDots,
+                            reduceMotion = appearance.reduceMotion
+                        )
+                    }
                 }
             }
 
@@ -212,7 +232,7 @@ fun PremiumSetupScreen(
             Button(
                 onClick = onSetupComplete,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Text(tr("Get started"))
             }
