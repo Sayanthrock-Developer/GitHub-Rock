@@ -52,7 +52,8 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
                 catch (backendFailure: Exception) {
                     throw DeviceFlowException(
                         "GitHub login could not start. Enable Device Flow in the Sayanth Rock Mobile GitHub App settings " +
-                            "(Identifying and authorizing users), or connect a working GitHub Rock Backend, then try again."
+                            "(Identifying and authorizing users), or connect a working GitHub Rock Backend, then try again. " +
+                            "Backend error: ${backendFailure.message ?: "connection failed"}"
                     )
                 }
             }
