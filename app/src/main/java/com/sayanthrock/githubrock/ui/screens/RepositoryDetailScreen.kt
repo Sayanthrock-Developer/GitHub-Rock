@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -341,7 +342,16 @@ fun RepositoryDetailScreen(
                                     } else {
                                         asset.browserDownloadUrl?.takeIf(String::isNotBlank) ?: asset.downloadUrl
                                     }
-                                    downloadsViewModel.enqueue(downloadUrl, asset.name)
+                                    downloadsViewModel.enqueue(
+                                        url = downloadUrl,
+                                        fileName = asset.name,
+                                        repositoryFullName = repository?.fullName,
+                                        releaseName = release.name ?: release.tagName,
+                                        releaseUrl = release.htmlUrl,
+                                        assetId = asset.id,
+                                        expectedSha256 = ChecksumVerifier.parseGitHubSha256Digest(asset.digest),
+                                        fallbackUrl = asset.browserDownloadUrl?.takeIf { it.isNotBlank() && it != downloadUrl }
+                                    )
                                 }) { Text(tr("Download")) }
                             }
                         }

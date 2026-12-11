@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
+import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -159,7 +160,9 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
                         repositoryFullName = displayedRepository?.fullName,
                         releaseName = release?.name ?: release?.tagName,
                         releaseUrl = displayedRepository?.htmlUrl?.trimEnd('/')?.plus("/releases/tag/${release?.tagName}")?.takeIf { release != null },
-                        assetId = asset.id
+                        assetId = asset.id,
+                        expectedSha256 = ChecksumVerifier.parseGitHubSha256Digest(asset.digest),
+                        fallbackUrl = asset.browserDownloadUrl?.takeIf { it.isNotBlank() && it != downloadUrl }
                     )
                     scope.launch { snackbar.showSnackbar("${asset.name} added to Downloads") }
                 },
