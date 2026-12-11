@@ -1,188 +1,91 @@
 # 🔐 GitHub Rock authentication and APK signing
 
-This guide matches the production architecture used by GitHub Rock.
+This guide reflects the current authentication implementation on `main`.
 
-GitHub Rock is a native Android application that uses **GitHub OAuth App Device Flow**. Device Flow needs only a public Client ID. GitHub Rock never embeds a Client Secret, private key, access token, signing key, or password.
+GitHub Rock supports three GitHub sign-in methods:
 
-The login screen offers three GitHub sign-in paths, in order:
+1. **Continue with GitHub (primary)** — direct GitHub App Device Flow using the public client ID for **Sayanth Rock Mobile**. The app requests `offline_access` so GitHub can issue an expiring user token and refresh token. No client secret or private key is included in the Android app.
+2. **Browser sign-in (optional)** — authorization code + PKCE (S256), a cryptographically random `state`, and the account chooser. The GitHub Rock backend handles the provider callback and exchanges the code; the Android app validates the returned state and receives tokens through the backend. This option is available only when the backend is configured.
+3. **Personal access token (fallback)** — the user can paste a token, which is validated against GitHub's `/user` endpoint before being stored in encrypted local storage. Never send a token in chat or commit it to the repository.
 
-1. **Continue with GitHub (normal quick login)** — GitHub OAuth App Device
-   Flow with a one-time code, direct verification link and automatic
-   polling. It needs only the public Client ID and is never blocked by the
-   optional browser OAuth backend configuration.
-2. **Browser sign-in (secondary, only when configured)** — web OAuth with
-   PKCE (S256) and state validation. The browser opens the GitHub Rock
-   backend start URL, GitHub authorizes the user, the backend callback
-   redirects to `githubrock://oauth/callback`, and the app exchanges the
-   code through the backend with the PKCE verifier. No client secret is
-   stored in the app. A watchdog times the attempt out after 10 minutes.
-   When the backend is not configured this option is hidden.
-3. **Personal access token (last resort)** — the user pastes a token in the
-   app; it is validated against GitHub's `/user` endpoint and stored in
-   Android Keystore-backed encrypted storage. Tokens must never be sent in
-   chat or committed to the repository.
+GitLab authentication is separate and uses its own OAuth PKCE flow and token store. Guest mode and saved-account behavior remain independent.
 
-## TL;DR
+## Quick setup
 
-1. Create/manage the GitHub OAuth App **under the `Sayanthrock-Developer` organization**.
-2. Enable Device Flow.
-3. Use the public Client ID `Ov23lim8WhLjeUMqvuMj`.
-4. Put it in `local.properties` for local builds, or override it with the `PUBLIC_GITHUB_OAUTH_CLIENT_ID` Actions variable.
-5. Keep the organization policy **Third-party application access: Restricted**.
-6. Because GitHub Rock is owned by `Sayanthrock-Developer`, it must be the organization-owned/approved OAuth application used by the app. Do not bypass GitHub's organization authorization controls in client code.
-7. Sync and run the project.
-8. Keep the Client Secret out of the Android app and repository.
-9. Before publishing a release, verify the reviewed `.github/release-signing-cert.sha256` pin against the independently controlled release keystore.
+1. Open the [Sayanth Rock Mobile GitHub App](https://github.com/apps/sayanth-rock-mobile) settings under the `Sayanthrock-Developer` organization.
+2. Under **Identifying and authorizing users**, enable **Device Flow**.
+3. Add `githubrock://oauth/callback` as a Callback URL if browser authorization through this GitHub App is intended.
+4. Keep the GitHub App client secret and private key only on a trusted backend. Never put them in `local.properties`, Gradle files, the APK, or chat.
+5. Install Sayanth Rock Mobile on the GitHub user account or organization repositories that GitHub Rock must access.
+6. Test a fresh sign-in, app restart, token refresh, account switch, and logout on a real Android device.
 
----
+The public GitHub App identity and permissions audit is documented in [SAYANTH_ROCK_MOBILE_GITHUB_APP.md](SAYANTH_ROCK_MOBILE_GITHUB_APP.md). The callback routing and security contract is documented in [OAUTH_CALLBACK.md](OAUTH_CALLBACK.md).
 
-## 🛡️ Organization third-party application access policy
+## GitHub App Device Flow
 
-GitHub Rock is designed to work with the organization's restricted third-party application policy:
+The Android app uses the public GitHub App client ID configured as `GITHUB_APP_CLIENT_ID` (with the official app's public ID bundled as the release default). A GitHub App client ID is public; it is not a credential secret.
 
-| Policy | GitHub Rock behavior |
-| --- | --- |
-| Organization | `Sayanthrock-Developer` |
-| Third-party application access | **Restricted** |
-| Approved/organization-owned GitHub Rock application | **Allowed** |
-| Unapproved third-party applications | **Denied by GitHub** |
+GitHub Apps do not accept the classic OAuth scope list for user access tokens. GitHub Rock therefore requests only `offline_access`. The resulting user token is limited by the GitHub App's fine-grained permissions and by the repositories on which the user has installed the app.
 
-The restriction is enforced by GitHub. **The Android application must never attempt to bypass, suppress, or work around an organization authorization denial.**
+If Device Flow is not enabled in the GitHub App settings, the app attempts the configured backend Device Flow fallback. If neither route can start, the login screen reports the configuration problem. Enabling Device Flow is the required action for the direct quick-login path.
 
-For GitHub Rock to retain access to organization-controlled resources while this policy is enabled, the OAuth application used by GitHub Rock must be owned/approved by `Sayanthrock-Developer` according to the organization's GitHub settings.
+### Installation and access limitations
 
-If GitHub reports that an organization has restricted the OAuth application, GitHub Rock should respect that response and direct the user/admin to GitHub's official organization authorization controls. The app must not request credentials outside GitHub, substitute another application's credentials, or proxy around the restriction.
+- A GitHub App user token can access only repositories available to the user and included in the app installation's repository access.
+- Install the app on the required personal or organization account and grant access to the target repositories.
+- GitHub Apps do not have a Notifications permission. The Notifications API is therefore not available through this GitHub App user-token path. Do not describe notifications as supported by this token type.
+- GitHub-side permissions and installation access are controlled by GitHub. The Android app cannot grant itself additional permissions or bypass organization approval policies.
+- Review the app's permissions periodically and remove permissions the app does not need. Permission increases may require installation owners to approve updated access.
 
-> **Important:** Organization-level third-party application access is a GitHub server-side setting. The Android client cannot grant itself access. An organization owner/admin must configure the OAuth App ownership/approval in GitHub.
+## Optional browser OAuth
 
-### Required GitHub organization setup
+Browser sign-in uses authorization code + PKCE (S256). The app creates a random verifier and state, opens the configured GitHub Rock backend authorization URL, and waits for the registered callback `githubrock://oauth/callback`.
 
-An organization owner should verify:
+The backend must:
+- use its own securely stored GitHub OAuth/GitHub App client secret where required;
+- validate the provider callback and exchange the authorization code server-side;
+- preserve the PKCE challenge/verifier contract;
+- redirect to the exact Android callback URI only after successful validation;
+- never log authorization codes, tokens, client secrets, or PKCE values.
 
-1. `Sayanthrock-Developer` has **Third-party application access** set to **Restricted**.
-2. The OAuth App used by GitHub Rock is owned by, or explicitly approved for, `Sayanthrock-Developer`.
-3. The OAuth App has **Device Flow** enabled.
-4. The application's callback and homepage configuration match the values below.
-5. No secret or organization authorization token is placed in the Android application.
+The Android app validates state in constant time, rejects malformed, expired, or duplicate callbacks, and exchanges the code through the backend. Browser OAuth is hidden or unavailable when the backend is not configured. The direct Device Flow does not depend on browser OAuth being configured.
 
-GitHub remains the authority for determining whether an OAuth application can access organization resources.
+## Local build configuration
 
----
-
-## 🔑 GitHub OAuth configuration
-
-<details>
-<summary><strong>Show full setup guide</strong></summary>
-
-### 1 — Create the OAuth App
-
-Open the GitHub Developer settings for the **`Sayanthrock-Developer` organization** and create/manage the OAuth App there. If the application already exists under another owner, transfer/replace it through GitHub's official settings rather than trying to emulate organization ownership in application code.
-
-Use:
-
-| Field | Value |
-| --- | --- |
-| Application name | `Sayanth Rock Mobile Oauth` |
-| Homepage URL | `https://github.com/Sayanthrock-Developer/GitHub-Rock` |
-| Application description | `GitHub developer control centre for Android` |
-| Authorization callback URL | `<BACKEND_PUBLIC_BASE_URL>/v1/auth/github/callback` |
-
-GitHub requires a callback value when registering an OAuth App. Browser OAuth is terminated by the GitHub Rock backend at `/v1/auth/github/callback`, which validates the callback parameters and redirects to the Android deep link `githubrock://oauth/callback`. The Android app performs the PKCE token exchange through the backend; no GitHub client secret is stored in the app.
-
-### 2 — Enable Device Flow
-
-Inside the OAuth App settings:
-
-1. Check **Enable Device Flow**.
-2. Press **Update application**.
-3. Copy the public Client ID.
-
-Connected public Client ID:
-
-```text
-Ov23lim8WhLjeUMqvuMj
-```
-
-> Do not generate or add a Client Secret for the Android Device Flow implementation. A secret embedded in an APK can be extracted.
-
-### 3 — Local configuration
-
-Copy `local.properties.example` to `local.properties` in the repository root:
+The official app identity is supplied by the project build configuration. Forks may override public identifiers with Gradle properties, environment variables, or `local.properties`:
 
 ```properties
-sdk.dir=/absolute/path/to/Android/Sdk
-GITHUB_CLIENT_ID=Ov23lim8WhLjeUMqvuMj
+GITHUB_APP_CLIENT_ID=your_public_github_app_client_id
+GITHUB_APP_SLUG=your-github-app-slug
+GITHUB_APP_ID=your_github_app_numeric_id
+GITHUB_ROCK_BACKEND_URL=https://your-trusted-backend.example
 ```
 
-`local.properties` is ignored by Git.
+Only public identifiers and a backend base URL belong in the Android build. Do not add `GITHUB_APP_CLIENT_SECRET`, a GitHub App private key, user access tokens, refresh tokens, or signing passwords to client configuration. Keep backend secrets in the backend's secret manager.
 
-The app module exposes the value through:
+## Token lifecycle and account controls
 
-```kotlin
-BuildConfig.GITHUB_CLIENT_ID
-```
+- Access and refresh tokens are stored in Android Keystore-backed encrypted preferences.
+- Expiring GitHub App user tokens are refreshed with the public app client ID; the backend refresh route remains a fallback where configured.
+- Refresh tokens have their own expiry. When refresh is no longer possible, ask the user to sign in again rather than retrying indefinitely.
+- Multiple accounts can be added, switched, and removed. Removing the active account selects another saved account when available.
+- Logout removes the active saved account from local storage. It does not revoke the GitHub App installation or uninstall the app from GitHub.
+- GitHub and GitLab tokens are stored separately.
+- Authorization codes, state values, access tokens, and refresh tokens must never be written to logs or analytics.
 
-The same Client ID is bundled as the official fallback for CI and release builds. Forks can override it under:
+## Authentication verification checklist
 
-**Repository → Settings → Secrets and variables → Actions → Variables**
+- [ ] Device Flow is enabled in the Sayanth Rock Mobile GitHub App settings.
+- [ ] The app is installed on the account and repositories being tested.
+- [ ] A new user can complete the one-time-code flow and return to GitHub Rock.
+- [ ] Denial, expired device code, network interruption, and disabled Device Flow show actionable errors.
+- [ ] A valid refresh token refreshes an expiring access token; an expired/revoked refresh token requests sign-in again.
+- [ ] Browser OAuth works only when the backend and callback are correctly configured.
+- [ ] Malformed, wrong-state, expired, and duplicate callbacks are rejected.
+- [ ] Account switching changes the active account used by API requests.
+- [ ] Logout removes the active account and clears authenticated UI state.
+- [ ] No secrets, tokens, authorization codes, or state values appear in logs.
 
-```text
-Name: PUBLIC_GITHUB_OAUTH_CLIENT_ID
-Value: YOUR_PUBLIC_OAUTH_APP_CLIENT_ID
-```
-
-A Client ID is public. Client Secrets and tokens are not.
-
-### 4 — Requested OAuth scopes
-
-GitHub Rock requests these scopes during Device Flow authorization:
-
-| Scope | Purpose |
-| --- | --- |
-| `repo` | Public and private repository operations, issues, pull requests, releases, and Actions data |
-| `workflow` | Create or update GitHub Actions workflow files |
-| `read:user` | Read the connected account profile |
-| `user:email` | Read account email addresses where required |
-| `read:org` | Read organization membership needed for repository access and reviewer resolution |
-| `notifications` | Read and manage GitHub notifications used by the app |
-| `user:follow` | Follow/unfollow users where supported by the app |
-
-Users see the requested access on GitHub's official authorization page before approving it. Organization restrictions are enforced by GitHub independently of these requested scopes.
-
-### 5 — How sign-in works
-
-1. GitHub Rock requests a device code using the OAuth App Client ID and scopes.
-2. The app displays the verification code.
-3. GitHub opens in an Android Custom Tab.
-4. The user approves GitHub Rock on GitHub's official page.
-5. GitHub polls only at GitHub's supplied interval.
-6. The returned token is stored with Android Keystore-backed encryption.
-7. GitHub remains responsible for organization-level third-party application authorization.
-
-No embedded WebView password form is used. GitHub Rock never asks for or stores a GitHub password.
-
-### 6 — Build and test
-
-Use Android Studio with JDK 17 and Android SDK 36:
-
-```bash
-gradle wrapper --gradle-version 8.13
-./gradlew testDebugUnitTest
-./gradlew assembleDebugAndroidTest
-./gradlew lintDebug
-./gradlew assembleDebug
-./gradlew assembleRelease
-```
-
-The debug APK is generated under:
-
-```text
-app/build/outputs/apk/debug/
-```
-
-</details>
-
----
 
 ## 🔏 APK signing certificate
 
