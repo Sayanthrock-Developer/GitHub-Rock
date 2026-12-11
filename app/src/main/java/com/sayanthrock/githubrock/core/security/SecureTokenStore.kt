@@ -80,7 +80,11 @@ class KeystoreTokenStore internal constructor(
         val normalizedLogin = login?.trim()?.removePrefix("@").takeIf { !it.isNullOrBlank() }
         // Re-adding the same signed-in account must not create a duplicate entry.
         val sameToken = accounts().firstOrNull { it.tokens.accessToken == tokens.accessToken }
-        val id = normalizedLogin?.lowercase() ?: sameToken?.id ?: "account-${System.currentTimeMillis()}"
+        val sameLogin = normalizedLogin?.let { login ->
+            accounts().firstOrNull { it.login.equals(login, ignoreCase = true) }
+        }
+        val id = sameLogin?.id ?: normalizedLogin?.lowercase() ?: sameToken?.id
+            ?: "account-${System.currentTimeMillis()}"
         val existingIndex = accounts().indexOfFirst { it.id == id }
         val account = StoredAccount(id, normalizedLogin, name, avatarUrl, tokens)
         if (existingIndex >= 0) writeAccount(account) else {

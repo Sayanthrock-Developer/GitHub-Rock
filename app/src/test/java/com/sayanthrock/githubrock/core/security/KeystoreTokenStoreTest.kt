@@ -89,6 +89,21 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `re-adding a known login reuses its saved account entry`() {
+        val prefs = FakeSharedPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        // First sign-in has no identity yet, then the profile lookup fills it in.
+        val placeholderId = store.addAccount(tokens("one"))
+        store.updateActiveAccount("alice", "Alice", null)
+        // Signing in again as the same account must not duplicate it.
+        val reusedId = store.addAccount(tokens("two"), login = "Alice")
+
+        assertEquals(placeholderId, reusedId)
+        assertEquals(1, store.accounts().size)
+        assertEquals(tokens("two"), store.read())
+    }
+
+    @Test
     fun `save updates only the active account`() {
         val prefs = FakeSharedPreferences()
         val store = KeystoreTokenStore(prefs, "configured_client")
