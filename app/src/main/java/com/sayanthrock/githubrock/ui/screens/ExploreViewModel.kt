@@ -6,6 +6,7 @@ import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.RepositorySearchOptions
 import com.sayanthrock.githubrock.core.model.RepositoryPaging
 import com.sayanthrock.githubrock.core.model.RepositorySort
+import com.sayanthrock.githubrock.core.model.RepositoryTypeFilter
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -36,6 +37,9 @@ class ExploreViewModel @Inject constructor(
         val loadingMore: Boolean = false,
         val endReached: Boolean = false,
         val lastUpdated: String? = null,
+        /** Clean results: archived/disabled repositories hidden by default. */
+        val hideArchived: Boolean = true,
+        val hideForks: Boolean = false,
     )
 
     enum class ExploreMode(val title: String, val description: String) {
@@ -62,15 +66,25 @@ class ExploreViewModel @Inject constructor(
         }
     }
 
-    private fun optionsFor(mode: ExploreMode, query: String, page: Int): RepositorySearchOptions = when (mode) {
+    fun setCleanResults(hideArchived: Boolean = _state.value.hideArchived, hideForks: Boolean = _state.value.hideForks) {
+        if (hideArchived == _state.value.hideArchived && hideForks == _state.value.hideForks) return
+        _state.update { it.copy(hideArchived = hideArchived, hideForks = hideForks) }
+        load()
+    }
+
+    private fun optionsFor(mode: ExploreMode, query: String, page: Int): RepositorySearchOptions {
+        val type = if (_state.value.hideForks) RepositoryTypeFilter.Sources else RepositoryTypeFilter.All
+        val hideArchived = _state.value.hideArchived
+        return when (mode) {
         // Trending is daily: highly starred and pushed in the last day, so the
         // list keeps changing instead of showing the same all-time chart.
         ExploreMode.Trending -> RepositorySearchOptions(
             query = query.ifBlank { "stars:>1000 pushed:>${LocalDate.now().minusDays(1)}" },
-            sort = RepositorySort.Stars, page = page, perPage = PAGE_SIZE
+            sort = RepositorySort.Stars, type = type, hideArchived = hideArchived, page = page, perPage = PAGE_SIZE
         )
-        ExploreMode.Popular -> RepositorySearchOptions(query = query.ifBlank { "stars:>500" }, sort = RepositorySort.Stars, page = page, perPage = PAGE_SIZE)
-        ExploreMode.New -> RepositorySearchOptions(query = query.ifBlank { "created:>${LocalDate.now().minusDays(30)}" }, sort = RepositorySort.Updated, page = page, perPage = PAGE_SIZE)
+        ExploreMode.Popular -> RepositorySearchOptions(query = query.ifBlank { "stars:>500" }, sort = RepositorySort.Stars, type = type, hideArchived = hideArchived, page = page, perPage = PAGE_SIZE)
+        ExploreMode.New -> RepositorySearchOptions(query = query.ifBlank { "created:>${LocalDate.now().minusDays(30)}" }, sort = RepositorySort.Updated, type = type, hideArchived = hideArchived, page = page, perPage = PAGE_SIZE)
+        }
     }
 
     fun load(mode: ExploreMode = _state.value.mode, query: String = _state.value.query, refresh: Boolean = false) {
