@@ -50,9 +50,10 @@ class BackendGateway @Inject constructor(private val json: Json, @Named("authCli
     suspend fun startWebOAuth(state: String, codeChallenge: String): String {
         require(state.length in 32..256 && codeChallenge.length in 43..128) { "Invalid OAuth parameters." }
         val endpoint = requireNotNull(endpointStore.endpoint()) { "GitHub Rock Backend is not connected." }
-        // Starting browser authorization must not depend on a live /v1/config request.
-        // The authorization page is opened explicitly by the user, so let the backend
-        // perform its own OAuth feature/version validation when that URL is requested.
+        // Validate the backend before showing an authorization URL, so the
+        // browser option never opens a dead or incompatible backend page.
+        // Quick one-time-code login remains available when this fails.
+        validateBackendForApp(api(endpoint).config(), "oauthWeb")
         // prompt=select_account asks GitHub to show its account chooser
         // (Continue / Select another account / Use a different account); the
         // backend forwards it to GitHub's authorize endpoint.

@@ -77,7 +77,12 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     private var repositoryPage = 1
     private var loadMoreRetryAfterMillis = 0L
 
-    init { if (authRepository.guestMode) continueAsGuest() else if (authRepository.hasSession) connectExistingSession() }
+    init {
+        // Keep a saved GitLab session fresh too; GitHub and GitLab storage
+        // stay completely separate.
+        viewModelScope.launch { runCatchingPreservingCancellation { gitLabAuthRepository.refreshActiveAccountIfNeeded() } }
+        if (authRepository.guestMode) continueAsGuest() else if (authRepository.hasSession) connectExistingSession()
+    }
 
     /** Normal quick login: the one-time-code device flow. */
     fun startLogin() = startDeviceCodeLogin()

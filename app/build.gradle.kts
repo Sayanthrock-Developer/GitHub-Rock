@@ -37,7 +37,7 @@ val gitlabClientId = sequenceOf(localProperties.getProperty("GITLAB_CLIENT_ID"),
 // githubrock://oauth/callback only after adding that exact URI to the GitLab
 // application registration; unsupported values fall back to the legacy callback.
 val gitlabRedirectUri = sequenceOf(localProperties.getProperty("GITLAB_REDIRECT_URI"), System.getenv("GITLAB_REDIRECT_URI"), providers.gradleProperty("GITLAB_REDIRECT_URI").orNull, "githubrock://oauth/gitlab/callback").firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val backendBaseUrl = sequenceOf(localProperties.getProperty("GITHUB_ROCK_BACKEND_URL"), System.getenv("GITHUB_ROCK_BACKEND_URL"), providers.gradleProperty("GITHUB_ROCK_BACKEND_URL").orNull, "https://github-rock-backend.onrender.com").firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val backendBaseUrl = sequenceOf(localProperties.getProperty("GITHUB_ROCK_BACKEND_URL"), System.getenv("GITHUB_ROCK_BACKEND_URL"), providers.gradleProperty("GITHUB_ROCK_BACKEND_URL").orNull, "").firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val configuredVersionName = providers.gradleProperty("GITHUB_ROCK_VERSION_NAME").orNull?.trim()?.takeIf(String::isNotBlank) ?: "0.1.0"
 val configuredVersionCode = providers.gradleProperty("GITHUB_ROCK_VERSION_CODE").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
 val gitCommit = sequenceOf(System.getenv("GITHUB_SHA"), providers.gradleProperty("GITHUB_SHA").orNull).firstOrNull { !it.isNullOrBlank() } ?: "local"

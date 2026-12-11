@@ -55,6 +55,15 @@ class DeviceFlowPollTimingTest {
         )
     }
 
+    @Test fun transientPollHttpErrorsRetryButClientErrorsDoNot() {
+        assertTrue(isTransientPollHttpError(429))
+        assertTrue(isTransientPollHttpError(500))
+        assertTrue(isTransientPollHttpError(503))
+        assertFalse(isTransientPollHttpError(400))
+        assertFalse(isTransientPollHttpError(401))
+        assertFalse(isTransientPollHttpError(404))
+    }
+
     @Test fun refreshTokenMustExistAndRemainValidBeyondTheSafetyWindow() {
         val now = 10_000L
 
