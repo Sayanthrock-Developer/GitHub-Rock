@@ -38,6 +38,8 @@ data class RepositorySearchOptions(
     val source: RepositorySourceFilter = RepositorySourceFilter.AllGitHub,
     val platform: RepositoryPlatformFilter = RepositoryPlatformFilter.All,
     val sourceOwner: String? = null,
+    /** Clean-results purification: hide archived/disabled repositories. */
+    val hideArchived: Boolean = false,
     val page: Int = 1,
     val perPage: Int = 30
 ) {
@@ -45,6 +47,7 @@ data class RepositorySearchOptions(
         query.trim().takeIf(String::isNotBlank)?.let(::add)
         language?.trim()?.takeIf(String::isNotBlank)?.let { add("language:${it.asQualifierValue()}") }
         platform.topic?.let { add("topic:${it.asQualifierValue()}") }
+        if (hideArchived) add("archived:false")
         when (type) {
             RepositoryTypeFilter.All -> Unit
             RepositoryTypeFilter.Sources -> add("fork:false")
@@ -82,7 +85,8 @@ data class RepositorySearchOptions(
             val platformMatches = platform.topic == null || repository.topics.any {
                 it.equals(platform.topic, ignoreCase = true)
             }
-            languageMatches && typeMatches && sourceMatches && platformMatches
+            val archivedMatches = !hideArchived || (!repository.archived && !repository.disabled)
+            languageMatches && typeMatches && sourceMatches && platformMatches && archivedMatches
         }
         return when (sort) {
             RepositorySort.Updated -> filtered.sortedByDescending(GitHubRepositoryModel::updatedAt)
