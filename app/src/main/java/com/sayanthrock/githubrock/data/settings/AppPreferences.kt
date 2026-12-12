@@ -186,6 +186,12 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
     /** When true, downloads wait for an unmetered (Wi-Fi) network. */
     val downloadsWifiOnly: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_WIFI_ONLY] ?: false }
+    /** When true, completed APK downloads are also exported to Download/GitHubRock. */
+    val downloadsSaveToPublicFolder: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] ?: false }
+    /** When true, the app-internal APK file is removed once installation succeeds. */
+    val deleteApkAfterInstall: Flow<Boolean> = context.dataStore.data.map { it[DELETE_APK_AFTER_INSTALL] ?: false }
+    /** When true, the Downloads navigation tab shows a badge for pending app updates. */
+    val pendingUpdatesBadge: Flow<Boolean> = context.dataStore.data.map { it[PENDING_UPDATES_BADGE] ?: true }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
     /** Preferred Copilot Fusion effort/model-picker choice. */
@@ -256,6 +262,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setBiometricLock(enabled: Boolean) = context.dataStore.edit { it[BIOMETRIC_LOCK] = enabled }
     suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     suspend fun setDownloadsWifiOnly(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_WIFI_ONLY] = enabled }
+    suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
+    suspend fun setDeleteApkAfterInstall(enabled: Boolean) = context.dataStore.edit { it[DELETE_APK_AFTER_INSTALL] = enabled }
+    suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
     suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
@@ -312,6 +321,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val WHATS_NEW_TRANSLATION_LANGUAGE = stringPreferencesKey("whats_new_translation_language")
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")
         val DOWNLOADS_WIFI_ONLY = booleanPreferencesKey("downloads_wifi_only")
+        val DOWNLOADS_SAVE_TO_PUBLIC_FOLDER = booleanPreferencesKey("downloads_save_to_public_folder")
+        val DELETE_APK_AFTER_INSTALL = booleanPreferencesKey("delete_apk_after_install")
+        val PENDING_UPDATES_BADGE = booleanPreferencesKey("pending_updates_badge")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")

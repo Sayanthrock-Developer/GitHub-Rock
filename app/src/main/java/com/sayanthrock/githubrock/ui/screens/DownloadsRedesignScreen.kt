@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InstallMobile
@@ -158,6 +159,7 @@ fun DownloadsRedesignScreen(
     var inspection by remember { mutableStateOf<ApkInspection?>(null) }
     var inspectionLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
     var confirmClearCompleted by rememberSaveable { mutableStateOf(false) }
 
     DownloadsRedesignContent(
@@ -216,6 +218,17 @@ fun DownloadsRedesignScreen(
                     }
                 },
                 onShare = { shareDownloadedFile(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
+                onSaveToDownloads = {
+                    val file = item.localPath?.let(::File)?.takeIf(File::isFile)
+                    actionTargetId = null
+                    if (file == null) errorMessage = "The downloaded file is no longer available. Download it again."
+                    else {
+                        com.sayanthrock.githubrock.core.util.PublicDownloadExporter
+                            .exportToDownloads(context, file, item.fileName)
+                            .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${com.sayanthrock.githubrock.core.util.PublicDownloadExporter.SUBFOLDER}." }
+                            .onFailure { errorMessage = it.message }
+                    }
+                },
                 onViewRelease = { viewRelease(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
                 onDelete = { actionTargetId = null; deleteTargetId = item.id }
             )
@@ -231,6 +244,9 @@ fun DownloadsRedesignScreen(
     }
     errorMessage?.takeIf(String::isNotBlank)?.let { message ->
         AlertDialog(onDismissRequest = { errorMessage = null }, icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) }, title = { Text(tr("Action unavailable")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } })
+    }
+    infoMessage?.takeIf(String::isNotBlank)?.let { message ->
+        AlertDialog(onDismissRequest = { infoMessage = null }, icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) }, title = { Text(tr("Saved to Downloads")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { infoMessage = null }) { Text(tr("OK")) } })
     }
 }
 
@@ -440,7 +456,7 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
 @Composable private fun StatusBadge(label: String, accent: Color) { Surface(shape = MaterialTheme.shapes.large, color = accent.copy(alpha = .12f), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) { Text(label, Modifier.padding(horizontal = RockSpacing.xs, vertical = RockSpacing.xxs), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) } }
 
 @Composable
-private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onResume: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit, onInstall: () -> Unit, onOpen: () -> Unit, onInspect: () -> Unit, onShare: () -> Unit, onViewRelease: () -> Unit, onDelete: () -> Unit) {
+private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onResume: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit, onInstall: () -> Unit, onOpen: () -> Unit, onInspect: () -> Unit, onShare: () -> Unit, onSaveToDownloads: () -> Unit, onViewRelease: () -> Unit, onDelete: () -> Unit) {
     val state = item.state
     val localFileExists = item.localPath?.let(::File)?.isFile == true
     val terminal = state == DownloadState.COMPLETED || state == DownloadState.INSTALLABLE
@@ -454,7 +470,10 @@ private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onRe
         if (state == DownloadState.FAILED || state == DownloadState.CANCELLED) ActionRow(Icons.Default.Refresh, "Retry download", onRetry)
         if (state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING || state == DownloadState.PAUSED) ActionRow(Icons.Default.Cancel, "Cancel download", onCancel, destructive = true)
         if (terminal && item.isApkDownload() && localFileExists) { ActionRow(Icons.Default.InstallMobile, "Install application", onInstall); ActionRow(Icons.Default.OpenInNew, "Open installed application", onOpen); ActionRow(Icons.Default.Security, "Inspect APK", onInspect) }
-        if (terminal && localFileExists) ActionRow(Icons.Default.Share, "Share file", onShare)
+        if (terminal && localFileExists) {
+            ActionRow(Icons.Default.Download, "Save to Download folder", onSaveToDownloads)
+            ActionRow(Icons.Default.Share, "Share file", onShare)
+        }
         if (item.releaseUrl?.isNotBlank() == true) ActionRow(Icons.Default.Link, "View release", onViewRelease)
         if (state != DownloadState.DOWNLOADING && state != DownloadState.QUEUED && state != DownloadState.RETRYING && state != DownloadState.PAUSED && state != DownloadState.VERIFYING) ActionRow(Icons.Default.Delete, "Delete file and history", onDelete, destructive = true)
     }

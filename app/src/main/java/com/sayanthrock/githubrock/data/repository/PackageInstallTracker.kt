@@ -1,0 +1,153 @@
+package com.sayanthrock.githubrock.data.repository
+
+import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import com.sayanthrock.githubrock.data.local.DownloadDao
+import com.sayanthrock.githubrock.data.local.DownloadEntity
+import com.sayanthrock.githubrock.data.local.DownloadState
+import com.sayanthrock.githubrock.data.local.TrackedAppDao
+import com.sayanthrock.githubrock.data.local.TrackedAppEntity
+import com.sayanthrock.githubrock.data.local.UpdateHistoryDao
+import com.sayanthrock.githubrock.data.local.UpdateHistoryEntity
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Returns true when a tracked app has a real, unignored update ready. */
+fun hasPendingAppUpdate(app: TrackedAppEntity): Boolean =
+    app.enabled &&
+        !app.permanentlyIgnored &&
+        app.latestApkUrl != null &&
+        app.latestVersionName != app.ignoredVersion &&
+        GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+
+/**
+ * Reconciles downloaded APKs against Android's PackageManager after an install/update
+ * finishes: updates tracked-app state, records Update History, and optionally cleans up
+ * the internal APK when "Delete APK after install" is enabled.
+ */
+@Singleton
+class PackageInstallTracker @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val downloadDao: DownloadDao,
+    private val downloadRepository: DownloadRepository,
+    private val trackedAppDao: TrackedAppDao,
+    private val updateHistoryDao: UpdateHistoryDao,
+    private val preferences: AppPreferences
+) {
+    private val mutex = Mutex()
+
+    suspend fun reconcileInstalledDownloads(targetPackageName: String? = null) = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val allDownloads = downloadDao.observeAll().first()
+            val installableApks = allDownloads.filter { item ->
+                item.status == DownloadState.INSTALLABLE.wireValue &&
+                    item.fileName.endsWith(".apk", ignoreCase = true) &&
+                    !item.packageName.isNullOrBlank() &&
+                    (targetPackageName == null || item.packageName == targetPackageName)
+            }
+            val deleteAfterInstall = preferences.deleteApkAfterInstall.first()
+
+            for (download in installableApks) {
+                val pkg = download.packageName ?: continue
+                val installed = installedPackageInfo(pkg) ?: continue
+                val installedCode = packageVersionCode(installed)
+                val downloadedCode = download.versionCode
+                val confirmedInstalled = when {
+                    downloadedCode != null -> installedCode >= downloadedCode
+                    !download.versionName.isNullOrBlank() -> installed.versionName == download.versionName
+                    else -> false
+                }
+                if (!confirmedInstalled) continue
+
+                val tracked = trackedAppDao.findByPackageName(pkg)
+                val previousVersion = tracked?.installedVersionName
+                    ?.takeIf { it.isNotBlank() && it != (download.versionName ?: installed.versionName) }
+                val newVersion = download.versionName
+                    ?.takeIf { it.isNotBlank() }
+                    ?: download.releaseName?.takeIf { it.isNotBlank() }
+                    ?: installed.versionName
+                    ?: installedCode.toString()
+
+                if (tracked != null) {
+                    trackedAppDao.updateInstalledVersion(
+                        tracked.id,
+                        pkg,
+                        installed.versionName ?: newVersion,
+                        installedCode
+                    )
+                }
+
+                val latestHistory = updateHistoryDao.latestForPackage(pkg)
+                val alreadyLoggedSameVersion = latestHistory != null &&
+                    latestHistory.newVersionName == newVersion &&
+                    (System.currentTimeMillis() - latestHistory.installedAt) < 10 * 60 * 1000L
+
+                if (!alreadyLoggedSameVersion) {
+                    val label = installed.applicationInfo
+                        ?.let { runCatching { context.packageManager.getApplicationLabel(it).toString() }.getOrNull() }
+                        ?.takeIf { it.isNotBlank() }
+                        ?: tracked?.repository
+                        ?: download.repositoryFullName?.substringAfter('/')
+                        ?: pkg
+                    updateHistoryDao.insert(
+                        UpdateHistoryEntity(
+                            packageName = pkg,
+                            appName = label,
+                            repositoryFullName = download.repositoryFullName
+                                ?: tracked?.let { "${it.owner}/${it.repository}" },
+                            previousVersionName = previousVersion,
+                            newVersionName = newVersion,
+                            releaseNotes = tracked?.releaseNotes,
+                            installedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+
+                if (deleteAfterInstall) {
+                    downloadRepository.delete(download)
+                } else {
+                    downloadDao.updateStatus(download.id, DownloadState.COMPLETED.wireValue, null)
+                }
+            }
+
+            // Also keep tracked apps' installed versions in sync for the target package
+            // even if the user updated or uninstalled outside GitHub Rock.
+            if (targetPackageName != null) {
+                val tracked = trackedAppDao.findByPackageName(targetPackageName)
+                if (tracked != null) {
+                    val info = installedPackageInfo(targetPackageName)
+                    trackedAppDao.updateInstalledVersion(
+                        tracked.id,
+                        targetPackageName,
+                        info?.versionName,
+                        info?.let(::packageVersionCode)
+                    )
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedPackageInfo(packageName: String): PackageInfo? = runCatching {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            pm.getPackageInfo(packageName, 0)
+        }
+    }.getOrNull()
+
+    @Suppress("DEPRECATION")
+    private fun packageVersionCode(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+}

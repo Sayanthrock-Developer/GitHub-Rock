@@ -36,6 +36,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Wifi
@@ -132,6 +135,9 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
     val state by viewModel.state.collectAsStateWithLifecycle()
     val forgeHosts by viewModel.forgeHosts.collectAsStateWithLifecycle()
     val downloadsWifiOnly by viewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
+    val downloadsSaveToPublicFolder by viewModel.downloadsSaveToPublicFolder.collectAsStateWithLifecycle()
+    val deleteApkAfterInstall by viewModel.deleteApkAfterInstall.collectAsStateWithLifecycle()
+    val pendingUpdatesBadge by viewModel.pendingUpdatesBadge.collectAsStateWithLifecycle()
     AppearanceContent(
         state = state,
         onBack = onBack,
@@ -165,6 +171,12 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onRemoveForgeHost = viewModel::removeForgeHost,
         downloadsWifiOnly = downloadsWifiOnly,
         onDownloadsWifiOnly = viewModel::setDownloadsWifiOnly,
+        downloadsSaveToPublicFolder = downloadsSaveToPublicFolder,
+        onDownloadsSaveToPublicFolder = viewModel::setDownloadsSaveToPublicFolder,
+        deleteApkAfterInstall = deleteApkAfterInstall,
+        onDeleteApkAfterInstall = viewModel::setDeleteApkAfterInstall,
+        pendingUpdatesBadge = pendingUpdatesBadge,
+        onPendingUpdatesBadge = viewModel::setPendingUpdatesBadge,
     )
 }
 
@@ -212,6 +224,12 @@ fun AppearanceContent(
     onRemoveForgeHost: (String) -> Unit = {},
     downloadsWifiOnly: Boolean = false,
     onDownloadsWifiOnly: (Boolean) -> Unit = {},
+    downloadsSaveToPublicFolder: Boolean = false,
+    onDownloadsSaveToPublicFolder: (Boolean) -> Unit = {},
+    deleteApkAfterInstall: Boolean = false,
+    onDeleteApkAfterInstall: (Boolean) -> Unit = {},
+    pendingUpdatesBadge: Boolean = true,
+    onPendingUpdatesBadge: (Boolean) -> Unit = {},
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var showAccentPicker by remember { mutableStateOf(false) }
@@ -276,6 +294,7 @@ fun AppearanceContent(
             item { AppearanceSectionHeader(tr("Navigation")) }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
             item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
+            item { GlassCard { ToggleRow(Icons.Default.Download, tr("Pending updates badge"), tr("Show the number of pending app updates on the Downloads tab"), pendingUpdatesBadge, onPendingUpdatesBadge) } }
             item { AppearanceSectionHeader(tr("Display size")) }
             item { ChoiceCard(tr("Interface scale"), tr("Changes controls, cards, spacing, and navigation app-wide"), Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }
             item { AppearanceSectionHeader(tr("Refresh rate")) }
@@ -291,6 +310,8 @@ fun AppearanceContent(
             item { AppearanceSectionHeader(tr("Network")) }
             item { ForgeHostsCard(forgeHosts, onAddForgeHost, onRemoveForgeHost) }
             item { GlassCard { ToggleRow(Icons.Default.Wifi, tr("Downloads on Wi-Fi only"), tr("Downloads wait for an unmetered network instead of using mobile data"), downloadsWifiOnly, onDownloadsWifiOnly) } }
+            item { GlassCard { ToggleRow(Icons.Default.Folder, tr("Save APKs to Download folder"), tr("Also export completed APKs to Download/GitHubRock"), downloadsSaveToPublicFolder, onDownloadsSaveToPublicFolder) } }
+            item { GlassCard { ToggleRow(Icons.Default.Delete, tr("Delete APK after install"), tr("Remove the internal APK file once installation succeeds"), deleteApkAfterInstall, onDeleteApkAfterInstall) } }
             item { AppearanceSectionHeader(tr("Loading")) }
             item { ChoiceCard(tr("Loading animation"), tr("Applied to repository operations"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text(tr("Live loading preview"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }

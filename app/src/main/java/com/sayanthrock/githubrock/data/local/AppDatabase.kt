@@ -163,9 +163,28 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class], version = 8, exportSchema = false)
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN permanentlyIgnored INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("""
+            CREATE TABLE IF NOT EXISTS update_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                packageName TEXT NOT NULL,
+                appName TEXT NOT NULL,
+                repositoryFullName TEXT,
+                previousVersionName TEXT,
+                newVersionName TEXT NOT NULL,
+                releaseNotes TEXT,
+                installedAt INTEGER NOT NULL
+            )
+        """.trimIndent())
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 9, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao
     abstract fun trackedAppDao(): TrackedAppDao
+    abstract fun updateHistoryDao(): UpdateHistoryDao
 }

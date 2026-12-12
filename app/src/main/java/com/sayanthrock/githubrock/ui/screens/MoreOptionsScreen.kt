@@ -71,6 +71,9 @@ fun MoreOptionsScreen(
 ) {
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val downloadsWifiOnly by appearanceViewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
+    val downloadsSaveToPublicFolder by appearanceViewModel.downloadsSaveToPublicFolder.collectAsStateWithLifecycle()
+    val deleteApkAfterInstall by appearanceViewModel.deleteApkAfterInstall.collectAsStateWithLifecycle()
+    val pendingUpdatesBadge by appearanceViewModel.pendingUpdatesBadge.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -200,6 +203,9 @@ fun MoreOptionsScreen(
             item {
                 MoreOptionCard {
                     MoreOptionSwitch("Downloads on Wi-Fi only", "Downloads wait for an unmetered network", downloadsWifiOnly, appearanceViewModel::setDownloadsWifiOnly)
+                    MoreOptionSwitch("Save APKs to Download folder", "Also export completed APKs to Download/GitHubRock", downloadsSaveToPublicFolder, appearanceViewModel::setDownloadsSaveToPublicFolder)
+                    MoreOptionSwitch("Delete APK after install", "Remove the internal APK file once installation succeeds", deleteApkAfterInstall, appearanceViewModel::setDeleteApkAfterInstall)
+                    MoreOptionSwitch("Pending updates badge", "Show the number of pending app updates on the Downloads tab", pendingUpdatesBadge, appearanceViewModel::setPendingUpdatesBadge)
                     MoreOptionSwitch("App notifications", "Notify this device about new GitHub notifications", appNotificationsEnabled, notificationSettingsViewModel::setEnabled)
                 }
             }

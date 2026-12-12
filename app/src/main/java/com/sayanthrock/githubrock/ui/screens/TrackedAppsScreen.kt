@@ -65,6 +65,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import java.util.Locale
 
 private data class InstalledLauncherApp(
@@ -76,6 +77,10 @@ private data class InstalledLauncherApp(
 @Composable
 fun TrackedAppsScreen(
     onBack: () -> Unit,
+    initialPackageName: String? = null,
+    initialInstalledVersion: String? = null,
+    onOpenIgnoredUpdates: () -> Unit = {},
+    onOpenUpdateHistory: () -> Unit = {},
     viewModel: TrackedAppsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -84,8 +89,8 @@ fun TrackedAppsScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
-    var packageName by rememberSaveable { mutableStateOf("") }
-    var installedVersion by rememberSaveable { mutableStateOf("") }
+    var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
+    var installedVersion by rememberSaveable(initialInstalledVersion) { mutableStateOf(initialInstalledVersion.orEmpty()) }
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var sort by rememberSaveable { mutableStateOf("Recently added") }
@@ -93,7 +98,7 @@ fun TrackedAppsScreen(
     var installedSearch by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
     var hideUpdateList by rememberSaveable { mutableStateOf(false) }
-    var showLinkForm by rememberSaveable { mutableStateOf(false) }
+    var showLinkForm by rememberSaveable(initialPackageName) { mutableStateOf(!initialPackageName.isNullOrBlank()) }
     var showLibraryMenu by remember { mutableStateOf(false) }
     var obtainiumExport by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -136,7 +141,9 @@ fun TrackedAppsScreen(
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
                 app.packageName.orEmpty().contains(search, true)
-            val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+            val hasUpdate = !app.permanentlyIgnored &&
+                app.latestVersionName != app.ignoredVersion &&
+                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
             matchesSearch && when (filter) {
                 "Updates" -> hasUpdate
                 "Up to date" -> !hasUpdate
@@ -202,6 +209,14 @@ fun TrackedAppsScreen(
                 DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
                     showLibraryMenu = false
                     viewModel.addFromStarred()
+                })
+                DropdownMenuItem(text = { Text("Ignored updates") }, onClick = {
+                    showLibraryMenu = false
+                    onOpenIgnoredUpdates()
+                })
+                DropdownMenuItem(text = { Text("Update history") }, onClick = {
+                    showLibraryMenu = false
+                    onOpenUpdateHistory()
                 })
             }
         }
@@ -291,10 +306,7 @@ fun TrackedAppsScreen(
         }
         }
 
-        val updateCount = apps.count { app ->
-            app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
-                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
-        }
+        val updateCount = apps.count(::hasPendingAppUpdate)
         if (updateCount > 0) {
             Surface(
                 Modifier.fillMaxWidth(),
@@ -344,7 +356,8 @@ fun TrackedAppsScreen(
             }
         } else {
             val updateApps = visibleApps.filter { app ->
-                app.latestVersionName != app.ignoredVersion &&
+                !app.permanentlyIgnored &&
+                    app.latestVersionName != app.ignoredVersion &&
                     GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
             }
             val otherApps = visibleApps - updateApps.toSet()
@@ -358,6 +371,8 @@ fun TrackedAppsScreen(
                             onDownload = { viewModel.download(app) },
                             onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
                             onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                            onIgnorePermanently = { viewModel.ignorePermanently(app) },
+                            onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
@@ -389,6 +404,8 @@ fun TrackedAppsScreen(
                             onDownload = { viewModel.download(app) },
                             onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
                             onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                            onIgnorePermanently = { viewModel.ignorePermanently(app) },
+                            onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
@@ -468,11 +485,15 @@ private fun TrackedAppCard(
     onDownload: () -> Unit,
     onIgnoreUpdate: () -> Unit,
     onUnignoreUpdate: () -> Unit,
+    onIgnorePermanently: () -> Unit,
+    onUnignorePermanently: () -> Unit,
     onRemove: () -> Unit,
     onOpen: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+    val hasUpdate = !app.permanentlyIgnored &&
+        app.latestVersionName != app.ignoredVersion &&
+        GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
     val context = LocalContext.current
     var showCardMenu by remember { mutableStateOf(false) }
     val appLabel = remember(app.packageName, app.repository) {
@@ -531,6 +552,11 @@ private fun TrackedAppCard(
                         if (hasUpdate) {
                             DropdownMenuItem(text = { Text("Ignore this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
                         }
+                        if (app.permanentlyIgnored) {
+                            DropdownMenuItem(text = { Text("Restore updates") }, onClick = { showCardMenu = false; onUnignorePermanently() })
+                        } else {
+                            DropdownMenuItem(text = { Text("Ignore permanently") }, onClick = { showCardMenu = false; onIgnorePermanently() })
+                        }
                         DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
                     }
                 }
@@ -538,6 +564,7 @@ private fun TrackedAppCard(
             Surface(shape = RoundedCornerShape(50), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
                 Text(
                     when {
+                        app.permanentlyIgnored -> "Permanently ignored"
                         app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
                         app.packageName.isNullOrBlank() ->
                             "Latest ${app.latestVersionName} · link the installed app to detect updates"
@@ -615,8 +642,11 @@ private fun TrackedAppCard(
                         Text("Release notes")
                     }
                 }
-                if (hasUpdate) {
+                if (app.permanentlyIgnored) {
+                    TextButton(onClick = onUnignorePermanently) { Text("Restore updates") }
+                } else if (hasUpdate) {
                     TextButton(onClick = onIgnoreUpdate) { Text("Ignore this version") }
+                    TextButton(onClick = onIgnorePermanently) { Text("Ignore permanently") }
                 } else if (app.ignoredVersion != null && app.ignoredVersion == app.latestVersionName) {
                     TextButton(onClick = onUnignoreUpdate) { Text("Show ignored update") }
                 }
