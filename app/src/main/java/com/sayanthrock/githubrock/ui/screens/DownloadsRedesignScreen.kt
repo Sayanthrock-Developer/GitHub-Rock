@@ -68,8 +68,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,10 +92,20 @@ import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.local.state
+import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
+import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
+import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.RockSearchBar
+import com.sayanthrock.githubrock.ui.components.RockStatTile
+import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockReveal
-import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
+import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.ui.theme.tabular
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -144,10 +158,12 @@ internal fun downloadRepositoryOwner(repositoryFullName: String): String? =
 @Composable
 fun DownloadsRedesignScreen(
     viewModel: DownloadsViewModel = hiltViewModel(),
-    onOpenProfile: (String) -> Unit
+    onOpenProfile: (String) -> Unit,
+    quickToolsHeader: (@Composable () -> Unit)? = null
 ) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedFilterName by rememberSaveable { mutableStateOf(DownloadListFilter.All.name) }
     val selectedFilter = DownloadListFilter.entries.firstOrNull { it.name == selectedFilterName } ?: DownloadListFilter.All
     var actionTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -181,7 +197,8 @@ fun DownloadsRedesignScreen(
         onPauseAll = { viewModel.pauseAll(downloads) },
         onResumeAll = { viewModel.resumeAll(downloads) },
         onRetryFailed = { viewModel.retryFailed(downloads) },
-        onClearCompleted = { confirmClearCompleted = true }
+        onClearCompleted = { confirmClearCompleted = true },
+        quickToolsHeader = quickToolsHeader
     )
     if (confirmClearCompleted) {
         val completedCount = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
@@ -223,10 +240,14 @@ fun DownloadsRedesignScreen(
                     actionTargetId = null
                     if (file == null) errorMessage = "The downloaded file is no longer available. Download it again."
                     else {
-                        com.sayanthrock.githubrock.core.util.PublicDownloadExporter
-                            .exportToDownloads(context, file, item.fileName)
-                            .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${com.sayanthrock.githubrock.core.util.PublicDownloadExporter.SUBFOLDER}." }
-                            .onFailure { errorMessage = it.message }
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                com.sayanthrock.githubrock.core.util.PublicDownloadExporter
+                                    .exportToDownloads(context, file, item.fileName)
+                            }
+                                .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${com.sayanthrock.githubrock.core.util.PublicDownloadExporter.SUBFOLDER}." }
+                                .onFailure { errorMessage = it.message }
+                        }
                     }
                 },
                 onViewRelease = { viewRelease(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
@@ -255,7 +276,8 @@ internal fun DownloadsRedesignContent(
     downloads: List<DownloadEntity>, selectedFilter: DownloadListFilter, onSelectFilter: (DownloadListFilter) -> Unit,
     onPrimaryAction: (DownloadEntity) -> Unit, onOpenActions: (DownloadEntity) -> Unit, onOpenProfile: (String) -> Unit,
     onPauseAll: () -> Unit = {}, onResumeAll: () -> Unit = {},
-    onRetryFailed: () -> Unit = {}, onClearCompleted: () -> Unit = {}
+    onRetryFailed: () -> Unit = {}, onClearCompleted: () -> Unit = {},
+    quickToolsHeader: (@Composable () -> Unit)? = null
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortName by rememberSaveable { mutableStateOf(DownloadSort.Newest.name) }
@@ -265,25 +287,24 @@ internal fun DownloadsRedesignContent(
     }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = StandardScreenPadding, verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
         item { RockReveal(0) { DownloadsHeader(downloads = downloads, visibleCount = visibleDownloads.size, selectedFilter = selectedFilter) } }
+        if (quickToolsHeader != null) {
+            item { RockReveal(1) { quickToolsHeader() } }
+        }
         item { RockReveal(1) { DownloadFilterRow(selected = selectedFilter, downloads = downloads, onSelect = onSelectFilter) } }
         if (downloads.isNotEmpty()) item {
             RockReveal(2) {
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(20.dp),
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        placeholder = { Text(tr("Search downloads…")) }
+                    RockSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = tr("Search downloads…")
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         items(DownloadSort.entries, key = { it.name }) { option ->
-                            FilterChip(
+                            RockFilterPill(
                                 selected = option == sort,
-                                onClick = { sortName = option.name },
-                                label = { Text(option.label) }
+                                label = option.label,
+                                onClick = { sortName = option.name }
                             )
                         }
                     }
@@ -299,7 +320,14 @@ internal fun DownloadsRedesignContent(
                 )
             }
         }
-        item { RockReveal(2) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(selectedFilter.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${visibleDownloads.size} item${if (visibleDownloads.size == 1) "" else "s"}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) } } }
+        item {
+            RockReveal(2) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(selectedFilter.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("${visibleDownloads.size} item${if (visibleDownloads.size == 1) "" else "s"}", style = MaterialTheme.typography.labelLarge.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         if (visibleDownloads.isEmpty()) item { RockReveal(3) { EmptyDownloadsCard(selectedFilter) } }
         itemsIndexed(visibleDownloads, key = { _, item -> item.id }) { index, item -> RockReveal(index + 3) { DownloadListCard(item, { onPrimaryAction(item) }, { onOpenActions(item) }, onOpenProfile) } }
         item { Spacer(Modifier.height(RockSpacing.xs)) }
@@ -310,62 +338,59 @@ internal fun DownloadsRedesignContent(
 private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, selectedFilter: DownloadListFilter) {
     val active = downloads.count { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.RETRYING || it.state == DownloadState.QUEUED }
     val completed = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
-    ) {
-        Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .75f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .55f))))) {
-            Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
-            Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                            Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text(tr("LIBRARY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        }
-                        Text(tr("Downloads"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (selectedFilter == DownloadListFilter.All) "Files from GitHub, ready when you are." else selectedFilter.label + " downloads",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(Modifier.size(52.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+    RockExpressiveHeroCard(contentPadding = PaddingValues(RockSpacing.md)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                    RockEyebrowLabel(tr("LIBRARY"))
+                    Text(tr("Downloads"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (selectedFilter == DownloadListFilter.All) "Files from GitHub, ready when you are." else selectedFilter.label + " downloads",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Surface(
+                    Modifier.size(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    DownloadStatTile("Total", downloads.size.toString(), Modifier.weight(1f))
-                    DownloadStatTile("Active", active.toString(), Modifier.weight(1f))
-                    DownloadStatTile("Completed", completed.toString(), Modifier.weight(1f))
-                    DownloadStatTile("Showing", visibleCount.toString(), Modifier.weight(1f))
-                }
-                Text(
-                    "Storage used by downloads: ${formatDownloadBytes(downloadStorageBytes(downloads))}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-        }
-    }
-}
-
-@Composable
-private fun DownloadStatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier.heightIn(min = 58.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .62f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                RockStatTile(tr("Total"), downloads.size.toString(), Modifier.weight(1f))
+                RockStatTile(tr("Active"), active.toString(), Modifier.weight(1f), accent = MaterialTheme.colorScheme.tertiary)
+                RockStatTile(tr("Ready"), completed.toString(), Modifier.weight(1f))
+                RockStatTile(tr("Shown"), visibleCount.toString(), Modifier.weight(1f))
+            }
+            Text(
+                "Storage used: ${formatDownloadBytes(downloadStorageBytes(downloads))}",
+                style = MaterialTheme.typography.labelMedium.tabular,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
 private fun DownloadFilterRow(selected: DownloadListFilter, downloads: List<DownloadEntity>, onSelect: (DownloadListFilter) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-        LazyRow(Modifier.padding(RockSpacing.xs), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { items(DownloadListFilter.entries, key = { it.name }) { filter -> FilterChip(selected = filter == selected, onClick = { onSelect(filter) }, label = { Text("${filter.label} · ${filterDownloads(downloads, filter).size}") }) } }
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+    ) {
+        items(DownloadListFilter.entries, key = { it.name }) { filter ->
+            val count = filterDownloads(downloads, filter).size
+            val label = if (filter == DownloadListFilter.All && downloads.isEmpty()) filter.label else "${filter.label} · $count"
+            RockFilterPill(
+                selected = filter == selected,
+                label = label,
+                onClick = { onSelect(filter) }
+            )
+        }
     }
 }
 
@@ -380,14 +405,14 @@ private fun DownloadBulkActionsRow(
     val failed = downloads.count { it.state == DownloadState.FAILED || it.state == DownloadState.CANCELLED }
     val completed = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
     if (active == 0 && paused == 0 && failed == 0 && completed == 0) return
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-        Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+    GlassCard(contentPadding = PaddingValues(RockSpacing.sm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Text(tr("Manage downloads"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                if (active > 0) item { FilterChip(selected = false, onClick = onPauseAll, label = { Text("Pause all ($active)") }, leadingIcon = { Icon(Icons.Default.Pause, null, Modifier.size(16.dp)) }) }
-                if (paused > 0) item { FilterChip(selected = false, onClick = onResumeAll, label = { Text("Resume all ($paused)") }, leadingIcon = { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)) }) }
-                if (failed > 0) item { FilterChip(selected = false, onClick = onRetryFailed, label = { Text("Retry failed ($failed)") }, leadingIcon = { Icon(Icons.Default.Refresh, null, Modifier.size(16.dp)) }) }
-                if (completed > 0) item { FilterChip(selected = false, onClick = onClearCompleted, label = { Text("Clear completed ($completed)") }, leadingIcon = { Icon(Icons.Default.Delete, null, Modifier.size(16.dp)) }) }
+                if (active > 0) item { RockFilterPill(selected = false, label = "Pause all ($active)", onClick = onPauseAll, leadingIcon = Icons.Default.Pause) }
+                if (paused > 0) item { RockFilterPill(selected = false, label = "Resume all ($paused)", onClick = onResumeAll, leadingIcon = Icons.Default.PlayArrow) }
+                if (failed > 0) item { RockFilterPill(selected = false, label = "Retry failed ($failed)", onClick = onRetryFailed, leadingIcon = Icons.Default.Refresh) }
+                if (completed > 0) item { RockFilterPill(selected = false, label = "Clear completed ($completed)", onClick = onClearCompleted, leadingIcon = Icons.Default.Delete) }
             }
         }
     }
@@ -395,13 +420,11 @@ private fun DownloadBulkActionsRow(
 
 @Composable
 private fun EmptyDownloadsCard(filter: DownloadListFilter) {
-    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = RockSpacing.lg, vertical = RockSpacing.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Surface(Modifier.size(64.dp), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.primary.copy(alpha = .12f)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Folder, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary) } }
-            Text(if (filter == DownloadListFilter.All) "No downloads yet" else "No ${filter.label.lowercase(Locale.ROOT)} downloads", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(if (filter == DownloadListFilter.All) "Repository files, release assets, APKs, and build artifacts will appear here automatically." else "Downloads matching this filter will appear here automatically.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+    RockEmptyStateCard(
+        icon = Icons.Default.Folder,
+        title = if (filter == DownloadListFilter.All) "No downloads yet" else "No ${filter.label.lowercase(Locale.ROOT)} downloads",
+        subtitle = if (filter == DownloadListFilter.All) "Repository files, release assets, APKs, and build artifacts will appear here automatically." else "Downloads matching this filter will appear here automatically."
+    )
 }
 
 @Composable
@@ -411,10 +434,14 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
     val accent = downloadStatusColor(state)
     val isTerminal = state == DownloadState.COMPLETED || state == DownloadState.INSTALLABLE
     val localFileExists = item.localPath?.let(::File)?.isFile == true
-    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+    GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.size(48.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh) { Box(contentAlignment = Alignment.Center) { Icon(if (item.isApkDownload()) Icons.Default.Android else Icons.Default.InsertDriveFile, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) } }
+                Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(if (item.isApkDownload()) Icons.Default.Android else Icons.Default.InsertDriveFile, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                     Text(item.fileName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     item.repositoryFullName?.takeIf { it.isNotBlank() }?.let { fullName ->
@@ -432,22 +459,57 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
                 StatusBadge(downloadStatusLabel(state), accent)
             }
             if (state in setOf(DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.RETRYING, DownloadState.PAUSED, DownloadState.VERIFYING) || item.downloadedBytes > 0) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(if (item.totalBytes > 0) "${formatDownloadBytes(item.downloadedBytes)} of ${formatDownloadBytes(item.totalBytes)}" else formatDownloadBytes(item.downloadedBytes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(if (state == DownloadState.VERIFYING) "Verifying" else "$progress%", color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (item.totalBytes > 0) "${formatDownloadBytes(item.downloadedBytes)} of ${formatDownloadBytes(item.totalBytes)}" else formatDownloadBytes(item.downloadedBytes), style = MaterialTheme.typography.labelMedium.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (state == DownloadState.VERIFYING) "Verifying" else "$progress%", color = accent, style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.Bold)
+                }
                 val targetProgress = if (state == DownloadState.VERIFYING) 1f else progress / 100f
                 val animatedProgress by animateFloatAsState(
                     targetValue = targetProgress,
                     animationSpec = tween(durationMillis = if (LocalRockMotion.current.reduceMotion) 0 else 350),
                     label = "downloadProgress"
                 )
-                LinearProgressIndicator(progress = { animatedProgress }, Modifier.fillMaxWidth().height(7.dp), color = accent, trackColor = accent.copy(alpha = .14f))
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = accent,
+                    trackColor = accent.copy(alpha = .16f),
+                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
             }
             if (state == DownloadState.DOWNLOADING || state == DownloadState.RETRYING || state == DownloadState.PAUSED) TransferMeta(item)
             if (isTerminal && item.sha256 != null) Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text(tr("Verified ✓"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             if (state == DownloadState.FAILED && !item.errorMessage.isNullOrBlank()) Text(item.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (isTerminal && item.isApkDownload() && !localFileExists) Text(tr("APK file is missing. Retry to download it again."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Button(onClick = onPrimaryAction, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = RockSpacing.md, vertical = RockSpacing.xs), colors = ButtonDefaults.buttonColors(containerColor = accent), enabled = state != DownloadState.VERIFYING) { Icon(primaryActionIcon(item), null); Spacer(Modifier.width(RockSpacing.xxs)); Text(primaryActionLabel(item), fontWeight = FontWeight.Bold) }; IconButton(onClick = onOpenActions) { Icon(Icons.Default.MoreHoriz, "More actions for ${item.fileName}") } }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Schedule, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Text("Added ${formatDownloadTimestamp(item.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = onPrimaryAction,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).rockPressScale(),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    contentPadding = PaddingValues(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    enabled = state != DownloadState.VERIFYING
+                ) {
+                    Icon(primaryActionIcon(item), null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(RockSpacing.xs))
+                    Text(primaryActionLabel(item), fontWeight = FontWeight.Bold)
+                }
+                Surface(
+                    onClick = onOpenActions,
+                    modifier = Modifier.size(46.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.MoreHoriz, "More actions for ${item.fileName}")
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Schedule, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Added ${formatDownloadTimestamp(item.createdAt)}", style = MaterialTheme.typography.labelSmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

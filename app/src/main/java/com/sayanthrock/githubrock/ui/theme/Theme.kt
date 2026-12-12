@@ -94,17 +94,75 @@ private fun relativeLuminance(color: Color): Float {
 }
 
 private fun accentPalette(accentColor: AccentColor, customAccentHex: String?): AccentPalette = if (accentColor == AccentColor.Custom) customAccentHex?.let(::customPalette) ?: accentColor.palette() else accentColor.palette()
-private fun darkColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a -> darkColorScheme(primary = a.dark, onPrimary = a.onDark, primaryContainer = a.darkContainer, onPrimaryContainer = a.onDarkContainer, secondary = RockDarkMuted, onSecondary = Color(0xFF1B242D), tertiary = RockGreen, background = Color(0xFF0B0D10), surface = Color(0xFF111418), surfaceVariant = Color(0xFF191D22), surfaceContainerLowest = Color(0xFF080A0D), surfaceContainerLow = Color(0xFF0E1115), surfaceContainer = Color(0xFF111418), surfaceContainerHigh = Color(0xFF191D22), surfaceContainerHighest = Color(0xFF22272D), outline = RockDarkBorder, outlineVariant = Color(0xFF30363D), error = RockRed, onBackground = RockDarkText, onSurface = RockDarkText, onSurfaceVariant = RockDarkMuted) }
-private fun lightColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a -> lightColorScheme(primary = a.light, onPrimary = a.onLight, primaryContainer = a.lightContainer, onPrimaryContainer = a.onLightContainer, secondary = Color(0xFF59636E), onSecondary = Color.White, tertiary = RockLightGreen, background = RockLightBackground, surface = RockLightSurface, surfaceVariant = RockLightSurfaceHigh, surfaceContainerLowest = RockLightSurface, surfaceContainerLow = Color(0xFFF0F3F6), surfaceContainer = RockLightSurface, surfaceContainerHigh = RockLightSurfaceHigh, surfaceContainerHighest = Color(0xFFDDE2E7), outline = RockLightBorder, outlineVariant = Color(0xFFE1E5EA), error = RockLightRed, onBackground = RockLightText, onSurface = RockLightText, onSurfaceVariant = RockLightMuted) }
+private fun darkColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
+    darkColorScheme(
+        primary = a.dark,
+        onPrimary = a.onDark,
+        primaryContainer = a.darkContainer,
+        onPrimaryContainer = a.onDarkContainer,
+        secondary = RockDarkMuted,
+        onSecondary = Color(0xFF1B242D),
+        secondaryContainer = Color(0xFF1E2630),
+        onSecondaryContainer = Color(0xFFE6EDF3),
+        tertiary = RockGreen,
+        onTertiary = Color(0xFF071A0E),
+        tertiaryContainer = Color(0xFF133322),
+        onTertiaryContainer = Color(0xFFAFEFC0),
+        background = Color(0xFF0B0D10),
+        surface = Color(0xFF111418),
+        surfaceVariant = Color(0xFF191D22),
+        surfaceContainerLowest = Color(0xFF080A0D),
+        surfaceContainerLow = Color(0xFF0F1318),
+        surfaceContainer = Color(0xFF14181E),
+        surfaceContainerHigh = Color(0xFF1B2027),
+        surfaceContainerHighest = Color(0xFF242A33),
+        outline = RockDarkBorder,
+        outlineVariant = Color(0xFF2B313A),
+        error = RockRed,
+        onBackground = RockDarkText,
+        onSurface = RockDarkText,
+        onSurfaceVariant = Color(0xFFB1BAC4)
+    )
+}
+private fun lightColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
+    lightColorScheme(
+        primary = a.light,
+        onPrimary = a.onLight,
+        primaryContainer = a.lightContainer,
+        onPrimaryContainer = a.onLightContainer,
+        secondary = Color(0xFF59636E),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFE6ECF2),
+        onSecondaryContainer = Color(0xFF1F2328),
+        tertiary = RockLightGreen,
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFDAFBE1),
+        onTertiaryContainer = Color(0xFF0D4420),
+        background = RockLightBackground,
+        surface = RockLightSurface,
+        surfaceVariant = RockLightSurfaceHigh,
+        surfaceContainerLowest = RockLightSurface,
+        surfaceContainerLow = Color(0xFFF3F6F9),
+        surfaceContainer = Color(0xFFEDF1F5),
+        surfaceContainerHigh = Color(0xFFE5EAEF),
+        surfaceContainerHighest = Color(0xFFDCE2E8),
+        outline = RockLightBorder,
+        outlineVariant = Color(0xFFD8DEE4),
+        error = RockLightRed,
+        onBackground = RockLightText,
+        onSurface = RockLightText,
+        onSurfaceVariant = RockLightMuted
+    )
+}
 
 private fun shapesFor(scale: Float): Shapes {
     fun radius(max: Float): androidx.compose.ui.unit.Dp = (max * scale.coerceIn(0f, 1f)).dp
     return Shapes(
-        extraSmall = RoundedCornerShape(radius(8f)),
+        extraSmall = RoundedCornerShape(radius(10f)),
         small = RoundedCornerShape(radius(16f)),
-        medium = RoundedCornerShape(radius(24f)),
-        large = RoundedCornerShape(radius(32f)),
-        extraLarge = RoundedCornerShape(radius(40f))
+        medium = RoundedCornerShape(radius(22f)),
+        large = RoundedCornerShape(radius(28f)),
+        extraLarge = RoundedCornerShape(radius(36f))
     )
 }
 
@@ -132,13 +190,17 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
     val safeOnSurfaceVariant = readable(onSurfaceVariant, surfaceVariant, 4.5f)
     val safeOnPrimary = readable(onPrimary, primary, 4.5f)
     val safeOnPrimaryContainer = readable(onPrimaryContainer, primaryContainer, 4.5f)
+    val safeOnSecondaryContainer = readable(onSecondaryContainer, secondaryContainer, 4.5f)
+    val safeOnTertiaryContainer = readable(onTertiaryContainer, tertiaryContainer, 4.5f)
 
     return copy(
         onBackground = safeOnBackground,
         onSurface = safeOnSurface,
         onSurfaceVariant = safeOnSurfaceVariant,
         onPrimary = safeOnPrimary,
-        onPrimaryContainer = safeOnPrimaryContainer
+        onPrimaryContainer = safeOnPrimaryContainer,
+        onSecondaryContainer = safeOnSecondaryContainer,
+        onTertiaryContainer = safeOnTertiaryContainer
     )
 }
 

@@ -24,8 +24,8 @@ data class UpdateHistoryDayGroup(
 
 internal fun groupUpdateHistoryByDate(
     entries: List<UpdateHistoryEntity>,
-    today: LocalDate = LocalDate.now(ZoneId.of("Asia/Kolkata")),
-    zone: ZoneId = ZoneId.of("Asia/Kolkata")
+    today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
+    zone: ZoneId = ZoneId.systemDefault()
 ): List<UpdateHistoryDayGroup> {
     val yesterday = today.minusDays(1)
     val formatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)

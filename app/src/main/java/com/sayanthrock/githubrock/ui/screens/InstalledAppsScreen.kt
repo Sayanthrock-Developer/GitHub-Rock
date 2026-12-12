@@ -39,7 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +54,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
+import com.sayanthrock.githubrock.ui.components.RockSearchBar
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Device-installed launcher apps browser inspired by AppMarket's InstalledAppsScreen.
@@ -77,39 +82,31 @@ fun InstalledAppsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val subtitle = if (state.visibleApps.size == state.allApps.size) {
+        "${state.allApps.size} app${if (state.allApps.size == 1) "" else "s"} on this device"
+    } else {
+        "${state.visibleApps.size} of ${state.allApps.size} apps shown"
+    }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = RockSpacing.screen, vertical = RockSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                    Text(tr("DEVICE"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        RockScreenHeroHeader(
+            title = tr("Installed apps"),
+            eyebrow = tr("DEVICE"),
+            subtitle = subtitle,
+            onBack = onBack,
+            trailing = {
+                IconButton(onClick = viewModel::refresh) {
+                    Icon(Icons.Default.Refresh, contentDescription = tr("Refresh installed apps"))
                 }
-                Text(tr("Installed apps"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "${state.visibleApps.size} app${if (state.visibleApps.size == 1) "" else "s"} on this device",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-            IconButton(onClick = viewModel::refresh) {
-                Icon(Icons.Default.Refresh, contentDescription = tr("Refresh installed apps"))
-            }
-        }
+        )
 
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = viewModel::setQuery,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(20.dp),
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text(tr("Search by name or package…")) }
+        RockSearchBar(
+            query = state.query,
+            onQueryChange = viewModel::setQuery,
+            placeholder = tr("Search by name or package…")
         )
 
         Surface(
@@ -203,17 +200,19 @@ private fun InstalledAppRowCard(
     onTrack: () -> Unit
 ) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.packageName) {
-        runCatching {
-            val drawable = context.packageManager.getApplicationIcon(app.packageName)
-            val width = drawable.intrinsicWidth.coerceIn(1, 192)
-            val height = drawable.intrinsicHeight.coerceIn(1, 192)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, width, height)
-            drawable.draw(canvas)
-            bitmap.asImageBitmap()
-        }.getOrNull()
+    val iconBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val drawable = context.packageManager.getApplicationIcon(app.packageName)
+                val width = drawable.intrinsicWidth.coerceIn(1, 192)
+                val height = drawable.intrinsicHeight.coerceIn(1, 192)
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, width, height)
+                drawable.draw(canvas)
+                bitmap.asImageBitmap()
+            }.getOrNull()
+        }
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -229,8 +228,9 @@ private fun InstalledAppRowCard(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (iconBitmap != null) {
-                            Image(iconBitmap, contentDescription = null, modifier = Modifier.size(36.dp))
+                        val loadedIcon = iconBitmap
+                        if (loadedIcon != null) {
+                            Image(loadedIcon, contentDescription = null, modifier = Modifier.size(36.dp))
                         } else {
                             Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }

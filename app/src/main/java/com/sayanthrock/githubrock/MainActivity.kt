@@ -2,10 +2,13 @@ package com.sayanthrock.githubrock
 
 import android.app.LocaleManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
-import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +23,8 @@ import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
 import com.sayanthrock.githubrock.core.translation.ProvideUiTranslation
+import com.sayanthrock.githubrock.core.util.applyDisplayRefreshRate
+import com.sayanthrock.githubrock.core.util.resolveActiveDisplay
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
@@ -44,6 +49,24 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private var selectedRefreshRate: DisplayRefreshRate = DisplayRefreshRate.Automatic
     private var refreshRateLoaded = false
+    private var activeDisplayId: Int? = null
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = reapplyIfActiveDisplayChanged()
+        override fun onDisplayRemoved(displayId: Int) = reapplyIfActiveDisplayChanged()
+        override fun onDisplayChanged(displayId: Int) {
+            if (refreshRateLoaded && (activeDisplayId == null || activeDisplayId == displayId)) {
+                applyRefreshRate(selectedRefreshRate)
+            }
+        }
+    }
+
+    private fun reapplyIfActiveDisplayChanged() {
+        if (!refreshRateLoaded) return
+        val currentId = resolveActiveDisplay(window?.decorView?.display)?.displayId
+        if (currentId != null && currentId != activeDisplayId) {
+            applyRefreshRate(selectedRefreshRate)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,26 +180,26 @@ class MainActivity : ComponentActivity() {
 
     /** Requests a refresh rate for this activity window; Android may choose another supported mode. */
     private fun applyRefreshRate(selection: DisplayRefreshRate) {
-        val requestedHz = selection.hz?.toFloat() ?: 0f
-        // Pin the actual supported display mode (resolution + refresh rate) closest
-        // to the request, preferring the current resolution. Automatic, or a rate
-        // this display does not report, falls back to the system default.
-        @Suppress("DEPRECATION")
-        val display = windowManager.defaultDisplay
-        val current = display.mode
-        val mode = if (requestedHz > 0f) {
-            display.supportedModes
-                .filter { kotlin.math.abs(it.refreshRate - requestedHz) <= 1.0f }
-                .minWithOrNull(
-                    compareBy<android.view.Display.Mode> {
-                        if (it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight) 0 else 1
-                    }.thenBy { kotlin.math.abs(it.refreshRate - requestedHz) }
-                )
-        } else null
-        window.attributes = window.attributes.apply {
-            preferredDisplayModeId = mode?.modeId ?: 0
-            preferredRefreshRate = if (mode == null) requestedHz else 0f
-        }
+        activeDisplayId = applyDisplayRefreshRate(selection)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        getSystemService(DisplayManager::class.java)?.registerDisplayListener(
+            displayListener,
+            Handler(Looper.getMainLooper()),
+        )
+        if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
+    }
+
+    override fun onStop() {
+        getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
+        super.onStop()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
     }
 
     override fun onResume() {
@@ -187,6 +210,16 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching { packageInstallTracker.reconcileInstalledDownloads() }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
     }
 
     private fun applyAppLanguage(tag: String?) {

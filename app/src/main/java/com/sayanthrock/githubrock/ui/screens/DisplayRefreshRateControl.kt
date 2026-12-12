@@ -1,126 +1,337 @@
 package com.sayanthrock.githubrock.ui.screens
 
-import android.content.Context
-import android.view.WindowManager
-import androidx.compose.foundation.clickable
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DisplaySettings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.core.util.DisplayRefreshOption
+import com.sayanthrock.githubrock.core.util.REFRESH_RATE_MATCH_TOLERANCE_HZ
+import com.sayanthrock.githubrock.core.util.ResolvedDisplayRefreshSnapshot
+import com.sayanthrock.githubrock.core.util.resolveActiveDisplay
+import com.sayanthrock.githubrock.core.util.toRefreshSnapshot
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
-@Suppress("DEPRECATION")
+@Composable
+fun rememberDisplayRefreshSnapshot(selected: DisplayRefreshRate): ResolvedDisplayRefreshSnapshot {
+    val context = LocalContext.current
+    val view = LocalView.current
+    var displayEpoch by remember { mutableIntStateOf(0) }
+
+    val activeDisplay = remember(context, view.display, displayEpoch) {
+        context.resolveActiveDisplay(view.display)
+    }
+    val activeDisplayId = activeDisplay?.displayId
+
+    DisposableEffect(context, activeDisplayId) {
+        val displayManager = context.getSystemService(DisplayManager::class.java)
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {
+                displayEpoch++
+            }
+
+            override fun onDisplayRemoved(displayId: Int) {
+                if (activeDisplayId == null || activeDisplayId == displayId) {
+                    displayEpoch++
+                }
+            }
+
+            override fun onDisplayChanged(displayId: Int) {
+                if (activeDisplayId == null || activeDisplayId == displayId) {
+                    displayEpoch++
+                }
+            }
+        }
+        displayManager?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+        onDispose {
+            displayManager?.unregisterDisplayListener(listener)
+        }
+    }
+
+    return remember(activeDisplay, selected, displayEpoch) {
+        activeDisplay.toRefreshSnapshot(selected)
+    }
+}
+
 @Composable
 fun DisplayRefreshRateControl(
     selected: DisplayRefreshRate,
     onSelected: (DisplayRefreshRate) -> Unit,
+    snapshot: ResolvedDisplayRefreshSnapshot? = null,
 ) {
-    val context = LocalContext.current
-    val supportedModes = remember(context) {
-        val display = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
-        display.supportedModes.toList()
-    }
-    val supportedRates = supportedModes.map { it.refreshRate }
-    val currentMode = remember(context) {
-        (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.mode
-    }
+    val resolvedSnapshot = snapshot ?: rememberDisplayRefreshSnapshot(selected)
+    val currentMode = resolvedSnapshot.currentMode
+    val currentHz = resolvedSnapshot.currentHz
+    val highestHz = resolvedSnapshot.highestSupportedHz
 
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = RockSpacing.xxs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             ) {
-                androidx.compose.material3.Icon(
-                    imageVector = Icons.Default.DisplaySettings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Column {
-                    Text("Screen refresh rate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.DisplaySettings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "This display: ${currentMode.physicalWidth}×${currentMode.physicalHeight} · ${kotlin.math.round(currentMode.refreshRate).toInt()} Hz. Choose a refresh rate for this app",
+                        text = tr("Screen refresh rate"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val headerSubtitle = buildString {
+                        if (currentMode != null) {
+                            append("${currentMode.physicalWidth}×${currentMode.physicalHeight} · ${currentMode.roundedHz} Hz")
+                            if (highestHz != null && highestHz != currentMode.roundedHz) {
+                                append(" · ")
+                                append(tr("Up to $highestHz Hz"))
+                            }
+                        } else {
+                            append(tr("Choose a refresh rate for this app"))
+                        }
+                    }
+                    Text(
+                        text = headerSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            DisplayRefreshRate.entries.forEach { option ->
-                val available = option == DisplayRefreshRate.Automatic || option.hz?.let { target -> supportedRates.any { kotlin.math.abs(it - target) <= 1.0f } } == true
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = available) {
-                        onSelected(option)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selected == option) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                    else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (available) 0.55f else 0.2f),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                if (currentHz != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     ) {
-                        RadioButton(
-                            selected = selected == option,
-                            onClick = { if (available) onSelected(option) },
-                            enabled = available,
+                        Text(
+                            text = "$currentHz Hz",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
                         )
-                        Column(modifier = Modifier.weight(1f).padding(start = 6.dp)) {
-                            Text(
-                                when (option) {
-                                    DisplayRefreshRate.Automatic -> "Automatic (System)"
-                                    else -> "${option.hz} Hz"
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (selected == option) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                            val modeForOption = option.hz?.let { target ->
-                                supportedModes.firstOrNull { kotlin.math.abs(it.refreshRate - target) <= 1.0f }
-                            }
-                            if (modeForOption != null) {
-                                Text(
-                                    "${modeForOption.physicalWidth}×${modeForOption.physicalHeight} · ${kotlin.math.round(modeForOption.refreshRate).toInt()} Hz",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (!available) {
-                                Text(
-                                    "Not supported by this display",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (selected == option) {
-                            Text("Selected", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
                     }
                 }
             }
+
+            resolvedSnapshot.options.forEach { option ->
+                val isSelected = isOptionSelected(option, selected)
+                RefreshRateOptionRow(
+                    option = option,
+                    selected = isSelected,
+                    currentHz = currentHz,
+                    onClick = { onSelected(option.rate) },
+                )
+            }
+
             Text(
-                "Android selects the closest supported mode for GitHub Rock. Rates the device does not advertise may be ignored; this does not change the phone-wide setting.",
+                text = tr("All refresh rates reported by this display are shown automatically. Android may adjust the final rate for battery saver, thermal limits, or system policy."),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier.padding(top = RockSpacing.xxs),
             )
         }
+    }
+}
+
+@Composable
+private fun RefreshRateOptionRow(
+    option: DisplayRefreshOption,
+    selected: Boolean,
+    currentHz: Int?,
+    onClick: () -> Unit,
+) {
+    val available = option.supported
+    val containerColor = when {
+        selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+        available -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.62f)
+        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.24f)
+    }
+    val border = if (selected) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (available) 0.45f else 0.22f))
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(
+                selected = selected,
+                enabled = available,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .rockPressScale(enabled = available),
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        border = border,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                enabled = available,
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = when (val rate = option.rate) {
+                            is DisplayRefreshRate.Automatic -> tr("Automatic (System)")
+                            is DisplayRefreshRate.Fixed -> "${rate.hz} Hz"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val tierLabel = refreshTierBadge(option)
+                    if (tierLabel != null) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        ) {
+                            Text(
+                                text = tr(tierLabel),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (option.isCurrent && available) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        ) {
+                            Text(
+                                text = tr("Active"),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                val subtitle = when (option.rate) {
+                    is DisplayRefreshRate.Automatic -> buildString {
+                        append(tr("Adapts automatically to system smoothness & power"))
+                        if (currentHz != null) {
+                            append(" · $currentHz Hz")
+                        }
+                    }
+                    is DisplayRefreshRate.Fixed -> {
+                        val mode = option.matchedMode
+                        when {
+                            !available -> tr("Not supported on this display")
+                            mode != null -> buildString {
+                                append("${mode.physicalWidth}×${mode.physicalHeight} · ${option.actualHz.roundToInt()} Hz")
+                                if (option.isSeamless) {
+                                    append(" · ")
+                                    append(tr("Seamless"))
+                                }
+                            }
+                            else -> "${option.actualHz.roundToInt()} Hz"
+                        }
+                    }
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selected) {
+                Text(
+                    text = tr("Selected"),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private fun isOptionSelected(option: DisplayRefreshOption, selected: DisplayRefreshRate): Boolean {
+    if (option.rate == selected) return true
+    if (option.rate is DisplayRefreshRate.Fixed && selected is DisplayRefreshRate.Fixed) {
+        return option.rate.hz == selected.hz
+    }
+    return false
+}
+
+private fun refreshTierBadge(option: DisplayRefreshOption): String? {
+    val hz = option.rate.hz ?: return null
+    if (!option.supported) return null
+    return when {
+        hz >= 144 -> "Ultra"
+        hz >= 90 -> "Smooth"
+        hz >= 60 -> "Standard"
+        else -> "Battery"
     }
 }

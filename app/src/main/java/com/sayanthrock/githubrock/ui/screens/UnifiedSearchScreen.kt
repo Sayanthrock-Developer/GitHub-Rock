@@ -29,7 +29,9 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.data.repository.*
 import com.sayanthrock.githubrock.data.settings.AppPreferences
+import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -250,17 +252,28 @@ fun UnifiedSearchScreen(
     val uriHandler = LocalUriHandler.current
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") }
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::queryChanged,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { viewModel.submit() }),
-                modifier = Modifier.weight(1f), singleLine = true,
-                leadingIcon = { Icon(RockIcon.Search.vector(), null) },
-                trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = viewModel::clearSearch) { Icon(RockIcon.Close.vector(), "Clear search") } }) else null,
-                placeholder = { Text(tr("Search GitHub")) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = RockSpacing.screen, vertical = RockSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+        ) {
+            Surface(
+                onClick = onBack,
+                modifier = Modifier.size(44.dp),
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(RockIcon.Back.vector(), "Back", modifier = Modifier.size(20.dp))
+                }
+            }
+            RockSearchBar(
+                query = query,
+                onQueryChange = viewModel::queryChanged,
+                placeholder = tr("Search GitHub"),
+                modifier = Modifier.weight(1f),
+                onSubmit = { viewModel.submit() },
+                onClear = viewModel::clearSearch
             )
         }
 

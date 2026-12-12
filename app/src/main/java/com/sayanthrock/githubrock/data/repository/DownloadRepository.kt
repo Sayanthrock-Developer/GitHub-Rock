@@ -224,7 +224,9 @@ class DownloadRepository @Inject constructor(
                 context = applicationContext,
                 sourceFile = file,
                 displayName = displayName
-            )
+            ).onFailure { error ->
+                android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+            }
         }
     }
 

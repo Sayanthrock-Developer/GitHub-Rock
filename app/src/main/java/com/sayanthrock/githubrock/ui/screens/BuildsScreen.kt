@@ -63,7 +63,12 @@ import com.sayanthrock.githubrock.core.util.WorkflowPreviewInspector
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
+import com.sayanthrock.githubrock.ui.components.RockStatTile
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
+import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import java.util.Locale
@@ -119,8 +124,8 @@ fun BuildsScreen(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) 7.dp else 10.dp)
+            contentPadding = StandardScreenPadding,
+            verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.md)
         ) {
             item { RockReveal(0) { BuildsHeader() } }
             item { RockReveal(1) { BuildsSectionHeader("Overview") } }
@@ -223,22 +228,16 @@ fun BuildsScreen(
 
 @Composable
 private fun BuildsHeader() {
-    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-            Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-            Text(tr("GITHUB ACTIONS"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        }
-        Text(tr("Builds"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text(tr("GitHub Actions · Workflows, runs and artifacts"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    RockScreenHeroHeader(
+        title = tr("Builds"),
+        eyebrow = tr("GITHUB ACTIONS"),
+        subtitle = tr("GitHub Actions · Workflows, runs and artifacts")
+    )
 }
 
 @Composable
 private fun BuildsSectionHeader(title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    }
+    StandardSectionHeader(title = title)
 }
 
 private enum class BuildFilter(val label: String) { All("All"), Running("Running"), Failed("Failed"), Success("Success") }
@@ -304,80 +303,46 @@ private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePref
         health.successful > 0 -> statusColor(false, true, preferences)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+    RockExpressiveHeroCard(
+        contentPadding = PaddingValues(if (preferences.compactCards) RockSpacing.sm else RockSpacing.md)
     ) {
-        Box(
-            Modifier.background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = .75f),
-                        MaterialTheme.colorScheme.surfaceContainerLow,
-                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .55f)
-                    )
-                )
-            )
-        ) {
-            Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(statusAccent.copy(alpha = .12f)))
-            Column(Modifier.padding(if (preferences.compactCards) RockSpacing.sm else RockSpacing.md), verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.sm)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                    Surface(Modifier.size(if (preferences.compactCards) 40.dp else 48.dp), shape = RoundedCornerShape(16.dp), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .4f))) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Build, null, tint = statusAccent) }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Build health"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(health.status, style = MaterialTheme.typography.labelLarge, color = statusAccent, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    Surface(Modifier.size(10.dp), shape = RoundedCornerShape(50), color = statusAccent) {}
+        Column(verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.sm)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                Surface(Modifier.size(if (preferences.compactCards) 40.dp else 46.dp), shape = RoundedCornerShape(15.dp), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .35f))) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Build, null, tint = statusAccent) }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    CompactHealthMetric("Success", health.successRate?.let { "$it%" } ?: "—", statusAccent, Modifier.weight(1f))
-                    CompactHealthMetric("Failed", health.failed.toString(), if (health.failed > 0 && preferences.statusColors) MaterialTheme.colorScheme.error else if (health.failed > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
-                    CompactHealthMetric("CI", health.ciChecks, statusAccent, Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Build health"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(health.status, style = MaterialTheme.typography.labelLarge, color = statusAccent, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    CompactHealthMetric("Recent", health.recentBuilds, statusAccent, Modifier.weight(1.4f))
-                    CompactHealthMetric("Artifacts", if (health.artifacts > 0) "Available" else "None", if (health.artifacts > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
-                }
+                Surface(Modifier.size(10.dp), shape = CircleShape, color = statusAccent) {}
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                RockStatTile("Success", health.successRate?.let { "$it%" } ?: "—", Modifier.weight(1f), accent = statusAccent)
+                RockStatTile("Failed", health.failed.toString(), Modifier.weight(1f), accent = if (health.failed > 0 && preferences.statusColors) MaterialTheme.colorScheme.error else if (health.failed > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                RockStatTile("CI", health.ciChecks, Modifier.weight(1f), accent = statusAccent)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                RockStatTile("Recent", health.recentBuilds, Modifier.weight(1.4f), accent = statusAccent)
+                RockStatTile("Artifacts", if (health.artifacts > 0) "Available" else "None", Modifier.weight(1f), accent = if (health.artifacts > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
 @Composable
-private fun CompactHealthMetric(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-    Surface(
-        modifier.heightIn(min = 58.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = .62f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-    ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
 private fun BuildFilterRow(selected: BuildFilter, onFilter: (BuildFilter) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(RockSpacing.xs),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         BuildFilter.values().forEach { filter ->
-            FilterChip(
+            RockFilterPill(
                 selected = selected == filter,
-                onClick = { onFilter(filter) },
-                label = { Text(filter.label, style = MaterialTheme.typography.labelMedium) },
-                modifier = Modifier.heightIn(min = 40.dp)
+                label = filter.label,
+                onClick = { onFilter(filter) }
             )
         }
-    }
     }
 }
 
@@ -399,6 +364,7 @@ private fun RepositoryPicker(repositories: List<GitHubRepositoryModel>, selected
                         selected = selected?.id == repo.id,
                         enabled = enabled,
                         onClick = { onSelect(repo) },
+                        shape = CircleShape,
                         label = { Text(repo.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = if (selected?.id == repo.id) {
                             { Icon(Icons.Default.Build, null, Modifier.size(16.dp)) }

@@ -40,6 +40,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.data.local.UpdateHistoryEntity
+import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
+import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -55,53 +58,29 @@ fun UpdateHistoryScreen(
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = RockSpacing.screen, vertical = RockSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                    Text(tr("LOG"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        RockScreenHeroHeader(
+            title = tr("Update history"),
+            eyebrow = tr("LOG"),
+            subtitle = tr("Installs and updates completed through GitHub Rock"),
+            onBack = onBack,
+            trailing = if (entries.isNotEmpty()) {
+                {
+                    IconButton(onClick = { showClearDialog = true }) {
+                        Icon(Icons.Default.Delete, contentDescription = tr("Clear history"))
+                    }
                 }
-                Text(tr("Update history"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    tr("Installs and updates completed through GitHub Rock"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (entries.isNotEmpty()) {
-                IconButton(onClick = { showClearDialog = true }) {
-                    Icon(Icons.Default.Delete, contentDescription = tr("Clear history"))
-                }
-            }
-        }
+            } else null
+        )
 
         if (entries.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(tr("No update history yet"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        tr("Completed APK installs and updates will be logged here automatically."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            RockEmptyStateCard(
+                icon = Icons.Default.History,
+                title = tr("No update history yet"),
+                subtitle = tr("Completed APK installs and updates will be logged here automatically.")
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -145,8 +124,8 @@ private fun UpdateHistoryCard(entry: UpdateHistoryEntity) {
     var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val timeLabel = remember(entry.installedAt) {
         runCatching {
-            DateTimeFormatter.ofPattern("h:mm a 'IST'", Locale.ENGLISH)
-                .withZone(ZoneId.of("Asia/Kolkata"))
+            DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+                .withZone(ZoneId.systemDefault())
                 .format(Instant.ofEpochMilli(entry.installedAt))
         }.getOrDefault("")
     }

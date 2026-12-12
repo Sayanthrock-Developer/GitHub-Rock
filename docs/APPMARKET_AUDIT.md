@@ -1,1 +1,2 @@
-# 
+- **Xiaomi Super Island / Focus Notification & ColorOS Fluid Cloud**: OEM-proprietary notification APIs requiring privileged whitelist bypasses.
+- **Desktop JVM target / miuix UI rewrite**: GitHub Rock is native Android Material 3 + Jetpack Compose (with a separate Tauri companion).

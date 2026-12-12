@@ -1,33 +1,45 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.ui.theme.tabular
 
 private enum class DownloadsSubPage {
     Main, AppUpdates, InstalledApps, UpdateHistory, IgnoredUpdates
@@ -45,6 +57,12 @@ fun DownloadsHubScreen(
     var prefillVersionName by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingUpdates by badgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val subPage = DownloadsSubPage.entries.firstOrNull { it.name == subPageName } ?: DownloadsSubPage.Main
+
+    BackHandler(enabled = subPage != DownloadsSubPage.Main) {
+        prefillPackageName = null
+        prefillVersionName = null
+        subPageName = DownloadsSubPage.Main.name
+    }
 
     when (subPage) {
         DownloadsSubPage.AppUpdates -> TrackedAppsScreen(
@@ -73,58 +91,117 @@ fun DownloadsHubScreen(
             onBack = { subPageName = DownloadsSubPage.Main.name }
         )
         DownloadsSubPage.Main -> {
-            Column(Modifier.fillMaxSize()) {
-                Button(
-                    onClick = {
-                        prefillPackageName = null
-                        prefillVersionName = null
-                        subPageName = DownloadsSubPage.AppUpdates.name
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)
-                ) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null)
-                    Column(Modifier.padding(start = 10.dp)) {
-                        Text(
-                            if (pendingUpdates > 0) "App updates ($pendingUpdates pending)" else tr("App updates"),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            tr("Check installed apps · download & install new versions"),
-                            style = MaterialTheme.typography.bodySmall
-                        )
+            DownloadsRedesignScreen(
+                viewModel = viewModel,
+                onOpenProfile = onOpenProfile,
+                quickToolsHeader = {
+                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                        GlassCard(
+                            contentPadding = PaddingValues(RockSpacing.md),
+                            onClick = {
+                                prefillPackageName = null
+                                prefillVersionName = null
+                                subPageName = DownloadsSubPage.AppUpdates.name
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(46.dp),
+                                    shape = RoundedCornerShape(15.dp),
+                                    color = if (pendingUpdates > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Default.SystemUpdate,
+                                            contentDescription = null,
+                                            tint = if (pendingUpdates > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                                    ) {
+                                        Text(
+                                            tr("App updates"),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (pendingUpdates > 0) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.errorContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f))
+                                            ) {
+                                                Text(
+                                                    "$pendingUpdates ${tr("pending")}",
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    style = MaterialTheme.typography.labelSmall.tabular,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        tr("Check installed apps · download & install new versions"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier.size(32.dp).rockPressScale(),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            RockIcon.ChevronRight.vector(),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                        ) {
+                            item {
+                                RockFilterPill(
+                                    selected = false,
+                                    label = tr("Installed apps"),
+                                    onClick = { subPageName = DownloadsSubPage.InstalledApps.name },
+                                    leadingIcon = Icons.Default.Android
+                                )
+                            }
+                            item {
+                                RockFilterPill(
+                                    selected = false,
+                                    label = tr("Update history"),
+                                    onClick = { subPageName = DownloadsSubPage.UpdateHistory.name },
+                                    leadingIcon = Icons.Default.History
+                                )
+                            }
+                            item {
+                                RockFilterPill(
+                                    selected = false,
+                                    label = tr("Ignored updates"),
+                                    onClick = { subPageName = DownloadsSubPage.IgnoredUpdates.name },
+                                    leadingIcon = Icons.Default.VisibilityOff
+                                )
+                            }
+                        }
                     }
                 }
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item {
-                        FilterChip(
-                            selected = false,
-                            onClick = { subPageName = DownloadsSubPage.InstalledApps.name },
-                            label = { Text(tr("Installed apps")) },
-                            leadingIcon = { Icon(Icons.Default.Android, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = false,
-                            onClick = { subPageName = DownloadsSubPage.UpdateHistory.name },
-                            label = { Text(tr("Update history")) },
-                            leadingIcon = { Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = false,
-                            onClick = { subPageName = DownloadsSubPage.IgnoredUpdates.name },
-                            label = { Text(tr("Ignored updates")) },
-                            leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        )
-                    }
-                }
-                DownloadsRedesignScreen(viewModel = viewModel, onOpenProfile = onOpenProfile)
-            }
+            )
         }
     }
 }

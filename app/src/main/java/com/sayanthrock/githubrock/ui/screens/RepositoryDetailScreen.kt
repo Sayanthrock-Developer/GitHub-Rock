@@ -63,8 +63,12 @@ import com.sayanthrock.githubrock.core.util.SyntaxTokenKind
 import com.sayanthrock.githubrock.core.util.TextDiff
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
+import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.WorkflowLogViewer
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,15 +124,20 @@ fun RepositoryDetailScreen(
     }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(repository?.fullName ?: "Repository") },
+            title = { Text(repository?.fullName ?: "Repository", fontWeight = FontWeight.Bold) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = .92f))
         )
-        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RepoSection.entries.forEach { section ->
-                    FilterChip(selected = state.section == section, onClick = { viewModel.select(section) }, label = { Text(section.title) })
-                }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = RockSpacing.screen, vertical = RockSpacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+        ) {
+            RepoSection.entries.forEach { section ->
+                RockFilterPill(
+                    selected = state.section == section,
+                    label = section.title,
+                    onClick = { viewModel.select(section) }
+                )
             }
         }
         if (state.loading) AppLoadingIndicator(Modifier.fillMaxWidth(), compact = true)
@@ -138,25 +147,20 @@ fun RepositoryDetailScreen(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 40.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (state.section) {
                 RepoSection.Overview -> item {
-                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
-                    Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .52f))))) {
-                        Box(Modifier.align(Alignment.TopEnd).size(140.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                                Text(tr("OVERVIEW"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            }
+                    RockExpressiveHeroCard(contentPadding = PaddingValues(18.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            RockEyebrowLabel(tr("OVERVIEW"))
                             RepositoryDetailSelectableText(repository)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text(tr("Star")) }
-                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text(tr("Unstar")) }
-                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) { Text(tr("Fork")) }
+                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Star")) }
+                                OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Unstar")) }
+                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Fork")) }
                             }
-                            OutlinedButton(
+                            FilledTonalButton(
                                 onClick = {
                                     val details = buildString {
                                         append(repository?.name ?: "Repository")
@@ -173,13 +177,12 @@ fun RepositoryDetailScreen(
                                     Toast.makeText(context, "Repository details copied", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp)
+                                shape = androidx.compose.foundation.shape.CircleShape
                             ) {
                                 Text(tr("Copy repository details"))
                             }
                             if (repository?.private == true) Text(tr("Private repository"), color = MaterialTheme.colorScheme.primary)
                         }
-                    }
                     }
                 }
                 RepoSection.Code -> {

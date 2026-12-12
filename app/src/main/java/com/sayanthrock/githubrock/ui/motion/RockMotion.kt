@@ -173,6 +173,21 @@ object RockMotion {
             spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 640f)
         }
 
+    /** Expressive spatial spring with subtle tactile bounce for M3 Expressive transitions. */
+    fun <T> expressiveSpring(config: RockMotionConfig): AnimationSpec<T> =
+        if (!config.enabled || config.style == AnimationStyle.RockFlow) {
+            tween(durationMillis = config.duration(Standard), easing = FastOutSlowInEasing)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = when (config.style) {
+                    AnimationStyle.Liquid -> 310f
+                    AnimationStyle.Magnetic -> 540f
+                    else -> 400f
+                },
+            )
+        }
+
     /** Shared navigation spec so the chrome and screen transitions feel related. */
     fun <T> navigation(config: RockMotionConfig): AnimationSpec<T> =
         tween(durationMillis = config.duration(Navigation), easing = FastOutSlowInEasing)

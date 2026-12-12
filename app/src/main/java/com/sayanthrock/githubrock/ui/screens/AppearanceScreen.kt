@@ -115,6 +115,8 @@ import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
+import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
 import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
@@ -241,12 +243,14 @@ fun AppearanceContent(
                 title = { Text(tr("Settings")) },
                 navigationIcon = {
                     Surface(
-                        modifier = Modifier.padding(start = 12.dp).size(56.dp).clickable(onClick = onBack),
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 12.dp).size(44.dp),
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = .12f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.ArrowBack, "Back", modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.ArrowBack, "Back", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 },
@@ -260,21 +264,15 @@ fun AppearanceContent(
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md),
         ) {
             item {
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
-                    Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .52f))))) {
-                        Box(Modifier.align(Alignment.TopEnd).size(150.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
-                        Column(Modifier.padding(RockSpacing.lg), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                                Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                                Text(tr("APPEARANCE"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            }
-                            Text(tr("Customize your experience"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                            Text(tr("Choose the visual system, scale, typography, loading style, animation, and code presentation."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                                listOf(state.themeStyle.displayName, state.themeMode.name + " mode", state.fontFamily.name).forEach { label ->
-                                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = .72f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-                                        Text(label, Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                                    }
+                RockExpressiveHeroCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                        RockEyebrowLabel(tr("APPEARANCE"))
+                        Text(tr("Customize your experience"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                        Text(tr("Choose the visual system, scale, typography, loading style, animation, and code presentation."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                            listOf(state.themeStyle.displayName, state.themeMode.name + " mode", state.fontFamily.name).forEach { label ->
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .76f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
+                                    Text(label, Modifier.padding(horizontal = RockSpacing.sm, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
