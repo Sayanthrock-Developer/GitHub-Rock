@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -510,11 +511,19 @@ private fun PremiumNavItem(
                     // Normal readable label in the user's chosen font theme;
                     // narrower tabs step down slightly so "Downloads" fits.
                     style = MaterialTheme.typography.labelMedium,
-                    fontSize = when {
-                        style == NavigationBarStyle.Compact -> 10.sp
-                        style == NavigationBarStyle.Signature && width >= 68.dp -> 12.sp
-                        style == NavigationBarStyle.Signature -> 11.sp
-                        else -> 11.sp
+                    // Auto-fit: shrink the label so long names ("Downloads")
+                    // are never truncated ("Downlo...") on narrow tabs or at
+                    // large font scales / high DPI.
+                    fontSize = run {
+                        val base = when {
+                            style == NavigationBarStyle.Compact -> 10f
+                            style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
+                            else -> 11f
+                        }
+                        val labelLength = tr(destination.label).length.coerceAtLeast(1)
+                        val fit = (width.value - 10f) / (labelLength * 0.60f)
+                        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                        minOf(base, fit / fontScale).coerceIn(8.5f, base).sp
                     },
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     lineHeight = 13.sp
