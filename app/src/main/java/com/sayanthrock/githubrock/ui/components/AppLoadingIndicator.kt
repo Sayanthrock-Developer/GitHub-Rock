@@ -173,6 +173,10 @@ fun AppLoadingIndicator(
             LoadingStyle.SignatureDots -> {
                 SignatureDotsLoader(compact = compact, reduceMotion = reduceMotion)
             }
+
+            LoadingStyle.WaveRing -> {
+                WaveRingLoader(compact = compact, reduceMotion = reduceMotion)
+            }
         }
     }
 }
@@ -746,5 +750,86 @@ private fun SignatureDotsLoader(compact: Boolean, reduceMotion: Boolean) {
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(percent = 50))
             )
         }
+    }
+}
+
+/**
+ * Wavy/scalloped circular ring spinner with a trailing arc and dot, matching the
+ * reference screenshots. Indeterminate only; static when reduce-motion is on.
+ * Colour comes from the theme primary, so it stays readable in light and dark.
+ */
+@Composable
+private fun WaveRingLoader(compact: Boolean, reduceMotion: Boolean) {
+    val size = if (compact) 28.dp else 40.dp
+    val stroke = if (compact) 3.dp else 4.dp
+    val primary = MaterialTheme.colorScheme.primary
+    val rotation = if (reduceMotion) 0f else {
+        val transition = rememberInfiniteTransition(label = "app-loading-wave-ring")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = androidx.compose.animation.core.LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "app-loading-wave-ring-rotation"
+        )
+        value
+    }
+    Canvas(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer { rotationZ = rotation }
+    ) {
+        val strokePx = stroke.toPx()
+        val centerX = this.size.width / 2f
+        val centerY = this.size.height / 2f
+        val baseRadius = (minOf(this.size.width, this.size.height) / 2f) - strokePx
+        val amplitude = baseRadius * 0.10f
+        val scallops = 9
+        val sweepDegrees = 292f
+        val startDegrees = -90f
+        val steps = 180
+        val path = androidx.compose.ui.graphics.Path()
+        for (i in 0..steps) {
+            val fraction = i.toFloat() / steps
+            val angleDegrees = startDegrees + (sweepDegrees * fraction)
+            val angleRadians = Math.toRadians(angleDegrees.toDouble())
+            val radius = baseRadius + (amplitude * sin(scallops * angleRadians).toFloat())
+            val x = centerX + (radius * cos(angleRadians).toFloat())
+            val y = centerY + (radius * sin(angleRadians).toFloat())
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = primary,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = strokePx,
+                cap = StrokeCap.Round
+            )
+        )
+        // Trailing arc fading into the gap, plus its end dot.
+        val trailStart = startDegrees + sweepDegrees + 14f
+        drawArc(
+            color = primary.copy(alpha = 0.38f),
+            startAngle = trailStart,
+            sweepAngle = 34f,
+            useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(centerX - baseRadius, centerY - baseRadius),
+            size = androidx.compose.ui.geometry.Size(baseRadius * 2f, baseRadius * 2f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = strokePx,
+                cap = StrokeCap.Round
+            )
+        )
+        val dotAngle = Math.toRadians((trailStart + 48f).toDouble())
+        drawCircle(
+            color = primary.copy(alpha = 0.55f),
+            radius = strokePx * 0.55f,
+            center = androidx.compose.ui.geometry.Offset(
+                centerX + (baseRadius * cos(dotAngle).toFloat()),
+                centerY + (baseRadius * sin(dotAngle).toFloat())
+            )
+        )
     }
 }

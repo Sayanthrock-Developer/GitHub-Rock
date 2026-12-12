@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +58,7 @@ import com.sayanthrock.githubrock.data.repository.GitHubProfileDetailsResolver
 import com.sayanthrock.githubrock.data.repository.NativeProfileRepository
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -374,7 +374,7 @@ fun NativeProfileScreen(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 54.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            AppLoadingIndicator()
                         }
                     }
                 }

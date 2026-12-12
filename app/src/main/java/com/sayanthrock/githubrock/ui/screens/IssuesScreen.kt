@@ -18,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -201,7 +202,7 @@ fun IssuesScreen(onBack: () -> Unit, viewModel: IssuesViewModel = hiltViewModel(
                 }
             }
             if (state.loading) {
-                Spacer(Modifier.size(24.dp)); CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.size(24.dp)); AppLoadingIndicator()
             } else if (state.issues.isEmpty() && state.error == null) {
                 Text(if (state.selected == IssueListState.OPEN) "No open issues" else "No closed issues", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -268,7 +269,7 @@ private fun IssueDetailsScreen(
             item { androidx.compose.material3.Card(Modifier.fillMaxWidth()) { Text(issue.body?.ifBlank { "No description." } ?: "No description.", Modifier.padding(16.dp)) } }
             item { ReactionRow(issue.reactions, enabled = !state.actionLoading) { viewModel.addReaction(it) } }
             item { Text("Comments (${issue.commentCount})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-            if (state.commentsLoading) item { CircularProgressIndicator() }
+            if (state.commentsLoading) item { AppLoadingIndicator(compact = true) }
             state.error?.let { message -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(message, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text(tr("Retry")) } } } }
             items(state.comments, key = { it.id }) { comment ->
                 androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
