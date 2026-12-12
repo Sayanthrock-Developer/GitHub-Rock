@@ -4,6 +4,7 @@ import android.content.Context
 import com.sayanthrock.githubrock.core.model.Release
 import com.sayanthrock.githubrock.core.model.ReleaseAsset
 import com.sayanthrock.githubrock.core.util.ApkInspection
+import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.core.util.ReleaseChecksumResolver
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadDao
@@ -62,14 +63,16 @@ class DownloadRepository @Inject constructor(
     ) = enqueueMutex.withLock {
         val requestedUrl = url.trim().takeIf(String::isNotBlank) ?: return@withLock
         val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
-        val resolvedAsset = resolveReleaseAsset(requestedUrl, fileName, repositoryName, assetId)
+        val releaseContext = resolveReleaseContext(requestedUrl, fileName, repositoryName, assetId)
+        val resolvedAsset = releaseContext?.asset
         val resolvedAssetId = assetId ?: resolvedAsset?.id
         val releaseAssetUrl = resolvedAsset?.downloadUrl?.trim()?.takeIf(String::isNotBlank)
         val resolvedUrl = releaseAssetUrl ?: requestedUrl
         val resolvedChecksumUrl = checksumUrl?.trim()?.takeIf(String::isNotBlank)
-            ?: resolveReleaseChecksumUrl(resolvedUrl, fileName, repositoryName, resolvedAssetId)
+            ?: releaseContext?.checksumUrl
         val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank)
             ?: resolvedAsset?.browserDownloadUrl?.trim()?.takeIf { it.isNotBlank() && it != resolvedUrl }
+        val resolvedExpectedSha256 = resolveExpectedSha256(expectedSha256, resolvedAsset?.digest)
 
         val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl)
         if (existing != null) {
@@ -84,7 +87,7 @@ class DownloadRepository @Inject constructor(
                 fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
                 checksumUrl = resolvedChecksumUrl,
                 status = DownloadState.QUEUED.wireValue,
-                expectedSha256 = expectedSha256 ?: existing.expectedSha256,
+                expectedSha256 = resolvedExpectedSha256 ?: existing.expectedSha256,
                 packageName = expectedPackage ?: existing.packageName,
                 repositoryFullName = repositoryName ?: existing.repositoryFullName,
                 releaseName = releaseName ?: existing.releaseName,
@@ -103,7 +106,7 @@ class DownloadRepository @Inject constructor(
             fallbackUrl = resolvedFallbackUrl,
             checksumUrl = resolvedChecksumUrl,
             status = DownloadState.QUEUED.wireValue,
-            expectedSha256 = expectedSha256,
+            expectedSha256 = resolvedExpectedSha256,
             packageName = expectedPackage,
             repositoryFullName = repositoryName,
             releaseName = releaseName,
@@ -258,55 +261,50 @@ class DownloadRepository @Inject constructor(
     private fun partialFile(download: DownloadEntity): File =
         File(downloadsDirectory, "${download.id}-${download.fileName.safeFileName()}.part")
 
-    private suspend fun resolveReleaseAsset(sourceUrl: String, fileName: String, repositoryFullName: String?, assetId: Long?): ReleaseAsset? = withContext(Dispatchers.IO) {
+    private suspend fun resolveReleaseContext(
+        sourceUrl: String,
+        fileName: String,
+        repositoryFullName: String?,
+        assetId: Long?
+    ): ResolvedReleaseAsset? = withContext(Dispatchers.IO) {
         runCatching {
             val release = releaseFromDownloadUrl(sourceUrl, repositoryFullName, assetId) ?: return@runCatching null
-            release.assets.firstOrNull { asset -> (assetId != null && asset.id == assetId) || asset.name == fileName || asset.downloadUrl == sourceUrl || asset.browserDownloadUrl == sourceUrl }
-        }.getOrNull()
-    }
-
-    private suspend fun resolveReleaseChecksumUrl(sourceUrl: String, fileName: String, repositoryFullName: String?, assetId: Long?): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val release = releaseFromDownloadUrl(sourceUrl, repositoryFullName, assetId) ?: return@runCatching null
-            val target = release.assets.firstOrNull { it.id == assetId || it.name == fileName || it.downloadUrl == sourceUrl || it.browserDownloadUrl == sourceUrl } ?: return@runCatching null
-            if (!target.name.endsWith(".apk", true) && !target.name.endsWith(".aab", true)) return@runCatching null
-            ReleaseChecksumResolver.findFor(target, release.assets)?.browserDownloadUrl?.takeIf(String::isNotBlank)
+            val target = release.assets.firstOrNull { asset ->
+                (assetId != null && asset.id == assetId) ||
+                    asset.name == fileName ||
+                    asset.downloadUrl == sourceUrl ||
+                    asset.browserDownloadUrl == sourceUrl
+            } ?: return@runCatching null
+            val checksumUrl = if (target.name.endsWith(".apk", true) || target.name.endsWith(".aab", true)) {
+                ReleaseChecksumResolver.findFor(target, release.assets)?.browserDownloadUrl?.takeIf(String::isNotBlank)
+            } else null
+            ResolvedReleaseAsset(asset = target, checksumUrl = checksumUrl)
         }.getOrNull()
     }
 
     private fun releaseFromDownloadUrl(sourceUrl: String, repositoryFullName: String?, assetId: Long?): Release? {
-        val uri = URI(sourceUrl)
-        val path = uri.path.orEmpty()
-        val segments = path.split('/').filter(String::isNotBlank)
-        val repoIndex = segments.indexOf("repos")
-        val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
-        val owner = when {
-            repoIndex >= 0 && segments.size > repoIndex + 2 -> segments[repoIndex + 1]
-            repositoryName != null -> repositoryName.substringBefore('/')
-            else -> null
-        }
-        val repo = when {
-            repoIndex >= 0 && segments.size > repoIndex + 2 -> segments[repoIndex + 2]
-            repositoryName != null -> repositoryName.substringAfter('/', "")
-            else -> null
-        }
-        if (owner.isNullOrBlank() || repo.isNullOrBlank()) return null
-        val tagIndex = segments.indexOf("download")
-        if (tagIndex >= 0 && segments.size > tagIndex + 1) {
-            val tag = tagSegment(segments[tagIndex + 1])
-            return fetchRelease("https://api.github.com/repos/$owner/$repo/releases/tags/$tag")
-        }
-        if (assetId != null || path.contains("/releases/assets/")) {
-            val request = Request.Builder().url("https://api.github.com/repos/$owner/$repo/releases?per_page=100")
-                .header("Accept", "application/vnd.github+json").header("User-Agent", "GitHub-Rock/1.0").build()
-            downloadClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
-                val releases = json.decodeFromString<List<Release>>(body)
-                return releases.firstOrNull { release -> release.assets.any { it.id == assetId || it.downloadUrl == sourceUrl } }
+        return when (val lookup = parseGitHubReleaseLookup(sourceUrl, repositoryFullName, assetId)) {
+            is GitHubReleaseLookup.ByTag -> {
+                val tag = tagSegment(lookup.tag)
+                fetchRelease("https://api.github.com/repos/${lookup.owner}/${lookup.repo}/releases/tags/$tag")
             }
+            is GitHubReleaseLookup.ByAsset -> {
+                val request = Request.Builder()
+                    .url("https://api.github.com/repos/${lookup.owner}/${lookup.repo}/releases?per_page=100")
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "GitHub-Rock/1.0")
+                    .build()
+                downloadClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return null
+                    val body = response.body?.string() ?: return null
+                    val releases = json.decodeFromString<List<Release>>(body)
+                    releases.firstOrNull { release ->
+                        release.assets.any { it.id == assetId || it.downloadUrl == sourceUrl }
+                    }
+                }
+            }
+            null -> null
         }
-        return null
     }
 
     private fun fetchRelease(url: String): Release? {
@@ -332,6 +330,73 @@ class DownloadRepository @Inject constructor(
         private val RESUMABLE_STATES = setOf(DownloadState.PAUSED.wireValue, DownloadState.FAILED.wireValue, DownloadState.CANCELLED.wireValue)
         private val TERMINAL_STATES = setOf(DownloadState.COMPLETED.wireValue, DownloadState.INSTALLABLE.wireValue)
     }
+}
+
+internal data class ResolvedReleaseAsset(
+    val asset: ReleaseAsset,
+    val checksumUrl: String?
+)
+
+internal sealed interface GitHubReleaseLookup {
+    data class ByTag(val owner: String, val repo: String, val tag: String) : GitHubReleaseLookup
+    data class ByAsset(val owner: String, val repo: String) : GitHubReleaseLookup
+}
+
+/**
+ * Resolves the SHA-256 expectation for a queued download: caller-supplied
+ * checksums take precedence, and otherwise GitHub's `ReleaseAsset.digest`
+ * (`sha256:...`) is used automatically when valid.
+ */
+internal fun resolveExpectedSha256(explicitSha256: String?, assetDigest: String?): String? {
+    val parsedExplicit = ChecksumVerifier.parseGitHubSha256Digest(explicitSha256)
+    if (parsedExplicit != null) return parsedExplicit
+    val trimmedExplicit = explicitSha256?.trim()?.takeIf(String::isNotBlank)
+    if (trimmedExplicit != null) return trimmedExplicit
+    return ChecksumVerifier.parseGitHubSha256Digest(assetDigest)
+}
+
+internal fun parseGitHubReleaseLookup(
+    sourceUrl: String,
+    repositoryFullName: String?,
+    assetId: Long?
+): GitHubReleaseLookup? {
+    val uri = runCatching { URI(sourceUrl) }.getOrNull() ?: return null
+    val host = uri.host?.lowercase().orEmpty()
+    val isGitHubDownloadHost = host == "github.com" ||
+        host == "api.github.com" ||
+        host.endsWith(".githubusercontent.com")
+    if (!isGitHubDownloadHost) return null
+
+    val path = uri.path.orEmpty()
+    val segments = path.split('/').filter(String::isNotBlank)
+    val repoIndex = segments.indexOf("repos")
+    val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
+    val isWebReleasePath = host == "github.com" &&
+        segments.size >= 4 &&
+        segments[2].equals("releases", ignoreCase = true)
+
+    val owner = when {
+        repoIndex >= 0 && segments.size > repoIndex + 2 -> segments[repoIndex + 1]
+        isWebReleasePath -> segments[0]
+        repositoryName != null -> repositoryName.substringBefore('/')
+        else -> null
+    }
+    val repo = when {
+        repoIndex >= 0 && segments.size > repoIndex + 2 -> segments[repoIndex + 2]
+        isWebReleasePath -> segments[1]
+        repositoryName != null -> repositoryName.substringAfter('/', "")
+        else -> null
+    }
+    if (owner.isNullOrBlank() || repo.isNullOrBlank()) return null
+
+    val tagIndex = segments.indexOf("download")
+    if (tagIndex >= 0 && segments.size > tagIndex + 1) {
+        return GitHubReleaseLookup.ByTag(owner, repo, segments[tagIndex + 1])
+    }
+    if (assetId != null || path.contains("/releases/assets/")) {
+        return GitHubReleaseLookup.ByAsset(owner, repo)
+    }
+    return null
 }
 
 internal suspend fun findExistingDownload(dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) } ?: dao.findBySourceUrl(resolvedUrl)

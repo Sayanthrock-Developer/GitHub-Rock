@@ -50,6 +50,7 @@ data class DashboardPayload(
     @SerialName("stargazers_count") val stars: Int = 0, @SerialName("forks_count") val forks: Int = 0,
     @SerialName("open_issues_count") val openIssues: Int = 0, @SerialName("updated_at") val updatedAt: String = "",
     val topics: List<String> = emptyList(), @SerialName("is_template") val isTemplate: Boolean = false,
+    val archived: Boolean = false, val disabled: Boolean = false,
     @Transient val previewImageUrl: String? = null
 )
 @Serializable data class RepositorySearchResponse(@SerialName("total_count") val totalCount: Int, val items: List<GitHubRepositoryModel>)

@@ -245,6 +245,28 @@ fun ExploreScreen(
                 }
             }
 
+            item {
+                // Clean results (AppMarket-style result purification): archived
+                // and fork noise can be hidden with real search qualifiers.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(tr("Clean results"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    FilterChip(
+                        selected = state.hideArchived,
+                        onClick = { viewModel.setCleanResults(hideArchived = !state.hideArchived) },
+                        label = { Text(tr("Hide archived")) },
+                    )
+                    FilterChip(
+                        selected = state.hideForks,
+                        onClick = { viewModel.setCleanResults(hideForks = !state.hideForks) },
+                        label = { Text(tr("Hide forks")) },
+                    )
+                }
+            }
+
             if (state.loading) {
                 item {
                     GlassCard {
