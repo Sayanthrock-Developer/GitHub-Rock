@@ -69,18 +69,20 @@ class PackageInstallTracker @Inject constructor(
                 }
                 if (!confirmedInstalled) continue
 
-                val tracked = trackedAppDao.findByPackageName(pkg)
-                val previousVersion = tracked?.installedVersionName
-                    ?.takeIf { it.isNotBlank() && it != (download.versionName ?: installed.versionName) }
+                val trackedList = trackedAppDao.findAllByPackageName(pkg)
+                val tracked = trackedList.firstOrNull()
+                val previousVersion = trackedList
+                    .mapNotNull { it.installedVersionName }
+                    .firstOrNull { it.isNotBlank() && it != (download.versionName ?: installed.versionName) }
                 val newVersion = download.versionName
                     ?.takeIf { it.isNotBlank() }
                     ?: download.releaseName?.takeIf { it.isNotBlank() }
                     ?: installed.versionName
                     ?: installedCode.toString()
 
-                if (tracked != null) {
+                for (entry in trackedList) {
                     trackedAppDao.updateInstalledVersion(
-                        tracked.id,
+                        entry.id,
                         pkg,
                         installed.versionName ?: newVersion,
                         installedCode
@@ -123,15 +125,18 @@ class PackageInstallTracker @Inject constructor(
             // Also keep tracked apps' installed versions in sync for the target package
             // even if the user updated or uninstalled outside GitHub Rock.
             if (targetPackageName != null) {
-                val tracked = trackedAppDao.findByPackageName(targetPackageName)
-                if (tracked != null) {
+                val trackedList = trackedAppDao.findAllByPackageName(targetPackageName)
+                if (trackedList.isNotEmpty()) {
                     val info = installedPackageInfo(targetPackageName)
-                    trackedAppDao.updateInstalledVersion(
-                        tracked.id,
-                        targetPackageName,
-                        info?.versionName,
-                        info?.let(::packageVersionCode)
-                    )
+                    val versionCode = info?.let(::packageVersionCode)
+                    for (tracked in trackedList) {
+                        trackedAppDao.updateInstalledVersion(
+                            tracked.id,
+                            targetPackageName,
+                            info?.versionName,
+                            versionCode
+                        )
+                    }
                 }
             }
         }

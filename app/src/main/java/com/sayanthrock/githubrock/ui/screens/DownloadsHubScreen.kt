@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,12 @@ fun DownloadsHubScreen(
     var prefillVersionName by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingUpdates by badgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val subPage = DownloadsSubPage.entries.firstOrNull { it.name == subPageName } ?: DownloadsSubPage.Main
+
+    BackHandler(enabled = subPage != DownloadsSubPage.Main) {
+        prefillPackageName = null
+        prefillVersionName = null
+        subPageName = DownloadsSubPage.Main.name
+    }
 
     when (subPage) {
         DownloadsSubPage.AppUpdates -> TrackedAppsScreen(
@@ -132,7 +139,7 @@ fun DownloadsHubScreen(
                                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.25f))
                                             ) {
                                                 Text(
-                                                    "$pendingUpdates pending",
+                                                    "$pendingUpdates ${tr("pending")}",
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                                     style = MaterialTheme.typography.labelSmall.tabular,
                                                     fontWeight = FontWeight.Bold,

@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,6 +74,8 @@ import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private data class InstalledLauncherApp(
     val label: String,
@@ -147,9 +150,7 @@ fun TrackedAppsScreen(
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
                 app.packageName.orEmpty().contains(search, true)
-            val hasUpdate = !app.permanentlyIgnored &&
-                app.latestVersionName != app.ignoredVersion &&
-                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+            val hasUpdate = hasPendingAppUpdate(app)
             matchesSearch && when (filter) {
                 "Updates" -> hasUpdate
                 "Up to date" -> !hasUpdate
@@ -350,11 +351,7 @@ fun TrackedAppsScreen(
                 onAction = if (apps.isEmpty()) { { showInstalledPicker = true } } else null
             )
         } else {
-            val updateApps = visibleApps.filter { app ->
-                !app.permanentlyIgnored &&
-                    app.latestVersionName != app.ignoredVersion &&
-                    GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
-            }
+            val updateApps = visibleApps.filter(::hasPendingAppUpdate)
             val otherApps = visibleApps - updateApps.toSet()
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!hideUpdateList) {
@@ -486,9 +483,7 @@ private fun TrackedAppCard(
     onOpen: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val hasUpdate = !app.permanentlyIgnored &&
-        app.latestVersionName != app.ignoredVersion &&
-        GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+    val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
     var showCardMenu by remember { mutableStateOf(false) }
     val appLabel = remember(app.packageName, app.repository) {
@@ -500,18 +495,20 @@ private fun TrackedAppCard(
             }.getOrNull()
         }?.takeIf(String::isNotBlank) ?: app.repository
     }
-    val appIcon = remember(app.packageName) {
-        app.packageName?.let { pkg ->
-            runCatching {
-                val drawable = context.packageManager.getApplicationIcon(pkg)
-                val width = drawable.intrinsicWidth.coerceIn(1, 192)
-                val height = drawable.intrinsicHeight.coerceIn(1, 192)
-                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-                val canvas = android.graphics.Canvas(bitmap)
-                drawable.setBounds(0, 0, width, height)
-                drawable.draw(canvas)
-                bitmap.asImageBitmap()
-            }.getOrNull()
+    val appIcon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) {
+            app.packageName?.let { pkg ->
+                runCatching {
+                    val drawable = context.packageManager.getApplicationIcon(pkg)
+                    val width = drawable.intrinsicWidth.coerceIn(1, 192)
+                    val height = drawable.intrinsicHeight.coerceIn(1, 192)
+                    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(bitmap)
+                    drawable.setBounds(0, 0, width, height)
+                    drawable.draw(canvas)
+                    bitmap.asImageBitmap()
+                }.getOrNull()
+            }
         }
     }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
@@ -519,8 +516,9 @@ private fun TrackedAppCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(Modifier.size(52.dp), shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .32f))) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (appIcon != null) {
-                            Image(appIcon, contentDescription = null, modifier = Modifier.size(40.dp))
+                        val loadedIcon = appIcon
+                        if (loadedIcon != null) {
+                            Image(loadedIcon, contentDescription = null, modifier = Modifier.size(40.dp))
                         } else {
                             Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }

@@ -31,7 +31,7 @@ object RockShapes {
     @Composable fun smallCardShape(): Shape = RoundedCornerShape(SmallCard)
     @Composable fun cardShape(): Shape = RoundedCornerShape(Card)
     @Composable fun largeCardShape(): Shape = RoundedCornerShape(LargeCard)
-    @Composable fun pillShape(): Shape = RoundedCornerShape(percent = 50)
+    @Composable fun pillShape(): Shape = RoundedCornerShape(Pill)
 }
 
 object RockSurfaceAlpha {

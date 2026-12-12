@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -324,15 +326,11 @@ fun RockScreenHeroHeader(
 fun RockExpressiveHeroCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(RockSpacing.lg),
+    onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RockShapes.largeCardShape()
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = shape,
-        color = rockSurfaceColor(RockSurfaceRole.Elevated),
-        border = rockSurfaceBorder(RockSurfaceRole.Elevated)
-    ) {
+    val cardContent: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .background(
@@ -357,6 +355,24 @@ fun RockExpressiveHeroCard(
                 content = content
             )
         }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().rockPressScale(),
+            shape = shape,
+            color = rockSurfaceColor(RockSurfaceRole.Elevated),
+            border = rockSurfaceBorder(RockSurfaceRole.Elevated),
+            content = cardContent
+        )
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = shape,
+            color = rockSurfaceColor(RockSurfaceRole.Elevated),
+            border = rockSurfaceBorder(RockSurfaceRole.Elevated),
+            content = cardContent
+        )
     }
 }
 
@@ -495,15 +511,23 @@ fun <T> RockSegmentedBar(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(4.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
                 Surface(
-                    onClick = { onSelect(option) },
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp).rockPressScale(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.Tab,
+                            onClick = { onSelect(option) }
+                        )
+                        .rockPressScale(),
                     shape = CircleShape,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant

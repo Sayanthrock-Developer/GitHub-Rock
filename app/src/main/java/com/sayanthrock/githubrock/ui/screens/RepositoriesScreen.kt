@@ -902,13 +902,13 @@ private fun RepositoryChartsEmptyState(
 ) {
     RockEmptyStateCard(
         icon = if (hasFilters) Icons.Default.Search else Icons.Default.Refresh,
-        title = if (hasFilters) "No repositories match" else "No repositories loaded",
+        title = if (hasFilters) tr("No repositories match") else tr("No repositories loaded"),
         subtitle = if (hasFilters) {
-            "Try another OS, source, language, type, sort order, or search term."
+            tr("Try another OS, source, language, type, sort order, or search term.")
         } else {
-            "Refresh or search GitHub to load repository results."
+            tr("Refresh or search GitHub to load repository results.")
         },
-        actionLabel = if (hasFilters) "Reset filters" else "Refresh",
+        actionLabel = if (hasFilters) tr("Reset filters") else tr("Refresh"),
         onAction = if (hasFilters) onReset else onRefresh
     )
 }

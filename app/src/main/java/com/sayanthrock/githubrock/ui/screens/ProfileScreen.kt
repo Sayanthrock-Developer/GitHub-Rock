@@ -207,8 +207,8 @@ private fun CompactProfileCard(
     onOpenFollowing: () -> Unit
 ) {
     RockExpressiveHeroCard(
-        modifier = if (onClick != null) Modifier.rockPressScale() else Modifier,
-        contentPadding = PaddingValues(RockSpacing.lg)
+        contentPadding = PaddingValues(RockSpacing.lg),
+        onClick = onClick
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -220,8 +220,6 @@ private fun CompactProfileCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    onClick = { onClick?.invoke() },
-                    enabled = onClick != null,
                     modifier = Modifier.size(78.dp),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
@@ -254,28 +252,22 @@ private fun CompactProfileCard(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
-                    Surface(
-                        onClick = { onClick?.invoke() },
-                        enabled = onClick != null,
-                        color = androidx.compose.ui.graphics.Color.Transparent
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                profile?.name ?: profile?.login ?: "GitHub Rock",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                profile?.login?.let { "@$it" } ?: mode.name,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            profile?.name ?: profile?.login ?: "GitHub Rock",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            profile?.login?.let { "@$it" } ?: mode.name,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

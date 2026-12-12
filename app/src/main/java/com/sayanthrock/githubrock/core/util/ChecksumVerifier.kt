@@ -6,6 +6,7 @@ import java.security.MessageDigest
 
 object ChecksumVerifier {
     private val sha256Pattern = Regex("(?i)(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+    private val exactSha256Pattern = Regex("(?i)^[0-9a-f]{64}$")
     private val hexPattern = Regex("(?i)[0-9a-f]+")
 
     fun sha256(file: File): String = file.inputStream().use(::sha256)
@@ -30,6 +31,24 @@ object ChecksumVerifier {
      */
     fun parseExpected(expected: String): String? =
         sha256Pattern.find(expected.trim())?.value?.lowercase()
+
+    /**
+     * Parses a GitHub release asset `digest` (e.g. `sha256:<64-hex>`) or raw
+     * 64-character SHA-256 hex digest. Non-SHA-256 algorithms return null so they
+     * are never treated as an expected SHA-256 checksum.
+     */
+    fun parseGitHubSha256Digest(digest: String?): String? {
+        val trimmed = digest?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val colonIndex = trimmed.indexOf(':')
+        val hex = if (colonIndex >= 0) {
+            val algorithm = trimmed.substring(0, colonIndex).trim()
+            if (!algorithm.equals("sha256", ignoreCase = true)) return null
+            trimmed.substring(colonIndex + 1).trim()
+        } else {
+            trimmed
+        }
+        return hex.takeIf { exactSha256Pattern.matches(it) }?.lowercase()
+    }
 
     fun matches(actual: String, expected: String): Boolean {
         val normalizedActual = parseExpected(actual)

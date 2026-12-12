@@ -229,6 +229,38 @@ fun ExploreScreen(
                 }
             }
 
+            item {
+                // Clean results (AppMarket-style result purification): archived
+                // and fork noise can be hidden with real search qualifiers.
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item {
+                        Text(
+                            tr("Clean results"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                    }
+                    item {
+                        RockFilterPill(
+                            selected = state.hideArchived,
+                            label = tr("Hide archived"),
+                            onClick = { viewModel.setCleanResults(hideArchived = !state.hideArchived) },
+                        )
+                    }
+                    item {
+                        RockFilterPill(
+                            selected = state.hideForks,
+                            label = tr("Hide forks"),
+                            onClick = { viewModel.setCleanResults(hideForks = !state.hideForks) },
+                        )
+                    }
+                }
+            }
             if (state.loading) {
                 item {
                     GlassCard {
@@ -263,7 +295,12 @@ fun ExploreScreen(
                         title = tr("No repositories found"),
                         subtitle = tr("Try another category or search term."),
                         actionLabel = tr("Clear filters"),
-                        onAction = { selectedCategory = ExploreCategory.All; query = ""; viewModel.search("") }
+                        onAction = {
+                            searchJob?.cancel()
+                            selectedCategory = ExploreCategory.All
+                            query = ""
+                            viewModel.search("")
+                        }
                     )
                 }
             }

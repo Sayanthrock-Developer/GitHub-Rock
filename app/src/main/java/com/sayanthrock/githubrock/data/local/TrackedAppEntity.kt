@@ -48,6 +48,9 @@ interface TrackedAppDao {
     @Query("SELECT * FROM tracked_apps WHERE packageName = :packageName LIMIT 1")
     suspend fun findByPackageName(packageName: String): TrackedAppEntity?
 
+    @Query("SELECT * FROM tracked_apps WHERE packageName = :packageName")
+    suspend fun findAllByPackageName(packageName: String): List<TrackedAppEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: TrackedAppEntity): Long
 

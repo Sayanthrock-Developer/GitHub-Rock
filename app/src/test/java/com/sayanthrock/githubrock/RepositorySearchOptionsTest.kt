@@ -60,6 +60,19 @@ class RepositorySearchOptionsTest {
         assertEquals(listOf(3L, 1L, 2L), RepositoryPaging.mergeRefresh(listOf(next[1]), first).map { it.id })
     }
 
+    @Test fun cleanResultsHideArchivedAndDisabledRepositories() {
+        val options = RepositorySearchOptions(query = "app", hideArchived = true)
+        assertEquals("app archived:false", options.githubQuery())
+        val repositories = listOf(
+            repository(1, "Kotlin", stars = 1, fork = false),
+            repository(2, "Kotlin", stars = 2, fork = false).copy(archived = true),
+            repository(3, "Kotlin", stars = 3, fork = false).copy(disabled = true)
+        )
+        assertEquals(listOf(1L), options.applyLocally(repositories).map { it.id })
+        // Without the clean-results option nothing is hidden.
+        assertEquals(3, RepositorySearchOptions().applyLocally(repositories).size)
+    }
+
     private fun repository(id: Long, language: String, stars: Int, fork: Boolean) = GitHubRepositoryModel(
         id = id,
         name = "repo-$id",

@@ -80,4 +80,21 @@ class ChecksumVerifierTest {
         val different = "0".repeat(64)
         assertFalse(ChecksumVerifier.matches(knownDigest, "$different  GitHub-Rock.apk"))
     }
+
+    @Test
+    fun parseGitHubSha256Digest_acceptsPrefixedAndRawSha256() {
+        assertEquals(knownDigest, ChecksumVerifier.parseGitHubSha256Digest("sha256:$knownDigest"))
+        assertEquals(knownDigest, ChecksumVerifier.parseGitHubSha256Digest(" SHA256:${knownDigest.uppercase()} "))
+        assertEquals(knownDigest, ChecksumVerifier.parseGitHubSha256Digest(knownDigest.uppercase()))
+    }
+
+    @Test
+    fun parseGitHubSha256Digest_rejectsNonSha256AndMalformedDigests() {
+        assertNull(ChecksumVerifier.parseGitHubSha256Digest(null))
+        assertNull(ChecksumVerifier.parseGitHubSha256Digest("   "))
+        assertNull(ChecksumVerifier.parseGitHubSha256Digest("sha512:${"a".repeat(128)}"))
+        assertNull(ChecksumVerifier.parseGitHubSha256Digest("md5:d41d8cd98f00b204e9800998ecf8427e"))
+        assertNull(ChecksumVerifier.parseGitHubSha256Digest("sha256:short"))
+        assertNull(ChecksumVerifier.parseGitHubSha256Digest("sha256:${"g".repeat(64)}"))
+    }
 }

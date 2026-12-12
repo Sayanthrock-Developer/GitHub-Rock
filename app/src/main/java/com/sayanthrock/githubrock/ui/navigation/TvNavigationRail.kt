@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +48,9 @@ internal fun TvNavigationRail(
     selectedRoute: String?,
     destinations: List<TopDestinationV2> = rockNavigationDestinations,
     onDestinationSelected: (TopDestinationV2) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    profileBadgeCount: Int = 0,
+    downloadsBadgeCount: Int = 0
 ) {
     Box(
         modifier = modifier.padding(start = 28.dp, top = 28.dp, bottom = 28.dp),
@@ -73,9 +76,15 @@ internal fun TvNavigationRail(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
+                val profileBadgeRoute = navigationBadgeRoute(destinations)
                 destinations.forEach { destination ->
                     val selected = selectedRoute == destination.route
                     var focused by remember { mutableStateOf(false) }
+                    val itemBadgeCount = when (destination.route) {
+                        profileBadgeRoute -> profileBadgeCount
+                        TopDestinationV2.Downloads.route -> downloadsBadgeCount
+                        else -> 0
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -84,7 +93,12 @@ internal fun TvNavigationRail(
                             .focusable()
                             .combinedClickable(role = Role.Tab, onClick = { onDestinationSelected(destination) })
                             .semantics {
-                                contentDescription = destination.accessibilityLabel
+                                contentDescription = if (itemBadgeCount > 0) {
+                                    val suffix = if (destination == TopDestinationV2.Downloads) "pending updates" else "unread notifications"
+                                    "${destination.accessibilityLabel}, $itemBadgeCount $suffix"
+                                } else {
+                                    destination.accessibilityLabel
+                                }
                                 role = Role.Tab
                                 this.selected = selected
                             },
@@ -105,10 +119,22 @@ internal fun TvNavigationRail(
                             )
                             Text(
                                 tr(destination.accessibilityLabel),
+                                modifier = Modifier.weight(1f),
                                 maxLines = 1,
                                 fontSize = 16.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
                             )
+                            if (itemBadgeCount > 0) {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.error) {
+                                    Text(
+                                        text = if (itemBadgeCount > 99) "99+" else itemBadgeCount.toString(),
+                                        color = MaterialTheme.colorScheme.onError,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

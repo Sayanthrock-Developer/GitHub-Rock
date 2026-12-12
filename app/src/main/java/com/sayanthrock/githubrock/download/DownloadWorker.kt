@@ -46,7 +46,9 @@ class DownloadWorker @AssistedInject constructor(
         val fallbackUrl = inputData.getString(KEY_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
         val checksumUrl = inputData.getString(KEY_CHECKSUM_URL)?.trim()?.takeIf(String::isNotBlank)
         val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: return Result.failure()
-        var expectedSha = inputData.getString(KEY_SHA256)?.trim()?.takeIf(String::isNotBlank)
+        val rawExpectedSha = inputData.getString(KEY_SHA256)?.trim()?.takeIf(String::isNotBlank)
+        var expectedSha = ChecksumVerifier.parseGitHubSha256Digest(rawExpectedSha)
+            ?: rawExpectedSha?.takeIf { !it.contains(':') }
         val expectedPackage = inputData.getString(KEY_EXPECTED_PACKAGE)?.takeIf(String::isNotBlank)
         val directory = File(applicationContext.filesDir, "downloads").apply { mkdirs() }
         val resumedPath = inputData.getString(KEY_PARTIAL_PATH)?.let(::File)

@@ -68,8 +68,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -159,6 +163,7 @@ fun DownloadsRedesignScreen(
 ) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedFilterName by rememberSaveable { mutableStateOf(DownloadListFilter.All.name) }
     val selectedFilter = DownloadListFilter.entries.firstOrNull { it.name == selectedFilterName } ?: DownloadListFilter.All
     var actionTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -235,10 +240,14 @@ fun DownloadsRedesignScreen(
                     actionTargetId = null
                     if (file == null) errorMessage = "The downloaded file is no longer available. Download it again."
                     else {
-                        com.sayanthrock.githubrock.core.util.PublicDownloadExporter
-                            .exportToDownloads(context, file, item.fileName)
-                            .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${com.sayanthrock.githubrock.core.util.PublicDownloadExporter.SUBFOLDER}." }
-                            .onFailure { errorMessage = it.message }
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                com.sayanthrock.githubrock.core.util.PublicDownloadExporter
+                                    .exportToDownloads(context, file, item.fileName)
+                            }
+                                .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${com.sayanthrock.githubrock.core.util.PublicDownloadExporter.SUBFOLDER}." }
+                                .onFailure { errorMessage = it.message }
+                        }
                     }
                 },
                 onViewRelease = { viewRelease(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },

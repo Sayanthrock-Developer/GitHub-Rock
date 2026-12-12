@@ -39,7 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +57,8 @@ import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Device-installed launcher apps browser inspired by AppMarket's InstalledAppsScreen.
@@ -80,6 +82,11 @@ fun InstalledAppsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val subtitle = if (state.visibleApps.size == state.allApps.size) {
+        "${state.allApps.size} app${if (state.allApps.size == 1) "" else "s"} on this device"
+    } else {
+        "${state.visibleApps.size} of ${state.allApps.size} apps shown"
+    }
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = RockSpacing.screen, vertical = RockSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
@@ -87,7 +94,7 @@ fun InstalledAppsScreen(
         RockScreenHeroHeader(
             title = tr("Installed apps"),
             eyebrow = tr("DEVICE"),
-            subtitle = "${state.visibleApps.size} app${if (state.visibleApps.size == 1) "" else "s"} on this device",
+            subtitle = subtitle,
             onBack = onBack,
             trailing = {
                 IconButton(onClick = viewModel::refresh) {
@@ -193,17 +200,19 @@ private fun InstalledAppRowCard(
     onTrack: () -> Unit
 ) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.packageName) {
-        runCatching {
-            val drawable = context.packageManager.getApplicationIcon(app.packageName)
-            val width = drawable.intrinsicWidth.coerceIn(1, 192)
-            val height = drawable.intrinsicHeight.coerceIn(1, 192)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, width, height)
-            drawable.draw(canvas)
-            bitmap.asImageBitmap()
-        }.getOrNull()
+    val iconBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val drawable = context.packageManager.getApplicationIcon(app.packageName)
+                val width = drawable.intrinsicWidth.coerceIn(1, 192)
+                val height = drawable.intrinsicHeight.coerceIn(1, 192)
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, width, height)
+                drawable.draw(canvas)
+                bitmap.asImageBitmap()
+            }.getOrNull()
+        }
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -219,8 +228,9 @@ private fun InstalledAppRowCard(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (iconBitmap != null) {
-                            Image(iconBitmap, contentDescription = null, modifier = Modifier.size(36.dp))
+                        val loadedIcon = iconBitmap
+                        if (loadedIcon != null) {
+                            Image(loadedIcon, contentDescription = null, modifier = Modifier.size(36.dp))
                         } else {
                             Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }

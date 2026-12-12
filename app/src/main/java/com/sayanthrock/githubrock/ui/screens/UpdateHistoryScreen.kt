@@ -124,8 +124,8 @@ private fun UpdateHistoryCard(entry: UpdateHistoryEntity) {
     var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val timeLabel = remember(entry.installedAt) {
         runCatching {
-            DateTimeFormatter.ofPattern("h:mm a 'IST'", Locale.ENGLISH)
-                .withZone(ZoneId.of("Asia/Kolkata"))
+            DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+                .withZone(ZoneId.systemDefault())
                 .format(Instant.ofEpochMilli(entry.installedAt))
         }.getOrDefault("")
     }

@@ -320,7 +320,7 @@ private fun RefreshRateOptionRow(
 private fun isOptionSelected(option: DisplayRefreshOption, selected: DisplayRefreshRate): Boolean {
     if (option.rate == selected) return true
     if (option.rate is DisplayRefreshRate.Fixed && selected is DisplayRefreshRate.Fixed) {
-        return abs(option.actualHz - selected.hz.toFloat()) <= REFRESH_RATE_MATCH_TOLERANCE_HZ
+        return option.rate.hz == selected.hz
     }
     return false
 }

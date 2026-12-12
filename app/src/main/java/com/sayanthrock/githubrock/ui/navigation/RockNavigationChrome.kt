@@ -102,7 +102,9 @@ fun RockNavigationChrome(
             selectedRoute = selectedRoute,
             destinations = visibleDestinations,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
-            modifier = modifier.fillMaxSize().zIndex(10f)
+            modifier = modifier.fillMaxSize().zIndex(10f),
+            profileBadgeCount = profileBadgeCount,
+            downloadsBadgeCount = downloadsBadgeCount
         )
         return
     }
