@@ -5,6 +5,7 @@ import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.CodeColorStyle
 import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
+import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.DisplaySize
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
@@ -197,6 +198,9 @@ class AppearancePreferencesTest {
         val preferences = AppearancePreferences()
         assertEquals(ThemeStyle.Clean, preferences.themeStyle)
         assertEquals(DisplaySize.Standard, preferences.displaySize)
+        assertEquals(DisplayRefreshRate.Automatic, preferences.refreshRate)
+        assertEquals(DisplayRefreshRate.Fixed(144), DisplayRefreshRate.fromStored("Hz144"))
+        assertEquals(DisplayRefreshRate.Automatic, DisplayRefreshRate.fromStored("unknown"))
         assertEquals(FontSize.Default, preferences.fontSize)
         assertEquals(FontWeightStyle.Default, preferences.fontWeight)
         assertEquals(AppFontFamily.SystemSans, preferences.fontFamily)

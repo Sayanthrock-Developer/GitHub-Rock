@@ -20,7 +20,9 @@ import com.sayanthrock.githubrock.data.local.MIGRATION_4_5
 import com.sayanthrock.githubrock.data.local.MIGRATION_5_6
 import com.sayanthrock.githubrock.data.local.MIGRATION_6_7
 import com.sayanthrock.githubrock.data.local.MIGRATION_7_8
+import com.sayanthrock.githubrock.data.local.MIGRATION_8_9
 import com.sayanthrock.githubrock.data.local.RepositoryDao
+import com.sayanthrock.githubrock.data.local.UpdateHistoryDao
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -141,11 +143,12 @@ object AppModule {
         AppDatabase::class.java,
         "github-rock.db"
     )
-        .addMigrations(MIGRATION_1_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        .addMigrations(MIGRATION_1_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
         .fallbackToDestructiveMigration()
         .build()
 
     @Provides fun repositoryDao(database: AppDatabase): RepositoryDao = database.repositoryDao()
     @Provides fun downloadDao(database: AppDatabase): DownloadDao = database.downloadDao()
     @Provides fun trackedAppDao(database: AppDatabase): TrackedAppDao = database.trackedAppDao()
+    @Provides fun updateHistoryDao(database: AppDatabase): UpdateHistoryDao = database.updateHistoryDao()
 }

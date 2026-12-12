@@ -36,10 +36,16 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewModel: AppearanceViewModel = hiltViewModel(), setupViewModel: GitHubRockSetupViewModel = hiltViewModel()) {
+fun GitHubRockRoot(
+    viewModel: MainViewModel = hiltViewModel(),
+    appearanceViewModel: AppearanceViewModel = hiltViewModel(),
+    setupViewModel: GitHubRockSetupViewModel = hiltViewModel(),
+    pendingUpdatesBadgeViewModel: com.sayanthrock.githubrock.ui.screens.PendingUpdatesBadgeViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appearanceState by appearanceViewModel.state.collectAsStateWithLifecycle()
     val setupComplete by setupViewModel.setupComplete.collectAsStateWithLifecycle()
+    val pendingAppUpdateCount by pendingUpdatesBadgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -154,7 +160,7 @@ fun GitHubRockRoot(viewModel: MainViewModel = hiltViewModel(), appearanceViewMod
                         NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
                             MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
                         }
-                        RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, profileBadgeCount = state.unreadNotificationCount)
+                        RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount)
                     }
                 }
             }

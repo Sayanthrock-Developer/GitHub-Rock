@@ -65,6 +65,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
+import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
+import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
+import com.sayanthrock.githubrock.ui.components.RockSearchBar
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import java.util.Locale
 
 private data class InstalledLauncherApp(
@@ -76,6 +83,10 @@ private data class InstalledLauncherApp(
 @Composable
 fun TrackedAppsScreen(
     onBack: () -> Unit,
+    initialPackageName: String? = null,
+    initialInstalledVersion: String? = null,
+    onOpenIgnoredUpdates: () -> Unit = {},
+    onOpenUpdateHistory: () -> Unit = {},
     viewModel: TrackedAppsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -84,8 +95,8 @@ fun TrackedAppsScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
-    var packageName by rememberSaveable { mutableStateOf("") }
-    var installedVersion by rememberSaveable { mutableStateOf("") }
+    var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
+    var installedVersion by rememberSaveable(initialInstalledVersion) { mutableStateOf(initialInstalledVersion.orEmpty()) }
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
     var sort by rememberSaveable { mutableStateOf("Recently added") }
@@ -93,7 +104,7 @@ fun TrackedAppsScreen(
     var installedSearch by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
     var hideUpdateList by rememberSaveable { mutableStateOf(false) }
-    var showLinkForm by rememberSaveable { mutableStateOf(false) }
+    var showLinkForm by rememberSaveable(initialPackageName) { mutableStateOf(!initialPackageName.isNullOrBlank()) }
     var showLibraryMenu by remember { mutableStateOf(false) }
     var obtainiumExport by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -136,7 +147,9 @@ fun TrackedAppsScreen(
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
                 app.packageName.orEmpty().contains(search, true)
-            val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+            val hasUpdate = !app.permanentlyIgnored &&
+                app.latestVersionName != app.ignoredVersion &&
+                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
             matchesSearch && when (filter) {
                 "Updates" -> hasUpdate
                 "Up to date" -> !hasUpdate
@@ -152,67 +165,69 @@ fun TrackedAppsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().padding(horizontal = RockSpacing.screen, vertical = RockSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                    Text("RELEASES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        RockScreenHeroHeader(
+            title = "App updates",
+            eyebrow = "RELEASES",
+            subtitle = "Last checked: " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
+            onBack = onBack,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showLinkForm = !showLinkForm }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add app for updates")
+                    }
+                    IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Check all apps")
+                    }
+                    Box {
+                        IconButton(onClick = { showLibraryMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Library actions")
+                        }
+                        DropdownMenu(expanded = showLibraryMenu, onDismissRequest = { showLibraryMenu = false }) {
+                            DropdownMenuItem(text = { Text("Export library") }, onClick = {
+                                showLibraryMenu = false
+                                obtainiumExport = false
+                                exportLauncher.launch("github-rock-app-library.json")
+                            })
+                            DropdownMenuItem(text = { Text("Export for Obtainium") }, onClick = {
+                                showLibraryMenu = false
+                                obtainiumExport = true
+                                exportLauncher.launch("obtainium-export.json")
+                            })
+                            DropdownMenuItem(text = { Text("Import from file") }, onClick = {
+                                showLibraryMenu = false
+                                importLauncher.launch(arrayOf("application/json", "text/*"))
+                            })
+                            DropdownMenuItem(text = { Text("Scan for GitHub apps") }, onClick = {
+                                showLibraryMenu = false
+                                viewModel.scanGitHubApps()
+                            })
+                            DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
+                                showLibraryMenu = false
+                                viewModel.addFromStarred()
+                            })
+                            DropdownMenuItem(text = { Text("Ignored updates") }, onClick = {
+                                showLibraryMenu = false
+                                onOpenIgnoredUpdates()
+                            })
+                            DropdownMenuItem(text = { Text("Update history") }, onClick = {
+                                showLibraryMenu = false
+                                onOpenUpdateHistory()
+                            })
+                        }
+                    }
                 }
-                Text("App updates", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "Last checked: " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-            IconButton(onClick = { showLinkForm = !showLinkForm }) {
-                Icon(Icons.Default.Add, contentDescription = "Add app for updates")
-            }
-            IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
-                Icon(Icons.Default.Refresh, contentDescription = "Check all apps")
-            }
-            IconButton(onClick = { showLibraryMenu = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = "Library actions")
-            }
-            DropdownMenu(expanded = showLibraryMenu, onDismissRequest = { showLibraryMenu = false }) {
-                DropdownMenuItem(text = { Text("Export library") }, onClick = {
-                    showLibraryMenu = false
-                    obtainiumExport = false
-                    exportLauncher.launch("github-rock-app-library.json")
-                })
-                DropdownMenuItem(text = { Text("Export for Obtainium") }, onClick = {
-                    showLibraryMenu = false
-                    obtainiumExport = true
-                    exportLauncher.launch("obtainium-export.json")
-                })
-                DropdownMenuItem(text = { Text("Import from file") }, onClick = {
-                    showLibraryMenu = false
-                    importLauncher.launch(arrayOf("application/json", "text/*"))
-                })
-                DropdownMenuItem(text = { Text("Scan for GitHub apps") }, onClick = {
-                    showLibraryMenu = false
-                    viewModel.scanGitHubApps()
-                })
-                DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
-                    showLibraryMenu = false
-                    viewModel.addFromStarred()
-                })
-            }
-        }
+        )
 
         if (showLinkForm || apps.isEmpty()) {
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
-            Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RockExpressiveHeroCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(RockSpacing.md)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                     }
                     Text("Link app to repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
@@ -241,9 +256,7 @@ fun TrackedAppsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Link and check releases") }
             }
-            }
         }
-
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { showInstalledPicker = true }, modifier = Modifier.weight(1f)) {
@@ -266,35 +279,32 @@ fun TrackedAppsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            placeholder = { Text("Search apps…") },
-            shape = RoundedCornerShape(20.dp)
+        RockSearchBar(
+            query = search,
+            onQueryChange = { search = it },
+            placeholder = "Search apps…"
         )
 
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+        ) {
             listOf("All", "Updates", "Up to date").forEach { option ->
-                FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
+                RockFilterPill(selected = filter == option, label = option, onClick = { filter = option })
             }
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, contentDescription = "Sort apps") }
-            DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
-                listOf("Recently added", "Recently checked", "Name").forEach { option ->
-                    DropdownMenuItem(text = { Text(option) }, onClick = { sort = option; showSortMenu = false })
+            Box {
+                IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, contentDescription = "Sort apps") }
+                DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                    listOf("Recently added", "Recently checked", "Name").forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { sort = option; showSortMenu = false })
+                    }
                 }
             }
         }
-        }
 
-        val updateCount = apps.count { app ->
-            app.enabled && app.latestApkUrl != null && app.latestVersionName != app.ignoredVersion &&
-                GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
-        }
+        val updateCount = apps.count(::hasPendingAppUpdate)
         if (updateCount > 0) {
             Surface(
                 Modifier.fillMaxWidth(),
@@ -332,19 +342,17 @@ fun TrackedAppsScreen(
         }
 
         if (visibleApps.isEmpty()) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Android, contentDescription = null)
-                    Text(if (apps.isEmpty()) "No linked apps yet" else "No matching apps", style = MaterialTheme.typography.titleMedium)
-                    Text(if (apps.isEmpty()) "Tap Add installed app, choose an installed app, then paste its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL and tap Link and check releases. New versions will then appear here with Download and Install." else "Change the search or filter to see more apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (apps.isEmpty()) {
-                        Button(onClick = { showInstalledPicker = true }) { Text("Add installed app") }
-                    }
-                }
-            }
+            RockEmptyStateCard(
+                icon = Icons.Default.Android,
+                title = if (apps.isEmpty()) "No linked apps yet" else "No matching apps",
+                subtitle = if (apps.isEmpty()) "Tap Add installed app, choose an installed app, then paste its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL and tap Link and check releases. New versions will then appear here with Download and Install." else "Change the search or filter to see more apps.",
+                actionLabel = if (apps.isEmpty()) "Add installed app" else null,
+                onAction = if (apps.isEmpty()) { { showInstalledPicker = true } } else null
+            )
         } else {
             val updateApps = visibleApps.filter { app ->
-                app.latestVersionName != app.ignoredVersion &&
+                !app.permanentlyIgnored &&
+                    app.latestVersionName != app.ignoredVersion &&
                     GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
             }
             val otherApps = visibleApps - updateApps.toSet()
@@ -358,6 +366,8 @@ fun TrackedAppsScreen(
                             onDownload = { viewModel.download(app) },
                             onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
                             onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                            onIgnorePermanently = { viewModel.ignorePermanently(app) },
+                            onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
@@ -389,6 +399,8 @@ fun TrackedAppsScreen(
                             onDownload = { viewModel.download(app) },
                             onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
                             onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                            onIgnorePermanently = { viewModel.ignorePermanently(app) },
+                            onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
@@ -468,11 +480,15 @@ private fun TrackedAppCard(
     onDownload: () -> Unit,
     onIgnoreUpdate: () -> Unit,
     onUnignoreUpdate: () -> Unit,
+    onIgnorePermanently: () -> Unit,
+    onUnignorePermanently: () -> Unit,
     onRemove: () -> Unit,
     onOpen: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val hasUpdate = app.latestVersionName != app.ignoredVersion && GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+    val hasUpdate = !app.permanentlyIgnored &&
+        app.latestVersionName != app.ignoredVersion &&
+        GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
     val context = LocalContext.current
     var showCardMenu by remember { mutableStateOf(false) }
     val appLabel = remember(app.packageName, app.repository) {
@@ -531,6 +547,11 @@ private fun TrackedAppCard(
                         if (hasUpdate) {
                             DropdownMenuItem(text = { Text("Ignore this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
                         }
+                        if (app.permanentlyIgnored) {
+                            DropdownMenuItem(text = { Text("Restore updates") }, onClick = { showCardMenu = false; onUnignorePermanently() })
+                        } else {
+                            DropdownMenuItem(text = { Text("Ignore permanently") }, onClick = { showCardMenu = false; onIgnorePermanently() })
+                        }
                         DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
                     }
                 }
@@ -538,6 +559,7 @@ private fun TrackedAppCard(
             Surface(shape = RoundedCornerShape(50), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
                 Text(
                     when {
+                        app.permanentlyIgnored -> "Permanently ignored"
                         app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
                         app.packageName.isNullOrBlank() ->
                             "Latest ${app.latestVersionName} · link the installed app to detect updates"
@@ -615,8 +637,11 @@ private fun TrackedAppCard(
                         Text("Release notes")
                     }
                 }
-                if (hasUpdate) {
+                if (app.permanentlyIgnored) {
+                    TextButton(onClick = onUnignorePermanently) { Text("Restore updates") }
+                } else if (hasUpdate) {
                     TextButton(onClick = onIgnoreUpdate) { Text("Ignore this version") }
+                    TextButton(onClick = onIgnorePermanently) { Text("Ignore permanently") }
                 } else if (app.ignoredVersion != null && app.ignoredVersion == app.latestVersionName) {
                     TextButton(onClick = onUnignoreUpdate) { Text("Show ignored update") }
                 }

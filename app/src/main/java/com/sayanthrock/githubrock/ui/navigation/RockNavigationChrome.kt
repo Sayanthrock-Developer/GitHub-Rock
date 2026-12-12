@@ -88,7 +88,8 @@ fun RockNavigationChrome(
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
-    profileBadgeCount: Int = 0
+    profileBadgeCount: Int = 0,
+    downloadsBadgeCount: Int = 0
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val visibleDestinations = remember(destinations) { destinations.distinctBy { it.route } }
@@ -113,6 +114,7 @@ fun RockNavigationChrome(
             animationStyle = animationStyle,
             reduceMotion = reduceMotion,
             profileBadgeCount = profileBadgeCount,
+            downloadsBadgeCount = downloadsBadgeCount,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
             modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f)
         )
@@ -186,6 +188,7 @@ private fun PremiumBottomBar(
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
     profileBadgeCount: Int = 0,
+    downloadsBadgeCount: Int = 0,
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -195,9 +198,9 @@ private fun PremiumBottomBar(
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val compact = style == NavigationBarStyle.Compact || style == NavigationBarStyle.IconOnly
     val barHeight = when (style) {
-        NavigationBarStyle.Signature -> 72.dp
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 60.dp
-        NavigationBarStyle.DotIndicator -> 60.dp
+        NavigationBarStyle.Signature -> 68.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 58.dp
+        NavigationBarStyle.DotIndicator -> 58.dp
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 64.dp
         else -> 68.dp
     }
@@ -206,7 +209,7 @@ private fun PremiumBottomBar(
         // Never touch the physical edge: curved glass clips a flush bar.
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
         NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 12.dp
-        NavigationBarStyle.GlassDock -> 20.dp
+        NavigationBarStyle.GlassDock -> 18.dp
         NavigationBarStyle.DotIndicator -> 24.dp
         else -> 16.dp
     }
@@ -216,10 +219,10 @@ private fun PremiumBottomBar(
         else -> 10.dp
     }
     val barShape = when (style) {
-        NavigationBarStyle.Signature -> RoundedCornerShape(26.dp)
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(20.dp)
-        NavigationBarStyle.GlassDock -> RoundedCornerShape(28.dp)
-        NavigationBarStyle.NeonGlow -> RoundedCornerShape(24.dp)
+        NavigationBarStyle.Signature -> RoundedCornerShape(34.dp)
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(22.dp)
+        NavigationBarStyle.GlassDock -> RoundedCornerShape(32.dp)
+        NavigationBarStyle.NeonGlow -> RoundedCornerShape(28.dp)
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
         NavigationBarStyle.DotIndicator -> RoundedCornerShape(32.dp)
         else -> RoundedCornerShape(RockShapes.Navigation)
@@ -278,26 +281,13 @@ private fun PremiumBottomBar(
                     .then(navigationSlideGesture(view, destinations, onDestinationSelected))
             ) {
                 val itemWidth = maxWidth / destinations.size
-                val selectedDestination = destinations.getOrNull(selectedIndex) ?: destinations.first()
-                val treatment = signatureTabTreatment(selectedDestination)
-                val signatureShape: Shape = when (treatment) {
-                    SignatureTabTreatment.Pill -> RoundedCornerShape(18.dp)
-                    SignatureTabTreatment.Outline -> RoundedCornerShape(12.dp)
-                    SignatureTabTreatment.TopBar -> RoundedCornerShape(14.dp)
-                    SignatureTabTreatment.Halo -> RoundedCornerShape(percent = 50)
-                    SignatureTabTreatment.Leaf -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 6.dp)
-                    SignatureTabTreatment.Diamond -> RoundedCornerShape(8.dp)
-                }
+                val signatureShape: Shape = CircleShape
                 val signatureColor by animateColorAsState(
-                    targetValue = when (treatment) {
-                        SignatureTabTreatment.Pill, SignatureTabTreatment.Halo -> MaterialTheme.colorScheme.primaryContainer
-                        SignatureTabTreatment.Outline, SignatureTabTreatment.Leaf -> MaterialTheme.colorScheme.secondaryContainer
-                        SignatureTabTreatment.TopBar, SignatureTabTreatment.Diamond -> MaterialTheme.colorScheme.tertiaryContainer
-                    },
+                    targetValue = MaterialTheme.colorScheme.primaryContainer,
                     animationSpec = colorSpec(animationStyle, reduceMotion, duration),
                     label = "nav-signature-indicator"
                 )
-                val indicatorWidth = if (style == NavigationBarStyle.DotIndicator) 6.dp else (itemWidth - 10.dp).coerceIn(0.dp, 72.dp).coerceAtMost(itemWidth)
+                val indicatorWidth = if (style == NavigationBarStyle.DotIndicator) 6.dp else (itemWidth - 8.dp).coerceIn(0.dp, 76.dp).coerceAtMost(itemWidth)
                 val indicatorOffset by animateDpAsState(
                     targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
                     animationSpec = indicatorSpec(animationStyle, reduceMotion, duration),
@@ -318,21 +308,15 @@ private fun PremiumBottomBar(
                         .clip(
                             when (style) {
                                 NavigationBarStyle.DotIndicator -> CircleShape
-                                NavigationBarStyle.Signature -> signatureShape
-                                else -> RoundedCornerShape(18.dp)
+                                NavigationBarStyle.Signature, NavigationBarStyle.PillLabel -> signatureShape
+                                else -> RoundedCornerShape(22.dp)
                             }
                         )
                         .then(
-                            if (style == NavigationBarStyle.Signature &&
-                                (treatment == SignatureTabTreatment.Outline || treatment == SignatureTabTreatment.Halo)
-                            ) {
+                            if (style == NavigationBarStyle.Signature) {
                                 Modifier.border(
-                                    1.5.dp,
-                                    if (treatment == SignatureTabTreatment.Halo) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                    } else {
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
-                                    },
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                                     signatureShape
                                 )
                             } else Modifier
@@ -347,31 +331,15 @@ private fun PremiumBottomBar(
                                 else -> MaterialTheme.colorScheme.secondaryContainer
                             }
                         )
-                ) {
-                    if (style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.TopBar) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 3.dp)
-                                .width(22.dp)
-                                .height(3.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.tertiary)
-                        )
-                    }
-                    if (style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.Leaf) {
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 3.dp)
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondary)
-                        )
-                    }
-                }
+                )
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    val profileBadgeRoute = navigationBadgeRoute(destinations)
                     destinations.forEach { destination ->
+                        val itemBadgeCount = when (destination.route) {
+                            profileBadgeRoute -> profileBadgeCount
+                            TopDestinationV2.Downloads.route -> downloadsBadgeCount
+                            else -> 0
+                        }
                         PremiumNavItem(
                             destination = destination,
                             selected = destination.route == selectedRoute,
@@ -380,7 +348,7 @@ private fun PremiumBottomBar(
                             reduceMotion = reduceMotion,
                             duration = duration,
                             width = itemWidth,
-                            badgeCount = if (destination.route == navigationBadgeRoute(destinations)) profileBadgeCount else 0,
+                            badgeCount = itemBadgeCount,
                             onClick = { onDestinationSelected(destination) }
                         )
                     }
@@ -402,17 +370,16 @@ private fun PremiumNavItem(
     badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
-    val treatment = signatureTabTreatment(destination)
     val activeIcon = when {
-        style == NavigationBarStyle.Signature -> when (treatment) {
-            SignatureTabTreatment.Pill, SignatureTabTreatment.Halo -> MaterialTheme.colorScheme.onPrimaryContainer
-            SignatureTabTreatment.Outline, SignatureTabTreatment.Leaf -> MaterialTheme.colorScheme.onSecondaryContainer
-            SignatureTabTreatment.TopBar, SignatureTabTreatment.Diamond -> MaterialTheme.colorScheme.onTertiaryContainer
-        }
+        style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.onPrimaryContainer
         style == NavigationBarStyle.NeonGlow || style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSecondaryContainer
     }
-    val activeLabel = MaterialTheme.colorScheme.onSurface
+    val activeLabel = if (style == NavigationBarStyle.Signature) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     val inactive = MaterialTheme.colorScheme.onSurfaceVariant
     val iconTint by animateColorAsState(
         targetValue = if (selected) activeIcon else inactive,
@@ -426,20 +393,11 @@ private fun PremiumNavItem(
     )
     // Fixed icon size: animating layout size relayouts the whole bar on every
     // frame. Selection is already shown by the indicator, tint and label.
-    val iconSize = if (selected && style == NavigationBarStyle.NeonGlow) 26.dp else 24.dp
+    val iconSize = if (selected && style == NavigationBarStyle.NeonGlow) 25.dp else 23.dp
     // Graphics-layer scale only: no relayout while the indicator slides.
     val iconScale by animateFloatAsState(
-        targetValue = if (selected && style == NavigationBarStyle.Signature && !reduceMotion) {
-            when (treatment) {
-                SignatureTabTreatment.Pill -> 1.10f
-                SignatureTabTreatment.Outline -> 1.05f
-                SignatureTabTreatment.TopBar -> 1.12f
-                SignatureTabTreatment.Halo -> 1.08f
-                SignatureTabTreatment.Leaf -> 1.06f
-                SignatureTabTreatment.Diamond -> 1.10f
-            }
-        } else 1f,
-        animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 480f, dampingRatio = 0.82f),
+        targetValue = if (selected && style == NavigationBarStyle.Signature && !reduceMotion) 1.07f else 1f,
+        animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 440f, dampingRatio = 0.78f),
         label = "nav-icon-scale"
     )
 
@@ -452,7 +410,8 @@ private fun PremiumNavItem(
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
                 contentDescription = if (badgeCount > 0) {
-                    "${destination.accessibilityLabel}, $badgeCount unread notifications"
+                    val suffix = if (destination == TopDestinationV2.Downloads) "pending updates" else "unread notifications"
+                    "${destination.accessibilityLabel}, $badgeCount $suffix"
                 } else {
                     destination.accessibilityLabel
                 }

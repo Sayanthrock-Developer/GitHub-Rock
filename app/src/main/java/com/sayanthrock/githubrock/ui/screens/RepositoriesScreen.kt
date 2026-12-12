@@ -101,7 +101,14 @@ import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.ui.components.GitHubAvatar
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
+import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
+import com.sayanthrock.githubrock.ui.components.RockSearchBar
+import com.sayanthrock.githubrock.ui.components.RockSegmentedBar
+import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
+import com.sayanthrock.githubrock.ui.motion.rockPressScale
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.ui.theme.tabular
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
@@ -316,13 +323,8 @@ fun RepositoriesScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = RockSpacing.screen,
-            end = RockSpacing.screen,
-            top = RockSpacing.lg,
-            bottom = RockSpacing.xxl + RockSpacing.xs
-        ),
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
+        contentPadding = StandardScreenPadding,
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
     ) {
         item {
             RockReveal(0) {
@@ -523,56 +525,65 @@ private fun RepositoryChartsHeader(
     hiddenCount: Int,
     onOpenHidden: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                Text(tr("REPOSITORY LIBRARY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-            Text(tr("Repositories"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("$repositoryCount project${if (repositoryCount == 1) "" else "s"} available · unlimited repositories, releases and tools", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        RepositoryRoundAction(
-            icon = Icons.Default.Search,
-            contentDescription = tr("Search repositories"),
-            onClick = onSearch
-        )
-
-        if (creationEnabled) {
-            RepositoryRoundAction(
-                icon = Icons.Default.Add,
-                contentDescription = tr("Create repository"),
-                onClick = onCreate
-            )
-        }
-
-        if (hiddenCount > 0) {
-            RepositoryRoundAction(
-                icon = Icons.Default.Close,
-                contentDescription = tr("Manage hidden repositories"),
-                onClick = onOpenHidden
-            )
-        }
-
-        BadgedBox(
-            badge = {
-                if (activeFilterCount > 0) {
-                    Badge { Text(activeFilterCount.toString()) }
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                RockEyebrowLabel(tr("REPOSITORY LIBRARY"))
+                Text(
+                    tr("Repositories"),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             RepositoryRoundAction(
-                icon = Icons.Default.Tune,
-                contentDescription = tr("Filter repositories"),
-                primary = true,
-                onClick = onOpenFilters
+                icon = Icons.Default.Search,
+                contentDescription = tr("Search repositories"),
+                onClick = onSearch
             )
+
+            if (creationEnabled) {
+                RepositoryRoundAction(
+                    icon = Icons.Default.Add,
+                    contentDescription = tr("Create repository"),
+                    onClick = onCreate
+                )
+            }
+
+            if (hiddenCount > 0) {
+                RepositoryRoundAction(
+                    icon = Icons.Default.Close,
+                    contentDescription = tr("Manage hidden repositories"),
+                    onClick = onOpenHidden
+                )
+            }
+
+            BadgedBox(
+                badge = {
+                    if (activeFilterCount > 0) {
+                        Badge { Text(activeFilterCount.toString()) }
+                    }
+                }
+            ) {
+                RepositoryRoundAction(
+                    icon = Icons.Default.Tune,
+                    contentDescription = tr("Filter repositories"),
+                    primary = true,
+                    onClick = onOpenFilters
+                )
+            }
         }
+        Text(
+            "$repositoryCount project${if (repositoryCount == 1) "" else "s"} available · repositories, releases and tools",
+            style = MaterialTheme.typography.bodyMedium.tabular,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -586,16 +597,16 @@ private fun RepositoryRoundAction(
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .size(48.dp)
+            .size(42.dp)
+            .rockPressScale()
             .semantics { this.contentDescription = contentDescription },
         shape = CircleShape,
         color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        border = if (primary) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = if (primary) 6.dp else 0.dp
+        border = if (primary) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(23.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -605,36 +616,12 @@ private fun RepositoryChartTabs(
     selected: RepositoryChartMode,
     onSelect: (RepositoryChartMode) -> Unit
 ) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        RepositoryChartMode.entries.forEach { mode ->
-            val isSelected = mode == selected
-            Surface(
-                onClick = { onSelect(mode) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                )
-            ) {
-                Text(
-                    text = mode.label,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 13.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-    }
+    RockSegmentedBar(
+        options = RepositoryChartMode.entries,
+        selected = selected,
+        labelFor = { it.label },
+        onSelect = onSelect
+    )
 }
 
 @Composable
@@ -645,25 +632,13 @@ private fun RepositorySearchField(
     onClear: () -> Unit,
     focusRequester: FocusRequester
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester),
-        singleLine = true,
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = onClear) {
-                    Icon(Icons.Default.Close, contentDescription = tr("Clear repository search"))
-                }
-            }
-        },
-        placeholder = { Text(tr("Search repositories, owners, or topics")) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-        shape = RoundedCornerShape(20.dp)
+    RockSearchBar(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = tr("Search repositories, owners, or topics"),
+        focusRequester = focusRequester,
+        onSubmit = onSubmit,
+        onClear = onClear
     )
 }
 
@@ -855,23 +830,37 @@ private fun RepositoryChartCard(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RepositoryChartMetric(Icons.Default.Star, compactRepositoryCount(repository.stars))
-                RepositoryChartMetric(Icons.Default.CallSplit, compactRepositoryCount(repository.forks))
-                RepositoryChartMetric(Icons.Default.Schedule, relativeRepositoryTime(repository.updatedAt))
-                Spacer(Modifier.weight(1f))
-                Text(tr("Open"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = "Open ${repository.name}",
-                    modifier = Modifier.size(18.dp)
-                )
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RepositoryChartMetric(Icons.Default.Star, compactRepositoryCount(repository.stars))
+                    RepositoryChartMetric(Icons.Default.CallSplit, compactRepositoryCount(repository.forks))
+                    RepositoryChartMetric(Icons.Default.Schedule, relativeRepositoryTime(repository.updatedAt))
+                }
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(tr("Open"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = "Open ${repository.name}",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
             }
         }
     }
@@ -880,27 +869,27 @@ private fun RepositoryChartCard(
 @Composable
 private fun RepositoryChartPlatformChip(icon: ImageVector, label: String) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
 private fun RepositoryChartMetric(icon: ImageVector, value: String) {
-    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
         Row(Modifier.padding(horizontal = 9.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -911,40 +900,17 @@ private fun RepositoryChartsEmptyState(
     onReset: () -> Unit,
     onRefresh: () -> Unit
 ) {
-    GlassCard {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                if (hasFilters) Icons.Default.Search else Icons.Default.Refresh,
-                contentDescription = null,
-                modifier = Modifier.size(34.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = if (hasFilters) "No repositories match" else "No repositories loaded",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = if (hasFilters) {
-                    "Try another OS, source, language, type, sort order, or search term."
-                } else {
-                    "Refresh or search GitHub to load repository results."
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            TextButton(onClick = if (hasFilters) onReset else onRefresh) {
-                Text(if (hasFilters) "Reset filters" else "Refresh")
-            }
-        }
-    }
+    RockEmptyStateCard(
+        icon = if (hasFilters) Icons.Default.Search else Icons.Default.Refresh,
+        title = if (hasFilters) "No repositories match" else "No repositories loaded",
+        subtitle = if (hasFilters) {
+            "Try another OS, source, language, type, sort order, or search term."
+        } else {
+            "Refresh or search GitHub to load repository results."
+        },
+        actionLabel = if (hasFilters) "Reset filters" else "Refresh",
+        onAction = if (hasFilters) onReset else onRefresh
+    )
 }
 
 @Composable

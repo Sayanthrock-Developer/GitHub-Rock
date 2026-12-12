@@ -39,7 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
+import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
+import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 /** Feature areas shown in More options, in display order. */
@@ -71,6 +76,9 @@ fun MoreOptionsScreen(
 ) {
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val downloadsWifiOnly by appearanceViewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
+    val downloadsSaveToPublicFolder by appearanceViewModel.downloadsSaveToPublicFolder.collectAsStateWithLifecycle()
+    val deleteApkAfterInstall by appearanceViewModel.deleteApkAfterInstall.collectAsStateWithLifecycle()
+    val pendingUpdatesBadge by appearanceViewModel.pendingUpdatesBadge.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -94,61 +102,38 @@ fun MoreOptionsScreen(
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
-                    Box(
-                        Modifier.background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = .85f),
-                                    MaterialTheme.colorScheme.surfaceContainerLow,
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .65f)
-                                )
-                            )
-                        )
+                RockExpressiveHeroCard(contentPadding = PaddingValues(RockSpacing.md)) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(RockSpacing.md),
-                            verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                            Surface(
+                                Modifier.size(48.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
                             ) {
-                                Surface(
-                                    Modifier.size(48.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = .16f)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            RockIcon.Tune.vector(selected = true),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(tr("MORE OPTIONS"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                    Text(tr("All features, selectable"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        RockIcon.Tune.vector(selected = true),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 }
                             }
-                            Text(
-                                tr("Full iPhone-style design: clean grouped lists, rounded cards, large titles and rounded icons across the whole app. Every setting below is saved and applied."),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            if (appearance.themeStyle != ThemeStyle.RockSignature) {
-                                Button(onClick = { appearanceViewModel.setThemeStyle(ThemeStyle.RockSignature) }) {
-                                    Text(tr("Apply iPhone style"))
-                                }
-                            } else {
-                                Text(tr("iPhone style is active"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Column(Modifier.weight(1f)) {
+                                RockEyebrowLabel(tr("MORE OPTIONS"))
+                                Text(tr("All features, selectable"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             }
                         }
+                        Text(
+                            tr("Material 3 Expressive design system: adaptive surfaces, expressive shapes, grouped cards and rounded controls across the whole app."),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
             }
@@ -162,10 +147,10 @@ fun MoreOptionsScreen(
                         verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                     ) {
                         ThemeStyle.entries.forEach { style ->
-                            FilterChip(
+                            RockFilterPill(
                                 selected = appearance.themeStyle == style,
-                                onClick = { appearanceViewModel.setThemeStyle(style) },
-                                label = { Text(tr(style.moreOptionsLabel)) }
+                                label = tr(style.moreOptionsLabel),
+                                onClick = { appearanceViewModel.setThemeStyle(style) }
                             )
                         }
                     }
@@ -200,6 +185,9 @@ fun MoreOptionsScreen(
             item {
                 MoreOptionCard {
                     MoreOptionSwitch("Downloads on Wi-Fi only", "Downloads wait for an unmetered network", downloadsWifiOnly, appearanceViewModel::setDownloadsWifiOnly)
+                    MoreOptionSwitch("Save APKs to Download folder", "Also export completed APKs to Download/GitHubRock", downloadsSaveToPublicFolder, appearanceViewModel::setDownloadsSaveToPublicFolder)
+                    MoreOptionSwitch("Delete APK after install", "Remove the internal APK file once installation succeeds", deleteApkAfterInstall, appearanceViewModel::setDeleteApkAfterInstall)
+                    MoreOptionSwitch("Pending updates badge", "Show the number of pending app updates on the Downloads tab", pendingUpdatesBadge, appearanceViewModel::setPendingUpdatesBadge)
                     MoreOptionSwitch("App notifications", "Notify this device about new GitHub notifications", appNotificationsEnabled, notificationSettingsViewModel::setEnabled)
                 }
             }
@@ -231,13 +219,9 @@ private fun MoreOptionGroupHeader(group: MoreOptionGroup) {
 
 @Composable
 private fun MoreOptionCard(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
         Column(
-            Modifier.fillMaxWidth().padding(RockSpacing.md),
+            Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
         ) { content() }
     }

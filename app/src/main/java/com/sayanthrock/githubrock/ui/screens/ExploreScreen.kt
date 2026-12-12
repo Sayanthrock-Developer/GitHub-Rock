@@ -52,9 +52,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
+import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
+import com.sayanthrock.githubrock.ui.components.RockSearchBar
+import com.sayanthrock.githubrock.ui.components.RockSegmentedBar
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.ui.theme.tabular
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -129,42 +136,18 @@ fun ExploreScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        onClick = onBack,
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Icon(
-                            RockIcon.Back.vector(),
-                            contentDescription = tr("Back"),
-                            modifier = Modifier.padding(11.dp).size(20.dp),
-                        )
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
-                            Text(tr("DISCOVER"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        }
-                        Text(tr("Explore"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            tr("Discover projects from the GitHub community"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
+                RockScreenHeroHeader(
+                    title = tr("Explore"),
+                    eyebrow = tr("DISCOVER"),
+                    subtitle = tr("Discover projects from the GitHub community"),
+                    onBack = onBack
+                )
             }
 
             item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = {
+                RockSearchBar(
+                    query = query,
+                    onQueryChange = {
                         query = it
                         searchJob?.cancel()
                         searchJob = scope.launch {
@@ -172,25 +155,46 @@ fun ExploreScreen(
                             viewModel.search(it)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    leadingIcon = { Icon(RockIcon.Search.vector(), contentDescription = null) },
-                    placeholder = { Text(tr("Search repositories, topics…")) },
-                    shape = RoundedCornerShape(20.dp),
+                    placeholder = tr("Search repositories, topics…"),
+                    onSubmit = {
+                        searchJob?.cancel()
+                        viewModel.search(query)
+                    },
+                    onClear = {
+                        query = ""
+                        searchJob?.cancel()
+                        viewModel.search("")
+                    }
                 )
             }
 
             item {
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-                LazyRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RockSegmentedBar(
+                    options = ExploreViewModel.ExploreMode.entries,
+                    selected = state.mode,
+                    labelFor = { mode ->
+                        when (mode) {
+                            ExploreViewModel.ExploreMode.Trending -> tr("Trending")
+                            ExploreViewModel.ExploreMode.Popular -> tr("Popular")
+                            ExploreViewModel.ExploreMode.New -> tr("New")
+                        }
+                    },
+                    onSelect = { mode -> viewModel.load(mode, query) }
+                )
+            }
+
+            item {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                ) {
                     items(ExploreCategory.entries) { category ->
-                        FilterChip(
+                        RockFilterPill(
                             selected = selectedCategory == category,
-                            onClick = { selectedCategory = category },
-                            label = { Text(category.title) },
+                            label = category.title,
+                            onClick = { selectedCategory = category }
                         )
                     }
-                }
                 }
             }
 
@@ -200,7 +204,7 @@ fun ExploreScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = when (state.mode) {
                                 ExploreViewModel.ExploreMode.Trending -> "Trending projects"
@@ -212,36 +216,16 @@ fun ExploreScreen(
                         )
                         Text(
                             "${visibleRepositories.size} repositories" +
-                                (state.lastUpdated?.let { " · Updated $it · auto-checks every minute" } ?: ""),
+                                (state.lastUpdated?.let { " · Updated $it" } ?: ""),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.tabular,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    TextButton(onClick = { viewModel.load(ExploreViewModel.ExploreMode.Trending, query) }) {
+                    TextButton(onClick = { viewModel.load(state.mode, query) }) {
                         Text(tr("Refresh"))
                     }
-                }
-            }
-
-            item {
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-                LazyRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ExploreViewModel.ExploreMode.entries) { mode ->
-                        FilterChip(
-                            selected = state.mode == mode,
-                            onClick = { viewModel.load(mode, query) },
-                            label = {
-                                Text(
-                                    when (mode) {
-                                        ExploreViewModel.ExploreMode.Trending -> "Trending"
-                                        ExploreViewModel.ExploreMode.Popular -> "Popular"
-                                        ExploreViewModel.ExploreMode.New -> "New"
-                                    },
-                                )
-                            },
-                        )
-                    }
-                }
                 }
             }
 
@@ -274,18 +258,13 @@ fun ExploreScreen(
 
             if (!state.loading && visibleRepositories.isEmpty() && state.error == null) {
                 item {
-                    GlassCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(tr("No repositories found"), fontWeight = FontWeight.Bold)
-                            Text(
-                                tr("Try another category or search term."),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            TextButton(onClick = { selectedCategory = ExploreCategory.All; query = ""; viewModel.search("") }) {
-                                Text(tr("Clear filters"))
-                            }
-                        }
-                    }
+                    RockEmptyStateCard(
+                        icon = RockIcon.Explore.vector(),
+                        title = tr("No repositories found"),
+                        subtitle = tr("Try another category or search term."),
+                        actionLabel = tr("Clear filters"),
+                        onAction = { selectedCategory = ExploreCategory.All; query = ""; viewModel.search("") }
+                    )
                 }
             }
 

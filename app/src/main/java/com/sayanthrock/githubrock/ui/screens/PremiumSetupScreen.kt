@@ -122,7 +122,7 @@ fun PremiumSetupScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        tr("Premium iPhone-style setup"),
+                        tr("Expressive setup · personalize your workspace"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -231,10 +231,10 @@ fun PremiumSetupScreen(
 
             Button(
                 onClick = onSetupComplete,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(20.dp)
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = androidx.compose.foundation.shape.CircleShape
             ) {
-                Text(tr("Get started"))
+                Text(tr("Get started"), fontWeight = FontWeight.Bold)
             }
             Text(
                 tr("You can finish permissions and personalize everything later in Settings."),

@@ -1,9 +1,11 @@
 package com.sayanthrock.githubrock.ui.theme
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
@@ -19,11 +21,17 @@ object RockShapes {
 
     val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(16f)
     val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(20f)
-    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(28f)
-    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(34f)
-    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
-    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(36f)
+    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(26f)
+    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(32f)
+    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(36f)
+    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(34f)
     val Pill: androidx.compose.ui.unit.Dp @Composable get() = radius(999f)
+
+    @Composable fun controlShape(): Shape = RoundedCornerShape(Control)
+    @Composable fun smallCardShape(): Shape = RoundedCornerShape(SmallCard)
+    @Composable fun cardShape(): Shape = RoundedCornerShape(Card)
+    @Composable fun largeCardShape(): Shape = RoundedCornerShape(LargeCard)
+    @Composable fun pillShape(): Shape = RoundedCornerShape(percent = 50)
 }
 
 object RockSurfaceAlpha {

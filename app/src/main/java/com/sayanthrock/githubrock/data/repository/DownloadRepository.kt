@@ -213,6 +213,18 @@ class DownloadRepository @Inject constructor(
 
     suspend fun latestCompletedForPackage(packageName: String): DownloadEntity? = dao.latestCompletedForPackage(packageName)
 
+    /** Best-effort export of completed APKs to Download/GitHubRock when enabled by user preference. */
+    suspend fun exportApkIfConfigured(file: File, displayName: String) {
+        if (!preferences.downloadsSaveToPublicFolder.first()) return
+        withContext(Dispatchers.IO) {
+            com.sayanthrock.githubrock.core.util.PublicDownloadExporter.exportToDownloads(
+                context = applicationContext,
+                sourceFile = file,
+                displayName = displayName
+            )
+        }
+    }
+
     /**
      * Hands the transfer to [DownloadWorker] through WorkManager: the download keeps
      * running in the background with a progress notification, resumes with an HTTP

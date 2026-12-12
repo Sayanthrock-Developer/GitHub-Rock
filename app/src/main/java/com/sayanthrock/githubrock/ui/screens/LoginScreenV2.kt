@@ -198,16 +198,16 @@ private fun RockLogoHeader() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
             modifier = Modifier.size(76.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = colors.primary.copy(alpha = .12f),
-            border = BorderStroke(1.dp, colors.primary.copy(alpha = .32f))
+            shape = RoundedCornerShape(24.dp),
+            color = colors.primaryContainer,
+            border = BorderStroke(1.dp, colors.primary.copy(alpha = .28f))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(RockIcon.Code.vector(), contentDescription = tr("GitHub Rock"), tint = colors.primary, modifier = Modifier.size(36.dp))
+                Icon(RockIcon.Code.vector(), contentDescription = tr("GitHub Rock"), tint = colors.onPrimaryContainer, modifier = Modifier.size(36.dp))
             }
         }
-        Text(tr("GitHub Rock"), color = colors.onBackground, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-        Text(tr("Your GitHub. Your style."), color = colors.onSurfaceVariant, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Text(tr("GitHub Rock"), style = MaterialTheme.typography.headlineLarge, color = colors.onBackground, fontWeight = FontWeight.Bold)
+        Text(tr("Your GitHub. Your style."), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -223,14 +223,14 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
     ) {
         Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(tr("Application Login"), color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Application Login"), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
             Text(
                 tr("Sign in securely with GitHub. GitHub Rock never asks for your GitHub password."),
                 color = colors.onSurfaceVariant,
-                fontSize = 14.sp
+                style = MaterialTheme.typography.bodyMedium
             )
             SecurityRow()
-            Text(tr("Supported login options"), color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Supported login options"), color = colors.onSurface, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             // 1. Primary: the normal quick login — one-time device code with
             // direct verification and automatic polling. This must never be
             // blocked by the optional browser OAuth backend configuration.
@@ -238,7 +238,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 onClick = onDeviceCodeLogin,
                 enabled = configured && !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Continue with GitHub" },
-                shape = RoundedCornerShape(19.dp),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(21.dp), strokeWidth = 2.dp, color = colors.onPrimary)

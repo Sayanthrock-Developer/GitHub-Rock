@@ -25,7 +25,61 @@ enum class GlassBlur { Off, Low, Medium, High; companion object { fun fromStored
 enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: Auto } }
 enum class AccentColor { DefaultGitHubRock, Red, Orange, Yellow, Green, Teal, Cyan, Blue, Indigo, Purple, Pink, Custom, Violet, Emerald, Rose, Coral, Amber; companion object { fun fromStored(value: String?): AccentColor = entries.firstOrNull { it.name == value } ?: DefaultGitHubRock } }
 enum class DisplaySize { Small, Standard, Large; companion object { fun fromStored(value: String?): DisplaySize = entries.firstOrNull { it.name == value } ?: Standard } }
-enum class DisplayRefreshRate(val hz: Int?) { Automatic(null), Hz120(120), Hz90(90), Hz60(60), Hz50(50), Hz48(48), Hz45(45); companion object { fun fromStored(value: String?): DisplayRefreshRate = entries.firstOrNull { it.name == value } ?: Automatic } }
+/**
+ * App-level display refresh rate preference.
+ *
+ * Uses a sealed model instead of a fixed enum so every refresh rate reported
+ * by a device display (including 144 Hz, 165 Hz, or LTPO rates) can be
+ * selected and persisted without losing backwards compatibility with legacy
+ * stored keys such as `"Automatic"` or `"Hz120"`.
+ */
+sealed interface DisplayRefreshRate {
+    val hz: Int?
+    val storageKey: String
+
+    data object Automatic : DisplayRefreshRate {
+        override val hz: Int? = null
+        override val storageKey: String = "Automatic"
+    }
+
+    data class Fixed(val targetHz: Int) : DisplayRefreshRate {
+        init {
+            require(targetHz > 0) { "Refresh rate must be positive, got $targetHz" }
+        }
+
+        override val hz: Int = targetHz
+        override val storageKey: String = "Hz$targetHz"
+    }
+
+    companion object {
+        val Hz165 = Fixed(165)
+        val Hz144 = Fixed(144)
+        val Hz120 = Fixed(120)
+        val Hz90 = Fixed(90)
+        val Hz60 = Fixed(60)
+        val Hz50 = Fixed(50)
+        val Hz48 = Fixed(48)
+        val Hz45 = Fixed(45)
+
+        val entries: List<DisplayRefreshRate> = listOf(Automatic, Hz120, Hz90, Hz60, Hz50, Hz48, Hz45)
+
+        fun forHz(hz: Int?): DisplayRefreshRate =
+            if (hz == null || hz <= 0) Automatic else Fixed(hz)
+
+        fun fromStored(value: String?): DisplayRefreshRate {
+            val trimmed = value?.trim().orEmpty()
+            if (trimmed.isEmpty() || trimmed.equals("Automatic", ignoreCase = true)) {
+                return Automatic
+            }
+            val parsed = if (trimmed.startsWith("Hz", ignoreCase = true)) {
+                trimmed.drop(2).toIntOrNull()
+            } else {
+                trimmed.toIntOrNull()
+            }
+            return if (parsed != null && parsed > 0) Fixed(parsed) else Automatic
+        }
+    }
+}
 enum class FontSize { Small, Default, Large; companion object { fun fromStored(value: String?): FontSize = entries.firstOrNull { it.name == value } ?: Default } }
 enum class FontWeightStyle { Light, Default, Bold; companion object { fun fromStored(value: String?): FontWeightStyle = entries.firstOrNull { it.name == value } ?: Default } }
 enum class AppFontFamily { SystemSans, Serif, Monospace, Inter, Poppins, SpaceGrotesk, PlayfairDisplay, JetBrainsMono; companion object { fun fromStored(value: String?): AppFontFamily = entries.firstOrNull { it.name == value } ?: SystemSans } }
@@ -186,6 +240,12 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
     /** When true, downloads wait for an unmetered (Wi-Fi) network. */
     val downloadsWifiOnly: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_WIFI_ONLY] ?: false }
+    /** When true, completed APK downloads are also exported to Download/GitHubRock. */
+    val downloadsSaveToPublicFolder: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] ?: false }
+    /** When true, the app-internal APK file is removed once installation succeeds. */
+    val deleteApkAfterInstall: Flow<Boolean> = context.dataStore.data.map { it[DELETE_APK_AFTER_INSTALL] ?: false }
+    /** When true, the Downloads navigation tab shows a badge for pending app updates. */
+    val pendingUpdatesBadge: Flow<Boolean> = context.dataStore.data.map { it[PENDING_UPDATES_BADGE] ?: true }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
     /** Preferred Copilot Fusion effort/model-picker choice. */
@@ -216,7 +276,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     }
     suspend fun setDynamicColor(enabled: Boolean) = context.dataStore.edit { it[DYNAMIC_COLOR] = enabled; if (enabled) it[ACCENT_COLOR] = AccentColor.DefaultGitHubRock.name }
     suspend fun setDisplaySize(size: DisplaySize) = context.dataStore.edit { it[DISPLAY_SIZE] = size.name }
-    suspend fun setRefreshRate(rate: DisplayRefreshRate) = context.dataStore.edit { it[DISPLAY_REFRESH_RATE] = rate.name }
+    suspend fun setRefreshRate(rate: DisplayRefreshRate) = context.dataStore.edit { it[DISPLAY_REFRESH_RATE] = rate.storageKey }
     suspend fun setFontSize(size: FontSize) = context.dataStore.edit { it[FONT_SIZE] = size.name }
     suspend fun setFontWeight(weight: FontWeightStyle) = context.dataStore.edit { it[FONT_WEIGHT] = weight.name }
     suspend fun setFontFamily(family: AppFontFamily) = context.dataStore.edit { it[FONT_FAMILY] = family.name }
@@ -256,6 +316,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setBiometricLock(enabled: Boolean) = context.dataStore.edit { it[BIOMETRIC_LOCK] = enabled }
     suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     suspend fun setDownloadsWifiOnly(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_WIFI_ONLY] = enabled }
+    suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
+    suspend fun setDeleteApkAfterInstall(enabled: Boolean) = context.dataStore.edit { it[DELETE_APK_AFTER_INSTALL] = enabled }
+    suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
     suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
@@ -312,6 +375,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val WHATS_NEW_TRANSLATION_LANGUAGE = stringPreferencesKey("whats_new_translation_language")
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")
         val DOWNLOADS_WIFI_ONLY = booleanPreferencesKey("downloads_wifi_only")
+        val DOWNLOADS_SAVE_TO_PUBLIC_FOLDER = booleanPreferencesKey("downloads_save_to_public_folder")
+        val DELETE_APK_AFTER_INSTALL = booleanPreferencesKey("delete_apk_after_install")
+        val PENDING_UPDATES_BADGE = booleanPreferencesKey("pending_updates_badge")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")
