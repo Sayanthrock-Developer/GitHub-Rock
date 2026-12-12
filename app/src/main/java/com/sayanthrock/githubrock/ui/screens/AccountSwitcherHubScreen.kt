@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +54,7 @@ import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.ui.AccountContextRefreshBus
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
 
@@ -483,7 +483,7 @@ private fun OrganizationPanel(
             )
             if (state.loading) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    AppLoadingIndicator()
                 }
             } else if (state.error != null) {
                 Text(state.error, color = MaterialTheme.colorScheme.error)
