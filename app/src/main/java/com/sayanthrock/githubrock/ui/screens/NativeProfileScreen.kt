@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -313,8 +314,12 @@ fun NativeProfileScreen(
             )
         }
     ) { padding ->
-        LazyColumn(
+        Box(
             modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
             contentPadding = PaddingValues(
                 start = RockSpacing.screen,
                 end = RockSpacing.screen,
@@ -415,6 +420,7 @@ fun NativeProfileScreen(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -3,9 +3,13 @@ package com.sayanthrock.githubrock.ui.screens
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubContributionDay
 import com.sayanthrock.githubrock.core.model.GitHubProfileDetails
@@ -120,101 +126,150 @@ internal fun ProfileDashboardHeader(
     onFollowers: (() -> Unit)?,
     onFollowing: (() -> Unit)?
 ) {
-    GlassCard(contentPadding = PaddingValues(18.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!profile?.avatarUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = profile?.avatarUrl,
-                        contentDescription = "${profile?.login} profile picture",
-                        modifier = Modifier.size(84.dp).clip(RoundedCornerShape(22.dp))
-                    )
-                } else {
-                    Surface(
-                        modifier = Modifier.size(84.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                profile?.login?.take(2)?.uppercase(Locale.getDefault()) ?: "GH",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+    GlassCard(contentPadding = PaddingValues(0.dp)) {
+        Column {
+            // Premium gradient hero band; tonal only, no per-item blur (no lag).
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = .30f),
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = .22f),
+                                MaterialTheme.colorScheme.secondary.copy(alpha = .14f)
                             )
+                        )
+                    )
+                    .padding(horizontal = 18.dp, vertical = 18.dp)
+            ) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val compact = maxWidth < 340.dp
+                    val avatarSize = if (compact) 68.dp else 84.dp
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(avatarSize + 6.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = .55f), RoundedCornerShape(26.dp))
+                                .padding(3.dp)
+                        ) {
+                            if (!profile?.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = profile?.avatarUrl,
+                                    contentDescription = "${profile?.login} profile picture",
+                                    modifier = Modifier.size(avatarSize).clip(RoundedCornerShape(22.dp))
+                                )
+                            } else {
+                                Surface(
+                                    modifier = Modifier.size(avatarSize),
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            profile?.login?.take(2)?.uppercase(Locale.ROOT) ?: "GH",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.width(if (compact) 12.dp else 16.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                profile?.name ?: profile?.login ?: "GitHub profile",
+                                style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            profile?.login?.let {
+                                Text(
+                                    "@$it",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (isOwnProfile) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = .16f)
+                                ) {
+                                    Text(
+                                        tr("Your profile"),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        profile?.name ?: profile?.login ?: "GitHub profile",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    profile?.login?.let {
-                        Text(
-                            "@$it",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
             }
 
-            profile?.bio?.takeIf(String::isNotBlank)?.let { bio ->
-                Text(
-                    bio,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                ProfileMetric(
-                    value = profile?.publicRepos ?: 0,
-                    label = "Repos",
-                    onClick = onRepositories,
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileMetric(
-                    value = profile?.followers ?: 0,
-                    label = "Followers",
-                    onClick = onFollowers,
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileMetric(
-                    value = profile?.following ?: 0,
-                    label = "Following",
-                    onClick = onFollowing,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                profile?.bio?.takeIf(String::isNotBlank)?.let { bio ->
+                    Text(
+                        bio,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp)
+                    )
+                }
 
-            when {
-                canFollow -> Button(
-                    onClick = onToggleFollow,
-                    enabled = followStateLoaded && !followUpdating,
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (!followStateLoaded || followUpdating) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Icon(
-                            if (isFollowing) Icons.Default.PersonRemove else Icons.Default.PersonAdd,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (isFollowing) "Unfollow" else "Follow", fontWeight = FontWeight.Bold)
+                    ProfileMetric(
+                        value = profile?.publicRepos ?: 0,
+                        label = "Repos",
+                        onClick = onRepositories,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProfileMetric(
+                        value = profile?.followers ?: 0,
+                        label = "Followers",
+                        onClick = onFollowers,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProfileMetric(
+                        value = profile?.following ?: 0,
+                        label = "Following",
+                        onClick = onFollowing,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                when {
+                    canFollow -> Button(
+                        onClick = onToggleFollow,
+                        enabled = followStateLoaded && !followUpdating,
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        if (!followStateLoaded || followUpdating) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                if (isFollowing) Icons.Default.PersonRemove else Icons.Default.PersonAdd,
+                                contentDescription = null
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isFollowing) "Unfollow" else "Follow", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -234,14 +289,27 @@ private fun ProfileMetric(
         enabled = onClick != null,
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
-        color = Color.Transparent
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -252,17 +320,35 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
     val total = details?.contributionsLastYear ?: days.sumOf(GitHubContributionDay::count)
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Title takes remaining width and wraps; total is a pill that can
+            // never overlap it at any DPI / font scale.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(tr("Contribution activity"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "$total this year",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge
+                    tr("Contribution activity"),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)
+                ) {
+                    Text(
+                        "$total this year",
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
             if (days.isEmpty()) {
                 Text(
@@ -293,24 +379,33 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
 private fun ContributionGrid(days: List<GitHubContributionDay>) {
     val visibleDays = days.takeLast(182)
     val weeks = visibleDays.chunked(7)
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        weeks.forEach { week ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                week.forEach { day ->
-                    val level = contributionLevel(day)
-                    Surface(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .semantics { contentDescription = "${day.date}: ${day.count} contributions" },
-                        shape = RoundedCornerShape(4.dp),
-                        color = contributionColor(level)
-                    ) {}
-                }
-                repeat(7 - week.size) {
-                    Spacer(Modifier.size(14.dp))
+    // Cell size is derived from the actual available width so the whole
+    // heatmap always fits neatly — no horizontal scrolling, no clipping,
+    // at any DPI or font scale.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 3.dp
+        val cell = if (weeks.isEmpty()) 12.dp else
+            ((maxWidth - gap * (weeks.size - 1)) / weeks.size).coerceIn(7.dp, 15.dp)
+        val radius = (cell.value / 3.5f).dp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            weeks.forEach { week ->
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    week.forEach { day ->
+                        val level = contributionLevel(day)
+                        Surface(
+                            modifier = Modifier
+                                .size(cell)
+                                .semantics { contentDescription = "${day.date}: ${day.count} contributions" },
+                            shape = RoundedCornerShape(radius),
+                            color = contributionColor(level)
+                        ) {}
+                    }
+                    repeat(7 - week.size) {
+                        Spacer(Modifier.size(cell))
+                    }
                 }
             }
         }
@@ -354,9 +449,10 @@ internal fun ProfileIdentitySummary(
 
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items.forEach { item -> IdentityChip(item) }
             }
