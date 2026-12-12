@@ -8,16 +8,19 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -147,93 +152,257 @@ internal fun RepositoryAppInstallPanel(
     onEnableInstallPermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val cardShape = RoundedCornerShape(28.dp)
+    val buttonShape = RoundedCornerShape(18.dp)
+    val accent = if (state.updateAvailable || !state.installed) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.tertiary
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
+        shape = cardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 3.dp,
-        shadowElevation = 10.dp,
+        shadowElevation = 8.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = .10f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Premium gradient hero: icon, name and package identity.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f),
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .35f),
+                                MaterialTheme.colorScheme.surfaceContainer
+                            )
+                        )
+                    )
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    when (val artwork = state.icon) {
-                        null -> Box(contentAlignment = Alignment.Center) {
-                            Icon(RockIcon.Android.vector(), contentDescription = null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                    Surface(
+                        modifier = Modifier.size(64.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(2.dp, accent.copy(alpha = .45f)),
+                        shadowElevation = 4.dp
+                    ) {
+                        when (val artwork = state.icon) {
+                            null -> Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    RockIcon.Android.vector(),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            else -> AsyncImage(
+                                model = artwork,
+                                contentDescription = "${state.appName} application icon",
+                                modifier = Modifier.clip(RoundedCornerShape(20.dp)),
+                                contentScale = ContentScale.Crop
+                            )
                         }
-                        else -> AsyncImage(
-                            model = artwork,
-                            contentDescription = "${state.appName} application icon",
-                            modifier = Modifier.clip(MaterialTheme.shapes.large),
-                            contentScale = ContentScale.Crop
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            state.appName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            state.packageName,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(state.appName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(
-                            state.versionName.takeIf(String::isNotBlank)?.let { "Version $it" },
-                            state.installedVersionName?.takeIf(String::isNotBlank)?.let { "Installed $it" },
-                            state.packageName
-                        ).joinToString(" · "),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+            }
+
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Status pill on its own line so it never squeezes the title.
                 Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = if (state.updateAvailable || !state.installed) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else MaterialTheme.colorScheme.tertiary.copy(alpha = .12f),
-                    border = BorderStroke(1.dp, if (state.updateAvailable || !state.installed) MaterialTheme.colorScheme.primary.copy(alpha = .34f) else MaterialTheme.colorScheme.tertiary.copy(alpha = .36f))
+                    shape = RoundedCornerShape(50),
+                    color = accent.copy(alpha = .14f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = .40f))
                 ) {
-                    Text(
-                        state.statusLabel,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        color = if (state.updateAvailable || !state.installed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            if (state.installed) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onUninstall, modifier = Modifier.weight(1f).height(56.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                        Icon(RockIcon.Delete.vector(), contentDescription = null)
-                        Spacer(Modifier.width(7.dp))
-                        Text(tr("Uninstall"), fontWeight = FontWeight.Bold)
-                    }
-                    Button(onClick = onOpen, enabled = state.openable, modifier = Modifier.weight(1f).height(56.dp)) {
-                        Icon(RockIcon.Launch.vector(), contentDescription = null)
-                        Spacer(Modifier.width(7.dp))
-                        Text(tr("Open"), fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(accent)
+                        )
+                        Text(
+                            state.statusLabel,
+                            color = accent,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
-            }
 
-            if (!state.canRequestInstall) {
-                OutlinedButton(onClick = onEnableInstallPermission, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Icon(RockIcon.InstallMobile.vector(), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(tr("Allow APK installation"), fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    tr("Android is blocking installs from GitHub Rock. Allow this app to install unknown apps, then return here and tap Install."),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+                // Version tiles: downloaded vs installed, real values only.
+                val versionTiles = listOfNotNull(
+                    state.versionName.takeIf(String::isNotBlank)?.let { tr("Version") to it },
+                    state.installedVersionName?.takeIf(String::isNotBlank)?.let { tr("Installed") to it }
                 )
-            } else {
-                Button(onClick = onInstall, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                    Icon(RockIcon.InstallMobile.vector(), contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(state.actionLabel, fontWeight = FontWeight.Bold)
+                if (versionTiles.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        versionTiles.forEach { (label, value) ->
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = .65f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        label.uppercase(Locale.ROOT),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        value,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (state.installed) {
+                    // Stack actions on narrow widths / large font scales so
+                    // labels stay readable and tappable at any DPI.
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val stackActions = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.25f
+                        if (stackActions) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(
+                                    onClick = onOpen,
+                                    enabled = state.openable,
+                                    shape = buttonShape,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                ) {
+                                    Icon(RockIcon.Launch.vector(), contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(tr("Open"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                OutlinedButton(
+                                    onClick = onUninstall,
+                                    shape = buttonShape,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = .55f)),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                ) {
+                                    Icon(RockIcon.Delete.vector(), contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(tr("Uninstall"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onUninstall,
+                                    shape = buttonShape,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = .55f)),
+                                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                ) {
+                                    Icon(RockIcon.Delete.vector(), contentDescription = null)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(tr("Uninstall"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Button(
+                                    onClick = onOpen,
+                                    enabled = state.openable,
+                                    shape = buttonShape,
+                                    modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                ) {
+                                    Icon(RockIcon.Launch.vector(), contentDescription = null)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(tr("Open"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!state.canRequestInstall) {
+                    OutlinedButton(
+                        onClick = onEnableInstallPermission,
+                        shape = buttonShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    ) {
+                        Icon(RockIcon.InstallMobile.vector(), contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tr("Allow APK installation"),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        tr("Android is blocking installs from GitHub Rock. Allow this app to install unknown apps, then return here and tap Install."),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    Button(
+                        onClick = onInstall,
+                        shape = buttonShape,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    ) {
+                        Icon(RockIcon.InstallMobile.vector(), contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            state.actionLabel,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
