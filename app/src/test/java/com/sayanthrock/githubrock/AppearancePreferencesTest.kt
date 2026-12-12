@@ -182,6 +182,7 @@ class AppearancePreferencesTest {
         assertEquals(LoadingStyle.Helix, LoadingStyle.fromStored("Helix"))
         assertEquals(LoadingStyle.Prism, LoadingStyle.fromStored("Prism"))
         assertEquals(LoadingStyle.SignatureDots, LoadingStyle.fromStored("SignatureDots"))
+        assertEquals(LoadingStyle.WaveRing, LoadingStyle.fromStored("WaveRing"))
         assertEquals(CodeColorStyle.Classic, CodeColorStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Terminal, LogDisplayStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Dialog, LogDisplayStyle.fromStored("Dialog"))
@@ -189,7 +190,7 @@ class AppearancePreferencesTest {
 
     @Test fun allExistingAndNewLoadingOptionsRemainAvailable() {
         assertEquals(
-            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism", "SignatureDots"),
+            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism", "SignatureDots", "WaveRing"),
             LoadingStyle.entries.map { it.name }
         )
     }
