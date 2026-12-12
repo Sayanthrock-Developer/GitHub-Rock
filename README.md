@@ -317,6 +317,7 @@ Use these documents for more detailed information.
 | [docs/GITHUB_API_COVERAGE.md](docs/GITHUB_API_COVERAGE.md) | GitHub API coverage audit |
 | [docs/ANDROID_17_SUPPORT.md](docs/ANDROID_17_SUPPORT.md) | Android 17 support notes |
 | [docs/KOMI_STORE_AUDIT.md](docs/KOMI_STORE_AUDIT.md) | Komi Store feature audit |
+| [docs/APPMARKET_AUDIT.md](docs/APPMARKET_AUDIT.md) | AppMarket feature audit |
 
 ---
 

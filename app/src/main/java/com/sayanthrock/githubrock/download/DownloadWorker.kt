@@ -203,6 +203,9 @@ class DownloadWorker @AssistedInject constructor(
                 final.delete()
                 return Result.success()
             }
+            if (terminalState == DownloadState.INSTALLABLE) {
+                repository.exportApkIfConfigured(final, name)
+            }
             notifyFinished(id, name, success = true)
             Result.success()
         } catch (cancelled: CancellationException) {

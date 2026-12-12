@@ -9,6 +9,7 @@ import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -117,11 +118,7 @@ class TrackedAppsViewModel @Inject constructor(
                 _busyIds.value = _busyIds.value - app.id
             }
             val refreshed = dao.observeAll().first()
-            val updateCount = refreshed.count { app ->
-                app.enabled && app.latestApkUrl != null &&
-                    app.latestVersionName != app.ignoredVersion &&
-                    GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
-            }
+            val updateCount = refreshed.count(::hasPendingAppUpdate)
             _message.value = when {
                 failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
                     "$updateCount update${if (updateCount == 1) "" else "s"} available."
@@ -278,13 +275,7 @@ class TrackedAppsViewModel @Inject constructor(
                         runCatching { updates.checkForUpdate(app.id) }
                         _busyIds.value = _busyIds.value - app.id
                     }
-                    val pending = dao.observeAll().first().filter { app ->
-                        app.enabled && app.latestApkUrl != null &&
-                            app.latestVersionName != app.ignoredVersion &&
-                            GitHubAppUpdateRepository.isNewerVersion(
-                                app.latestVersionName, app.installedVersionName
-                            )
-                    }
+                    val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
                     var queued = 0
                     pending.forEach { app ->
                         runCatching {
@@ -324,6 +315,21 @@ class TrackedAppsViewModel @Inject constructor(
         viewModelScope.launch {
             dao.ignoreVersion(app.id, null)
             _message.value = "Updates for ${app.repository} will be shown again."
+        }
+    }
+
+    /** Permanently suppress update alerts for this app until restored from Ignored updates. */
+    fun ignorePermanently(app: TrackedAppEntity) {
+        viewModelScope.launch {
+            dao.setPermanentlyIgnored(app.id, true)
+            _message.value = "Updates for ${app.repository} will stay hidden until restored."
+        }
+    }
+
+    fun unignorePermanently(app: TrackedAppEntity) {
+        viewModelScope.launch {
+            dao.setPermanentlyIgnored(app.id, false)
+            _message.value = "Updates for ${app.repository} restored."
         }
     }
 

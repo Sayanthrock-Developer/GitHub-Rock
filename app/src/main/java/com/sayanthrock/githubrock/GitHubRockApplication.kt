@@ -1,10 +1,15 @@
 package com.sayanthrock.githubrock
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.sayanthrock.githubrock.build.BuildNotificationManager
+import com.sayanthrock.githubrock.data.repository.PackageInstallTracker
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -28,11 +33,33 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
     @Inject lateinit var notificationSyncScheduler: NotificationSyncScheduler
     @Inject lateinit var appPreferences: AppPreferences
     @Inject lateinit var githubClient: OkHttpClient
+    @Inject lateinit var packageInstallTracker: PackageInstallTracker
+
+    private val packageChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val pkg = intent?.data?.schemeSpecificPart?.takeIf(String::isNotBlank) ?: return
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { packageInstallTracker.reconcileInstalledDownloads(pkg) }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         buildNotifications.createChannel()
         gitHubNotifications.createChannel()
+        val packageFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(
+            this,
+            packageChangeReceiver,
+            packageFilter,
+            ContextCompat.RECEIVER_EXPORTED
+        )
         // Periodic new-notification checks; the worker no-ops for guests and
         // signed-out users, and scheduling respects the Settings toggle.
         CoroutineScope(Dispatchers.IO).launch {

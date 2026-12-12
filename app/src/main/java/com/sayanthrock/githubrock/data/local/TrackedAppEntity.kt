@@ -28,6 +28,7 @@ data class TrackedAppEntity(
     val latestApkUrl: String? = null,
     val releaseNotes: String? = null,
     val ignoredVersion: String? = null,
+    val permanentlyIgnored: Boolean = false,
     val lastCheckedAt: Long? = null,
     val enabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis()
@@ -44,6 +45,9 @@ interface TrackedAppDao {
     @Query("SELECT * FROM tracked_apps WHERE owner COLLATE NOCASE = :owner COLLATE NOCASE AND repository COLLATE NOCASE = :repository COLLATE NOCASE LIMIT 1")
     suspend fun findBySource(owner: String, repository: String): TrackedAppEntity?
 
+    @Query("SELECT * FROM tracked_apps WHERE packageName = :packageName LIMIT 1")
+    suspend fun findByPackageName(packageName: String): TrackedAppEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: TrackedAppEntity): Long
 
@@ -55,6 +59,9 @@ interface TrackedAppDao {
 
     @Query("UPDATE tracked_apps SET ignoredVersion = :version WHERE id = :id")
     suspend fun ignoreVersion(id: Long, version: String?)
+
+    @Query("UPDATE tracked_apps SET permanentlyIgnored = :ignored WHERE id = :id")
+    suspend fun setPermanentlyIgnored(id: Long, ignored: Boolean)
 
     @Query("UPDATE tracked_apps SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)

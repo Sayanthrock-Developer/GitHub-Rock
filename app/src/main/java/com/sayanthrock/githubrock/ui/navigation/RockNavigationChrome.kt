@@ -88,7 +88,8 @@ fun RockNavigationChrome(
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
-    profileBadgeCount: Int = 0
+    profileBadgeCount: Int = 0,
+    downloadsBadgeCount: Int = 0
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val visibleDestinations = remember(destinations) { destinations.distinctBy { it.route } }
@@ -113,6 +114,7 @@ fun RockNavigationChrome(
             animationStyle = animationStyle,
             reduceMotion = reduceMotion,
             profileBadgeCount = profileBadgeCount,
+            downloadsBadgeCount = downloadsBadgeCount,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
             modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f)
         )
@@ -186,6 +188,7 @@ private fun PremiumBottomBar(
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
     profileBadgeCount: Int = 0,
+    downloadsBadgeCount: Int = 0,
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -371,7 +374,13 @@ private fun PremiumBottomBar(
                     }
                 }
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    val profileBadgeRoute = navigationBadgeRoute(destinations)
                     destinations.forEach { destination ->
+                        val itemBadgeCount = when (destination.route) {
+                            profileBadgeRoute -> profileBadgeCount
+                            TopDestinationV2.Downloads.route -> downloadsBadgeCount
+                            else -> 0
+                        }
                         PremiumNavItem(
                             destination = destination,
                             selected = destination.route == selectedRoute,
@@ -380,7 +389,7 @@ private fun PremiumBottomBar(
                             reduceMotion = reduceMotion,
                             duration = duration,
                             width = itemWidth,
-                            badgeCount = if (destination.route == navigationBadgeRoute(destinations)) profileBadgeCount else 0,
+                            badgeCount = itemBadgeCount,
                             onClick = { onDestinationSelected(destination) }
                         )
                     }
@@ -452,7 +461,8 @@ private fun PremiumNavItem(
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
                 contentDescription = if (badgeCount > 0) {
-                    "${destination.accessibilityLabel}, $badgeCount unread notifications"
+                    val suffix = if (destination == TopDestinationV2.Downloads) "pending updates" else "unread notifications"
+                    "${destination.accessibilityLabel}, $badgeCount $suffix"
                 } else {
                     destination.accessibilityLabel
                 }

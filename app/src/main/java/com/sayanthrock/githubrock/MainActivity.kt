@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appPreferences: AppPreferences
     @Inject lateinit var translationService: GoogleTranslationService
+    @Inject lateinit var packageInstallTracker: com.sayanthrock.githubrock.data.repository.PackageInstallTracker
     private val viewModel: MainViewModel by viewModels()
     private var selectedRefreshRate: DisplayRefreshRate = DisplayRefreshRate.Automatic
     private var refreshRateLoaded = false
@@ -183,6 +184,9 @@ class MainActivity : ComponentActivity() {
         // The first DataStore value is applied by the collector. Avoid overriding it
         // with the default Automatic value during initial activity startup.
         if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
+        lifecycleScope.launch {
+            runCatching { packageInstallTracker.reconcileInstalledDownloads() }
+        }
     }
 
     private fun applyAppLanguage(tag: String?) {
