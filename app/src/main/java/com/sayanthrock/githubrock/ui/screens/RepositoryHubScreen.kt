@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,7 +18,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,16 +46,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, initialTag: String? = null, onOpenMoreOptions: () -> Unit = {}, viewModel: RepositoryHubViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val downloads by downloadsViewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var workspacePage by rememberSaveable { mutableStateOf("overview") }
     var nativeSection by rememberSaveable { mutableStateOf<RepoSection?>(null) }
-    var confirmUninstall by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(repository?.id) { viewModel.start(repository) }
     val displayedRepository = state.repository ?: repository
-    val appState = rememberRepositoryAppPackageState(downloads, state.releases)
     val repositoryContentListState = rememberLazyListState(
         initialFirstVisibleItemIndex = viewModel.contentScrollIndex,
         initialFirstVisibleItemScrollOffset = viewModel.contentScrollOffset
@@ -116,7 +111,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenGitHub = openGitHub, onOpenMoreOptions = onOpenMoreOptions, applicationStatus = appState?.statusLabel)
+            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenGitHub = openGitHub, onOpenMoreOptions = onOpenMoreOptions)
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -168,33 +163,13 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
                 },
                 modifier = Modifier.weight(1f)
             )
-            appState?.let { installedApp ->
-                RepositoryAppInstallPanel(
-                    state = installedApp,
-                    onInstall = { installRepositoryApk(context, installedApp).onFailure { problem -> scope.launch { snackbar.showSnackbar(problem.message ?: "Android could not open the package installer.") } } },
-                    onEnableInstallPermission = { openRepositoryInstallPermissionSettings(context).onFailure { problem -> scope.launch { snackbar.showSnackbar(problem.message ?: "Android could not open installation settings.") } } },
-                    onOpen = { openRepositoryApp(context, installedApp).onFailure { problem -> scope.launch { snackbar.showSnackbar(problem.message ?: "Android could not open this application.") } } },
-                    onUninstall = { confirmUninstall = true }
-                )
-            }
         }
-    }
-
-    val uninstallTarget = appState
-    if (confirmUninstall && uninstallTarget != null) {
-        AlertDialog(
-            onDismissRequest = { confirmUninstall = false },
-            title = { Text("Uninstall ${uninstallTarget.appName}?") },
-            text = { Text("Android will open its uninstall confirmation for ${uninstallTarget.packageName}. GitHub Rock cannot remove an app silently.") },
-            confirmButton = { TextButton(onClick = { confirmUninstall = false; requestRepositoryAppUninstall(context, uninstallTarget).onFailure { problem -> scope.launch { snackbar.showSnackbar(problem.message ?: "Android could not open the uninstall screen.") } } }) { Text(tr("Continue")) } },
-            dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text(tr("Cancel")) } }
-        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenGitHub: () -> Unit = {}, onOpenMoreOptions: () -> Unit = {}, applicationStatus: String? = null) {
+internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenGitHub: () -> Unit = {}, onOpenMoreOptions: () -> Unit = {}) {
     // Owner and repository name get separate lines so long owner names
     // (for example Sayanthrock-Developer) stay readable instead of truncating.
     val ownerName = repository?.fullName?.substringBefore('/', "")?.takeIf(String::isNotBlank)
@@ -207,7 +182,7 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
                     Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
                 Text(repositoryName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch, applicationStatus).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = tr("Back")) } },
