@@ -13,6 +13,7 @@ import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.RepositoryReadmePolicy
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
+import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,7 +50,12 @@ data class RepositoryHubState(
     val whatsNewTranslationError: String? = null,
     val contributors: List<Contributor> = emptyList(),
     val contributorsLoading: Boolean = true,
-    val contributorsError: String? = null
+    val contributorsError: String? = null,
+    val isFavourite: Boolean = false,
+    val isStarred: Boolean? = null,
+    val starBusy: Boolean = false,
+    val linkedTrackedAppId: Long? = null,
+    val actionMessage: String? = null
 )
 
 @HiltViewModel
@@ -57,7 +63,8 @@ class RepositoryHubViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val githubRepository: GitHubRepository,
     private val translationService: GoogleTranslationService,
-    private val appPreferences: AppPreferences
+    private val appPreferences: AppPreferences,
+    private val trackedAppDao: TrackedAppDao
 ) : ViewModel() {
     private val owner: String = checkNotNull(savedStateHandle["owner"])
     private val repoName: String = checkNotNull(savedStateHandle["repo"])
@@ -104,7 +111,59 @@ class RepositoryHubViewModel @Inject constructor(
             val savedLanguage = appPreferences.whatsNewTranslationLanguage.first()
             _state.update { it.copy(whatsNewTranslationTarget = savedLanguage) }
         }
+        viewModelScope.launch {
+            appPreferences.favoriteRepositories.collect { favourites ->
+                _state.update { it.copy(isFavourite = favourites.any { key -> key.equals("$owner/$repoName", ignoreCase = true) }) }
+            }
+        }
+        refreshStarAndLinkState()
     }
+
+    fun refreshStarAndLinkState() {
+        viewModelScope.launch {
+            val starred = githubRepository.isRepositoryStarred(owner, repoName)
+            val linked = runCatchingPreservingCancellation { trackedAppDao.findBySource(owner, repoName) }.getOrNull()
+            _state.update { it.copy(isStarred = starred, linkedTrackedAppId = linked?.id) }
+        }
+    }
+
+    fun toggleFavourite() {
+        viewModelScope.launch { appPreferences.toggleFavoriteRepository("$owner/$repoName") }
+    }
+
+    fun toggleStar() {
+        if (_state.value.starBusy) return
+        val target = _state.value.isStarred != true
+        _state.update { it.copy(starBusy = true) }
+        viewModelScope.launch {
+            val ok = githubRepository.setRepositoryStarred(owner, repoName, target)
+            _state.update {
+                it.copy(
+                    starBusy = false,
+                    isStarred = if (ok) target else it.isStarred,
+                    actionMessage = when {
+                        ok && target -> "Starred $owner/$repoName"
+                        ok -> "Removed star from $owner/$repoName"
+                        else -> "Could not update star. Sign in to GitHub and try again."
+                    }
+                )
+            }
+        }
+    }
+
+    fun unlinkFromRepo() {
+        val id = _state.value.linkedTrackedAppId ?: run {
+            _state.update { it.copy(actionMessage = "This repository is not linked to a tracked app.") }
+            return
+        }
+        viewModelScope.launch {
+            runCatchingPreservingCancellation { trackedAppDao.delete(id) }
+                .onSuccess { _state.update { it.copy(linkedTrackedAppId = null, actionMessage = "Unlinked from this repo.") } }
+                .onFailure { _state.update { it.copy(actionMessage = "Could not unlink. Try again.") } }
+        }
+    }
+
+    fun consumeActionMessage() { _state.update { it.copy(actionMessage = null) } }
 
     fun selectWhatsNewTranslationLanguage(targetLanguage: String) {
         if (targetLanguage.isBlank()) return
