@@ -71,7 +71,7 @@ private data class LocalUploadFile(val name: String, val relativePath: String, v
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RepositoryFileManagerScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, viewModel: RepositoryFileManagerViewModel = hiltViewModel()) {
+fun RepositoryFileManagerScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, viewModel: RepositoryFileManagerViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -88,6 +88,12 @@ fun RepositoryFileManagerScreen(repository: GitHubRepositoryModel?, onBack: () -
     LaunchedEffect(state.pullRequestUrl) { if (!state.pullRequestUrl.isNullOrBlank()) showUploadDialog = false }
 
     fun openUrl(url: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+    // File downloads stay inside the app: fetched by the in-app download
+    // queue and saved to Downloads instead of opening a browser.
+    fun downloadInApp(url: String, fileName: String) {
+        downloadsViewModel.enqueue(url = url, fileName = fileName, repositoryFullName = repository?.fullName)
+        android.widget.Toast.makeText(context, "$fileName added to Downloads", android.widget.Toast.LENGTH_SHORT).show()
+    }
     fun showUpload(files: List<LocalUploadFile>) {
         if (files.isEmpty()) { viewModel.reportError("No readable files were found"); return }
         localFiles = files
@@ -132,8 +138,8 @@ fun RepositoryFileManagerScreen(repository: GitHubRepositoryModel?, onBack: () -
                 }
                 if (state.uploadQueue.any { it.status == UploadFileStatus.FAILED }) OutlinedButton(onClick = viewModel::retryFailed, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text(tr("Retry failed files only")) }
             } } }
-            state.selectedFile?.let { file -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(file.path, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold); TextButton(onClick = viewModel::closeFile) { Text(tr("Close")) } }; if (file.content != null) { OutlinedButton(onClick = { clipboard.setText(AnnotatedString(file.content)) }, modifier = Modifier.fillMaxWidth()) { Icon(RockIcon.Copy.vector(), null); Text(tr("Copy file")) }; SelectionContainer { Text(file.content, modifier = Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace, maxLines = 32, overflow = TextOverflow.Ellipsis) } }; file.rawUrl?.let { url -> TextButton(onClick = { openUrl(url) }) { Text(tr("Open raw file")); Icon(RockIcon.OpenInNew.vector(), null) } } } } } }
-            items(state.entries, key = { it.path }) { entry -> FileEntryCard(entry, !state.loading, { if (entry.type == "dir") viewModel.loadDirectory(entry.path) else viewModel.openFile(entry) }, entry.downloadUrl?.let { url -> { openUrl(url) } }) }
+            state.selectedFile?.let { file -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(file.path, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold); TextButton(onClick = viewModel::closeFile) { Text(tr("Close")) } }; if (file.content != null) { OutlinedButton(onClick = { clipboard.setText(AnnotatedString(file.content)) }, modifier = Modifier.fillMaxWidth()) { Icon(RockIcon.Copy.vector(), null); Text(tr("Copy file")) }; SelectionContainer { Text(file.content, modifier = Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace, maxLines = 32, overflow = TextOverflow.Ellipsis) } }; file.rawUrl?.let { url -> TextButton(onClick = { downloadInApp(url, file.path.substringAfterLast('/').ifBlank { "download" }) }) { Text(tr("Download raw file")); Icon(RockIcon.Download.vector(), null) } } } } } }
+            items(state.entries, key = { it.path }) { entry -> FileEntryCard(entry, !state.loading, { if (entry.type == "dir") viewModel.loadDirectory(entry.path) else viewModel.openFile(entry) }, entry.downloadUrl?.let { url -> { downloadInApp(url, entry.name.ifBlank { "download" }) } }) }
         }
     }
 
@@ -189,4 +195,4 @@ private fun sanitizePath(value: String): String = value.replace("/", "_").replac
 
 @Composable private fun OperationStatus(loading: Boolean, label: String, error: Boolean) { Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = (if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = .10f), border = BorderStroke(1.dp, (if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = .3f))) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(if (error) RockIcon.Error.vector() else RockIcon.Check.vector(), null); Spacer(Modifier.size(10.dp)); Text(label, fontWeight = FontWeight.Bold) } } }
 
-@Composable private fun FileEntryCard(entry: ContentEntry, enabled: Boolean, onClick: () -> Unit, onRaw: (() -> Unit)?) { Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(imageVector = if (entry.type == "dir") RockIcon.FolderOpen.vector() else RockIcon.Description.vector(), contentDescription = null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.size(10.dp)); Column(Modifier.weight(1f)) { Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(if (entry.type == "dir") "Folder" else "${entry.size} bytes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if (onRaw != null) IconButton(onClick = onRaw, enabled = enabled) { Icon(RockIcon.OpenInNew.vector(), "Open raw") } } } }
+@Composable private fun FileEntryCard(entry: ContentEntry, enabled: Boolean, onClick: () -> Unit, onRaw: (() -> Unit)?) { Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(imageVector = if (entry.type == "dir") RockIcon.FolderOpen.vector() else RockIcon.Description.vector(), contentDescription = null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.size(10.dp)); Column(Modifier.weight(1f)) { Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(if (entry.type == "dir") "Folder" else "${entry.size} bytes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if (onRaw != null) IconButton(onClick = onRaw, enabled = enabled) { Icon(RockIcon.Download.vector(), "Download file") } } } }
