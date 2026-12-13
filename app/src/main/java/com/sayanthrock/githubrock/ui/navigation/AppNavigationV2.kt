@@ -152,7 +152,9 @@ fun MainNavigationV2(
     onRememberRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
     onRefresh: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onQuickSwitchAccount: (String) -> Unit = {},
+    onSwitchToGuest: () -> Unit = {}
 ) {
     val mode = requireNotNull(state.mode)
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
@@ -265,7 +267,10 @@ fun MainNavigationV2(
                     { url -> nativeProfileDestination(url)?.let { openNativeProfile(it.login, it.section) } ?: onOpenGitHubUrl(url) }, openRepo, onLogout,
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Repositories) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Followers) } },
-                    { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } })
+                    { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } },
+                    savedAccounts = state.savedAccounts,
+                    onQuickSwitchAccount = onQuickSwitchAccount,
+                    onSwitchToGuest = onSwitchToGuest)
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },

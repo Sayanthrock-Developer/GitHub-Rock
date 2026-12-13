@@ -21,6 +21,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,14 +42,19 @@ fun LogoutConfirmationSheet(
     avatarUrl: String?,
     connected: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    onSwitchToGuest: (() -> Unit)? = null,
+    otherSavedAccountsCount: Int = 0
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val title = if (connected) "Sign out of GitHub Rock?" else "Exit ${if (login.isNullOrBlank()) "session" else "session"}?"
-    val description = if (connected) {
-        "You’ll need to sign in again to access your repositories and account data."
-    } else {
-        "Your current session will be closed on this device."
+    val description = when {
+        connected && otherSavedAccountsCount > 0 ->
+            "This removes @${login ?: "this account"} from this device and switches straight to your next saved account."
+        connected ->
+            "Signing out removes your encrypted session from this device. You can switch to Guest to keep your account saved for 1-tap return."
+        else ->
+            "Your current session will be closed on this device."
     }
 
     ModalBottomSheet(
@@ -107,6 +113,15 @@ fun LogoutConfirmationSheet(
                     Icon(RockIcon.Logout.vector(), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(if (connected) "Log Out" else "Exit")
+                }
+            }
+            if (connected && onSwitchToGuest != null) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = onSwitchToGuest,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(tr("Switch to Guest (keep account saved)"))
                 }
             }
             Spacer(Modifier.height(16.dp))

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubUser
+import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.ProfileExplorerState
 
@@ -26,7 +27,10 @@ fun ProfileScreenWithMetricNavigation(
     onLogout: () -> Unit,
     onOpenRepositories: () -> Unit,
     onOpenFollowers: () -> Unit,
-    onOpenFollowing: () -> Unit
+    onOpenFollowing: () -> Unit,
+    savedAccounts: List<StoredAccount> = emptyList(),
+    onQuickSwitchAccount: (String) -> Unit = {},
+    onSwitchToGuest: () -> Unit = {}
 ) {
     Box(Modifier.fillMaxSize()) {
         ProfileScreen(
@@ -44,7 +48,10 @@ fun ProfileScreenWithMetricNavigation(
             onLogout = onLogout,
             onOpenRepositories = onOpenRepositories,
             onOpenFollowers = onOpenFollowers,
-            onOpenFollowing = onOpenFollowing
+            onOpenFollowing = onOpenFollowing,
+            savedAccounts = savedAccounts,
+            onQuickSwitchAccount = onQuickSwitchAccount,
+            onSwitchToGuest = onSwitchToGuest
         )
     }
 }

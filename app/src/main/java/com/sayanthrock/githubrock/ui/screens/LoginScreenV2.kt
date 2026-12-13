@@ -36,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,9 +46,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,14 +58,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
+import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.ui.DeviceAuthState
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 private data class PermissionItem(val title: String, val description: String)
 
@@ -91,6 +99,10 @@ fun LoginScreenV2(
     onCancelBrowserLogin: () -> Unit = {},
     onTokenLogin: (String) -> Unit = {},
     onOpenGitLabUrl: (String) -> Unit = onOpenGitHubUrl,
+    savedAccounts: List<StoredAccount> = emptyList(),
+    onQuickSwitchAccount: (String) -> Unit = {},
+    onQuickGitHubLogin: () -> Unit = onDeviceCodeLogin,
+    onConsumeAutoOpenVerificationUrl: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -98,7 +110,14 @@ fun LoginScreenV2(
     val authorizationUrl = auth.authorizationUrl
     val gitLabAuthorizationUrl = auth.gitLabAuthorizationUrl
     var copiedDeviceCode by remember { mutableStateOf<String?>(null) }
+    var autoOpenedDeviceCode by rememberSaveable { mutableStateOf<String?>(null) }
     var remainingSeconds by remember { mutableStateOf(0L) }
+    var tokenExpanded by rememberSaveable { mutableStateOf(false) }
+    var token by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(auth.retryWithToken) {
+        if (auth.retryWithToken) tokenExpanded = true
+    }
 
     LaunchedEffect(code?.deviceCode) {
         val deviceCode = code?.deviceCode ?: return@LaunchedEffect
@@ -107,6 +126,15 @@ fun LoginScreenV2(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("GitHub verification code", userCode))
         copiedDeviceCode = deviceCode
+    }
+
+    LaunchedEffect(code?.deviceCode, auth.autoOpenVerificationUrl) {
+        val currentCode = code ?: return@LaunchedEffect
+        if (auth.autoOpenVerificationUrl && autoOpenedDeviceCode != currentCode.deviceCode) {
+            autoOpenedDeviceCode = currentCode.deviceCode
+            onConsumeAutoOpenVerificationUrl()
+            onOpenGitHubUrl(currentCode.directVerificationUri)
+        }
     }
 
     LaunchedEffect(code?.deviceCode, code?.expiresIn) {
@@ -178,8 +206,25 @@ fun LoginScreenV2(
             }
             AnimatedVisibility(visible = authorizationUrl == null && gitLabAuthorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
-                    auth.error != null -> ErrorCard(auth.error, when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin })
-                    else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onGitLabLogin, onTokenLogin, onOpenGitHubUrl)
+                    auth.error != null -> ErrorCard(auth.error, when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onQuickGitHubLogin })
+                    else -> WelcomeCard(
+                        configured = configured,
+                        loading = loading,
+                        onQuickGitHubLogin = onQuickGitHubLogin,
+                        onDeviceCodeLogin = onDeviceCodeLogin,
+                        onGuest = onGuest,
+                        onBrowserLogin = onBrowserLogin,
+                        browserLoginConfigured = browserLoginConfigured,
+                        onGitLabLogin = onGitLabLogin,
+                        onTokenLogin = onTokenLogin,
+                        onOpenGitHubUrl = onOpenGitHubUrl,
+                        savedAccounts = savedAccounts,
+                        onQuickSwitchAccount = onQuickSwitchAccount,
+                        tokenExpanded = tokenExpanded,
+                        onToggleTokenExpanded = { tokenExpanded = !tokenExpanded },
+                        token = token,
+                        onTokenChange = { token = it },
+                    )
                 }
             }
             Text(
@@ -212,10 +257,27 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onGitLabLogin: () -> Unit = {}, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
+private fun WelcomeCard(
+    configured: Boolean,
+    loading: Boolean,
+    onQuickGitHubLogin: () -> Unit,
+    onDeviceCodeLogin: () -> Unit,
+    onGuest: () -> Unit,
+    onBrowserLogin: () -> Unit,
+    browserLoginConfigured: Boolean,
+    onGitLabLogin: () -> Unit = {},
+    onTokenLogin: (String) -> Unit = {},
+    onOpenGitHubUrl: (String) -> Unit = {},
+    savedAccounts: List<StoredAccount> = emptyList(),
+    onQuickSwitchAccount: (String) -> Unit = {},
+    tokenExpanded: Boolean = false,
+    onToggleTokenExpanded: () -> Unit = {},
+    token: String = "",
+    onTokenChange: (String) -> Unit = {},
+) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    var tokenExpanded by remember { mutableStateOf(false) }
-    var token by remember { mutableStateOf("") }
+    var tokenVisible by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
@@ -229,13 +291,64 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (savedAccounts.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Saved accounts · 1-tap sign in"), color = colors.primary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    savedAccounts.forEach { account ->
+                        val handle = account.login?.takeIf { it.isNotBlank() } ?: account.id
+                        val title = account.name?.takeIf { it.isNotBlank() } ?: "@$handle"
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                                .clickable(enabled = !loading) { onQuickSwitchAccount(account.id) }
+                                .semantics { contentDescription = "Quick sign in as @$handle" },
+                            shape = RoundedCornerShape(19.dp),
+                            color = colors.primaryContainer.copy(alpha = .45f),
+                            border = BorderStroke(1.dp, colors.primary.copy(alpha = .35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (!account.avatarUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = account.avatarUrl,
+                                        contentDescription = "@$handle avatar",
+                                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                                    )
+                                } else {
+                                    Surface(
+                                        modifier = Modifier.size(36.dp),
+                                        shape = CircleShape,
+                                        color = colors.primary
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                handle.take(2).uppercase(Locale.ROOT),
+                                                color = colors.onPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                        }
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(title, color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("@$handle · Tap to continue", color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
             SecurityRow()
             Text(tr("Supported login options"), color = colors.onSurface, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            // 1. Primary: the normal quick login — one-time device code with
-            // direct verification and automatic polling. This must never be
-            // blocked by the optional browser OAuth backend configuration.
+            // 1. Primary: 1-tap quick login — requests the one-time code,
+            // copies it, and opens GitHub with the code pre-filled so the
+            // user can approve immediately and return.
             Button(
-                onClick = onDeviceCodeLogin,
+                onClick = onQuickGitHubLogin,
                 enabled = configured && !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Continue with GitHub" },
                 shape = CircleShape,
@@ -247,11 +360,12 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
             Text(
-                tr("Quick sign-in · approve the one-time code on GitHub and return to the app."),
+                tr("Quick sign-in · opens GitHub with your code pre-filled and completes automatically when you return."),
                 color = colors.onSurfaceVariant,
                 fontSize = 12.sp
             )
-            // 2. The same quick one-time-code flow, labelled explicitly.
+            // 2. Manual one-time code option (shows the code in-app first for
+            // approving on another device or entering manually).
             Surface(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .clickable(enabled = configured && !loading, onClick = onDeviceCodeLogin)
@@ -268,7 +382,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                     Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(21.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(tr("One-time code"), color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(tr("Enter the code on GitHub"), color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        Text(tr("Show code here or approve on another device"), color = colors.onSurfaceVariant, fontSize = 12.sp)
                     }
                     Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
@@ -298,7 +412,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                     }
                 }
             }
-            // 4. Last resort: personal access token paste.
+            // 4. Last resort: personal access token paste with 1-tap Paste.
             Surface(
                 modifier = Modifier.fillMaxWidth()
                     .semantics { contentDescription = "Sign in with a personal access token" },
@@ -308,7 +422,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             ) {
                 Column(modifier = Modifier.padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = !loading) { tokenExpanded = !tokenExpanded },
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !loading, onClick = onToggleTokenExpanded),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -317,33 +431,52 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                             Text(tr("Personal access token"), color = colors.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(tr("Paste a token created on GitHub"), color = colors.onSurfaceVariant, fontSize = 12.sp)
                         }
-                        Icon(RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        Icon(if (tokenExpanded) RockIcon.ExpandLess.vector() else RockIcon.ArrowForward.vector(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
                     if (tokenExpanded) {
                         OutlinedTextField(
                             value = token,
-                            onValueChange = { token = it },
+                            onValueChange = onTokenChange,
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "GitHub personal access token" },
                             label = { Text(tr("Token")) },
                             singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            visualTransformation = if (tokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            enabled = !loading
+                            enabled = !loading,
+                            trailingIcon = {
+                                TextButton(onClick = { tokenVisible = !tokenVisible }) {
+                                    Text(tr(if (tokenVisible) "Hide" else "Show"), fontSize = 12.sp)
+                                }
+                            }
                         )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clipText = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                                    if (clipText.isNotBlank()) onTokenChange(clipText)
+                                },
+                                enabled = !loading,
+                                modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(tr("Paste"), fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = { onTokenLogin(token) },
+                                enabled = token.isNotBlank() && !loading,
+                                modifier = Modifier.weight(2f).heightIn(min = 50.dp).semantics { contentDescription = "Sign in with token" },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
+                            ) {
+                                Text(tr("Sign in with token"), fontWeight = FontWeight.Bold)
+                            }
+                        }
                         Text(
                             tr("The token is checked with GitHub and stored encrypted on this device. Never send it in chat."),
                             color = colors.onSurfaceVariant,
                             fontSize = 12.sp
                         )
-                        Button(
-                            onClick = { onTokenLogin(token); token = "" },
-                            enabled = token.isNotBlank() && !loading,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).semantics { contentDescription = "Sign in with token" },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-                        ) {
-                            Text(tr("Sign in with token"), fontWeight = FontWeight.Bold)
-                        }
                         TextButton(
                             onClick = { onOpenGitHubUrl("https://github.com/settings/tokens") },
                             modifier = Modifier.align(Alignment.CenterHorizontally)

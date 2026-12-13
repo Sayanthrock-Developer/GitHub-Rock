@@ -9,8 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
+import com.sayanthrock.githubrock.core.security.StoredAccount
+import com.sayanthrock.githubrock.core.security.StoredTokens
 import com.sayanthrock.githubrock.ui.DeviceAuthState
 import com.sayanthrock.githubrock.ui.screens.LoginScreen
+import com.sayanthrock.githubrock.ui.screens.LoginScreenV2
 import com.sayanthrock.githubrock.ui.theme.GitHubRockTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -264,6 +267,73 @@ class LoginScreenTest {
         compose.runOnIdle {
             assertTrue(deviceFlowRetried)
             assertFalse(browserRetried)
+        }
+    }
+
+    @Test fun savedAccountsShowForOneTapQuickSignIn() {
+        var switchedAccountId: String? = null
+        val saved = listOf(
+            StoredAccount(
+                id = "sayanth",
+                login = "sayanth",
+                name = "Sayanth Rock",
+                avatarUrl = null,
+                tokens = StoredTokens("tok", null, null, null)
+            )
+        )
+        compose.setContent {
+            GitHubRockTheme(dynamicColor = false) {
+                LoginScreenV2(
+                    configured = true,
+                    loading = false,
+                    auth = DeviceAuthState(),
+                    onLogin = {},
+                    onDeviceCodeLogin = {},
+                    onOpenGitHubUrl = {},
+                    onCheckAuthorization = {},
+                    onGuest = {},
+                    savedAccounts = saved,
+                    onQuickSwitchAccount = { switchedAccountId = it }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Saved accounts · 1-tap sign in").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Quick sign in as @sayanth").performClick()
+        compose.runOnIdle { assertEquals("sayanth", switchedAccountId) }
+    }
+
+    @Test fun autoOpenVerificationUrlLaunchesDirectUriOnce() {
+        var openedUrl: String? = null
+        var consumed = false
+        compose.setContent {
+            GitHubRockTheme(dynamicColor = false) {
+                LoginScreenV2(
+                    configured = true,
+                    loading = false,
+                    auth = DeviceAuthState(
+                        code = DeviceCodeResponse(
+                            deviceCode = "dev-1",
+                            userCode = "ABCD-EFGH",
+                            verificationUri = "https://github.com/login/device",
+                            expiresIn = 900,
+                            interval = 5
+                        ),
+                        autoOpenVerificationUrl = true
+                    ),
+                    onLogin = {},
+                    onDeviceCodeLogin = {},
+                    onOpenGitHubUrl = { openedUrl = it },
+                    onCheckAuthorization = {},
+                    onGuest = {},
+                    onConsumeAutoOpenVerificationUrl = { consumed = true }
+                )
+            }
+        }
+
+        compose.runOnIdle {
+            assertEquals("https://github.com/login/device?user_code=ABCD-EFGH", openedUrl)
+            assertTrue(consumed)
         }
     }
 }

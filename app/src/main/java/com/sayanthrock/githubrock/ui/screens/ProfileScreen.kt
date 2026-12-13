@@ -20,11 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +46,7 @@ import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubUser
 import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
+import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.ProfileExplorerState
 import com.sayanthrock.githubrock.ui.components.LogoutConfirmationSheet
@@ -94,7 +98,10 @@ fun ProfileScreen(
     onOpenRepositories: () -> Unit = {},
     onOpenFollowers: () -> Unit = {},
     onOpenFollowing: () -> Unit = {},
-    dashboardStateOverride: ConnectedProfileDashboardUiState? = null
+    dashboardStateOverride: ConnectedProfileDashboardUiState? = null,
+    savedAccounts: List<StoredAccount> = emptyList(),
+    onQuickSwitchAccount: (String) -> Unit = {},
+    onSwitchToGuest: () -> Unit = {}
 ) {
     var activeLibraryRoute by rememberSaveable { mutableStateOf<String?>(null) }
     var activeUpdateRoute by rememberSaveable { mutableStateOf<String?>(null) }
@@ -170,6 +177,25 @@ fun ProfileScreen(
             }
         }
         item { RockReveal(1) { CompactProfileCard(displayedProfile, mode, openFullProfile, onOpenRepositories, onOpenFollowers, onOpenFollowing) } }
+        val otherSavedAccounts = if (mode == AppMode.Connected) {
+            savedAccounts.filterNot { account ->
+                displayedProfile?.login != null && account.login.equals(displayedProfile.login, ignoreCase = true)
+            }
+        } else {
+            savedAccounts
+        }
+        if (otherSavedAccounts.isNotEmpty()) {
+            item {
+                RockReveal(1) {
+                    QuickAccountSwitchCard(
+                        guestMode = mode == AppMode.Guest,
+                        accounts = otherSavedAccounts,
+                        onSelectAccount = onQuickSwitchAccount,
+                        onManageAccounts = onOpenAccounts
+                    )
+                }
+            }
+        }
         if (explorerState.loading) {
             item { RockReveal(2) { Row(Modifier.fillMaxWidth().padding(vertical = RockSpacing.xxs), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) } } }
         }
@@ -183,6 +209,9 @@ fun ProfileScreen(
     }
 
     if (showLogoutSheet) {
+        val otherCount = savedAccounts.count { account ->
+            displayedProfile?.login == null || !account.login.equals(displayedProfile.login, ignoreCase = true)
+        }
         LogoutConfirmationSheet(
             displayName = displayedProfile?.name,
             login = displayedProfile?.login,
@@ -192,7 +221,14 @@ fun ProfileScreen(
             onConfirm = {
                 showLogoutSheet = false
                 onLogout()
-            }
+            },
+            onSwitchToGuest = if (mode == AppMode.Connected) {
+                {
+                    showLogoutSheet = false
+                    onSwitchToGuest()
+                }
+            } else null,
+            otherSavedAccountsCount = otherCount
         )
     }
 }
@@ -382,6 +418,95 @@ private fun ProfileMenuRow(item: ProfileMenuItem, modifier: Modifier = Modifier)
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAccountSwitchCard(
+    guestMode: Boolean,
+    accounts: List<StoredAccount>,
+    onSelectAccount: (String) -> Unit,
+    onManageAccounts: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RockShapes.cardShape(),
+        color = rockSurfaceColor(RockSurfaceRole.Card),
+        border = rockSurfaceBorder(RockSurfaceRole.Card)
+    ) {
+        Column(
+            modifier = Modifier.padding(RockSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        tr(if (guestMode) "Saved accounts · 1-tap sign in" else "Quick switch account"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        tr(if (guestMode) "Jump straight back into a saved GitHub session." else "Switch to another signed-in account in one tap."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onManageAccounts) {
+                    Text(tr("Manage"))
+                }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                items(accounts, key = { it.id }) { account ->
+                    val handle = account.login?.takeIf { it.isNotBlank() } ?: account.id
+                    Surface(
+                        onClick = { onSelectAccount(account.id) },
+                        modifier = Modifier.rockPressScale(),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!account.avatarUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = account.avatarUrl,
+                                    contentDescription = "@$handle avatar",
+                                    modifier = Modifier.size(24.dp).clip(CircleShape)
+                                )
+                            } else {
+                                Surface(
+                                    modifier = Modifier.size(24.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            handle.take(2).uppercase(Locale.ROOT),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "@$handle",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -24,7 +24,11 @@ class GitHubRepository @Inject constructor(
     private val artworkResolver: RepositoryArtworkResolver,
     private val profileDetailsResolver: GitHubProfileDetailsResolver
 ) {
-    suspend fun dashboard(): DashboardPayload = withContext(Dispatchers.IO) {
+    suspend fun currentUser(): GitHubUser = withContext(Dispatchers.IO) {
+        api.me()
+    }
+
+    suspend fun dashboardCore(): DashboardPayload = withContext(Dispatchers.IO) {
         coroutineScope {
             val profile = async { api.me() }
             val rate = async {
@@ -34,9 +38,19 @@ class GitHubRepository @Inject constructor(
             DashboardPayload(
                 profile = profile.await(),
                 rateLimit = rate.await(),
-                repositories = artworkResolver.attach(repositories.await())
+                repositories = repositories.await()
             )
         }
+    }
+
+    suspend fun attachArtwork(repositories: List<GitHubRepositoryModel>): List<GitHubRepositoryModel> =
+        withContext(Dispatchers.IO) {
+            artworkResolver.attach(repositories)
+        }
+
+    suspend fun dashboard(): DashboardPayload = withContext(Dispatchers.IO) {
+        val core = dashboardCore()
+        core.copy(repositories = artworkResolver.attach(core.repositories))
     }
 
     suspend fun publicRepositories(query: String): List<GitHubRepositoryModel> =

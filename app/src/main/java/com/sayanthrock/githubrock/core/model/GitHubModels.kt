@@ -36,6 +36,7 @@ data class GitHubProfileDetails(
     val socialAccounts: List<GitHubSocialAccount> = emptyList(), val highlights: List<String> = emptyList()
 ) { val orcid: GitHubSocialAccount? get() = socialAccounts.firstOrNull { it.url.contains("orcid.org/", ignoreCase = true) } }
 data class GitHubProfileSnapshot(val profile: GitHubUser, val details: GitHubProfileDetails? = null)
+@Serializable
 data class DashboardPayload(
     val profile: GitHubUser,
     val rateLimit: RateLimit?,

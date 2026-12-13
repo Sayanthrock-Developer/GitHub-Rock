@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.build.WorkflowMonitorScheduler
 import com.sayanthrock.githubrock.core.model.*
+import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
@@ -16,6 +17,8 @@ import com.sayanthrock.githubrock.data.auth.GitLabOAuth
 import com.sayanthrock.githubrock.data.auth.OAuthCallbackGate
 import com.sayanthrock.githubrock.data.auth.OAuthCallbackSecurity
 import com.sayanthrock.githubrock.data.auth.OAuthProvider
+import com.sayanthrock.githubrock.data.auth.SessionRefreshResult
+import com.sayanthrock.githubrock.data.local.DashboardCacheStore
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -42,19 +45,53 @@ private const val GITLAB_OAUTH_REDIRECT_KEY = "pending_gitlab_oauth_redirect_uri
 private const val PROCESSED_OAUTH_CALLBACKS_KEY = "processed_oauth_callbacks"
 
 enum class AppMode { Connected, Guest }
-data class DeviceAuthState(val code: DeviceCodeResponse? = null, val authorizationUrl: String? = null, val gitLabAuthorizationUrl: String? = null, val status: String? = null, val error: String? = null, val retryWithBrowser: Boolean = false, val retryWithGitLab: Boolean = false, val retryWithToken: Boolean = false)
+data class DeviceAuthState(
+    val code: DeviceCodeResponse? = null,
+    val authorizationUrl: String? = null,
+    val gitLabAuthorizationUrl: String? = null,
+    val status: String? = null,
+    val error: String? = null,
+    val retryWithBrowser: Boolean = false,
+    val retryWithGitLab: Boolean = false,
+    val retryWithToken: Boolean = false,
+    val autoOpenVerificationUrl: Boolean = false
+)
 data class ProfileExplorerState(val snapshot: GitHubProfileSnapshot? = null, val loading: Boolean = false, val error: String? = null)
-data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null, val loadingMoreRepositories: Boolean = false, val repositoriesEndReached: Boolean = false, val unreadNotificationCount: Int = 0)
+data class MainUiState(
+    val mode: AppMode? = null,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val profile: GitHubUser? = null,
+    val repositories: List<GitHubRepositoryModel> = emptyList(),
+    val workflowRuns: List<WorkflowRun> = emptyList(),
+    val rateLimit: RateLimit? = null,
+    val profileExplorer: ProfileExplorerState = ProfileExplorerState(),
+    val auth: DeviceAuthState = DeviceAuthState(),
+    val message: String? = null,
+    val loadingMoreRepositories: Boolean = false,
+    val repositoriesEndReached: Boolean = false,
+    val unreadNotificationCount: Int = 0,
+    val savedAccounts: List<StoredAccount> = emptyList()
+)
 
 @HiltViewModel
-class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAuthRepository, private val gitLabAuthRepository: GitLabAuthRepository, private val githubRepository: GitHubRepository, private val monitorScheduler: WorkflowMonitorScheduler, private val notificationsRepository: GitHubNotificationsRepository, private val notificationScheduler: NotificationSyncScheduler, private val savedStateHandle: SavedStateHandle) : ViewModel() {
+class MainViewModel @Inject constructor(
+    private val authRepository: DeviceFlowAuthRepository,
+    private val gitLabAuthRepository: GitLabAuthRepository,
+    private val githubRepository: GitHubRepository,
+    private val dashboardCacheStore: DashboardCacheStore,
+    private val monitorScheduler: WorkflowMonitorScheduler,
+    private val notificationsRepository: GitHubNotificationsRepository,
+    private val notificationScheduler: NotificationSyncScheduler,
+    private val savedStateHandle: SavedStateHandle
+) : ViewModel() {
     // Resolve the session synchronously so a returning user never sees the
     // login screen for a frame before the home screen appears.
     private val _state = MutableStateFlow(
         when {
-            authRepository.guestMode -> MainUiState(mode = AppMode.Guest, isLoading = true)
-            authRepository.hasSession -> MainUiState(mode = AppMode.Connected, isLoading = true)
-            else -> MainUiState()
+            authRepository.guestMode -> MainUiState(mode = AppMode.Guest, isLoading = true, savedAccounts = authRepository.accounts)
+            authRepository.hasSession -> MainUiState(mode = AppMode.Connected, isLoading = true, savedAccounts = authRepository.accounts)
+            else -> MainUiState(savedAccounts = authRepository.accounts)
         }
     )
     val state: StateFlow<MainUiState> = _state.asStateFlow()
@@ -69,6 +106,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     private var rememberJob: Job? = null
     private var profileJob: Job? = null
     private var pendingRefresh = false
+    private var deviceCodeDeadlineEpochSeconds = 0L
     private val oauthCallbackGate = OAuthCallbackGate().also { gate ->
         savedStateHandle.get<ArrayList<String>>(PROCESSED_OAUTH_CALLBACKS_KEY)
             ?.let { gate.restore(it, System.currentTimeMillis()) }
@@ -84,8 +122,33 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         if (authRepository.guestMode) continueAsGuest() else if (authRepository.hasSession) connectExistingSession()
     }
 
-    /** Normal quick login: the one-time-code device flow. */
+    /** Normal quick login: 1-tap GitHub Device Flow with automatic browser launch. */
     fun startLogin() = startDeviceCodeLogin()
+
+    fun startQuickDeviceCodeLogin() = startDeviceCodeLogin(autoOpenBrowser = true)
+
+    fun startDeviceCodeLogin() = startDeviceCodeLogin(autoOpenBrowser = false)
+
+    private fun startDeviceCodeLogin(autoOpenBrowser: Boolean) {
+        clearPendingWebOAuth()
+        clearPendingGitLabOAuth()
+        cancelDataJobs()
+        authJob?.cancel()
+        authJob = viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, auth = DeviceAuthState(status = "Requesting a one-time code…")) }
+            try {
+                startDeviceCodeLoginInternal(autoOpenBrowser)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                reportAuthFailure(error)
+            }
+        }
+    }
+
+    fun consumeAutoOpenVerificationUrl() {
+        _state.update { it.copy(auth = it.auth.copy(autoOpenVerificationUrl = false)) }
+    }
 
     fun startBrowserLogin() {
         // Browser OAuth is a secondary option and needs the backend. If it is
@@ -138,23 +201,6 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }
     }
 
-    fun startDeviceCodeLogin() {
-        clearPendingWebOAuth()
-        clearPendingGitLabOAuth()
-        cancelDataJobs()
-        authJob?.cancel()
-        authJob = viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, auth = DeviceAuthState(status = "Requesting a one-time code…")) }
-            try {
-                startDeviceCodeLoginInternal()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                reportAuthFailure(error)
-            }
-        }
-    }
-
     fun cancelBrowserLogin() {
         authJob?.cancel()
         authJob = null
@@ -173,7 +219,16 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
             try {
                 val validation = authRepository.loginWithPersonalAccessToken(token)
                 authRepository.setGuestMode(false)
-                _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = "Signed in as @${validation.login}.") }
+                _state.update {
+                    it.copy(
+                        mode = AppMode.Connected,
+                        auth = DeviceAuthState(),
+                        isLoading = true,
+                        isRefreshing = false,
+                        savedAccounts = authRepository.accounts,
+                        message = "Signed in as @${validation.login}."
+                    )
+                }
                 loadConnectedDashboard()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -296,6 +351,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                         auth = DeviceAuthState(),
                         isLoading = true,
                         isRefreshing = false,
+                        savedAccounts = authRepository.accounts,
                         message = "GitHub account connected."
                     )
                 }
@@ -410,9 +466,48 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         }
     }
 
-    fun checkLoginStatus() { val code = _state.value.auth.code ?: return; authJob?.cancel(); authJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }; try { completeLogin(code) } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error) } } }
+    fun checkLoginStatus() {
+        val code = _state.value.auth.code ?: return
+        if (authJob?.isActive == true) {
+            _state.update { it.copy(auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }
+            authRepository.wakePoll()
+            return
+        }
+        val remaining = (deviceCodeDeadlineEpochSeconds - System.currentTimeMillis() / 1_000L)
+            .toInt()
+            .coerceAtLeast(1)
+        authJob = viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }
+            try {
+                completeLogin(code.copy(expiresIn = remaining))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                reportAuthFailure(error)
+            }
+        }
+    }
+
     /** Switch to Guest without removing any saved GitHub account. */
     fun switchToGuest() = continueAsGuest()
+
+    /** Switch from Login, Guest, or another account to a saved GitHub account in one tap. */
+    fun switchToAccount(accountId: String) {
+        if (!authRepository.switchAccount(accountId)) return
+        notificationsRepository.clearSystemNotifications()
+        cancelAllJobs()
+        _state.update {
+            it.copy(
+                mode = AppMode.Connected,
+                isLoading = true,
+                isRefreshing = false,
+                auth = DeviceAuthState(),
+                message = null,
+                savedAccounts = authRepository.accounts
+            )
+        }
+        connectExistingSession()
+    }
 
     /** Switch from Guest (or another context) to the active saved account. */
     fun activateSavedAccount() {
@@ -420,11 +515,30 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         authRepository.setGuestMode(false)
         notificationsRepository.clearSystemNotifications()
         cancelAllJobs()
-        _state.value = MainUiState(mode = AppMode.Connected, isLoading = true)
+        _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, savedAccounts = authRepository.accounts)
         connectExistingSession()
     }
 
-    fun continueAsGuest() { authRepository.setGuestMode(true); notificationScheduler.cancel(); notificationsRepository.clearSystemNotifications(); cancelAllJobs(); _state.value = MainUiState(mode = AppMode.Guest, isLoading = true); val options = RepositorySearchOptions(page = 1, perPage = RepositoryPaging.PAGE_SIZE); lastSearchOptions = options; repositoryPage = 1; loadMoreRetryAfterMillis = 0L; searchJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }.onSuccess { page -> _state.update { it.copy(isLoading = false, repositories = page.repositories, repositoriesEndReached = !page.hasMore) } }.onFailure { error -> _state.update { it.copy(isLoading = false, message = error.userMessage()) } } } }
+    fun continueAsGuest() {
+        authRepository.setGuestMode(true)
+        notificationScheduler.cancel()
+        notificationsRepository.clearSystemNotifications()
+        cancelAllJobs()
+        _state.value = MainUiState(mode = AppMode.Guest, isLoading = true, savedAccounts = authRepository.accounts)
+        val options = RepositorySearchOptions(page = 1, perPage = RepositoryPaging.PAGE_SIZE)
+        lastSearchOptions = options
+        repositoryPage = 1
+        loadMoreRetryAfterMillis = 0L
+        searchJob = viewModelScope.launch {
+            runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }
+                .onSuccess { page ->
+                    _state.update { it.copy(isLoading = false, repositories = page.repositories, repositoriesEndReached = !page.hasMore) }
+                }
+                .onFailure { error ->
+                    _state.update { it.copy(isLoading = false, message = error.userMessage()) }
+                }
+        }
+    }
     fun searchRepositories(options: RepositorySearchOptions) { if (_state.value.mode == null) return; searchJob?.cancel(); refreshJob?.cancel(); lastSearchOptions = options.copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE).let { effective ->
             // Organization context scopes repository browsing/search to that org.
             val organization = authRepository.activeOrganization
@@ -473,31 +587,99 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         if (_state.value.mode == null) return
         if (_state.value.isLoading || _state.value.isRefreshing) { pendingRefresh = true; return }
         pendingRefresh = false; searchJob?.cancel(); refreshJob?.cancel()
-        refreshJob = viewModelScope.launch { _state.update { it.copy(isRefreshing = true, message = null) }; if (_state.value.mode == AppMode.Connected) loadConnectedDashboard() else { val options = (lastSearchOptions ?: RepositorySearchOptions()).copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE); lastSearchOptions = options; repositoryPage = 1; loadMoreRetryAfterMillis = 0L; runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }.onSuccess { page -> _state.update { it.copy(repositories = page.repositories, isRefreshing = false, repositoriesEndReached = !page.hasMore) } }.onFailure { error -> _state.update { it.copy(isRefreshing = false, message = error.userMessage()) } } } }
+        refreshJob = viewModelScope.launch {
+            _state.update { it.copy(isRefreshing = true, savedAccounts = authRepository.accounts, message = null) }
+            if (_state.value.mode == AppMode.Connected) {
+                val cached = dashboardCacheStore.read(authRepository.activeAccountId, authRepository.activeOrganization)
+                val activeAccount = authRepository.accounts.firstOrNull { it.id == authRepository.activeAccountId }
+                val switchedAccount = activeAccount?.login != null &&
+                    _state.value.profile?.login != null &&
+                    !activeAccount.login.equals(_state.value.profile?.login, ignoreCase = true)
+                if (cached != null && (switchedAccount || _state.value.repositories.isEmpty())) {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            profile = cached.profile,
+                            rateLimit = cached.rateLimit,
+                            repositories = cached.repositories,
+                            profileExplorer = ProfileExplorerState(snapshot = GitHubProfileSnapshot(cached.profile))
+                        )
+                    }
+                }
+                loadConnectedDashboard()
+            } else {
+                val options = (lastSearchOptions ?: RepositorySearchOptions()).copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE)
+                lastSearchOptions = options
+                repositoryPage = 1
+                loadMoreRetryAfterMillis = 0L
+                runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }
+                    .onSuccess { page ->
+                        _state.update { it.copy(repositories = page.repositories, isRefreshing = false, repositoriesEndReached = !page.hasMore) }
+                    }
+                    .onFailure { error ->
+                        _state.update { it.copy(isRefreshing = false, message = error.userMessage()) }
+                    }
+            }
+        }
     }
     fun rememberRepository(repository: GitHubRepositoryModel) { rememberJob?.cancel(); rememberJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.remember(repository) }.onFailure { error -> _state.update { it.copy(message = "Unable to save recent repository: ${error.userMessage()}") } } } }
     fun inspectProfile(login: String) { val normalized = normalizedGitHubLogin(login) ?: run { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = "GitHub profile data is unavailable.")) }; return }; profileJob?.cancel(); profileJob = viewModelScope.launch { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = true, error = null)) }; runCatchingPreservingCancellation { githubRepository.profile(normalized) }.onSuccess { snapshot -> _state.update { it.copy(profileExplorer = ProfileExplorerState(snapshot = snapshot)) } }.onFailure { error -> _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = error.userMessage())) } } } }
     fun logout() {
-        cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); clearPendingGitLabOAuth(); clearPendingGitLabOAuth()
+        val removedAccountId = authRepository.activeAccountId
+        cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); clearPendingGitLabOAuth()
+        viewModelScope.launch { dashboardCacheStore.clearAccount(removedAccountId) }
         // Other saved accounts stay signed in: switch straight to the next one
         // instead of forcing a fresh sign-in.
         if (authRepository.hasSession) {
-            _state.value = MainUiState(mode = AppMode.Connected, isLoading = true)
+            _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, savedAccounts = authRepository.accounts)
             connectExistingSession()
         } else {
             notificationScheduler.cancel()
             notificationsRepository.clearSystemNotifications()
-            _state.value = MainUiState()
+            _state.value = MainUiState(savedAccounts = authRepository.accounts)
         }
     }
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
     private suspend fun startDeviceLoginFallback() {
-        startDeviceCodeLoginInternal()
+        startDeviceCodeLoginInternal(autoOpenBrowser = false)
     }
 
-    private suspend fun startDeviceCodeLoginInternal() { _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Requesting a device code…")) }; val code = authRepository.begin(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(code = code, status = "Waiting for approval on GitHub…")) }; completeLogin(code) }
-    private suspend fun completeLogin(code: DeviceCodeResponse) { authRepository.poll(code) { status -> _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) } }; authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }; loadConnectedDashboard() }
+    private suspend fun startDeviceCodeLoginInternal(autoOpenBrowser: Boolean = false) {
+        _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Requesting a device code…")) }
+        val code = authRepository.begin()
+        deviceCodeDeadlineEpochSeconds = System.currentTimeMillis() / 1_000L + code.expiresIn.coerceAtLeast(0)
+        _state.update {
+            it.copy(
+                isLoading = false,
+                auth = DeviceAuthState(
+                    code = code,
+                    status = "Waiting for approval on GitHub…",
+                    autoOpenVerificationUrl = autoOpenBrowser
+                )
+            )
+        }
+        completeLogin(code)
+    }
+
+    private suspend fun completeLogin(code: DeviceCodeResponse) {
+        authRepository.poll(code) { status ->
+            _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) }
+        }
+        authRepository.setGuestMode(false)
+        _state.update {
+            it.copy(
+                mode = AppMode.Connected,
+                auth = DeviceAuthState(),
+                isLoading = true,
+                isRefreshing = false,
+                savedAccounts = authRepository.accounts,
+                message = null
+            )
+        }
+        loadConnectedDashboard()
+    }
+
     private fun reportAuthFailure(error: Exception, retryWithBrowser: Boolean = false) = _state.update {
         it.copy(
             isLoading = false,
@@ -506,24 +688,128 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
             auth = DeviceAuthState(error = error.userMessage(), retryWithBrowser = retryWithBrowser)
         )
     }
-    private fun connectExistingSession() { sessionJob?.cancel(); sessionJob = viewModelScope.launch { _state.update { it.copy(mode = AppMode.Connected, isLoading = true, message = null) }; try { if (!authRepository.refreshIfNeeded()) expireSession("Your GitHub session expired. Please sign in again.") else loadConnectedDashboard() } catch (cancelled: CancellationException) { throw cancelled } catch (error: Throwable) { if (error is retrofit2.HttpException && error.code() == 401) expireSession("Your GitHub session expired. Please sign in again.") else _state.update { it.copy(isLoading = false, isRefreshing = false, message = error.userMessage()) } } } }
+
+    private fun connectExistingSession() {
+        sessionJob?.cancel()
+        sessionJob = viewModelScope.launch {
+            val accountId = authRepository.activeAccountId
+            val organization = authRepository.activeOrganization
+            val cached = dashboardCacheStore.read(accountId, organization)
+            if (cached != null) {
+                _state.update {
+                    it.copy(
+                        mode = AppMode.Connected,
+                        isLoading = false,
+                        isRefreshing = true,
+                        profile = cached.profile,
+                        rateLimit = cached.rateLimit,
+                        repositories = cached.repositories,
+                        savedAccounts = authRepository.accounts,
+                        profileExplorer = if (it.profileExplorer.snapshot == null || it.profileExplorer.snapshot.profile.login.equals(cached.profile.login, true)) {
+                            ProfileExplorerState(snapshot = GitHubProfileSnapshot(cached.profile))
+                        } else {
+                            it.profileExplorer
+                        },
+                        message = null
+                    )
+                }
+            } else {
+                _state.update {
+                    it.copy(
+                        mode = AppMode.Connected,
+                        isLoading = true,
+                        savedAccounts = authRepository.accounts,
+                        message = null
+                    )
+                }
+            }
+
+            try {
+                when (authRepository.ensureValidSession()) {
+                    SessionRefreshResult.Valid,
+                    SessionRefreshResult.Refreshed -> loadConnectedDashboard()
+                    SessionRefreshResult.TransientFailure -> _state.update {
+                        it.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            message = if (cached != null) "Offline · showing saved dashboard." else "Network unavailable. Check your connection and retry."
+                        )
+                    }
+                    SessionRefreshResult.Expired -> expireSession("Your GitHub session expired. Please sign in again.")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                if (error is retrofit2.HttpException && error.code() == 401) {
+                    expireSession("Your GitHub session expired. Please sign in again.")
+                } else {
+                    _state.update { it.copy(isLoading = false, isRefreshing = false, message = error.userMessage()) }
+                }
+            }
+        }
+    }
 
     private suspend fun loadConnectedDashboard() {
-        runCatchingPreservingCancellation { githubRepository.dashboard() }.onSuccess { payload ->
+        val result = runCatchingPreservingCancellation { githubRepository.dashboardCore() }
+        val effectiveResult = result.recoverCatching { error ->
+            if (error is retrofit2.HttpException && error.code() == 401 &&
+                authRepository.ensureValidSession() == SessionRefreshResult.Refreshed
+            ) {
+                githubRepository.dashboardCore()
+            } else {
+                throw error
+            }
+        }
+        effectiveResult.onSuccess { payload ->
             // Remember who this session belongs to so quick re-login and
             // one-tap account switching show the right account.
             authRepository.updateActiveAccount(payload.profile.login, payload.profile.name, payload.profile.avatarUrl)
+            val accountId = authRepository.activeAccountId
+            val organization = authRepository.activeOrganization
+            dashboardCacheStore.write(accountId, organization, payload)
             lastSearchOptions = null; repositoryPage = 1; loadMoreRetryAfterMillis = 0L
-            _state.update { it.copy(mode = AppMode.Connected, isLoading = false, profile = payload.profile, rateLimit = payload.rateLimit, repositories = payload.repositories, loadingMoreRepositories = false, repositoriesEndReached = false, profileExplorer = if (it.profileExplorer.snapshot == null || it.profileExplorer.snapshot.profile.login.equals(payload.profile.login, true)) ProfileExplorerState(snapshot = GitHubProfileSnapshot(payload.profile)) else it.profileExplorer) }
+            _state.update {
+                it.copy(
+                    mode = AppMode.Connected,
+                    isLoading = false,
+                    profile = payload.profile,
+                    rateLimit = payload.rateLimit,
+                    repositories = payload.repositories,
+                    savedAccounts = authRepository.accounts,
+                    loadingMoreRepositories = false,
+                    repositoriesEndReached = false,
+                    profileExplorer = if (it.profileExplorer.snapshot == null || it.profileExplorer.snapshot.profile.login.equals(payload.profile.login, true)) {
+                        ProfileExplorerState(snapshot = GitHubProfileSnapshot(payload.profile))
+                    } else {
+                        it.profileExplorer
+                    }
+                )
+            }
             val runsResult = payload.repositories.firstOrNull()?.let { repo -> runCatchingPreservingCancellation { githubRepository.runs(repo.owner.login, repo.name) } } ?: Result.success(emptyList())
-            _state.update { it.copy(workflowRuns = runsResult.getOrDefault(emptyList()), isRefreshing = false, message = runsResult.exceptionOrNull()?.let { "Repository data refreshed, but workflow activity is temporarily unavailable." }) }
+            val enrichedRepos = runCatchingPreservingCancellation { githubRepository.attachArtwork(payload.repositories) }
+                .getOrDefault(payload.repositories)
+            _state.update {
+                it.copy(
+                    repositories = if (lastSearchOptions == null && authRepository.activeAccountId == accountId) enrichedRepos else it.repositories,
+                    workflowRuns = runsResult.getOrDefault(emptyList()),
+                    isRefreshing = false,
+                    message = runsResult.exceptionOrNull()?.let { "Repository data refreshed, but workflow activity is temporarily unavailable." }
+                )
+            }
             // Keep system notifications and the unread badge current for
             // whichever account is active (login, switch, refresh).
             notificationScheduler.ensureScheduled()
             notificationScheduler.syncNow()
             refreshUnreadNotificationCount()
             if (pendingRefresh) refresh()
-        }.onFailure { error -> if (error is retrofit2.HttpException && error.code() == 401) expireSession("Your GitHub session expired. Please sign in again.") else _state.update { it.copy(isLoading = false, isRefreshing = false, message = error.userMessage()) }; if (pendingRefresh) refresh() }
+        }.onFailure { error ->
+            if (error is retrofit2.HttpException && error.code() == 401) {
+                expireSession("Your GitHub session expired. Please sign in again.")
+            } else {
+                _state.update { it.copy(isLoading = false, isRefreshing = false, message = error.userMessage()) }
+            }
+            if (pendingRefresh) refresh()
+        }
     }
 
     fun refreshUnreadNotificationCount() {
@@ -560,12 +846,14 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[OAUTH_CREATED_AT_KEY] = null
     }
     private fun expireSession(message: String) {
+        val removedAccountId = authRepository.activeAccountId
         monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth(); clearPendingGitLabOAuth()
+        viewModelScope.launch { dashboardCacheStore.clearAccount(removedAccountId) }
         if (authRepository.hasSession) {
-            _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, message = message)
+            _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, savedAccounts = authRepository.accounts, message = message)
             connectExistingSession()
         } else {
-            _state.value = MainUiState(message = message)
+            _state.value = MainUiState(savedAccounts = authRepository.accounts, message = message)
         }
     }
     private fun cancelDataJobs() { searchJob?.cancel(); refreshJob?.cancel(); sessionJob?.cancel(); rememberJob?.cancel(); profileJob?.cancel(); searchJob = null; refreshJob = null; sessionJob = null; rememberJob = null; profileJob = null }

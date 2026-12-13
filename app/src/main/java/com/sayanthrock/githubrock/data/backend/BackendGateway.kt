@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.data.backend
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.sayanthrock.githubrock.BuildConfig
 import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
@@ -20,8 +21,12 @@ import retrofit2.Retrofit
 data class BackendConnectionSnapshot(val endpoint: String, val health: BackendHealthResponse, val config: BackendPublicConfigResponse)
 
 @Singleton
-class BackendEndpointStore @Inject constructor(@ApplicationContext context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+class BackendEndpointStore internal constructor(
+    private val preferences: SharedPreferences
+) {
+    @Inject constructor(@ApplicationContext context: Context) : this(
+        context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    )
     fun endpoint(): String? = normalizedBackendBaseUrl(preferences.getString(KEY_ENDPOINT, null) ?: BuildConfig.BACKEND_BASE_URL)
     fun save(rawEndpoint: String): String { val endpoint = requireNotNull(normalizedBackendBaseUrl(rawEndpoint)) { "Enter the HTTPS URL of the deployed GitHub Rock Backend." }; preferences.edit().putString(KEY_ENDPOINT, endpoint).apply(); return endpoint }
     fun clear() = preferences.edit().remove(KEY_ENDPOINT).apply()

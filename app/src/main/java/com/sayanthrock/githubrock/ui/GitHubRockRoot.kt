@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -74,6 +76,20 @@ fun GitHubRockRoot(
     }
     val verificationUri = state.auth.code?.verificationUri
     val authorizationUrl = state.auth.authorizationUrl
+    var awaitingVerificationBrowserReturn by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.auth.code?.deviceCode) {
+        if (state.auth.code == null) awaitingVerificationBrowserReturn = false
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (AuthReturnPolicy.shouldCheckAuthorization(
+                awaitingVerificationBrowserReturn = awaitingVerificationBrowserReturn,
+                hasPendingDeviceCode = state.auth.code != null
+            )
+        ) {
+            awaitingVerificationBrowserReturn = false
+            viewModel.checkLoginStatus()
+        }
+    }
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     val navigationContentBottomPadding = if (isTv) 0.dp else navigationContentInset(appearanceState.navigationBarStyle, navigationBarPadding)
@@ -98,12 +114,16 @@ fun GitHubRockRoot(
         }
     }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
-        val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isGitHubDeviceVerificationUrl(url) || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
+        val isDeviceVerification = url == verificationUri || GitHubUrlPolicy.isGitHubDeviceVerificationUrl(url)
+        val isAuthenticationUrl = isDeviceVerification || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
         val opened = if (isAuthenticationUrl) {
             if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
             else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
         } else {
             GitHubExternalLinkLauncher.open(context, url)
+        }
+        if (opened && isDeviceVerification) {
+            awaitingVerificationBrowserReturn = true
         }
         if (!opened) scope.launch {
             val result = snackbar.showSnackbar(
@@ -111,10 +131,13 @@ fun GitHubRockRoot(
                 actionLabel = "Retry"
             )
             if (result == SnackbarResult.ActionPerformed) {
-                if (isAuthenticationUrl) {
+                val retried = if (isAuthenticationUrl) {
                     if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
                     else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
                 } else GitHubExternalLinkLauncher.open(context, url)
+                if (retried && isDeviceVerification) {
+                    awaitingVerificationBrowserReturn = true
+                }
             }
         }
     } }
@@ -151,14 +174,30 @@ fun GitHubRockRoot(
                 onCancelGitLabLogin = viewModel::cancelGitLabLogin,
                 onCancelBrowserLogin = viewModel::cancelBrowserLogin,
                 onTokenLogin = viewModel::loginWithPersonalAccessToken,
-                onOpenGitLabUrl = { url -> GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, url) }
+                onOpenGitLabUrl = { url -> GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, url) },
+                savedAccounts = state.savedAccounts,
+                onQuickSwitchAccount = viewModel::switchToAccount,
+                onQuickGitHubLogin = viewModel::startQuickDeviceCodeLogin,
+                onConsumeAutoOpenVerificationUrl = viewModel::consumeAutoOpenVerificationUrl
             )
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
                 Box(Modifier.fillMaxSize()) {
                     ProvideRockMotion(motionConfig) {
                         NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
-                            MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
+                            MainNavigationV2(
+                                navController = navController,
+                                state = state,
+                                onSearch = viewModel::searchRepositories,
+                                onLoadMoreRepositories = viewModel::loadMoreRepositories,
+                                onInspectProfile = viewModel::inspectProfile,
+                                onRememberRepository = viewModel::rememberRepository,
+                                onOpenGitHubUrl = openGitHubUrl,
+                                onRefresh = viewModel::refresh,
+                                onLogout = viewModel::logout,
+                                onQuickSwitchAccount = viewModel::switchToAccount,
+                                onSwitchToGuest = viewModel::switchToGuest
+                            )
                         }
                         RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount)
                     }

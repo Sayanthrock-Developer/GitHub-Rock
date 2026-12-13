@@ -234,10 +234,12 @@ class AccountSwitcherViewModel @Inject constructor(
         val auth = _state.value.auth
         val code = auth.code ?: return
         if (auth.checking) {
-            // Automatic polling is already running; do not restart it, which
-            // would reset GitHub's required polling interval.
+            // Automatic polling is already running; wake the sleep timer so
+            // returning from the browser checks immediately without resetting
+            // GitHub's required polling interval.
+            authRepository.wakePoll()
             _state.update {
-                it.copy(auth = it.auth.copy(status = "Waiting for approval on GitHub…", error = null))
+                it.copy(auth = it.auth.copy(status = "Checking GitHub authorization…", error = null))
             }
             return
         }
@@ -273,13 +275,13 @@ class AccountSwitcherViewModel @Inject constructor(
             }, save = false)
             authRepository.addAccount(tokens)
             // Identity lookup is best-effort: the account is already added and
-            // active, so a dashboard failure must not report login failure.
-            runCatchingPreservingCancellation { githubRepository.dashboard() }
-                .onSuccess { dashboard ->
+            // active, so a profile lookup failure must not report login failure.
+            runCatchingPreservingCancellation { githubRepository.currentUser() }
+                .onSuccess { profile ->
                     authRepository.updateActiveAccount(
-                        login = dashboard.profile.login,
-                        name = dashboard.profile.name,
-                        avatarUrl = dashboard.profile.avatarUrl
+                        login = profile.login,
+                        name = profile.name,
+                        avatarUrl = profile.avatarUrl
                     )
                 }
             _state.update {
@@ -729,6 +731,19 @@ internal fun AddGitHubAccountDialog(
 ) {
     val clipboardManager = LocalClipboardManager.current
     var copied by remember(code.userCode) { mutableStateOf(false) }
+    var awaitingBrowserReturn by remember(code.deviceCode) { mutableStateOf(false) }
+    LaunchedEffect(code.deviceCode, code.userCode) {
+        if (!copied && code.userCode.isNotBlank()) {
+            clipboardManager.setText(AnnotatedString(code.userCode))
+            copied = true
+        }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        if (awaitingBrowserReturn) {
+            awaitingBrowserReturn = false
+            onCheck()
+        }
+    }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(tr("Add GitHub account")) },
@@ -797,7 +812,10 @@ internal fun AddGitHubAccountDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onOpenGitHubUrl(code.directVerificationUri) }) { Text(tr("Open GitHub")) }
+            Button(onClick = {
+                awaitingBrowserReturn = true
+                onOpenGitHubUrl(code.directVerificationUri)
+            }) { Text(tr("Open GitHub")) }
         },
         dismissButton = {
             TextButton(onClick = onCheck) { Text(tr("I've approved — Check")) }
