@@ -72,6 +72,7 @@ import com.sayanthrock.githubrock.data.repository.NativeProfileRepository
 import com.sayanthrock.githubrock.ui.AccountContextRefreshBus
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -514,7 +515,7 @@ fun AccountSwitcherScreen(
             when {
                 state.loading -> item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        AppLoadingIndicator()
                     }
                 }
                 state.error != null -> item {

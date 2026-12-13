@@ -106,7 +106,9 @@ import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
+import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
+import com.sayanthrock.githubrock.data.settings.loadingStyleFor
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
@@ -160,6 +162,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onFontFamily = viewModel::setFontFamily,
         onAppLanguage = viewModel::setAppLanguage,
         onLoadingStyle = viewModel::setLoadingStyle,
+        onLoadingStyleForLocation = viewModel::setLoadingStyleForLocation,
+        onResetLoadingLocationStyles = viewModel::resetLoadingLocationStyles,
         onAnimationStyle = viewModel::setAnimationStyle,
         onAnimationSpeed = viewModel::setAnimationSpeed,
         onReduceMotion = viewModel::setReduceMotion,
@@ -213,6 +217,8 @@ fun AppearanceContent(
     onFontFamily: (AppFontFamily) -> Unit = {},
     onAppLanguage: (String?) -> Unit = {},
     onLoadingStyle: (LoadingStyle) -> Unit = {},
+    onLoadingStyleForLocation: (LoadingLocation, LoadingStyle?) -> Unit = { _, _ -> },
+    onResetLoadingLocationStyles: () -> Unit = {},
     onAnimationStyle: (AnimationStyle) -> Unit = {},
     onAnimationSpeed: (Float) -> Unit = {},
     onReduceMotion: (Boolean) -> Unit = {},
@@ -311,8 +317,21 @@ fun AppearanceContent(
             item { GlassCard { ToggleRow(Icons.Default.Folder, tr("Save APKs to Download folder"), tr("Also export completed APKs to Download/GitHubRock"), downloadsSaveToPublicFolder, onDownloadsSaveToPublicFolder) } }
             item { GlassCard { ToggleRow(Icons.Default.Delete, tr("Delete APK after install"), tr("Remove the internal APK file once installation succeeds"), deleteApkAfterInstall, onDeleteApkAfterInstall) } }
             item { AppearanceSectionHeader(tr("Loading")) }
-            item { ChoiceCard(tr("Loading animation"), tr("Applied to repository operations"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
+            item { ChoiceCard(tr("Loading animation"), tr("Applied across the app"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
             item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { AppLoadingIndicator(state.loadingStyle, state.reduceMotion); Text(tr("Live loading preview"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
+            item { AppearanceSectionHeader(tr("Loading animation by location")) }
+            item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { Text(tr("Choose a different animation for each place"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(tr("Places set to Use global follow the loading animation above. Pick any other style to use it only in that place."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } } }
+            items(LoadingLocation.entries, key = { it.name }) { location ->
+                LoadingLocationCard(
+                    location = location,
+                    selected = state.loadingStyleByLocation[location],
+                    resolved = state.loadingStyleFor(location),
+                    globalStyle = state.loadingStyle,
+                    reduceMotion = state.reduceMotion,
+                    onSelected = { style -> onLoadingStyleForLocation(location, style) }
+                )
+            }
+            item { OutlinedButton(onClick = onResetLoadingLocationStyles, Modifier.fillMaxWidth().height(52.dp)) { Icon(Icons.Default.RestartAlt, null); Spacer(Modifier.width(RockSpacing.xs)); Text(tr("Reset all locations to global")) } }
             item { OutlinedButton(onClick = { confirmReset = true }, Modifier.fillMaxWidth().height(52.dp)) { Icon(Icons.Default.RestartAlt, null); Spacer(Modifier.width(RockSpacing.xs)); Text(tr("Reset settings")) } }
         }
     }
@@ -1213,7 +1232,73 @@ private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
 @Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text(tr("Interface preview"), style = MaterialTheme.typography.headlineSmall); Text(tr("Clean typography preview"), style = MaterialTheme.typography.titleMedium); Text(tr("Repositories, workflows, releases, and code remain readable at every selected size."), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { Switch(checked, onCheckedChange) } }
 
-private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.Spinner -> "Spinner"; LoadingStyle.Linear -> "Linear"; LoadingStyle.Pulse -> "Pulse"; LoadingStyle.Skeleton -> "Skeleton"; LoadingStyle.Liquid -> "Liquid"; LoadingStyle.Orbit -> "Orbit"; LoadingStyle.Shimmer -> "Shimmer"; LoadingStyle.Morph -> "Morph"; LoadingStyle.RockRing -> "Rock Ring"; LoadingStyle.AuroraWave -> "Aurora wave"; LoadingStyle.CometTrail -> "Comet trail"; LoadingStyle.Ripple -> "Ripple"; LoadingStyle.Helix -> "Helix"; LoadingStyle.Prism -> "Prism"; LoadingStyle.SignatureDots -> "Signature dots" }
+
+@Composable
+private fun LoadingLocationCard(
+    location: LoadingLocation,
+    selected: LoadingStyle?,
+    resolved: LoadingStyle,
+    globalStyle: LoadingStyle,
+    reduceMotion: Boolean,
+    onSelected: (LoadingStyle?) -> Unit
+) = GlassCard {
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                Text(tr(location.displayName), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (selected == null) tr("Use global") + " · " + globalStyle.displayName else selected.displayName,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Surface(
+                Modifier.width(96.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+            ) {
+                AppLoadingIndicator(style = resolved, reduceMotion = reduceMotion, compact = true)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+        ) {
+            FilterChip(
+                selected = selected == null,
+                onClick = { onSelected(null) },
+                label = { Text(tr("Use global")) },
+                leadingIcon = if (selected == null) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null
+            )
+            LoadingStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = selected == style,
+                    onClick = { onSelected(style) },
+                    label = { Text(style.displayName) },
+                    leadingIcon = if (selected == style) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null
+                )
+            }
+        }
+    }
+}
+
+private val LoadingLocation.displayName: String get() = when (this) {
+    LoadingLocation.Home -> "Home"
+    LoadingLocation.Explore -> "Explore & Search"
+    LoadingLocation.Repositories -> "Repositories"
+    LoadingLocation.Builds -> "Builds"
+    LoadingLocation.Downloads -> "Downloads & App updates"
+    LoadingLocation.Profile -> "Profile"
+    LoadingLocation.Repository -> "Repository, Issues & Pull Requests"
+    LoadingLocation.Account -> "Account"
+    LoadingLocation.Notifications -> "Notifications"
+    LoadingLocation.Settings -> "Settings"
+    LoadingLocation.Login -> "Login"
+    LoadingLocation.Setup -> "Setup"
+}
+
+private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.Spinner -> "Spinner"; LoadingStyle.Linear -> "Linear"; LoadingStyle.Pulse -> "Pulse"; LoadingStyle.Skeleton -> "Skeleton"; LoadingStyle.Liquid -> "Liquid"; LoadingStyle.Orbit -> "Orbit"; LoadingStyle.Shimmer -> "Shimmer"; LoadingStyle.Morph -> "Morph"; LoadingStyle.RockRing -> "Rock Ring"; LoadingStyle.AuroraWave -> "Aurora wave"; LoadingStyle.CometTrail -> "Comet trail"; LoadingStyle.Ripple -> "Ripple"; LoadingStyle.Helix -> "Helix"; LoadingStyle.Prism -> "Prism"; LoadingStyle.SignatureDots -> "Signature dots"; LoadingStyle.WaveRing -> "Wave ring" }
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
 private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.RockSignature -> "iPhone style"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace"; AppFontFamily.Inter -> "Inter"; AppFontFamily.Poppins -> "Poppins"; AppFontFamily.SpaceGrotesk -> "Space Grotesk"; AppFontFamily.PlayfairDisplay -> "Playfair Display"; AppFontFamily.JetBrainsMono -> "JetBrains Mono" }

@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -57,7 +58,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -404,7 +404,7 @@ fun RepositoriesScreen(
         }
 
         if (loading) {
-            item { RockReveal(2) { LinearProgressIndicator(Modifier.fillMaxWidth()) } }
+            item { RockReveal(2) { AppLoadingIndicator() } }
         }
 
         if (!loading && visibleRepositories.isEmpty()) {
@@ -436,7 +436,7 @@ fun RepositoriesScreen(
         }
 
         if (loadingMore) {
-            item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            item { AppLoadingIndicator() }
             item {
                 Text(
                     tr("Loading more repositories, releases and tools…"),

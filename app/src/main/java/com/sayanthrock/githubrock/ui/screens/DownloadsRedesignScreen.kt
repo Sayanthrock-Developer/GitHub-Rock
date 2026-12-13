@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import android.content.Context
 import android.content.Intent
@@ -255,7 +256,7 @@ fun DownloadsRedesignScreen(
             )
         }
     }
-    if (inspectionLoading) AlertDialog(onDismissRequest = {}, icon = { CircularProgressIndicator(modifier = Modifier.size(28.dp)) }, title = { Text(tr("Inspecting APK")) }, text = { Text(tr("Reading the application identity, SDK, signature, hash, and permissions.")) }, confirmButton = {})
+    if (inspectionLoading) AlertDialog(onDismissRequest = {}, icon = { AppLoadingIndicator(compact = true) }, title = { Text(tr("Inspecting APK")) }, text = { Text(tr("Reading the application identity, SDK, signature, hash, and permissions.")) }, confirmButton = {})
     inspection?.let { apk -> ApkSummaryDialog(apk = apk, onDismiss = { inspection = null }) }
     cancelTarget?.let { item ->
         AlertDialog(onDismissRequest = { cancelTargetId = null }, title = { Text(tr("Cancel download?")) }, text = { Text(tr("The partial file will be removed. You can restart this download later.")) }, confirmButton = { TextButton(onClick = { viewModel.cancel(item); cancelTargetId = null }) { Text(tr("Cancel download")) } }, dismissButton = { TextButton(onClick = { cancelTargetId = null }) { Text(tr("Keep downloading")) } })

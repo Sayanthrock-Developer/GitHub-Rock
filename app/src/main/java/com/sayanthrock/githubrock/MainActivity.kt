@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 fontWeight = appearance.fontWeight,
                 fontFamily = appearance.fontFamily,
                 loadingStyle = appearance.loadingStyle,
+                loadingStyleByLocation = appearance.loadingStyleByLocation,
                 codeColorStyle = appearance.codeColorStyle,
                 logDisplayStyle = appearance.logDisplayStyle,
                 reduceMotion = appearance.reduceMotion || motionCapabilities.animationsDisabled,

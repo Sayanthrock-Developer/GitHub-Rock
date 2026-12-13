@@ -63,6 +63,7 @@ import com.sayanthrock.githubrock.core.util.WorkflowPreviewInspector
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
@@ -706,8 +707,8 @@ private fun StatusIcon(state: WorkflowDisplayState, accent: Color) {
 
 @Composable
 private fun LoadingRow(text: String) {
-    Row(Modifier.fillMaxWidth().padding(RockSpacing.md), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    Column(Modifier.fillMaxWidth().padding(RockSpacing.md), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        AppLoadingIndicator(compact = true)
         Text(text)
     }
 }

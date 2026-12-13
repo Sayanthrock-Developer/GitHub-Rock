@@ -10,7 +10,10 @@ import com.sayanthrock.githubrock.data.settings.DisplaySize
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
+import com.sayanthrock.githubrock.data.settings.LoadingLocation
+import com.sayanthrock.githubrock.data.settings.LoadingLocationStyles
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
+import com.sayanthrock.githubrock.data.settings.loadingStyleFor
 import com.sayanthrock.githubrock.data.settings.LogDisplayStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.NavigationItems
@@ -182,6 +185,7 @@ class AppearancePreferencesTest {
         assertEquals(LoadingStyle.Helix, LoadingStyle.fromStored("Helix"))
         assertEquals(LoadingStyle.Prism, LoadingStyle.fromStored("Prism"))
         assertEquals(LoadingStyle.SignatureDots, LoadingStyle.fromStored("SignatureDots"))
+        assertEquals(LoadingStyle.WaveRing, LoadingStyle.fromStored("WaveRing"))
         assertEquals(CodeColorStyle.Classic, CodeColorStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Terminal, LogDisplayStyle.fromStored(null))
         assertEquals(LogDisplayStyle.Dialog, LogDisplayStyle.fromStored("Dialog"))
@@ -189,7 +193,7 @@ class AppearancePreferencesTest {
 
     @Test fun allExistingAndNewLoadingOptionsRemainAvailable() {
         assertEquals(
-            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism", "SignatureDots"),
+            listOf("Spinner", "Linear", "Pulse", "Skeleton", "Liquid", "Orbit", "Shimmer", "Morph", "RockRing", "AuroraWave", "CometTrail", "Ripple", "Helix", "Prism", "SignatureDots", "WaveRing"),
             LoadingStyle.entries.map { it.name }
         )
     }
@@ -218,4 +222,30 @@ class AppearancePreferencesTest {
         assertFalse(preferences.compactCards)
         assertFalse(preferences.reduceMotion)
     }
+    @Test fun perLocationLoadingStylesRoundTripAndFallBackToGlobal() {
+        val styles = mapOf(
+            LoadingLocation.Home to LoadingStyle.WaveRing,
+            LoadingLocation.Builds to LoadingStyle.Helix,
+            LoadingLocation.Downloads to LoadingStyle.SignatureDots
+        )
+        assertEquals(styles, LoadingLocationStyles.decode(LoadingLocationStyles.encode(styles)))
+        assertEquals(emptyMap<LoadingLocation, LoadingStyle>(), LoadingLocationStyles.decode(null))
+        assertEquals(emptyMap<LoadingLocation, LoadingStyle>(), LoadingLocationStyles.decode(""))
+        // Unknown locations/styles are ignored instead of crashing.
+        assertEquals(
+            mapOf(LoadingLocation.Home to LoadingStyle.Prism),
+            LoadingLocationStyles.decode("Home=Prism;Nope=WaveRing;Builds=Nope;broken")
+        )
+        val preferences = AppearancePreferences(
+            loadingStyle = LoadingStyle.Spinner,
+            loadingStyleByLocation = styles
+        )
+        assertEquals(LoadingStyle.WaveRing, preferences.loadingStyleFor(LoadingLocation.Home))
+        assertEquals(LoadingStyle.Helix, preferences.loadingStyleFor(LoadingLocation.Builds))
+        // Locations without a choice use the global style.
+        assertEquals(LoadingStyle.Spinner, preferences.loadingStyleFor(LoadingLocation.Profile))
+        assertEquals(LoadingStyle.Spinner, preferences.loadingStyleFor(null))
+        assertEquals(12, LoadingLocation.entries.size)
+    }
+
 }

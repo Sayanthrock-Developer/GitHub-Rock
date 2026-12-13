@@ -30,6 +30,7 @@ import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.data.repository.*
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -308,7 +309,7 @@ fun UnifiedSearchScreen(
 
         if (state.loading) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                CircularProgressIndicator()
+                AppLoadingIndicator()
                 Text(tr("Searching GitHub…"), Modifier.padding(top = 12.dp))
             }
             return@Column
@@ -410,7 +411,7 @@ fun UnifiedSearchScreen(
                     label = { Text(state.loadMoreError ?: "Load more") }
                 )
             }
-            if (state.loadingMore) item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() } }
+            if (state.loadingMore) item { AppLoadingIndicator(compact = true) }
             if (state.repositories.isEmpty() && state.code.isEmpty() && state.issues.isEmpty() && state.pullRequests.isEmpty() && state.owners.isEmpty() && state.commits.isEmpty() && state.topics.isEmpty()) {
                 item { Text(tr("No results found."), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -70,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import android.widget.Toast
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -151,6 +153,7 @@ fun RepositoryHubContent(
     onRetry: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onDownload: (ReleaseAsset) -> Unit,
+    onDownloadUrl: (String, String) -> Unit = { _, _ -> },
     contributors: List<Contributor> = emptyList(),
     contributorsLoading: Boolean = false,
     contributorsError: String? = null,
@@ -168,6 +171,16 @@ fun RepositoryHubContent(
         val repoPrefix = repository?.let { "https://github.com/${it.owner.login}/${it.name}" }
         val opened = when {
             resolved == null -> false
+            // Download links stay inside the app: the file is fetched by the
+            // in-app download queue and saved to Downloads, never handed to
+            // a browser or a GitHub release page.
+            com.sayanthrock.githubrock.core.util.InAppDownloadLinks.isDirectDownloadUrl(resolved) -> {
+                onDownloadUrl(
+                    resolved,
+                    com.sayanthrock.githubrock.core.util.InAppDownloadLinks.fileNameFor(resolved)
+                )
+                true
+            }
             raw.trim().startsWith("#") -> openReadmeExternalLink(context, resolved)
             repoPrefix != null && (resolved == repoPrefix || resolved.startsWith("$repoPrefix/")) -> {
                 onOpenUrl(resolved); true
@@ -582,14 +595,22 @@ private fun RepositoryReleasePanel(
         }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(RockSpacing.xs),
+            modifier = Modifier.fillMaxWidth().padding(RockSpacing.xs),
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             ReleaseFilter.entries.forEach { item ->
                 FilterChip(
                     selected = filter == item,
                     onClick = { filter = item },
-                    label = { Text(item.label) }
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    label = {
+                        Text(
+                            item.label,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
                 )
             }
         }
@@ -628,10 +649,10 @@ private fun RepositoryReleasePanel(
                         onSelected = { selectedPlatformName = it.name }
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                        Text(
-                            tr("Choose a file"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                        ReleaseStepHeader(
+                            number = 3,
+                            title = tr("Choose a file"),
+                            subtitle = tr("Tap a file to select it for download.")
                         )
                         if (platformAssets.isEmpty()) {
                             EmptyPlatformDownload(platform = selectedPlatform)
@@ -650,7 +671,7 @@ private fun RepositoryReleasePanel(
                         enabled = selectedAsset != null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(66.dp)
+                            .heightIn(min = 72.dp)
                             .semantics { contentDescription = "Download selected release asset" },
                         shape = RoundedCornerShape(22.dp)
                     ) {
@@ -660,7 +681,8 @@ private fun RepositoryReleasePanel(
                             Text(
                                 selectedAsset?.let { "Download for ${selectedPlatform.label}" }
                                     ?: "No ${selectedPlatform.label} download",
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2
                             )
                             Text(
                                 selectedAsset?.let { asset ->
@@ -670,7 +692,8 @@ private fun RepositoryReleasePanel(
                                         formatBytes(asset.size)
                                     ).joinToString(" · ")
                                 } ?: "Try another platform or version",
-                                style = MaterialTheme.typography.labelMedium
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 3
                             )
                         }
                         Icon(Icons.Default.Lock, contentDescription = null)
@@ -685,6 +708,39 @@ private fun RepositoryReleasePanel(
     }
 }
 
+@Composable
+private fun ReleaseStepHeader(number: Int, title: String, subtitle: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            modifier = Modifier.size(28.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    number.toString(),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReleasePickerHeader(release: Release) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
@@ -707,39 +763,44 @@ private fun ReleasePickerHeader(release: Release) {
                 )
             }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Text(
                 release.name?.takeIf(String::isNotBlank) ?: release.tagName,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 3
             )
-            Text(
-                release.publishedAt?.take(10)?.let { "Published $it" } ?: release.tagName,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = if (release.prerelease) {
-                MaterialTheme.colorScheme.secondary.copy(alpha = .13f)
-            } else {
-                MaterialTheme.colorScheme.tertiary.copy(alpha = .13f)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (release.prerelease) {
+                        MaterialTheme.colorScheme.secondary.copy(alpha = .13f)
+                    } else {
+                        MaterialTheme.colorScheme.tertiary.copy(alpha = .13f)
+                    }
+                ) {
+                    Text(
+                        if (release.prerelease) "Pre-release" else "Stable",
+                        modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs),
+                        color = if (release.prerelease) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    release.publishedAt?.take(10)?.let { "Published $it" } ?: release.tagName,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(vertical = RockSpacing.xxs)
+                )
             }
-        ) {
-            Text(
-                if (release.prerelease) "Pre-release" else "Stable",
-                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs),
-                color = if (release.prerelease) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.tertiary
-                },
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold
-            )
         }
     }
     }
@@ -757,25 +818,30 @@ private fun ReleasePlatformSelector(
             ReleaseAssetClassifier.assetsForPlatform(assets, ReleasePlatform.Other).isNotEmpty()
     }
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        Text(tr("Choose your platform"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(
-            tr("Available files are detected from the release asset names."),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
+        ReleaseStepHeader(
+            number = 2,
+            title = tr("Choose your platform"),
+            subtitle = tr("Available files are detected from the release asset names.")
         )
-        visiblePlatforms.chunked(3).forEach { rowPlatforms ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                rowPlatforms.forEach { platform ->
-                    val count = ReleaseAssetClassifier.assetsForPlatform(assets, platform).size
-                    ReleasePlatformTile(
-                        platform = platform,
-                        count = count,
-                        selected = selected == platform,
-                        onClick = { onSelected(platform) },
-                        modifier = Modifier.weight(1f)
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fontScale = LocalDensity.current.fontScale
+            val columns = if (maxWidth < 360.dp || fontScale > 1.25f) 2 else 3
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                visiblePlatforms.chunked(columns).forEach { rowPlatforms ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                        rowPlatforms.forEach { platform ->
+                            val count = ReleaseAssetClassifier.assetsForPlatform(assets, platform).size
+                            ReleasePlatformTile(
+                                platform = platform,
+                                count = count,
+                                selected = selected == platform,
+                                onClick = { onSelected(platform) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(columns - rowPlatforms.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
-                repeat(3 - rowPlatforms.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -789,7 +855,12 @@ private fun ReleasePlatformTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val hasFiles = count > 0
+    val color = when {
+        selected -> MaterialTheme.colorScheme.primary
+        hasFiles -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)
+    }
     Surface(
         onClick = onClick,
         modifier = modifier
@@ -801,13 +872,13 @@ private fun ReleasePlatformTile(
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .46f)
         },
         border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .55f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = .42f)
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outline.copy(alpha = if (hasFiles) .42f else .22f)
         )
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm),
+            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm).heightIn(min = 84.dp),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             Row(
@@ -825,11 +896,12 @@ private fun ReleasePlatformTile(
                     )
                 }
             }
-            Text(platform.label, color = color, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(platform.label, color = color, fontWeight = FontWeight.Bold, maxLines = 2)
             Text(
-                "$count ${if (count == 1) "file" else "files"}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall
+                if (hasFiles) "$count ${if (count == 1) "file" else "files"}" else tr("No files"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (hasFiles) 1f else .55f),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (hasFiles) FontWeight.Normal else FontWeight.SemiBold
             )
         }
     }
@@ -857,6 +929,7 @@ private fun EmptyPlatformDownload(platform: ReleasePlatform) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReleaseAssetOption(
     asset: ReleaseAsset,
@@ -874,13 +947,13 @@ private fun ReleaseAssetOption(
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .38f)
         },
         border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .48f)
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outline.copy(alpha = .34f)
         )
     ) {
         Row(
-            modifier = Modifier.padding(RockSpacing.md),
+            modifier = Modifier.padding(RockSpacing.md).heightIn(min = 64.dp),
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -898,13 +971,13 @@ private fun ReleaseAssetOption(
                 Text(
                     asset.name,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 3
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
+                    if (selected) MiniPill(tr("Selected"))
                     MiniPill(info.format)
                     MiniPill(info.architecture)
                     MiniPill(formatBytes(asset.size))
@@ -945,7 +1018,7 @@ private fun ReleaseProtectionCard(
             Surface(Modifier.size(44.dp), shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.tertiary.copy(alpha = .14f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp)) }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                 Text(tr("Standard download protection"), fontWeight = FontWeight.Bold)
                 Text(
                     explanation,
@@ -981,24 +1054,27 @@ private fun ReleaseDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        ReleaseStepHeader(
+            number = 1,
+            title = label,
+            subtitle = tr("Pick the release version you want.")
+        )
         Box {
             Surface(
                 onClick = { if (options.isNotEmpty()) expanded = true },
-                modifier = Modifier.fillMaxWidth().height(62.dp),
-                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .54f))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = RockSpacing.md),
+                    modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         value.ifBlank { "Unavailable" },
                         modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 3,
                         fontWeight = FontWeight.SemiBold
                     )
                     Icon(Icons.Default.ArrowDropDown, contentDescription = null)
