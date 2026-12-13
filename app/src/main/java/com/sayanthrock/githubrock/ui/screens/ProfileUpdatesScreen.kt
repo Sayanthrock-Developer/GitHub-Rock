@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -343,7 +344,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
             state.error?.let { message -> Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) } }
             state.actionError?.let { message -> Text(message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
             if (state.loading) {
-                Row(Modifier.fillMaxWidth().padding(32.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
+                AppLoadingIndicator(Modifier.padding(32.dp))
             } else if (state.visibleItems.isEmpty()) {
                 Surface(Modifier.fillMaxWidth().padding(16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(tr("No notifications"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(tr("GitHub has nothing matching this filter."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -384,6 +385,6 @@ private fun NotificationCard(notification: GitHubNotification, onRead: () -> Uni
 @Composable
 private fun LoadMoreRow(loading: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center) {
-        if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else AssistChip(onClick = onClick, label = { Text(tr("Load more")) })
+        if (loading) AppLoadingIndicator(compact = true) else AssistChip(onClick = onClick, label = { Text(tr("Load more")) })
     }
 }
