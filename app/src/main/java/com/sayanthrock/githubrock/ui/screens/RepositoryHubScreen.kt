@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -126,7 +129,11 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     }
 
     val openGitHub: () -> Unit = {
-        displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)?.let { url ->
+        val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
+        if (repoUrl == null) {
+            scope.launch { snackbar.showSnackbar("Repository link is not available yet") }
+        }
+        repoUrl?.let { url ->
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             } catch (_: ActivityNotFoundException) {
@@ -138,7 +145,11 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     }
 
     val shareRepository: () -> Unit = {
-        displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)?.let { url ->
+        val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
+        if (repoUrl == null) {
+            scope.launch { snackbar.showSnackbar("Repository link is not available yet") }
+        }
+        repoUrl?.let { url ->
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, url)
@@ -221,6 +232,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
 
     if (showOptionsSheet) {
         RepositoryOptionsSheet(
+            repositoryName = displayedRepository?.fullName,
             isStarred = state.isStarred == true,
             starBusy = state.starBusy,
             isFavourite = state.isFavourite,
@@ -231,7 +243,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
             onToggleFavourite = { showOptionsSheet = false; viewModel.toggleFavourite() },
             onShare = { showOptionsSheet = false; shareRepository() },
             onRefresh = { showOptionsSheet = false; viewModel.retry(); viewModel.refreshStarAndLinkState() },
-            onUnlink = { showOptionsSheet = false; showUnlinkConfirm = true }
+            onUnlink = { showOptionsSheet = false; if (state.linkedTrackedAppId != null) showUnlinkConfirm = true else viewModel.unlinkFromRepo() }
         )
     }
 
@@ -253,6 +265,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RepositoryOptionsSheet(
+    repositoryName: String?,
     isStarred: Boolean,
     starBusy: Boolean,
     isFavourite: Boolean,
@@ -265,13 +278,38 @@ private fun RepositoryOptionsSheet(
     onRefresh: () -> Unit,
     onUnlink: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    // Liquid-glass themes use translucent surface colours; a menu sheet must
+    // stay fully opaque so page content never shows through its rows.
+    val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = sheetColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = Color.Black.copy(alpha = 0.55f)
+    ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(
+                tr("Repository options"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+            repositoryName?.takeIf(String::isNotBlank)?.let { name ->
+                Text(
+                    name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp)
+                )
+            }
             RepositoryOptionRow(RockIcon.OpenInNew, tr("Open repository"), onOpenRepository)
             RepositoryOptionRow(RockIcon.Star, if (isStarred) tr("Unstar") else tr("Star"), onToggleStar, selected = isStarred, enabled = !starBusy)
             RepositoryOptionRow(RockIcon.Favorite, if (isFavourite) tr("Remove favourite") else tr("Favorite"), onToggleFavourite, selected = isFavourite)
             Row(
-                Modifier.fillMaxWidth().clickable(onClick = onShare).padding(horizontal = 24.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onShare).padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(24.dp))
@@ -281,7 +319,7 @@ private fun RepositoryOptionsSheet(
             RepositoryOptionRow(RockIcon.Refresh, tr("Refresh"), onRefresh)
             HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             Row(
-                Modifier.fillMaxWidth().clickable(enabled = isLinked, onClick = onUnlink).padding(horizontal = 24.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onUnlink).padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -304,7 +342,7 @@ private fun RepositoryOptionsSheet(
 @Composable
 private fun RepositoryOptionRow(icon: RockIcon, label: String, onClick: () -> Unit, selected: Boolean = false, enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -325,9 +363,9 @@ private fun RepositoryOptionRow(icon: RockIcon, label: String, onClick: () -> Un
 @Composable
 private fun CircularOverlayButton(onClick: () -> Unit, contentDescription: String, enabled: Boolean = true, content: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
+        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f)
     ) {
         Box(contentAlignment = Alignment.Center) { content() }
     }
@@ -347,7 +385,7 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
                 ownerName?.let {
                     Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
-                Text(repositoryName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
+                Text(repositoryName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
@@ -358,8 +396,8 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
         },
         actions = {
             repository?.let {
-                IconButton(onClick = onOpenManager, enabled = repositoryReady) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
-                IconButton(onClick = onOpenFiles, enabled = repositoryReady) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
+                IconButton(onClick = onOpenManager, enabled = repositoryReady, modifier = Modifier.size(40.dp)) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
+                IconButton(onClick = onOpenFiles, enabled = repositoryReady, modifier = Modifier.size(40.dp)) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
                 CircularOverlayButton(onClick = onToggleFavourite, contentDescription = if (isFavourite) tr("Remove favourite") else tr("Favorite")) {
                     Icon(
                         RockIcon.Favorite.vector(isFavourite),
@@ -367,11 +405,11 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
                         tint = if (isFavourite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
                 CircularOverlayButton(onClick = onOpenOptionsSheet, contentDescription = tr("Repository options")) {
                     Icon(Icons.Default.MoreVert, contentDescription = tr("Repository options"))
                 }
-                IconButton(onClick = onOpenMoreOptions) { Icon(RockIcon.Tune.vector(), contentDescription = tr("More options")) }
+                IconButton(onClick = onOpenMoreOptions, modifier = Modifier.size(40.dp)) { Icon(RockIcon.Tune.vector(), contentDescription = tr("More options")) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
