@@ -151,6 +151,7 @@ fun RepositoryHubContent(
     onRetry: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onDownload: (ReleaseAsset) -> Unit,
+    onDownloadUrl: (String, String) -> Unit = { _, _ -> },
     contributors: List<Contributor> = emptyList(),
     contributorsLoading: Boolean = false,
     contributorsError: String? = null,
@@ -168,6 +169,16 @@ fun RepositoryHubContent(
         val repoPrefix = repository?.let { "https://github.com/${it.owner.login}/${it.name}" }
         val opened = when {
             resolved == null -> false
+            // Download links stay inside the app: the file is fetched by the
+            // in-app download queue and saved to Downloads, never handed to
+            // a browser or a GitHub release page.
+            com.sayanthrock.githubrock.core.util.InAppDownloadLinks.isDirectDownloadUrl(resolved) -> {
+                onDownloadUrl(
+                    resolved,
+                    com.sayanthrock.githubrock.core.util.InAppDownloadLinks.fileNameFor(resolved)
+                )
+                true
+            }
             raw.trim().startsWith("#") -> openReadmeExternalLink(context, resolved)
             repoPrefix != null && (resolved == repoPrefix || resolved.startsWith("$repoPrefix/")) -> {
                 onOpenUrl(resolved); true

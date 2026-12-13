@@ -166,6 +166,14 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
                     )
                     scope.launch { snackbar.showSnackbar("${asset.name} added to Downloads") }
                 },
+                onDownloadUrl = { url, fileName ->
+                    downloadsViewModel.enqueue(
+                        url = url,
+                        fileName = fileName,
+                        repositoryFullName = displayedRepository?.fullName
+                    )
+                    scope.launch { snackbar.showSnackbar("$fileName added to Downloads") }
+                },
                 modifier = Modifier.weight(1f)
             )
             appState?.let { installedApp ->
