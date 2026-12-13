@@ -13,6 +13,7 @@ import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
+import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.RemoteImageAnimation
@@ -78,6 +79,8 @@ class AppearanceViewModel @Inject constructor(
         preferences.setWhatsNewTranslationLanguage(tag?.substringBefore('-'))
     }
     fun setLoadingStyle(style: LoadingStyle) = viewModelScope.launch { preferences.setLoadingStyle(style) }
+    fun setLoadingStyleForLocation(location: LoadingLocation, style: LoadingStyle?) = viewModelScope.launch { preferences.setLoadingStyleForLocation(location, style) }
+    fun resetLoadingLocationStyles() = viewModelScope.launch { preferences.resetLoadingLocationStyles() }
     fun setAnimationStyle(style: AnimationStyle) = viewModelScope.launch { preferences.setAnimationStyle(style) }
     fun setAnimationSpeed(speed: Float) = viewModelScope.launch { preferences.setAnimationSpeed(speed) }
     fun setNavigationBarStyle(style: NavigationBarStyle) = viewModelScope.launch { preferences.setNavigationBarStyle(style) }

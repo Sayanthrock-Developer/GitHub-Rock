@@ -31,7 +31,9 @@ import com.sayanthrock.githubrock.ui.motion.rememberRockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.AppearanceViewModel
 import com.sayanthrock.githubrock.ui.screens.LoginScreenV2
 import com.sayanthrock.githubrock.ui.screens.PremiumSetupScreen
+import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
+import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,6 +64,7 @@ fun GitHubRockRoot(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, setupIsTv).dp)
         ) {
+        ProvideLoadingLocation(LoadingLocation.Setup) {
         PremiumSetupScreen(
             appearance = appearanceState,
             onThemeMode = appearanceViewModel::setThemeMode,
@@ -69,6 +72,7 @@ fun GitHubRockRoot(
             onTrueBlack = appearanceViewModel::setTrueBlack,
             onSetupComplete = setupViewModel::completeSetup
         )
+        }
         }
         return
     }
@@ -136,6 +140,7 @@ fun GitHubRockRoot(
             .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, isTv).dp)
     ) {
         if (state.mode == null) {
+            ProvideLoadingLocation(LoadingLocation.Login) {
             LoginScreenV2(
                 configured = viewModel.loginConfigured,
                 loading = state.isLoading,
@@ -153,6 +158,7 @@ fun GitHubRockRoot(
                 onTokenLogin = viewModel::loginWithPersonalAccessToken,
                 onOpenGitLabUrl = { url -> GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, url) }
             )
+            }
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
                 Box(Modifier.fillMaxSize()) {

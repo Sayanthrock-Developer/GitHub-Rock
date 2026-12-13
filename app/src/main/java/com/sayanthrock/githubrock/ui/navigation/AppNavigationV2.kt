@@ -26,6 +26,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.sayanthrock.githubrock.core.navigation.NativeProfileDestination
@@ -39,6 +40,8 @@ import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.RockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.*
+import com.sayanthrock.githubrock.data.settings.LoadingLocation
+import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
 
 sealed class TopDestinationV2(
     val route: String,
@@ -219,6 +222,8 @@ fun MainNavigationV2(
     // previous screen shows through during transitions (visual clutter).
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val motion = LocalRockMotion.current
+        val currentEntry by navController.currentBackStackEntryAsState()
+        ProvideLoadingLocation(loadingLocationForRoute(currentEntry?.destination?.route)) {
         NavHost(
             navController,
             TopDestinationV2.Home.route,
@@ -309,5 +314,21 @@ fun MainNavigationV2(
                 RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp, e.arguments?.getString("tag"), onOpenMoreOptions = { navController.navigate(MORE_OPTIONS_ROUTE) { launchSingleTop = true } })
             }
         }
+        }
     }
+}
+
+/** Maps a navigation route to its loading-animation location. */
+internal fun loadingLocationForRoute(route: String?): LoadingLocation = when {
+    route == null -> LoadingLocation.Home
+    route == TopDestinationV2.Home.route -> LoadingLocation.Home
+    route == TopDestinationV2.Explore.route -> LoadingLocation.Explore
+    route == TopDestinationV2.Repositories.route -> LoadingLocation.Repositories
+    route == TopDestinationV2.Downloads.route -> LoadingLocation.Downloads
+    route == TopDestinationV2.Profile.route || route.startsWith("native-profile/") -> LoadingLocation.Profile
+    route == TopDestinationV2.Builds.route || route.startsWith("builds/") || route.startsWith("build-details/") || route.startsWith("build/") -> LoadingLocation.Builds
+    route.startsWith("repo/") || route.startsWith("release/") -> LoadingLocation.Repository
+    route == ACCOUNT_SWITCHER_ROUTE -> LoadingLocation.Account
+    route == NOTIFICATIONS_ROUTE -> LoadingLocation.Notifications
+    else -> LoadingLocation.Settings
 }
