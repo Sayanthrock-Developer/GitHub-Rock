@@ -128,7 +128,13 @@ class RepositoryHubViewModel @Inject constructor(
     }
 
     fun toggleFavourite() {
-        viewModelScope.launch { appPreferences.toggleFavoriteRepository("$owner/$repoName") }
+        val adding = !_state.value.isFavourite
+        viewModelScope.launch {
+            appPreferences.toggleFavoriteRepository("$owner/$repoName")
+            _state.update {
+                it.copy(actionMessage = if (adding) "Added $owner/$repoName to favourites" else "Removed $owner/$repoName from favourites")
+            }
+        }
     }
 
     fun toggleStar() {
