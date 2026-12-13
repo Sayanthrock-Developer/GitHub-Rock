@@ -6,6 +6,28 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +73,14 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     val scope = rememberCoroutineScope()
     var workspacePage by rememberSaveable { mutableStateOf("overview") }
     var nativeSection by rememberSaveable { mutableStateOf<RepoSection?>(null) }
+    var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
+    var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.actionMessage) {
+        state.actionMessage?.let { message ->
+            snackbar.showSnackbar(message)
+            viewModel.consumeActionMessage()
+        }
+    }
     LaunchedEffect(repository?.id) { viewModel.start(repository) }
     val displayedRepository = state.repository ?: repository
     val repositoryContentListState = rememberLazyListState(
@@ -107,11 +137,26 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
         }
     }
 
+    val shareRepository: () -> Unit = {
+        displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)?.let { url ->
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, url)
+                putExtra(Intent.EXTRA_SUBJECT, displayedRepository.fullName)
+            }
+            try {
+                context.startActivity(Intent.createChooser(sendIntent, "Share repository"))
+            } catch (_: ActivityNotFoundException) {
+                scope.launch { snackbar.showSnackbar("No app available to share") }
+            }
+        }
+    }
+
     val repositoryReady = displayedRepository != null && !state.loading && state.error == null
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenGitHub = openGitHub, onOpenMoreOptions = onOpenMoreOptions)
+            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenMoreOptions = onOpenMoreOptions, isFavourite = state.isFavourite, onToggleFavourite = viewModel::toggleFavourite, onOpenOptionsSheet = { showOptionsSheet = true })
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -173,11 +218,124 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
             )
         }
     }
+
+    if (showOptionsSheet) {
+        RepositoryOptionsSheet(
+            isStarred = state.isStarred == true,
+            starBusy = state.starBusy,
+            isFavourite = state.isFavourite,
+            isLinked = state.linkedTrackedAppId != null,
+            onDismiss = { showOptionsSheet = false },
+            onOpenRepository = { showOptionsSheet = false; openGitHub() },
+            onToggleStar = { showOptionsSheet = false; viewModel.toggleStar() },
+            onToggleFavourite = { showOptionsSheet = false; viewModel.toggleFavourite() },
+            onShare = { showOptionsSheet = false; shareRepository() },
+            onRefresh = { showOptionsSheet = false; viewModel.retry(); viewModel.refreshStarAndLinkState() },
+            onUnlink = { showOptionsSheet = false; showUnlinkConfirm = true }
+        )
+    }
+
+    if (showUnlinkConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUnlinkConfirm = false },
+            title = { Text(tr("Unlink from this repo")) },
+            text = { Text(tr("Remove the tracked app link to this repository? Update checks for it will stop.")) },
+            confirmButton = {
+                TextButton(onClick = { showUnlinkConfirm = false; viewModel.unlinkFromRepo() }) { Text(tr("Unlink")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnlinkConfirm = false }) { Text(tr("Cancel")) }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenGitHub: () -> Unit = {}, onOpenMoreOptions: () -> Unit = {}) {
+private fun RepositoryOptionsSheet(
+    isStarred: Boolean,
+    starBusy: Boolean,
+    isFavourite: Boolean,
+    isLinked: Boolean,
+    onDismiss: () -> Unit,
+    onOpenRepository: () -> Unit,
+    onToggleStar: () -> Unit,
+    onToggleFavourite: () -> Unit,
+    onShare: () -> Unit,
+    onRefresh: () -> Unit,
+    onUnlink: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
+            RepositoryOptionRow(RockIcon.OpenInNew, tr("Open repository"), onOpenRepository)
+            RepositoryOptionRow(RockIcon.Star, if (isStarred) tr("Unstar") else tr("Star"), onToggleStar, selected = isStarred, enabled = !starBusy)
+            RepositoryOptionRow(RockIcon.Favorite, if (isFavourite) tr("Remove favourite") else tr("Favorite"), onToggleFavourite, selected = isFavourite)
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onShare).padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(20.dp))
+                Text(tr("Share repository"), style = MaterialTheme.typography.bodyLarge)
+            }
+            RepositoryOptionRow(RockIcon.Refresh, tr("Refresh"), onRefresh)
+            HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = isLinked, onClick = onUnlink).padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.LinkOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (isLinked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
+                Spacer(Modifier.width(20.dp))
+                Text(
+                    if (isLinked) tr("Unlink from this repo") else tr("Unlink from this repo (not linked)"),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isLinked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepositoryOptionRow(icon: RockIcon, label: String, onClick: () -> Unit, selected: Boolean = false, enabled: Boolean = true) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon.vector(selected),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        )
+        Spacer(Modifier.width(20.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        )
+    }
+}
+
+@Composable
+private fun CircularOverlayButton(onClick: () -> Unit, contentDescription: String, enabled: Boolean = true, content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+    ) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenMoreOptions: () -> Unit = {}, isFavourite: Boolean = false, onToggleFavourite: () -> Unit = {}, onOpenOptionsSheet: () -> Unit = {}) {
     // Owner and repository name get separate lines so long owner names
     // (for example Sayanthrock-Developer) stay readable instead of truncating.
     val ownerName = repository?.fullName?.substringBefore('/', "")?.takeIf(String::isNotBlank)
@@ -193,12 +351,26 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
                 Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = tr("Back")) } },
+        navigationIcon = {
+            CircularOverlayButton(onClick = onBack, contentDescription = tr("Back")) {
+                Icon(RockIcon.Back.vector(), contentDescription = tr("Back"))
+            }
+        },
         actions = {
             repository?.let {
                 IconButton(onClick = onOpenManager, enabled = repositoryReady) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
                 IconButton(onClick = onOpenFiles, enabled = repositoryReady) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
-                IconButton(onClick = onOpenGitHub, enabled = repositoryReady) { Icon(RockIcon.OpenInNew.vector(), contentDescription = tr("Open on GitHub")) }
+                CircularOverlayButton(onClick = onToggleFavourite, contentDescription = if (isFavourite) tr("Remove favourite") else tr("Favorite")) {
+                    Icon(
+                        RockIcon.Favorite.vector(isFavourite),
+                        contentDescription = if (isFavourite) tr("Remove favourite") else tr("Favorite"),
+                        tint = if (isFavourite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                CircularOverlayButton(onClick = onOpenOptionsSheet, contentDescription = tr("Repository options")) {
+                    Icon(Icons.Default.MoreVert, contentDescription = tr("Repository options"))
+                }
                 IconButton(onClick = onOpenMoreOptions) { Icon(RockIcon.Tune.vector(), contentDescription = tr("More options")) }
             }
         },

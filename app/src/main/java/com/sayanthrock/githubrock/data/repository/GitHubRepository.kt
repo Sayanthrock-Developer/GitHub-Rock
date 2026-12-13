@@ -85,8 +85,22 @@ class GitHubRepository @Inject constructor(
         }
     }
 
-    suspend fun setRepositoryStarred(owner: String, repo: String, starred: Boolean): Boolean =
-        if (starred) api.starRepository(owner, repo).isSuccessful else api.unstarRepository(owner, repo).isSuccessful
+    /** True when starred, false when not, null when unknown (guest or network error). */
+    suspend fun isRepositoryStarred(owner: String, repo: String): Boolean? = withContext(Dispatchers.IO) {
+        runCatchingPreservingCancellation {
+            when (api.isRepositoryStarred(owner, repo).code()) {
+                204 -> true
+                404 -> false
+                else -> null
+            }
+        }.getOrNull()
+    }
+
+    suspend fun setRepositoryStarred(owner: String, repo: String, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
+        runCatchingPreservingCancellation {
+            if (starred) api.starRepository(owner, repo).isSuccessful else api.unstarRepository(owner, repo).isSuccessful
+        }.getOrDefault(false)
+    }
 
     suspend fun forkRepository(owner: String, repo: String) = api.forkRepository(owner, repo)
 
