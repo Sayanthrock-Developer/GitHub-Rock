@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -614,12 +615,18 @@ private fun TrackedAppCard(
                     Text(if (expanded) "Hide what's new" else "What's new")
                 }
                 if (expanded) {
-                    Text(
-                        notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 12,
-                        overflow = TextOverflow.Ellipsis
+                    SelectionContainer {
+                        Text(
+                            notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    ReleaseNotesActions(
+                        title = app.latestVersionName ?: app.name,
+                        tag = app.latestVersionName,
+                        body = notes,
+                        url = app.latestReleaseUrl
                     )
                 }
             }

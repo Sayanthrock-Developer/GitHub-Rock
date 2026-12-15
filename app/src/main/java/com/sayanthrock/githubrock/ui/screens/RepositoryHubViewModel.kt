@@ -225,7 +225,6 @@ class RepositoryHubViewModel @Inject constructor(
                 val blocks = release.body
                     ?.takeIf(String::isNotBlank)
                     ?.let(MarkdownRenderer::render)
-                    ?.take(MAX_RELEASE_BLOCKS)
                     .orEmpty()
                 val translatable = blocks.mapIndexedNotNull { index, block ->
                     if (block.kind.isTranslatable() && block.text.isNotBlank()) index to block.text else null
@@ -435,7 +434,6 @@ class RepositoryHubViewModel @Inject constructor(
         }
 
         const val MAX_LANGUAGE_DETECTION_BLOCKS = 8
-        const val MAX_RELEASE_BLOCKS = 10
         const val CONTENT_SCROLL_INDEX_KEY = "repository_hub_content_scroll_index"
         const val CONTENT_SCROLL_OFFSET_KEY = "repository_hub_content_scroll_offset"
     }
