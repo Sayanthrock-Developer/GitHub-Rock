@@ -144,7 +144,7 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
-    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.documentfile:documentfile:1.1.0")
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.test.junit)
