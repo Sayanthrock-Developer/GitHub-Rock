@@ -311,6 +311,14 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /** Skip only this rebuilt file; future versions/rebuilds still show. */
+    fun skipRebuilt(app: TrackedAppEntity) {
+        viewModelScope.launch {
+            dao.skipRebuiltAsset(app.id, com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository.assetIdentity(app))
+            _message.value = "Skipped this rebuilt file for ${app.repository}. Future updates will still show."
+        }
+    }
+
     fun unignoreUpdate(app: TrackedAppEntity) {
         viewModelScope.launch {
             dao.ignoreVersion(app.id, null)
@@ -330,6 +338,17 @@ class TrackedAppsViewModel @Inject constructor(
         viewModelScope.launch {
             dao.setPermanentlyIgnored(app.id, false)
             _message.value = "Updates for ${app.repository} restored."
+        }
+    }
+
+    /** Save per-app channel (prereleases + asset filter), then re-check with it. */
+    fun setUpdateChannel(app: TrackedAppEntity, includePrereleases: Boolean, assetPattern: String?) {
+        viewModelScope.launch {
+            dao.updateUpdateChannel(app.id, includePrereleases, assetPattern?.trim()?.ifBlank { null })
+            _message.value = if (includePrereleases)
+                "${app.repository}: prerelease updates on."
+            else "${app.repository}: stable updates only."
+            check(app.copy(includePrereleases = includePrereleases, assetPattern = assetPattern))
         }
     }
 

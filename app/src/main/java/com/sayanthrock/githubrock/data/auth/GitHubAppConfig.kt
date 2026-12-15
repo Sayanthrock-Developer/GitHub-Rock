@@ -42,6 +42,19 @@ object GitHubAppConfig {
     /** Review or revoke this app's access for the signed-in user. */
     val reviewAccessUrl: String? get() = clientId.takeIf { it.isNotBlank() }?.let { "https://github.com/settings/connections/applications/$it" }
 
+    /**
+     * Page where the user reviews Permissions, taps Revoke access, and
+     * grants Organization access (Grant) for each organization. GitHub
+     * shows all three on the same connection page; only the user can tap
+     * Grant/Revoke there — the app cannot grant itself org access.
+     */
+    val organizationAccessUrl: String
+        get() = reviewAccessUrl ?: "https://github.com/settings/applications"
+
+    /** SAML SSO sign-in page for an organization that requires it. */
+    fun organizationSsoUrl(organization: String): String =
+        "https://github.com/orgs/${organization.trim()}/sso"
+
     /** GitHub App client IDs start with "Iv"; classic OAuth App IDs start with "Ov". */
     fun isGitHubAppClientId(clientId: String): Boolean =
         clientId.trim().startsWith("Iv")

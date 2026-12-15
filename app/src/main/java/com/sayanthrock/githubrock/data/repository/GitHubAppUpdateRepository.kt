@@ -37,9 +37,10 @@ class GitHubAppUpdateRepository @Inject constructor(
     private val api: GitHubRestApi,
     private val trackedApps: TrackedAppDao,
     private val preferences: AppPreferences,
-    @Named("authClient") private val publicSourceClient: OkHttpClient
+    @Named("authClient") private val publicSourceClient: OkHttpClient,
+    // AppModule-provided client: per-host forge PAT attached only on exact host match.
+    private val forgeApi: ForgeApiClient
 ) {
-    private val forgeApi = ForgeApiClient()
     private val checkMutex = Mutex()
     suspend fun addRepository(sourceUrl: String): TrackedAppEntity {
         val selfHostedHosts = preferences.forgeHosts.first()
@@ -72,8 +73,11 @@ class GitHubAppUpdateRepository @Inject constructor(
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
         val release = when {
-            forge != null -> forgeApi.latestStableRelease(forge)
-                ?: throw IllegalStateException("No stable release found on ${forge.host}.")
+            forge != null -> pickRelease(forgeApi.releases(forge), app.includePrereleases)
+                ?: throw IllegalStateException(
+                    if (app.includePrereleases) "No release found on ${forge.host}."
+                    else "No stable release found on ${forge.host}."
+                )
             AppSourceProviders.detect(app.sourceUrl) == AppSourceKind.GITLAB_RELEASES -> {
                 val provider = AppSourceProviders.provider(app.sourceUrl)
                     ?: throw IllegalStateException("GitLab release provider is unavailable.")
@@ -96,28 +100,43 @@ class GitHubAppUpdateRepository @Inject constructor(
                     assets = listOfNotNull(apkAsset)
                 )
             }
+            app.includePrereleases -> pickRelease(api.releases(app.owner, app.repository), true)
+                ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             else -> api.latestRelease(app.owner, app.repository)
         }
-        if (release.draft || release.prerelease) {
+        if (release.draft || (release.prerelease && !app.includePrereleases)) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
-        val apk = selectApkAsset(release.assets)?.browserDownloadUrl
+        val apkAsset = selectApkAsset(release.assets, app.assetPattern)
+        val apk = apkAsset?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         require(version.isNotBlank()) { "The source did not provide a release version." }
         val releaseUrl = release.htmlUrl
             ?: forge?.releaseUrl(release.tagName)
             ?: "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
         val checkedAt = System.currentTimeMillis()
-        trackedApps.updateRelease(app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt)
+        val rebuilt = isRebuiltRelease(app, version, apkAsset)
+        trackedApps.updateRelease(
+            app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt,
+            assetId = apkAsset?.id?.takeIf { it != 0L }, assetName = apkAsset?.name,
+            assetSize = apkAsset?.size?.takeIf { it > 0 }, assetUpdatedAt = apkAsset?.updatedAt,
+            assetDigest = apkAsset?.digest, rebuilt = rebuilt
+        )
         val refreshed = app.copy(
             latestVersionName = version,
             latestReleaseUrl = releaseUrl,
             latestReleasePublishedAt = release.publishedAt,
             latestApkUrl = apk,
             releaseNotes = release.body,
-            lastCheckedAt = checkedAt
+            lastCheckedAt = checkedAt,
+            latestAssetId = apkAsset?.id?.takeIf { it != 0L },
+            latestAssetName = apkAsset?.name,
+            latestAssetSize = apkAsset?.size?.takeIf { it > 0 },
+            latestAssetUpdatedAt = apkAsset?.updatedAt,
+            latestAssetDigest = apkAsset?.digest,
+            rebuiltUpdateAvailable = rebuilt
         )
-        AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName))
+        AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName) || rebuilt)
     }
 
     suspend fun setInstalledVersion(
@@ -197,15 +216,101 @@ class GitHubAppUpdateRepository @Inject constructor(
          * architecture/universal build (via the shared classifier) instead of
          * simply the largest file, and never pick Alpine/apk-tools packages.
          */
-        fun selectApkAsset(assets: List<ReleaseAsset>): ReleaseAsset? {
+        /** First non-draft release; prereleases only when the app's channel allows them. */
+        fun pickRelease(releases: List<Release>, includePrereleases: Boolean): Release? =
+            releases.firstOrNull { !it.draft && (includePrereleases || !it.prerelease) }
+
+        /** Asset filter: plain text matches as substring, * is a wildcard. Case-insensitive. */
+        fun matchesAssetPattern(name: String, pattern: String?): Boolean {
+            val filter = pattern?.trim().orEmpty()
+            if (filter.isEmpty()) return true
+            if (!filter.contains('*')) return name.contains(filter, ignoreCase = true)
+            val regex = filter.split('*').joinToString(".*") { Regex.escape(it) }
+            return Regex(regex, RegexOption.IGNORE_CASE).matches(name)
+        }
+
+        fun selectApkAsset(assets: List<ReleaseAsset>, assetPattern: String? = null): ReleaseAsset? {
             val apks = assets.filter { asset ->
                 asset.name.endsWith(".apk", ignoreCase = true) &&
                     !asset.name.contains("alpine", ignoreCase = true) &&
                     !asset.name.contains("apk-tools", ignoreCase = true) &&
-                    !asset.browserDownloadUrl.isNullOrBlank()
+                    !asset.browserDownloadUrl.isNullOrBlank() &&
+                    matchesAssetPattern(asset.name, assetPattern)
             }
+            // With a user filter set, never fall back to a non-matching file.
             return ReleaseAssetClassifier.preferredAsset(apks, ReleasePlatform.Android)
                 ?: apks.maxByOrNull { it.size }
+        }
+
+        /** Stable identity of one release file; null when nothing identifies it. */
+        fun assetIdentity(assetId: Long?, name: String?, size: Long?, updatedAt: String?, digest: String?): String? {
+            val parts = listOf(
+                assetId?.takeIf { it != 0L }?.toString(),
+                digest?.trim()?.lowercase()?.takeIf(String::isNotBlank),
+                name?.takeIf(String::isNotBlank),
+                size?.takeIf { it > 0 }?.toString(),
+                updatedAt?.takeIf(String::isNotBlank)
+            )
+            if (parts.all { it == null }) return null
+            return parts.joinToString("|") { it.orEmpty() }
+        }
+
+        fun assetIdentity(app: TrackedAppEntity): String? = assetIdentity(
+            app.latestAssetId, app.latestAssetName, app.latestAssetSize,
+            app.latestAssetUpdatedAt, app.latestAssetDigest
+        )
+
+        fun assetIdentity(asset: ReleaseAsset?): String? = asset?.let {
+            assetIdentity(it.id, it.name, it.size, it.updatedAt, it.digest)
+        }
+
+        /**
+         * True only when the same version's release file genuinely changed since the
+         * last check: a trusted digest change, a new asset id, or size+updated time
+         * both changing. First sighting, unchanged files, newer versions, and a file
+         * the user skipped never count.
+         */
+        fun isRebuiltRelease(previous: TrackedAppEntity, version: String, asset: ReleaseAsset?): Boolean {
+            if (asset == null) return false
+            if (previous.latestVersionName.isNullOrBlank()) return false
+            if (!sameVersion(previous.latestVersionName, version)) return false
+            if (isNewerVersion(version, previous.installedVersionName)) return false
+            val identity = assetIdentity(asset) ?: return false
+            if (identity == previous.skippedAssetIdentity) return false
+            val prevDigest = previous.latestAssetDigest?.trim()?.lowercase()?.takeIf(String::isNotBlank)
+            val newDigest = asset.digest?.trim()?.lowercase()?.takeIf(String::isNotBlank)
+            if (prevDigest != null && newDigest != null) return prevDigest != newDigest
+            val prevId = previous.latestAssetId?.takeIf { it != 0L }
+            val newId = asset.id.takeIf { it != 0L }
+            if (prevId != null && newId != null) return prevId != newId
+            val prevSize = previous.latestAssetSize?.takeIf { it > 0 }
+            val newSize = asset.size.takeIf { it > 0 }
+            return prevSize != null && newSize != null && prevSize != newSize &&
+                !previous.latestAssetUpdatedAt.isNullOrBlank() &&
+                !asset.updatedAt.isNullOrBlank() &&
+                previous.latestAssetUpdatedAt != asset.updatedAt
+        }
+
+        fun sameVersion(a: String?, b: String?): Boolean {
+            if (a.isNullOrBlank() || b.isNullOrBlank()) return false
+            val na = parseVersion(a); val nb = parseVersion(b)
+            if (na != null && nb != null) return na == nb
+            return a.trim().removePrefix("v").removePrefix("V") ==
+                b.trim().removePrefix("v").removePrefix("V")
+        }
+
+        /** Honest verification wording: never "verified" before a trusted checksum check. */
+        fun verificationLabel(digest: String?): String =
+            if (!digest.isNullOrBlank() && digest.trim().lowercase().startsWith("sha256:"))
+                "SHA-256 checksum available — verified after download"
+            else "No trusted checksum — not verified"
+
+        fun formatAssetSize(size: Long?): String {
+            if (size == null || size <= 0) return "size unknown"
+            val units = listOf("B", "KB", "MB", "GB")
+            var value = size.toDouble(); var unit = 0
+            while (value >= 1024 && unit < units.lastIndex) { value /= 1024; unit++ }
+            return if (unit == 0) "$size B" else String.format(java.util.Locale.US, "%.1f %s", value, units[unit])
         }
 
         private fun parseVersion(value: String): Pair<List<Long>, List<String>?>? {

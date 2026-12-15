@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.feature.automatch.AutoMatchScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.AutoAwesome
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.icons.RockIcon
@@ -42,13 +45,14 @@ import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.tabular
 
 private enum class DownloadsSubPage {
-    Main, AppUpdates, InstalledApps, UpdateHistory, IgnoredUpdates
+    Main, AppUpdates, InstalledApps, UpdateHistory, IgnoredUpdates, AutoMatch
 }
 
 /** Downloads workspace with app updates, installed apps, update history, and ignored updates. */
 @Composable
 fun DownloadsHubScreen(
     onOpenProfile: (String) -> Unit,
+    openTrackedApps: Boolean = false,
     viewModel: DownloadsViewModel = hiltViewModel(),
     badgeViewModel: PendingUpdatesBadgeViewModel = hiltViewModel()
 ) {
@@ -57,6 +61,11 @@ fun DownloadsHubScreen(
     var prefillVersionName by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingUpdates by badgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val subPage = DownloadsSubPage.entries.firstOrNull { it.name == subPageName } ?: DownloadsSubPage.Main
+
+    // Update-notification deep link (githubrock://downloads + open_tracked_apps extra).
+    LaunchedEffect(openTrackedApps) {
+        if (openTrackedApps) subPageName = DownloadsSubPage.AppUpdates.name
+    }
 
     BackHandler(enabled = subPage != DownloadsSubPage.Main) {
         prefillPackageName = null
@@ -88,6 +97,9 @@ fun DownloadsHubScreen(
             onBack = { subPageName = DownloadsSubPage.Main.name }
         )
         DownloadsSubPage.IgnoredUpdates -> IgnoredAppsScreen(
+            onBack = { subPageName = DownloadsSubPage.Main.name }
+        )
+        DownloadsSubPage.AutoMatch -> AutoMatchScreen(
             onBack = { subPageName = DownloadsSubPage.Main.name }
         )
         DownloadsSubPage.Main -> {
@@ -188,6 +200,14 @@ fun DownloadsHubScreen(
                                     label = tr("Update history"),
                                     onClick = { subPageName = DownloadsSubPage.UpdateHistory.name },
                                     leadingIcon = Icons.Default.History
+                                )
+                            }
+                            item {
+                                RockFilterPill(
+                                    selected = false,
+                                    label = tr("Auto-Match"),
+                                    onClick = { subPageName = DownloadsSubPage.AutoMatch.name },
+                                    leadingIcon = Icons.Default.AutoAwesome
                                 )
                             }
                             item {

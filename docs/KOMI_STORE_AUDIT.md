@@ -30,14 +30,10 @@ No Komi Store code, branding or assets were copied.
 
 ## Can be added later
 
-- Per-app prerelease/beta channel and preferred asset-pattern filter for tracked
-  apps (best done after the open tracked-app source PR merges, to avoid conflicts)
-- Background periodic app-update checks with notifications
 - Named collections (grouping favourites into lists)
 
 ## Not added, and why
 
-- Download Mirror: declined by the user.
 - AI options: excluded by the user.
 - Ratings/reviews/announcements: need a backend service GitHub Rock does not have.
 - Silent/background install via Shizuku/Dhizuku/root: needs privileged helpers;
@@ -45,3 +41,27 @@ No Komi Store code, branding or assets were copied.
 - Desktop (Windows/macOS/Linux) builds: GitHub Rock is an Android app.
 - Proxy scopes and per-host token manager: not necessary for current sources and
   would add credential-handling risk without a clear need.
+
+## Re-audit 2026-12-15
+
+Checked Komi Store README/features again against current GitHub Rock main
+(Premium Upgrade, scheduled update checks, curated collections, download
+mirror presets, Shizuku installer, auto-match, loaders, scroll area, release
+notes and App updates redesign all merged). No Komi code copied.
+
+Added from this re-audit (genuinely missing, necessary and working):
+
+- **Per-app prerelease/beta channel** (App updates card menu > Prerelease
+  updates): when on for one tracked app, its update checks include
+  prerelease releases from GitHub and Forgejo/Gitea/Codeberg sources.
+  Stable-only remains the default for every app.
+- **Preferred APK asset-pattern filter** (App updates card menu > Set APK
+  file filter): substring or * wildcard matched against the APK file name;
+  a non-matching file is never downloaded as a fallback.
+
+Already covered since the first audit: background periodic update checks,
+collections, download mirror (off by default), Shizuku installer.
+Still not added: ratings/reviews/announcements and desktop builds (backend /
+platform), AI options (excluded). GitLab tracked apps keep using the
+provider's latest release; the prerelease channel applies to GitHub/forge
+sources.

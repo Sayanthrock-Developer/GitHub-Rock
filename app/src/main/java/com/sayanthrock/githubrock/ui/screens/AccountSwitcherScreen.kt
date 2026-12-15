@@ -66,6 +66,7 @@ import com.sayanthrock.githubrock.core.security.GitLabStoredAccount
 import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
+import com.sayanthrock.githubrock.data.auth.GitHubAppConfig
 import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.data.repository.NativeProfileRepository
@@ -525,15 +526,29 @@ fun AccountSwitcherScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text(tr("Retry"))
                             }
+                            OutlinedButton(onClick = { onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl) }) {
+                                Text(tr("Grant organization access on GitHub"))
+                            }
+                            OutlinedButton(onClick = { onOpenGitHubUrl(GitHubAppConfig.installUrl) }) {
+                                Text(tr("Install app on organizations"))
+                            }
                         }
                     }
                 }
                 state.organizations.isEmpty() -> item {
                     GlassCard {
-                        Text(
-                            tr("No organization memberships were returned for this account."),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                tr("No organization memberships were returned for this account. If an organization is missing, grant organization access on GitHub, then retry."),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(onClick = { onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl) }) {
+                                Text(tr("Grant organization access on GitHub"))
+                            }
+                            OutlinedButton(onClick = { onOpenGitHubUrl(GitHubAppConfig.installUrl) }) {
+                                Text(tr("Install app on organizations"))
+                            }
+                        }
                     }
                 }
                 else -> items(state.organizations, key = { it.id }) { organization ->
@@ -707,7 +722,7 @@ private fun Avatar(url: String?, fallback: String) {
 private fun Throwable.accountMessage(): String = when (this) {
     is retrofit2.HttpException -> when (code()) {
         401 -> "This GitHub session expired. Sign in again."
-        403 -> "GitHub denied organization access or the API rate limit was reached."
+        403 -> "GitHub denied organization access. Grant organization access on GitHub (or complete organization SSO), then retry. The API rate limit can also cause this."
         else -> "GitHub request failed (HTTP ${code()})."
     }
     is java.io.IOException -> "Network unavailable. Check your connection and retry."

@@ -28,7 +28,10 @@ fun hasPendingAppUpdate(app: TrackedAppEntity): Boolean =
         !app.permanentlyIgnored &&
         app.latestApkUrl != null &&
         app.latestVersionName != app.ignoredVersion &&
-        GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName)
+        (GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName) ||
+            (app.rebuiltUpdateAvailable &&
+                GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.installedVersionName) &&
+                GitHubAppUpdateRepository.assetIdentity(app) != app.skippedAssetIdentity))
 
 /**
  * Reconciles downloaded APKs against Android's PackageManager after an install/update

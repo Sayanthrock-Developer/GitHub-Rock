@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 /** Native repository workspace. GitHub browsing stays inside GitHub Rock; only the explicit external action opens GitHub. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, initialTag: String? = null, onOpenMoreOptions: () -> Unit = {}, viewModel: RepositoryHubViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
+fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, initialTag: String? = null, viewModel: RepositoryHubViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -167,7 +167,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, onOpenMoreOptions = onOpenMoreOptions, isFavourite = state.isFavourite, onToggleFavourite = viewModel::toggleFavourite, onOpenOptionsSheet = { showOptionsSheet = true })
+            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, isFavourite = state.isFavourite, onToggleFavourite = viewModel::toggleFavourite, onOpenOptionsSheet = { showOptionsSheet = true })
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -373,7 +373,7 @@ private fun CircularOverlayButton(onClick: () -> Unit, contentDescription: Strin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, onOpenMoreOptions: () -> Unit = {}, isFavourite: Boolean = false, onToggleFavourite: () -> Unit = {}, onOpenOptionsSheet: () -> Unit = {}) {
+internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repositoryReady: Boolean, repositoryLoading: Boolean, repositoryHasError: Boolean, onBack: () -> Unit, onOpenManager: () -> Unit, onOpenFiles: () -> Unit, isFavourite: Boolean = false, onToggleFavourite: () -> Unit = {}, onOpenOptionsSheet: () -> Unit = {}) {
     // Owner and repository name get separate lines so long owner names
     // (for example Sayanthrock-Developer) stay readable instead of truncating.
     val ownerName = repository?.fullName?.substringBefore('/', "")?.takeIf(String::isNotBlank)
@@ -409,7 +409,6 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
                 CircularOverlayButton(onClick = onOpenOptionsSheet, contentDescription = tr("Repository options")) {
                     Icon(Icons.Default.MoreVert, contentDescription = tr("Repository options"))
                 }
-                IconButton(onClick = onOpenMoreOptions, modifier = Modifier.size(40.dp)) { Icon(RockIcon.Tune.vector(), contentDescription = tr("More options")) }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)

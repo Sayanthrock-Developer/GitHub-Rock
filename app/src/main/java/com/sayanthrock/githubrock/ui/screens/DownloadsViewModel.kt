@@ -6,6 +6,10 @@ import com.sayanthrock.githubrock.core.util.ApkInspection
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
+import com.sayanthrock.githubrock.core.security.InstallGate
+import com.sayanthrock.githubrock.feature.installer.InstallOutcome
+import com.sayanthrock.githubrock.feature.installer.InstallRequest
+import com.sayanthrock.githubrock.feature.installer.InstallerService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
@@ -17,7 +21,8 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class DownloadsViewModel @Inject constructor(
-    private val repository: DownloadRepository
+    private val repository: DownloadRepository,
+    private val installer: InstallerService
 ) : ViewModel() {
     /**
      * Expose the durable state unchanged. Masking INSTALLABLE as COMPLETED made the
@@ -81,6 +86,36 @@ class DownloadsViewModel @Inject constructor(
         downloads.filter {
             it.status == DownloadState.COMPLETED.wireValue || it.status == DownloadState.INSTALLABLE.wireValue
         }.forEach { repository.delete(it) }
+    }
+
+    /** Approve a reviewable signing-certificate change (see SecurityVerificationSection). */
+    fun approveSigningChange(download: DownloadEntity) =
+        viewModelScope.launch { repository.approveSigningChange(download) }
+
+    /**
+     * Install from an explicit user tap only. Consults InstallGate first, then
+     * routes through InstallerService so the chosen installer mode (standard /
+     * Shizuku / Sui) is honoured. [onMessage] receives gate blocks, fallback
+     * reasons, authorization prompts and failures; a started install needs no
+     * message because the system installer UI appears.
+     */
+    fun installDownload(download: DownloadEntity, onMessage: (String) -> Unit) {
+        InstallGate.blockReason(download)?.let { onMessage(it); return }
+        val file = download.localPath?.let(::File)?.takeIf(File::isFile)
+        if (file == null) {
+            onMessage("The downloaded APK file is no longer available. Download it again.")
+            return
+        }
+        viewModelScope.launch {
+            when (val outcome = installer.install(
+                InstallRequest(file, download.packageName, userConfirmed = true)
+            )) {
+                is InstallOutcome.Started -> Unit
+                is InstallOutcome.FellBackToStandard -> onMessage(outcome.reason)
+                is InstallOutcome.NeedsAuthorization -> onMessage(outcome.message)
+                is InstallOutcome.Failed -> onMessage(outcome.message)
+            }
+        }
     }
 
     fun inspectApk(file: File, callback: (Result<ApkInspection>) -> Unit) {

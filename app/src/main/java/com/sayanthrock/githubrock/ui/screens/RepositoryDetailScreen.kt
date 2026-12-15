@@ -58,6 +58,7 @@ import com.sayanthrock.githubrock.core.model.Workflow
 import com.sayanthrock.githubrock.core.util.DiffLineKind
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
+import com.sayanthrock.githubrock.core.util.ReleaseNotes
 import com.sayanthrock.githubrock.core.util.SyntaxHighlighter
 import com.sayanthrock.githubrock.core.util.SyntaxTokenKind
 import com.sayanthrock.githubrock.core.util.TextDiff
@@ -236,7 +237,7 @@ fun RepositoryDetailScreen(
                             if (entry.type == "dir") {
                                 TextButton(onClick = { viewModel.openDirectory(entry.path) }) { Text(tr("Open folder")) }
                             } else {
-                                TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Open file")) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("View file")) }; TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Edit file")) } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = {
                                         fileMoveTarget = entry
@@ -248,7 +249,7 @@ fun RepositoryDetailScreen(
                                         fileDeleteTarget = entry
                                         fileOperationBranch = "github-rock/delete-${System.currentTimeMillis() / 1000}"
                                         fileOperationMessage = "Delete ${entry.path}"
-                                    }) { Text(tr("Delete")) }
+                                    }) { Text(tr("Delete file")) }
                                 }
                             }
                         }
@@ -331,8 +332,14 @@ fun RepositoryDetailScreen(
                             Text(if (expandedRelease == release.id) "Hide release notes" else "View release notes")
                         }
                         if (expandedRelease == release.id) {
-                            Text(release.body?.ifBlank { "No release notes." } ?: "No release notes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${if (release.draft) "Draft" else "Published"} • ${if (release.prerelease) "Prerelease" else "Stable"} • ${release.publishedAt ?: "Not published"}", style = MaterialTheme.typography.bodySmall)
+                            val notes = release.body?.takeIf(String::isNotBlank)
+                            if (notes == null) {
+                                Text("No release notes were provided.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                MarkdownPreviewCard(remember(notes) { MarkdownRenderer.render(notes) })
+                                ReleaseNotesActions(release.name ?: release.tagName, release.tagName, notes, release.htmlUrl)
+                            }
+                            Text("${if (release.draft) "Draft" else "Published"} • ${if (release.prerelease) "Prerelease" else "Stable"} • ${ReleaseNotes.formatPublishedIst(release.publishedAt) ?: "Not published"}", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { editReleaseTarget = release; editReleaseName = release.name.orEmpty(); editReleaseNotes = release.body.orEmpty(); editReleasePrerelease = release.prerelease }) { Text(tr("Edit release")) }
                             TextButton(onClick = { deleteReleaseTarget = release }) { Text(tr("Delete release")) }
                         }
@@ -581,6 +588,15 @@ fun RepositoryDetailScreen(
                     OutlinedTextField(value = newReleaseTag, onValueChange = { newReleaseTag = it }, label = { Text(tr("Tag")) }, singleLine = true)
                     OutlinedTextField(value = newReleaseName, onValueChange = { newReleaseName = it }, label = { Text(tr("Release name (optional)")) }, singleLine = true)
                     OutlinedTextField(value = newReleaseNotes, onValueChange = { newReleaseNotes = it }, label = { Text(tr("Release notes (optional)")) }, minLines = 3, maxLines = 6)
+                    TextButton(
+                        onClick = {
+                            viewModel.generateReleaseNotes(newReleaseTag) { generatedName, generatedBody ->
+                                if (newReleaseName.isBlank()) newReleaseName = generatedName
+                                newReleaseNotes = generatedBody
+                            }
+                        },
+                        enabled = newReleaseTag.isNotBlank() && !state.loading
+                    ) { Text(tr("Generate release notes")) }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = newReleasePrerelease, onCheckedChange = { newReleasePrerelease = it })
                         Text(tr("Mark as prerelease"))
