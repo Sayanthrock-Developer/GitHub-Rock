@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.core.util.BuildRunTracker
+import com.sayanthrock.githubrock.core.util.ForkOptions
 import com.sayanthrock.githubrock.core.util.SourceFileDecoder
 import com.sayanthrock.githubrock.core.security.TokenStore
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
@@ -39,6 +40,11 @@ data class RepositoryDetailState(
     val editor: FileEditorState? = null,
     val error: String? = null,
     val message: String? = null,
+    val forkOwners: List<String> = emptyList(),
+    val forkOwnersLoading: Boolean = false,
+    val forkBusy: Boolean = false,
+    val forkError: String? = null,
+    val createdFork: GitHubRepositoryModel? = null,
     val jobLog: String? = null
 )
 
@@ -414,12 +420,43 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = false) }
     }
 
-    fun forkRepository() = viewModelScope.launch {
-        _state.update { it.copy(loading = true, error = null, message = null) }
-        runCatching { repository.forkRepository(owner, repo) }
-            .onSuccess { fork -> _state.update { it.copy(message = "Fork created: ${fork.fullName}") } }
-            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to fork repository") } }
-        _state.update { it.copy(loading = false) }
+    private fun forkSignedIn(): Boolean {
+        val signedIn = !tokenStore.guestMode() && tokenStore.read() != null
+        if (!signedIn) _state.update { it.copy(forkError = "Guest mode is read-only. Sign in with GitHub to fork or sync.") }
+        return signedIn
+    }
+
+    fun loadForkOwners() {
+        if (_state.value.forkOwners.isNotEmpty() || _state.value.forkOwnersLoading || !forkSignedIn()) return
+        _state.update { it.copy(forkOwnersLoading = true, forkError = null) }
+        viewModelScope.launch {
+            runCatching { repository.forkOwners() }
+                .onSuccess { owners -> _state.update { it.copy(forkOwners = owners, forkOwnersLoading = false) } }
+                .onFailure { e -> _state.update { it.copy(forkOwnersLoading = false, forkError = ForkOptions.friendlyError(e, "load your accounts")) } }
+        }
+    }
+
+    fun createFork(organization: String?, name: String, description: String, defaultBranchOnly: Boolean) {
+        if (_state.value.forkBusy || !forkSignedIn()) return
+        if (!ForkOptions.isValidRepositoryName(name)) {
+            _state.update { it.copy(forkError = "Use a valid repository name.") }; return
+        }
+        _state.update { it.copy(forkBusy = true, forkError = null, createdFork = null) }
+        viewModelScope.launch {
+            runCatching { repository.forkRepository(owner, repo, organization, name, description, defaultBranchOnly) }
+                .onSuccess { fork -> _state.update { it.copy(forkBusy = false, createdFork = fork, message = "Fork created: ${fork.fullName}") } }
+                .onFailure { e -> _state.update { it.copy(forkBusy = false, forkError = ForkOptions.friendlyError(e, "create the fork")) } }
+        }
+    }
+
+    fun syncFork() {
+        if (_state.value.forkBusy || !forkSignedIn()) return
+        _state.update { it.copy(forkBusy = true, forkError = null) }
+        viewModelScope.launch {
+            runCatching { repository.syncFork(owner, repo, baseBranch) }
+                .onSuccess { message -> _state.update { it.copy(forkBusy = false, message = message) } }
+                .onFailure { e -> _state.update { it.copy(forkBusy = false, forkError = ForkOptions.friendlyError(e, "sync the fork")) } }
+        }
     }
 
     fun createDraftRelease(tag: String, name: String, body: String, prerelease: Boolean) = viewModelScope.launch {

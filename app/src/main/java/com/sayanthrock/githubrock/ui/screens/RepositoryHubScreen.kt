@@ -78,6 +78,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
     var nativeSection by rememberSaveable { mutableStateOf<RepoSection?>(null) }
     var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
     var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
+    var showForkSheet by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.actionMessage) {
         state.actionMessage?.let { message ->
             snackbar.showSnackbar(message)
@@ -242,9 +243,34 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
             onToggleStar = { showOptionsSheet = false; viewModel.toggleStar() },
             onToggleFavourite = { showOptionsSheet = false; viewModel.toggleFavourite() },
             onShare = { showOptionsSheet = false; shareRepository() },
+            onFork = { showOptionsSheet = false; showForkSheet = true },
+            forkCount = displayedRepository?.forks ?: 0,
+            isFork = displayedRepository?.fork == true,
+            onSyncFork = { showOptionsSheet = false; showForkSheet = true },
             onRefresh = { showOptionsSheet = false; viewModel.retry(); viewModel.refreshStarAndLinkState() },
             onUnlink = { showOptionsSheet = false; if (state.linkedTrackedAppId != null) showUnlinkConfirm = true else viewModel.unlinkFromRepo() }
         )
+    }
+
+    if (showForkSheet) {
+        displayedRepository?.let { repo ->
+            ForkRepositorySheet(
+                repository = repo,
+                owners = state.forkOwners,
+                ownersLoading = state.forkOwnersLoading,
+                busy = state.forkBusy,
+                error = state.forkError,
+                createdFork = state.createdFork,
+                onLoadOwners = viewModel::loadForkOwners,
+                onCreateFork = viewModel::createFork,
+                onSyncFork = viewModel::syncFork,
+                onOpenFork = { url ->
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    catch (_: Exception) { scope.launch { snackbar.showSnackbar("Unable to open fork") } }
+                },
+                onDismiss = { showForkSheet = false }
+            )
+        }
     }
 
     if (showUnlinkConfirm) {
@@ -275,6 +301,10 @@ private fun RepositoryOptionsSheet(
     onToggleStar: () -> Unit,
     onToggleFavourite: () -> Unit,
     onShare: () -> Unit,
+    onFork: () -> Unit,
+    forkCount: Int,
+    isFork: Boolean,
+    onSyncFork: () -> Unit,
     onRefresh: () -> Unit,
     onUnlink: () -> Unit
 ) {
@@ -316,6 +346,8 @@ private fun RepositoryOptionsSheet(
                 Spacer(Modifier.width(20.dp))
                 Text(tr("Share repository"), style = MaterialTheme.typography.bodyLarge)
             }
+            RepositoryOptionRow(RockIcon.Sync, tr("Fork") + " $forkCount", onFork)
+            if (isFork) RepositoryOptionRow(RockIcon.Refresh, tr("Sync fork with upstream"), onSyncFork)
             RepositoryOptionRow(RockIcon.Refresh, tr("Refresh"), onRefresh)
             HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             Row(

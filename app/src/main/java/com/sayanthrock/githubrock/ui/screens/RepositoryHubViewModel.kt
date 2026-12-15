@@ -7,7 +7,9 @@ import com.sayanthrock.githubrock.core.model.Contributor
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.Release
 import com.sayanthrock.githubrock.core.model.ReleaseAsset
+import com.sayanthrock.githubrock.core.security.TokenStore
 import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
+import com.sayanthrock.githubrock.core.util.ForkOptions
 import com.sayanthrock.githubrock.core.util.MarkdownBlock
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
@@ -55,7 +57,12 @@ data class RepositoryHubState(
     val isStarred: Boolean? = null,
     val starBusy: Boolean = false,
     val linkedTrackedAppId: Long? = null,
-    val actionMessage: String? = null
+    val actionMessage: String? = null,
+    val forkOwners: List<String> = emptyList(),
+    val forkOwnersLoading: Boolean = false,
+    val forkBusy: Boolean = false,
+    val forkError: String? = null,
+    val createdFork: GitHubRepositoryModel? = null
 )
 
 @HiltViewModel
@@ -64,7 +71,8 @@ class RepositoryHubViewModel @Inject constructor(
     private val githubRepository: GitHubRepository,
     private val translationService: GoogleTranslationService,
     private val appPreferences: AppPreferences,
-    private val trackedAppDao: TrackedAppDao
+    private val trackedAppDao: TrackedAppDao,
+    private val tokenStore: TokenStore
 ) : ViewModel() {
     private val owner: String = checkNotNull(savedStateHandle["owner"])
     private val repoName: String = checkNotNull(savedStateHandle["repo"])
@@ -170,6 +178,51 @@ class RepositoryHubViewModel @Inject constructor(
     }
 
     fun consumeActionMessage() { _state.update { it.copy(actionMessage = null) } }
+
+    private fun forkSignedIn(): Boolean {
+        val signedIn = !tokenStore.guestMode() && tokenStore.read() != null
+        if (!signedIn) _state.update { it.copy(forkError = "Guest mode is read-only. Sign in with GitHub to fork or sync.") }
+        return signedIn
+    }
+
+    fun loadForkOwners() {
+        if (_state.value.forkOwners.isNotEmpty() || _state.value.forkOwnersLoading) return
+        if (!forkSignedIn()) return
+        _state.update { it.copy(forkOwnersLoading = true, forkError = null) }
+        viewModelScope.launch {
+            runCatchingPreservingCancellation { githubRepository.forkOwners() }
+                .onSuccess { owners -> _state.update { it.copy(forkOwners = owners, forkOwnersLoading = false) } }
+                .onFailure { e -> _state.update { it.copy(forkOwnersLoading = false, forkError = ForkOptions.friendlyError(e, "load your accounts")) } }
+        }
+    }
+
+    fun createFork(organization: String?, name: String, description: String, defaultBranchOnly: Boolean) {
+        if (_state.value.forkBusy || !forkSignedIn()) return
+        if (!ForkOptions.isValidRepositoryName(name)) {
+            _state.update { it.copy(forkError = "Use a valid repository name.") }; return
+        }
+        _state.update { it.copy(forkBusy = true, forkError = null, createdFork = null) }
+        viewModelScope.launch {
+            runCatchingPreservingCancellation {
+                githubRepository.forkRepository(owner, repoName, organization, name, description, defaultBranchOnly)
+            }.onSuccess { fork ->
+                _state.update { it.copy(forkBusy = false, createdFork = fork, actionMessage = "Fork created: ${fork.fullName}") }
+            }.onFailure { e ->
+                _state.update { it.copy(forkBusy = false, forkError = ForkOptions.friendlyError(e, "create the fork")) }
+            }
+        }
+    }
+
+    fun syncFork() {
+        if (_state.value.forkBusy || !forkSignedIn()) return
+        val branch = _state.value.repository?.defaultBranch ?: "main"
+        _state.update { it.copy(forkBusy = true, forkError = null) }
+        viewModelScope.launch {
+            runCatchingPreservingCancellation { githubRepository.syncFork(owner, repoName, branch) }
+                .onSuccess { message -> _state.update { it.copy(forkBusy = false, actionMessage = message) }; retry() }
+                .onFailure { e -> _state.update { it.copy(forkBusy = false, forkError = ForkOptions.friendlyError(e, "sync the fork")) } }
+        }
+    }
 
     fun selectWhatsNewTranslationLanguage(targetLanguage: String) {
         if (targetLanguage.isBlank()) return
