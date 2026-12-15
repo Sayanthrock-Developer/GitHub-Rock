@@ -181,7 +181,19 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 9, exportSchema = false)
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetId INTEGER")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetName TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetSize INTEGER")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetUpdatedAt TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetDigest TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN rebuiltUpdateAvailable INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN skippedAssetIdentity TEXT")
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 10, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao

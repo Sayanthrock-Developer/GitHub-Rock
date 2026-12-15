@@ -362,6 +362,7 @@ fun TrackedAppsScreen(
                             onCheck = { viewModel.check(app) },
                             onDownload = { viewModel.download(app) },
                             onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                            onSkipRebuilt = { viewModel.skipRebuilt(app) },
                             onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
                             onIgnorePermanently = { viewModel.ignorePermanently(app) },
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
@@ -395,6 +396,7 @@ fun TrackedAppsScreen(
                             onCheck = { viewModel.check(app) },
                             onDownload = { viewModel.download(app) },
                             onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                            onSkipRebuilt = { viewModel.skipRebuilt(app) },
                             onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
                             onIgnorePermanently = { viewModel.ignorePermanently(app) },
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
@@ -476,6 +478,7 @@ private fun TrackedAppCard(
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onIgnoreUpdate: () -> Unit,
+    onSkipRebuilt: () -> Unit,
     onUnignoreUpdate: () -> Unit,
     onIgnorePermanently: () -> Unit,
     onUnignorePermanently: () -> Unit,
@@ -542,6 +545,9 @@ private fun TrackedAppCard(
                             DropdownMenuItem(text = { Text("Open app") }, onClick = { showCardMenu = false; onOpen() })
                             DropdownMenuItem(text = { Text("Uninstall") }, onClick = { showCardMenu = false; onUninstall() })
                         }
+                        if (app.rebuiltUpdateAvailable && hasUpdate) {
+                            DropdownMenuItem(text = { Text("Skip this rebuilt file") }, onClick = { showCardMenu = false; onSkipRebuilt() })
+                        }
                         if (hasUpdate) {
                             DropdownMenuItem(text = { Text("Ignore this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
                         }
@@ -563,6 +569,7 @@ private fun TrackedAppCard(
                             "Latest ${app.latestVersionName} · link the installed app to detect updates"
                         app.installedVersionName.isNullOrBlank() ->
                             "Latest ${app.latestVersionName} · app not installed on this phone"
+                        app.rebuiltUpdateAvailable && hasUpdate -> "Rebuilt release available · same version ${app.latestVersionName}"
                         hasUpdate -> "Update available · ${app.installedVersionName} → ${app.latestVersionName}"
                         else -> "Up to date · installed ${app.installedVersionName}"
                     },
@@ -580,6 +587,15 @@ private fun TrackedAppCard(
                         (releaseDateLabel(app.latestReleasePublishedAt)?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (app.rebuiltUpdateAvailable) {
+                Text(
+                    "Release file rebuilt under the same version · " +
+                        com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository.formatAssetSize(app.latestAssetSize) +
+                        " · " + com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository.verificationLabel(app.latestAssetDigest),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             app.lastCheckedAt?.let { checkedAt ->
@@ -638,6 +654,9 @@ private fun TrackedAppCard(
                 if (app.permanentlyIgnored) {
                     TextButton(onClick = onUnignorePermanently) { Text("Restore updates") }
                 } else if (hasUpdate) {
+                    if (app.rebuiltUpdateAvailable) {
+                        TextButton(onClick = onSkipRebuilt) { Text("Skip this rebuilt file") }
+                    }
                     TextButton(onClick = onIgnoreUpdate) { Text("Ignore this version") }
                     TextButton(onClick = onIgnorePermanently) { Text("Ignore permanently") }
                 } else if (app.ignoredVersion != null && app.ignoredVersion == app.latestVersionName) {

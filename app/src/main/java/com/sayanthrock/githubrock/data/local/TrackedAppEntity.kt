@@ -28,6 +28,13 @@ data class TrackedAppEntity(
     val latestApkUrl: String? = null,
     val releaseNotes: String? = null,
     val ignoredVersion: String? = null,
+    val latestAssetId: Long? = null,
+    val latestAssetName: String? = null,
+    val latestAssetSize: Long? = null,
+    val latestAssetUpdatedAt: String? = null,
+    val latestAssetDigest: String? = null,
+    val rebuiltUpdateAvailable: Boolean = false,
+    val skippedAssetIdentity: String? = null,
     val permanentlyIgnored: Boolean = false,
     val lastCheckedAt: Long? = null,
     val enabled: Boolean = true,
@@ -54,8 +61,11 @@ interface TrackedAppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: TrackedAppEntity): Long
 
-    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestReleasePublishedAt = :publishedAt, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt WHERE id = :id")
-    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, publishedAt: String?, apkUrl: String?, notes: String?, checkedAt: Long)
+    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestReleasePublishedAt = :publishedAt, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt, latestAssetId = :assetId, latestAssetName = :assetName, latestAssetSize = :assetSize, latestAssetUpdatedAt = :assetUpdatedAt, latestAssetDigest = :assetDigest, rebuiltUpdateAvailable = :rebuilt WHERE id = :id")
+    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, publishedAt: String?, apkUrl: String?, notes: String?, checkedAt: Long, assetId: Long? = null, assetName: String? = null, assetSize: Long? = null, assetUpdatedAt: String? = null, assetDigest: String? = null, rebuilt: Boolean = false)
+
+    @Query("UPDATE tracked_apps SET skippedAssetIdentity = :identity, rebuiltUpdateAvailable = 0 WHERE id = :id")
+    suspend fun skipRebuiltAsset(id: Long, identity: String?)
 
     @Query("UPDATE tracked_apps SET installedVersionName = :versionName, installedVersionCode = :versionCode, packageName = :packageName WHERE id = :id")
     suspend fun updateInstalledVersion(id: Long, packageName: String, versionName: String?, versionCode: Long?)
