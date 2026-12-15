@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sayanthrock.githubrock.core.copilot.CopilotModelChoice
+import com.sayanthrock.githubrock.core.download.DownloadMirror
+import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
+import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -275,6 +278,20 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val deleteApkAfterInstall: Flow<Boolean> = context.dataStore.data.map { it[DELETE_APK_AFTER_INSTALL] ?: false }
     /** When true, the Downloads navigation tab shows a badge for pending app updates. */
     val pendingUpdatesBadge: Flow<Boolean> = context.dataStore.data.map { it[PENDING_UPDATES_BADGE] ?: true }
+    /** Scheduled background tracked-app update checks (Tweaks > Network). Off by default. */
+    val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = context.dataStore.data.map {
+        ScheduledUpdateCheckSettings.fromStored(
+            enabled = it[UPDATE_CHECKS_ENABLED] ?: false,
+            intervalHours = it[UPDATE_CHECKS_INTERVAL_HOURS],
+            wifiOnly = it[UPDATE_CHECKS_WIFI_ONLY] ?: false
+        )
+    }
+    /** Opt-in download mirror fallback (Tweaks > Network). Disabled by default. */
+    val downloadMirror: Flow<DownloadMirrorSettings> = context.dataStore.data.map {
+        DownloadMirrorSettings(enabled = it[DOWNLOAD_MIRROR_ENABLED] ?: false, prefix = it[DOWNLOAD_MIRROR_PREFIX].orEmpty())
+    }
+    /** Dedupe keys for update-available notifications already shown. */
+    val notifiedUpdateKeys: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
     /** Preferred Copilot Fusion effort/model-picker choice. */
@@ -355,6 +372,25 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
     suspend fun setDeleteApkAfterInstall(enabled: Boolean) = context.dataStore.edit { it[DELETE_APK_AFTER_INSTALL] = enabled }
     suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
+    suspend fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = context.dataStore.edit {
+        it[UPDATE_CHECKS_ENABLED] = settings.enabled
+        it[UPDATE_CHECKS_INTERVAL_HOURS] = settings.normalizedIntervalHours
+        it[UPDATE_CHECKS_WIFI_ONLY] = settings.wifiOnly
+    }
+    /** Stores the mirror only when the prefix validates; returns false otherwise. */
+    suspend fun setDownloadMirror(settings: DownloadMirrorSettings): Boolean {
+        if (settings.prefix.isNotBlank() && DownloadMirror.validatePrefix(settings.prefix) != null) return false
+        context.dataStore.edit {
+            it[DOWNLOAD_MIRROR_ENABLED] = settings.enabled && settings.prefix.isNotBlank()
+            it[DOWNLOAD_MIRROR_PREFIX] = settings.prefix.trim()
+        }
+        return true
+    }
+    /** Restore defaults: mirror off, prefix cleared (original URL only). */
+    suspend fun resetDownloadMirror() = context.dataStore.edit {
+        it.remove(DOWNLOAD_MIRROR_ENABLED); it.remove(DOWNLOAD_MIRROR_PREFIX)
+    }
+    suspend fun setNotifiedUpdateKeys(keys: Set<String>) = context.dataStore.edit { it[NOTIFIED_UPDATE_KEYS] = keys }
     suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
@@ -414,6 +450,12 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val DOWNLOADS_SAVE_TO_PUBLIC_FOLDER = booleanPreferencesKey("downloads_save_to_public_folder")
         val DELETE_APK_AFTER_INSTALL = booleanPreferencesKey("delete_apk_after_install")
         val PENDING_UPDATES_BADGE = booleanPreferencesKey("pending_updates_badge")
+        val UPDATE_CHECKS_ENABLED = booleanPreferencesKey("scheduled_update_checks_enabled")
+        val UPDATE_CHECKS_INTERVAL_HOURS = androidx.datastore.preferences.core.intPreferencesKey("scheduled_update_checks_interval_hours")
+        val UPDATE_CHECKS_WIFI_ONLY = booleanPreferencesKey("scheduled_update_checks_wifi_only")
+        val DOWNLOAD_MIRROR_ENABLED = booleanPreferencesKey("download_mirror_enabled")
+        val DOWNLOAD_MIRROR_PREFIX = stringPreferencesKey("download_mirror_prefix")
+        val NOTIFIED_UPDATE_KEYS = stringSetPreferencesKey("notified_update_keys")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")

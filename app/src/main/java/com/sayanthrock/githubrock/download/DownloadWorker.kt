@@ -14,6 +14,14 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.sayanthrock.githubrock.R
+import com.sayanthrock.githubrock.core.security.ApkSigningInspector
+import com.sayanthrock.githubrock.core.security.AssetDigest
+import com.sayanthrock.githubrock.core.security.ChecksumSource
+import com.sayanthrock.githubrock.core.security.ChecksumVerificationResult
+import com.sayanthrock.githubrock.core.security.ChecksumVerificationStatus
+import com.sayanthrock.githubrock.core.security.InstallDecision
+import com.sayanthrock.githubrock.core.security.SigningDriftPolicy
+import com.sayanthrock.githubrock.core.security.SigningDriftStatus
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadState
@@ -46,9 +54,13 @@ class DownloadWorker @AssistedInject constructor(
         val fallbackUrl = inputData.getString(KEY_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
         val checksumUrl = inputData.getString(KEY_CHECKSUM_URL)?.trim()?.takeIf(String::isNotBlank)
         val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: return Result.failure()
-        val rawExpectedSha = inputData.getString(KEY_SHA256)?.trim()?.takeIf(String::isNotBlank)
-        var expectedSha = ChecksumVerifier.parseGitHubSha256Digest(rawExpectedSha)
-            ?: rawExpectedSha?.takeIf { !it.contains(':') }
+        // Strictly parse the published digest (`sha256:<hex>` or bare hex).
+        // An unparseable digest is treated as unavailable, never as verified.
+        var expectedSha = AssetDigest.parse(inputData.getString(KEY_SHA256))
+        var checksumSource = ChecksumSource.fromWire(inputData.getString(KEY_CHECKSUM_SOURCE))
+        if (expectedSha != null && checksumSource == ChecksumSource.NONE) {
+            checksumSource = ChecksumSource.CALLER_SUPPLIED
+        }
         val expectedPackage = inputData.getString(KEY_EXPECTED_PACKAGE)?.takeIf(String::isNotBlank)
         val directory = File(applicationContext.filesDir, "downloads").apply { mkdirs() }
         val resumedPath = inputData.getString(KEY_PARTIAL_PATH)?.let(::File)
@@ -136,15 +148,44 @@ class DownloadWorker @AssistedInject constructor(
             // Fetch optional verification metadata only after the binary is safely
             // present. Failure here leaves the downloaded file intact and unverified.
             if (expectedSha == null && checksumUrl != null && isPackageAsset(name)) {
-                expectedSha = ReleaseChecksumFetcher.tryFetch(client, checksumUrl, name)
+                expectedSha = AssetDigest.parse(
+                    ReleaseChecksumFetcher.tryFetch(client, checksumUrl, name)
+                )
+                if (expectedSha != null) checksumSource = ChecksumSource.RELEASE_CHECKSUM_FILE
             }
 
             repository.updateProgress(id, DownloadState.VERIFYING, partial.length(), knownTotal, partial.absolutePath, expectedSha)
-            val sha = ChecksumVerifier.sha256(partial)
-            if (expectedSha != null && !ChecksumVerifier.matches(sha, expectedSha)) {
-                partial.delete()
-                error("SHA-256 verification failed")
+            repository.recordChecksumVerification(
+                id,
+                ChecksumVerificationResult(
+                    ChecksumVerificationStatus.VERIFYING, expectedSha, null, checksumSource
+                )
+            )
+            runCatching { setForeground(verifyingForegroundInfo(id, name, 0)) }
+            var lastVerifyPercent = -1
+            val verification = AssetDigest.verifyWithProgress(partial, expectedSha, checksumSource) { percent ->
+                // Verification progress: throttled foreground updates while hashing.
+                if (percent / 5 != lastVerifyPercent / 5 || percent == 100) {
+                    lastVerifyPercent = percent
+                    runCatching { setForeground(verifyingForegroundInfo(id, name, percent)) }
+                }
             }
+            repository.recordChecksumVerification(id, verification)
+            val sha = verification.calculatedSha256
+                ?: error(verification.failureReason ?: "SHA-256 could not be calculated")
+            if (verification.status == ChecksumVerificationStatus.FAILED) {
+                // Corrupt/tampered bytes must never reach the installer. The
+                // partial is deleted so the automatic retry re-downloads from
+                // scratch instead of resuming corrupt data; a user-paused
+                // partial is untouched because this only runs on a complete file.
+                partial.delete()
+                error(verification.failureReason ?: "SHA-256 verification failed")
+            }
+            // UNAVAILABLE (no trusted digest published) proceeds unverified and
+            // is labelled as such everywhere; it is never claimed verified.
+
+            var signingBlocked = false
+            var signingBlockReason: String? = null
 
             if (name.endsWith(".apk", ignoreCase = true)) {
                 val previous = expectedPackage?.let { repository.latestCompletedForPackage(it) }
@@ -170,6 +211,47 @@ class DownloadWorker @AssistedInject constructor(
                     securityRisk = if (inspection.riskReasons.isEmpty()) "low" else "review",
                     securityReasons = inspection.riskReasons.joinToString("\n")
                 )
+
+                // Signing-drift gate: compare against the trusted certificate
+                // (tracked apps), the installed app, and the previous download.
+                val identity = ApkSigningInspector.inspectArchive(applicationContext, partial)
+                val installed = ApkSigningInspector.inspectInstalled(
+                    applicationContext, inspection.packageName
+                )
+                val trusted = repository.trustedCertificateFor(inspection.packageName)
+                    ?: previous?.trustedCertificateSha256
+                val assessment = SigningDriftPolicy.assess(
+                    packageName = inspection.packageName,
+                    expectedPackageName = expectedPackage,
+                    currentCertificateSha256 = identity?.certificateSha256
+                        ?: inspection.certificateSha256,
+                    lineageCertificateSha256 = identity?.lineageCertificateSha256.orEmpty(),
+                    trustedCertificateSha256 = trusted,
+                    installedCertificateSha256 = installed?.certificateSha256,
+                    versionCode = inspection.versionCode,
+                    installedVersionCode = installed?.versionCode,
+                    previousVersionCode = previous?.versionCode,
+                    checksumVerified = verification.isVerified
+                )
+                repository.recordSigningAssessment(id, assessment)
+                if (assessment.decision == InstallDecision.ALLOW &&
+                    assessment.updatesTrustAutomatically
+                ) {
+                    assessment.currentCertificateSha256?.let { certificate ->
+                        repository.establishTrust(
+                            inspection.packageName,
+                            certificate,
+                            when {
+                                installed != null &&
+                                    assessment.status == SigningDriftStatus.MATCH -> "installed_app"
+                                assessment.status == SigningDriftStatus.ROTATED_WITH_LINEAGE -> "lineage_rotation"
+                                else -> "verified_checksum"
+                            }
+                        )
+                    }
+                }
+                signingBlocked = assessment.isBlocked
+                signingBlockReason = assessment.warning
             }
 
             if (final.exists()) final.delete()
@@ -198,6 +280,24 @@ class DownloadWorker @AssistedInject constructor(
                 check(finalInspection.versionCode >= 0L) { "Final APK version is invalid" }
             }
 
+            if (signingBlocked) {
+                // File is kept for detailed inspection, but it is NOT granted
+                // the installable state. Terminal (no automatic retry loop):
+                // only explicit user review in Security Verification, where
+                // reviewable, can unblock it.
+                val blockedUpdated = repository.updateProgress(
+                    id, DownloadState.FAILED, final.length(), final.length(),
+                    final.absolutePath, finalizedSha, 0L, 0L,
+                    signingBlockReason ?: "Installing blocked by signing verification"
+                )
+                if (blockedUpdated == 0) {
+                    // Paused/cancelled/deleted while finishing: do not resurrect it.
+                    final.delete()
+                    return Result.success()
+                }
+                notifyFinished(id, name, success = false)
+                return Result.success()
+            }
             val terminalState = if (name.endsWith(".apk", ignoreCase = true)) DownloadState.INSTALLABLE else DownloadState.COMPLETED
             val updated = repository.updateProgress(id, terminalState, final.length(), final.length(), final.absolutePath, finalizedSha, 0L, 0L, null)
             if (updated == 0) {
@@ -350,6 +450,25 @@ class DownloadWorker @AssistedInject constructor(
         else ForegroundInfo(notificationId(downloadId), notification)
     }
 
+    private fun verifyingForegroundInfo(downloadId: Long, fileName: String, percent: Int): ForegroundInfo {
+        ensureDownloadChannel()
+        val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Verifying $fileName")
+            .setContentText("SHA-256 verification $percent%")
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setProgress(100, percent.coerceIn(0, 100), false)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(notificationId(downloadId), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(notificationId(downloadId), notification)
+        }
+    }
+
     /** Posts a tappable completion/failure notification once the transfer ends. */
     private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean) {
         ensureDownloadChannel()
@@ -395,6 +514,7 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_FALLBACK_URL = "download_fallback_url"
         const val KEY_NAME = "download_name"
         const val KEY_SHA256 = "download_sha256"
+        const val KEY_CHECKSUM_SOURCE = "download_checksum_source"
         const val KEY_CHECKSUM_URL = "download_checksum_url"
         const val KEY_PARTIAL_PATH = "download_partial_path"
         const val KEY_EXPECTED_PACKAGE = "download_expected_package"

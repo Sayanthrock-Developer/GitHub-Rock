@@ -37,9 +37,10 @@ class GitHubAppUpdateRepository @Inject constructor(
     private val api: GitHubRestApi,
     private val trackedApps: TrackedAppDao,
     private val preferences: AppPreferences,
-    @Named("authClient") private val publicSourceClient: OkHttpClient
+    @Named("authClient") private val publicSourceClient: OkHttpClient,
+    // AppModule-provided client: per-host forge PAT attached only on exact host match.
+    private val forgeApi: ForgeApiClient
 ) {
-    private val forgeApi = ForgeApiClient()
     private val checkMutex = Mutex()
     suspend fun addRepository(sourceUrl: String): TrackedAppEntity {
         val selfHostedHosts = preferences.forgeHosts.first()

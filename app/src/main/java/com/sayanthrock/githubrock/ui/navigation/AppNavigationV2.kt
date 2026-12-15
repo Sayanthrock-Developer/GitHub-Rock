@@ -40,6 +40,12 @@ import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.RockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.*
+import com.sayanthrock.githubrock.feature.automatch.AutoMatchScreen
+import com.sayanthrock.githubrock.feature.installer.AdvancedInstallerSettings
+import android.app.Activity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
 
@@ -72,6 +78,12 @@ private const val BUILD_JOB_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId
 private const val BUILD_ARTIFACT_DETAILS_ROUTE = "build-details/{owner}/{repo}/{runId}/artifact/{artifactId}"
 private const val BUILD_STATUS_ROUTE = "builds/status/{filter}"
 private const val NATIVE_PROFILE_ROUTE = "native-profile/{login}/{section}"
+private const val INSTALLABLE_APPS_ROUTE = "installable-apps"
+private const val CURATED_COLLECTIONS_ROUTE = "curated-collections"
+private const val AUTO_MATCH_ROUTE = "auto-match"
+private const val FORGE_CONNECTIONS_ROUTE = "forge-connections"
+private const val DIAGNOSTICS_ROUTE = "diagnostics"
+private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -159,6 +171,17 @@ fun MainNavigationV2(
 ) {
     val mode = requireNotNull(state.mode)
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
+    // Installable Apps / Curated Collections download+track actions; outcomes
+    // are surfaced via the snackbar below, never dropped silently.
+    val feedActions: FeedActionsViewModel = hiltViewModel()
+    val feedMessage by feedActions.message.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(feedMessage) {
+        feedMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            feedActions.dismissMessage()
+        }
+    }
     val recentRepositories by recentViewModel.repositories.collectAsStateWithLifecycle()
     // Recomputed only when the underlying lists change; the previous O(n^2)
     // de-duplication ran on every recomposition of the whole navigation graph.
@@ -234,7 +257,26 @@ fun MainNavigationV2(
             popExitTransition = { rockNavPopExit(motion) },
         ) {
             composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }) }
-            composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp) }
+            composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp,
+                onOpenInstallableApps = { navController.navigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
+                onOpenCollections = { navController.navigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } }) }
+            composable(INSTALLABLE_APPS_ROUTE) {
+                InstallableAppsScreen(onOpenRepo = openRepo, onDownload = feedActions::download,
+                    onTrack = feedActions::track, onBack = navController::navigateUp)
+            }
+            composable(CURATED_COLLECTIONS_ROUTE) {
+                CuratedCollectionsScreen(onOpenRepo = openRepo, onDownload = feedActions::download,
+                    onTrack = feedActions::track, onBack = navController::navigateUp)
+            }
+            composable(AUTO_MATCH_ROUTE) { AutoMatchScreen(onBack = navController::navigateUp) }
+            composable(FORGE_CONNECTIONS_ROUTE) { ForgeConnectionsScreen(navController::navigateUp) }
+            composable(DIAGNOSTICS_ROUTE) { DiagnosticsScreen(navController::navigateUp) }
+            composable(ADVANCED_INSTALLER_ROUTE) {
+                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(tr("Installation"), style = MaterialTheme.typography.headlineSmall)
+                    AdvancedInstallerSettings()
+                }
+            }
             composable(TopDestinationV2.Repositories.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repositories" })) { RepositoriesScreen(state.repositories, state.isLoading, onSearch, mode == AppMode.Connected, openRepo, state.profile?.login, onLoadMore = onLoadMoreRepositories, loadingMore = state.loadingMoreRepositories, endReached = state.repositoriesEndReached) }
             composable(TopDestinationV2.Builds.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://builds" })) {
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
@@ -262,7 +304,17 @@ fun MainNavigationV2(
                 buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::navigateUp) }
                     ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
             }
-            composable(TopDestinationV2.Downloads.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://downloads" })) { DownloadsHubScreen(onOpenProfile = openAccountProfile) }
+            composable(TopDestinationV2.Downloads.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://downloads" })) {
+                // Update notifications open githubrock://downloads with this extra;
+                // consume it once so later tab visits are not forced to App updates.
+                val activity = LocalContext.current as? Activity
+                val openTrackedApps = remember {
+                    val requested = activity?.intent?.getBooleanExtra("open_tracked_apps", false) == true
+                    if (requested) activity?.intent?.removeExtra("open_tracked_apps")
+                    requested
+                }
+                DownloadsHubScreen(onOpenProfile = openAccountProfile, openTrackedApps = openTrackedApps)
+            }
             composable(TopDestinationV2.Profile.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile" })) {
                 ProfileScreenWithMetricNavigation(mode, state.profile, state.profileExplorer, onInspectProfile,
                     { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(FEATURES_PREVIEW_ROUTE) { launchSingleTop = true } },
@@ -276,7 +328,10 @@ fun MainNavigationV2(
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
                 { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
                 onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
-                onOpenMoreOptions = { navController.navigate(MORE_OPTIONS_ROUTE) { launchSingleTop = true } }) }
+                onOpenMoreOptions = { navController.navigate(MORE_OPTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenForgeConnections = { navController.navigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
+                onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 MoreOptionsScreen(
                     onBack = navController::navigateUp,
@@ -315,6 +370,7 @@ fun MainNavigationV2(
             }
         }
         }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
 

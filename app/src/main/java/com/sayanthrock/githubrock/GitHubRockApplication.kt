@@ -13,6 +13,9 @@ import com.sayanthrock.githubrock.data.repository.PackageInstallTracker
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
+import com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore
+import com.sayanthrock.githubrock.updates.UpdateCheckScheduler
+import com.sayanthrock.githubrock.updates.UpdateNotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -34,6 +37,8 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
     @Inject lateinit var appPreferences: AppPreferences
     @Inject lateinit var githubClient: OkHttpClient
     @Inject lateinit var packageInstallTracker: PackageInstallTracker
+    @Inject lateinit var updateCheckScheduler: UpdateCheckScheduler
+    @Inject lateinit var updateNotificationManager: UpdateNotificationManager
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -46,6 +51,9 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
 
     override fun onCreate() {
         super.onCreate()
+        // Redacted crash capture for share-only diagnostics (idempotent).
+        DiagnosticsStore.installCrashHandler(this)
+        updateNotificationManager.createChannel()
         buildNotifications.createChannel()
         gitHubNotifications.createChannel()
         val packageFilter = IntentFilter().apply {
@@ -66,6 +74,8 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             if (appPreferences.notificationsEnabled.first()) {
                 notificationSyncScheduler.ensureScheduled()
             }
+            // Scheduled tracked-app update checks (opt-in, off by default).
+            updateCheckScheduler.syncFromPreferences()
         }
     }
 

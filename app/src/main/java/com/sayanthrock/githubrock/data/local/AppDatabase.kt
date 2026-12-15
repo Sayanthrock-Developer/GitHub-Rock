@@ -57,7 +57,18 @@ data class DownloadEntity(
     val etaSeconds: Long? = null,
     val errorMessage: String? = null,
     val fallbackUrl: String? = null,
-    val checksumUrl: String? = null
+    val checksumUrl: String? = null,
+    // Premium security (v11): checksum verification + signing drift.
+    val checksumVerificationStatus: String = "unavailable",
+    val checksumSource: String? = null,
+    val checksumVerifiedAt: Long? = null,
+    val signingDriftStatus: String = "unavailable",
+    val trustedCertificateSha256: String? = null,
+    val signingWarning: String? = null,
+    val installBlocked: Boolean = false,
+    val signingReviewable: Boolean = false,
+    /** Human-readable origin/mirror label shown with the download (v11). */
+    val downloadSource: String? = null
 )
 
 @Dao
@@ -93,6 +104,12 @@ interface DownloadDao {
     suspend fun updateSecurity(id: Long, packageName: String, versionCode: Long, versionName: String?, minSdk: Int, targetSdk: Int, permissions: String, certificateSha256: String?, signatureSchemes: String, architectures: String, securityRisk: String, securityReasons: String)
     @Query("UPDATE downloads SET status = :status, errorMessage = :error WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String, error: String?)
+    @Query("SELECT * FROM downloads WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): DownloadEntity?
+    @Query("UPDATE downloads SET expectedSha256 = COALESCE(:expectedSha256, expectedSha256), sha256 = COALESCE(:calculatedSha256, sha256), checksumVerificationStatus = :status, checksumSource = :source, checksumVerifiedAt = :verifiedAt WHERE id = :id")
+    suspend fun updateChecksumVerification(id: Long, expectedSha256: String?, calculatedSha256: String?, status: String, source: String?, verifiedAt: Long?)
+    @Query("UPDATE downloads SET signingDriftStatus = :status, trustedCertificateSha256 = :trustedCertificateSha256, signingWarning = :warning, installBlocked = :installBlocked, signingReviewable = :reviewable WHERE id = :id")
+    suspend fun updateSigningDrift(id: Long, status: String, trustedCertificateSha256: String?, warning: String?, installBlocked: Boolean, reviewable: Boolean)
     @Query("DELETE FROM downloads WHERE id = :id") suspend fun delete(id: Long)
 }
 
@@ -181,6 +198,7 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/** v9 -> v10 (main, #461 rebuilt-release detection): tracked-app asset identity columns. */
 val MIGRATION_9_10 = object : Migration(9, 10) {
     override fun migrate(database: SupportSQLiteDatabase) {
         database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetId INTEGER")
@@ -193,7 +211,49 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 10, exportSchema = false)
+/**
+ * v10 -> v11 (Premium security + updates): ONE migration combining checksum
+ * verification/signing-drift columns, the downloadSource mirror label, and
+ * trusted-certificate columns on tracked_apps. Premium columns only; the
+ * #461 rebuilt-release columns arrive in MIGRATION_9_10 above. Additive only:
+ * every existing download and tracked app is preserved. Legacy rows are
+ * backfilled honestly — a legacy download is "verified" only when a stored
+ * expected digest exists and equals the stored calculated digest; legacy
+ * certificates are marked legacy_untrusted, never trusted.
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE downloads ADD COLUMN checksumVerificationStatus TEXT NOT NULL DEFAULT 'unavailable'")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN checksumSource TEXT")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN checksumVerifiedAt INTEGER")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN signingDriftStatus TEXT NOT NULL DEFAULT 'unavailable'")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN trustedCertificateSha256 TEXT")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN signingWarning TEXT")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN installBlocked INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN signingReviewable INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE downloads ADD COLUMN downloadSource TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustedCertificateSha256 TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustedCertificateHistory TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustEstablishedAt INTEGER")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustSource TEXT")
+        // Backfill checksum state from pre-v11 columns without inventing trust.
+        database.execSQL(
+            "UPDATE downloads SET checksumVerificationStatus = 'verified', checksumSource = 'caller_supplied' " +
+                "WHERE expectedSha256 IS NOT NULL AND sha256 IS NOT NULL AND lower(expectedSha256) = lower(sha256)"
+        )
+        database.execSQL(
+            "UPDATE downloads SET checksumVerificationStatus = 'failed', installBlocked = 1, " +
+                "signingWarning = 'SHA-256 mismatch recorded before this update. Download the file again.' " +
+                "WHERE expectedSha256 IS NOT NULL AND sha256 IS NOT NULL AND lower(expectedSha256) != lower(sha256) " +
+                "AND status IN ('completed', 'installable')"
+        )
+        database.execSQL(
+            "UPDATE downloads SET signingDriftStatus = 'legacy_untrusted' WHERE certificateSha256 IS NOT NULL"
+        )
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 11, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao
