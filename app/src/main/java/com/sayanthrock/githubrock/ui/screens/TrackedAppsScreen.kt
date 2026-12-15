@@ -623,7 +623,7 @@ private fun TrackedAppCard(
                         )
                     }
                     ReleaseNotesActions(
-                        title = app.latestVersionName ?: app.name,
+                        title = app.latestVersionName ?: app.repository,
                         tag = app.latestVersionName,
                         body = notes,
                         url = app.latestReleaseUrl
