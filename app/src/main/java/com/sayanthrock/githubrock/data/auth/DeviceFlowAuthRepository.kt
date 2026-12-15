@@ -18,7 +18,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class DeviceFlowException(message: String) : IllegalStateException(message)
-internal const val GITHUB_OAUTH_SCOPES = "repo workflow read:user user:email read:org notifications user:follow"
+/**
+ * Classic OAuth App scopes (least privilege for features actually used):
+ * repo (private repositories, issues, PRs, releases, security alerts),
+ * workflow (Actions workflow dispatch/files), gist (create/list gists),
+ * notifications, read:org (organization context), read:user + user:email
+ * + user:follow (profile, email, follow actions). Dangerous scopes such
+ * as delete_repo and admin:* are never requested. The Sayanth Rock Mobile
+ * GitHub App path requests no OAuth scopes except offline_access.
+ */
+internal const val GITHUB_OAUTH_SCOPES = "repo workflow gist read:user user:email read:org notifications user:follow"
 private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton

@@ -106,3 +106,19 @@ Checked against GitHub's "Authorizing OAuth apps" documentation:
 - Settings > Security > Review app access links to
   `https://github.com/settings/connections/applications/<client_id>` so
   users can review or revoke access.
+
+## OAuth scopes audit (2026-12-15)
+
+- Sayanth Rock Mobile (GitHub App) requests no OAuth scopes except
+  `offline_access`; access comes from the app's fine-grained permissions
+  and repository installation selection.
+- Classic OAuth App fallback requests least-privilege scopes for features
+  actually used: `repo`, `workflow`, `gist`, `read:user`, `user:email`,
+  `read:org`, `notifications`, `user:follow`. Dangerous scopes
+  (`delete_repo`, `admin:*`) are never requested; unused scopes such as
+  `codespace`, `packages`, `project`, and `write:org` are not requested.
+- Granted scopes may be less than requested. `OAuthScopes` understands
+  normalized scopes (`user` includes `user:email`/`user:follow`; `repo`
+  includes `public_repo`/`security_events`) and reports missing scopes so
+  reduced functionality can be explained and re-requested. PAT validation
+  already reads the `X-OAuth-Scopes` header from `GET /user`.

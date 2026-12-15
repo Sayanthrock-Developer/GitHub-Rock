@@ -132,3 +132,52 @@ class GitHubPersonalAccessTokenValidator @Inject constructor(
             }
         }
 }
+
+/**
+ * OAuth scope helpers following GitHub's "Scopes for OAuth apps" docs.
+ * Granted scopes can be less than requested; [missingScopes] lets callers
+ * explain reduced functionality and offer to re-request. Normalized
+ * scopes are understood: a broader granted scope satisfies narrower ones
+ * (for example `user` includes `user:email` and `user:follow`, and
+ * `repo` includes `public_repo` and `security_events`).
+ */
+object OAuthScopes {
+    /** Scopes GitHub Rock must never request. */
+    fun isDangerous(scope: String): Boolean =
+        scope == "delete_repo" || scope.startsWith("admin:")
+
+    private val impliedBy: Map<String, Set<String>> = mapOf(
+        "user" to setOf("read:user", "user:email", "user:follow"),
+        "repo" to setOf("public_repo", "repo:status", "repo_deployment", "repo:invite", "security_events"),
+        "public_repo" to setOf("repo:status", "repo_deployment"),
+        "write:org" to setOf("read:org"),
+        "admin:org" to setOf("write:org", "read:org"),
+        "project" to setOf("read:project"),
+        "write:packages" to setOf("read:packages"),
+        "admin:public_key" to setOf("write:public_key", "read:public_key"),
+        "write:public_key" to setOf("read:public_key"),
+        "admin:repo_hook" to setOf("write:repo_hook", "read:repo_hook"),
+        "write:repo_hook" to setOf("read:repo_hook"),
+        "admin:org_hook" to setOf("read:org_hook")
+    )
+
+    fun expand(granted: Collection<String>): Set<String> {
+        val result = granted.map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+        var changed = true
+        while (changed) {
+            changed = false
+            for (scope in result.toList()) {
+                impliedBy[scope]?.forEach { if (result.add(it)) changed = true }
+            }
+        }
+        return result
+    }
+
+    fun satisfies(granted: Collection<String>, required: String): Boolean =
+        required in expand(granted)
+
+    fun missingScopes(granted: Collection<String>, requested: Collection<String>): List<String> {
+        val expanded = expand(granted)
+        return requested.filter { it !in expanded }
+    }
+}
