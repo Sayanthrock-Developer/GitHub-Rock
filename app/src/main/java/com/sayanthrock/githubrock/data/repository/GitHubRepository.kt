@@ -134,12 +134,18 @@ class GitHubRepository @Inject constructor(
         owner: String, repo: String, organization: String? = null,
         name: String? = null, description: String? = null, defaultBranchOnly: Boolean = false
     ): GitHubRepositoryModel = withContext(Dispatchers.IO) {
-        api.forkRepository(owner, repo, buildJsonObject {
+        val fork = api.forkRepository(owner, repo, buildJsonObject {
             organization?.takeIf(String::isNotBlank)?.let { put("organization", it.trim()) }
             name?.takeIf(String::isNotBlank)?.let { put("name", it.trim()) }
-            description?.takeIf(String::isNotBlank)?.let { put("description", it.trim()) }
             put("default_branch_only", defaultBranchOnly)
         })
+        // The forks endpoint has no description parameter; apply it afterwards.
+        val wanted = description?.trim().orEmpty()
+        if (wanted.isNotEmpty() && wanted != fork.description.orEmpty()) {
+            runCatchingPreservingCancellation {
+                api.updateRepository(fork.owner.login, fork.name, buildJsonObject { put("description", wanted) })
+            }.getOrDefault(fork)
+        } else fork
     }
 
     /** Sync a fork branch with its upstream parent; returns GitHub's message. */
