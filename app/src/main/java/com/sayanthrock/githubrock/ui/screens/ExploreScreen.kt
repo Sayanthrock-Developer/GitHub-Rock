@@ -85,6 +85,8 @@ fun ExploreScreen(
     onOpenProfile: (String) -> Unit,
     onBack: () -> Unit,
     viewModel: ExploreViewModel = hiltViewModel(),
+    onOpenInstallableApps: () -> Unit = {},
+    onOpenCollections: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var query by remember(state.query) { mutableStateOf(state.query) }
@@ -143,6 +145,23 @@ fun ExploreScreen(
                     subtitle = tr("Discover projects from the GitHub community"),
                     onBack = onBack
                 )
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenInstallableApps) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("Installable Apps"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("Apps with verified release assets only"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenCollections) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("Curated Collections"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("Hand-picked app collections"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
 
             item {

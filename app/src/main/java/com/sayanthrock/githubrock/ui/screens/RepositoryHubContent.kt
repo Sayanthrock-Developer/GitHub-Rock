@@ -96,6 +96,8 @@ import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
 import com.sayanthrock.githubrock.core.util.ReleaseAssetInfo
 import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockLazyScrollArea
+import com.sayanthrock.githubrock.ui.components.RockScrollArea
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationLoader
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
@@ -337,8 +339,9 @@ private fun TranslationPickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                RockLazyScrollArea(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxHeight = 420.dp,
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
                     item {
@@ -1335,8 +1338,14 @@ private fun WhatsNewCard(
                     val blocks = remember(body) {
                         MarkdownRenderer.render(body).take(MAX_RELEASE_BLOCKS)
                     }
-                    blocks.forEachIndexed { index, block ->
-                        MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                    RockScrollArea(
+                        modifier = Modifier.fillMaxWidth(),
+                        maxHeight = 420.dp,
+                        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                    ) {
+                        blocks.forEachIndexed { index, block ->
+                            MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                        }
                     }
                 } ?: Text(tr("No release notes were provided."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1370,8 +1379,9 @@ private fun WhatsNewTranslationPickerDialog(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                RockLazyScrollArea(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxHeight = 360.dp,
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
                     items(GoogleTranslationService.supportedLanguages, key = { it.code }) { language ->
@@ -1465,9 +1475,12 @@ private fun RepositoryMarkdownCard(
 ) {
     val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        RockScrollArea(
+            modifier = Modifier.fillMaxWidth(),
+            maxHeight = 560.dp,
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+        ) {
             blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
-
         }
     }
 }

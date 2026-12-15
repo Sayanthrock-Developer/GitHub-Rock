@@ -33,6 +33,8 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- Shizuku/Sui visibility for the optional advanced installer. -->
+        <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
     <application
@@ -134,6 +136,24 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/github_rock_widget_info" />
+        </receiver>
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false" />
+
+        <receiver
+            android:name=".feature.installer.InstallStatusReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".updates.UpdateDownloadReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.sayanthrock.githubrock.action.DOWNLOAD_UPDATE" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

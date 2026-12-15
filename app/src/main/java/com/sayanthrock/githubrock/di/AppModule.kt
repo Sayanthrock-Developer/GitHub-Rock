@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.room.Room
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.sayanthrock.githubrock.BuildConfig
+import com.sayanthrock.githubrock.core.download.MirrorSafeDownloadInterceptor
+import com.sayanthrock.githubrock.core.forge.ForgeApiClient
+import com.sayanthrock.githubrock.core.forge.ForgeCredentialStore
+import com.sayanthrock.githubrock.core.forge.KeystoreForgeCredentialStore
 import com.sayanthrock.githubrock.core.network.AuthInterceptor
 import com.sayanthrock.githubrock.core.network.GitHubAuthApi
 import com.sayanthrock.githubrock.core.network.GitHubGraphQlApi
@@ -22,6 +26,7 @@ import com.sayanthrock.githubrock.data.local.MIGRATION_6_7
 import com.sayanthrock.githubrock.data.local.MIGRATION_7_8
 import com.sayanthrock.githubrock.data.local.MIGRATION_8_9
 import com.sayanthrock.githubrock.data.local.MIGRATION_9_10
+import com.sayanthrock.githubrock.data.local.MIGRATION_10_11
 import com.sayanthrock.githubrock.data.local.RepositoryDao
 import com.sayanthrock.githubrock.data.local.UpdateHistoryDao
 import dagger.Binds
@@ -45,11 +50,21 @@ abstract class SecurityModule {
     @Binds
     @Singleton
     abstract fun bindTokenStore(implementation: KeystoreTokenStore): TokenStore
+
+    /** Per-host forge PATs, encrypted separately from GitHub tokens. */
+    @Binds
+    @Singleton
+    abstract fun bindForgeCredentialStore(implementation: KeystoreForgeCredentialStore): ForgeCredentialStore
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+    /** Forge client with per-host PATs attached only on exact host match. */
+    @Provides
+    @Singleton
+    fun forgeApiClient(credentials: ForgeCredentialStore): ForgeApiClient = ForgeApiClient(credentials)
+
     @Provides
     @Singleton
     fun json(): Json = Json {
@@ -86,6 +101,11 @@ object AppModule {
     fun downloadClient(authInterceptor: AuthInterceptor): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
         .addInterceptor(NetworkRetryInterceptor())
+        // Network interceptor: runs per redirect hop, strips GitHub credentials for
+        // mirror/forge hosts and blocks unsafe (http/credential/private) redirects.
+        // AuthInterceptor already only attaches the token on GitHub hosts; this is
+        // defence in depth so a token can never reach a mirror.
+        .addNetworkInterceptor(MirrorSafeDownloadInterceptor())
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(120, TimeUnit.SECONDS)
@@ -144,7 +164,7 @@ object AppModule {
         AppDatabase::class.java,
         "github-rock.db"
     )
-        .addMigrations(MIGRATION_1_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+        .addMigrations(MIGRATION_1_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
         .fallbackToDestructiveMigration()
         .build()
 
