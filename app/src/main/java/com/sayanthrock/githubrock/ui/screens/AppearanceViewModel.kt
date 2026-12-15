@@ -26,7 +26,10 @@ import com.sayanthrock.githubrock.data.settings.RemoteImageSize
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 import com.sayanthrock.githubrock.data.settings.RockShapePreset
+import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
+import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
+import com.sayanthrock.githubrock.updates.UpdateCheckScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,7 +39,8 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class AppearanceViewModel @Inject constructor(
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val updateCheckScheduler: UpdateCheckScheduler
 ) : ViewModel() {
     val state: StateFlow<AppearancePreferences> = preferences.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppearancePreferences())
     val forgeHosts: StateFlow<Set<String>> = preferences.forgeHosts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -48,6 +52,17 @@ class AppearanceViewModel @Inject constructor(
     fun setDownloadsSaveToPublicFolder(enabled: Boolean) = viewModelScope.launch { preferences.setDownloadsSaveToPublicFolder(enabled) }
     fun setDeleteApkAfterInstall(enabled: Boolean) = viewModelScope.launch { preferences.setDeleteApkAfterInstall(enabled) }
     fun setPendingUpdatesBadge(enabled: Boolean) = viewModelScope.launch { preferences.setPendingUpdatesBadge(enabled) }
+    val scheduledUpdateChecks: StateFlow<ScheduledUpdateCheckSettings> =
+        preferences.scheduledUpdateChecks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScheduledUpdateCheckSettings())
+    fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = viewModelScope.launch {
+        preferences.setScheduledUpdateChecks(settings)
+        updateCheckScheduler.apply(settings)
+    }
+    fun checkTrackedAppsNow() = viewModelScope.launch { updateCheckScheduler.checkNow() }
+    val downloadMirror: StateFlow<DownloadMirrorSettings> =
+        preferences.downloadMirror.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadMirrorSettings())
+    fun setDownloadMirror(settings: DownloadMirrorSettings) = viewModelScope.launch { preferences.setDownloadMirror(settings) }
+    fun resetDownloadMirror() = viewModelScope.launch { preferences.resetDownloadMirror() }
     fun addForgeHost(host: String) = viewModelScope.launch { preferences.addForgeHost(host) }
     fun removeForgeHost(host: String) = viewModelScope.launch { preferences.removeForgeHost(host) }
 

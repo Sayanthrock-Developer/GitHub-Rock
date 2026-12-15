@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.core.util.BuildRunTracker
 import com.sayanthrock.githubrock.core.util.SourceFileDecoder
+import com.sayanthrock.githubrock.core.security.TokenStore
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,8 @@ data class FileEditorState(
 @HiltViewModel
 class RepositoryDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repository: GitHubRepository
+    private val repository: GitHubRepository,
+    private val tokenStore: TokenStore
 ) : ViewModel() {
     private val owner: String = checkNotNull(savedStateHandle["owner"])
     private val repo: String = checkNotNull(savedStateHandle["repo"])
@@ -152,6 +154,7 @@ class RepositoryDetailViewModel @Inject constructor(
     }
 
     fun saveEditor(featureBranch: String, commitMessage: String) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
         val editor = _state.value.editor ?: return@launch
         if (!BuildRunTracker.isSafeRef(featureBranch)) {
             _state.update { it.copy(error = "Use a valid review branch name") }
@@ -192,6 +195,7 @@ class RepositoryDetailViewModel @Inject constructor(
     }
 
     fun renameOrMoveFile(sourcePath: String, destinationPath: String, featureBranch: String, commitMessage: String) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
         if (!isSafeFilePath(sourcePath) || !isSafeFilePath(destinationPath) || sourcePath == destinationPath) {
             _state.update { it.copy(error = "Use a different valid relative destination path") }
             return@launch
@@ -217,6 +221,7 @@ class RepositoryDetailViewModel @Inject constructor(
     }
 
     fun deleteFile(path: String, featureBranch: String, commitMessage: String) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
         if (!isSafeFilePath(path)) {
             _state.update { it.copy(error = "Use a valid relative file path") }
             return@launch
@@ -235,6 +240,12 @@ class RepositoryDetailViewModel @Inject constructor(
             load(RepoSection.Code)
         }.onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to delete the file") } }
         _state.update { it.copy(loading = false) }
+    }
+
+    private fun requireSignedIn(): Boolean {
+        val signedIn = !tokenStore.guestMode() && tokenStore.read() != null
+        if (!signedIn) _state.update { it.copy(error = "Guest mode is read-only. Sign in with GitHub to edit or delete files.") }
+        return signedIn
     }
 
     fun mergePullRequest(number: Int, method: String = "merge") = viewModelScope.launch {
@@ -420,6 +431,21 @@ class RepositoryDetailViewModel @Inject constructor(
         runCatching { repository.createDraftRelease(owner, repo, tag.trim(), name.trim(), body.trim(), prerelease) }
             .onSuccess { release -> _state.update { it.copy(releases = listOf(release) + it.releases, message = "Draft release ${release.tagName} created") } }
             .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to create draft release") } }
+        _state.update { it.copy(loading = false) }
+    }
+
+    fun generateReleaseNotes(tag: String, onResult: (String, String) -> Unit) = viewModelScope.launch {
+        if (tag.isBlank()) {
+            _state.update { it.copy(error = "Enter a tag first to generate release notes") }
+            return@launch
+        }
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching { repository.generateReleaseNotes(owner, repo, tag.trim()) }
+            .onSuccess { (name, body) ->
+                onResult(name, body)
+                _state.update { it.copy(message = "Release notes generated") }
+            }
+            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to generate release notes. The tag must already exist on GitHub.") } }
         _state.update { it.copy(loading = false) }
     }
 

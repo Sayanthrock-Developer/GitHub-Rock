@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,20 +101,21 @@ private fun WorkflowLogDialog(title: String, log: String, onDismiss: () -> Unit)
                 )
                 HorizontalDivider()
                 SelectionContainer {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .horizontalScroll(rememberScrollState())
-                            .padding(16.dp)
+                    RockScrollArea(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) {
-                        Text(
-                            highlightedLog(log, terminal = false),
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.widthIn(min = 560.dp)
-                        )
+                        Box(
+                            Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(16.dp)
+                        ) {
+                            Text(
+                                highlightedLog(log, terminal = false),
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.widthIn(min = 560.dp)
+                            )
+                        }
                     }
                 }
                 Row(
@@ -150,11 +149,13 @@ private fun WorkflowLogTerminal(title: String, log: String, onDismiss: () -> Uni
                     onDismiss = onDismiss
                 )
                 HorizontalDivider(color = Color(0xFF30363D))
-                LazyColumn(
-                    modifier = Modifier
+                RockLazyScrollArea(
+                    modifier = Modifier.fillMaxSize(),
+                    listModifier = Modifier
                         .fillMaxSize()
                         .horizontalScroll(horizontal)
                         .padding(vertical = 8.dp),
+                    scrollbarColor = TerminalMuted,
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     itemsIndexed(lines) { index, line ->

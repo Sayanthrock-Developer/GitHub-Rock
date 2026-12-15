@@ -71,6 +71,7 @@ import com.sayanthrock.githubrock.MainActivity
 import com.sayanthrock.githubrock.core.util.InstalledApkState
 import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
 import com.sayanthrock.githubrock.data.local.DownloadEntity
+import com.sayanthrock.githubrock.core.security.InstallGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -170,6 +171,16 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
                             return@ApplicationDownloadCard
                         }
 
+                        // Install gate: blocked APKs (checksum/signing) never reach the installer.
+                        // Opening an already-installed app is not an install and stays ungated.
+                        val installBlockedReason = InstallGate.blockReason(item)
+                        if (installBlockedReason != null &&
+                            (state?.installed != true || state.isUpdateAvailable)
+                        ) {
+                            errorMessage = installBlockedReason
+                            return@ApplicationDownloadCard
+                        }
+
                         // Keep Download, Install, and Open as separate actions.
                         // Download only saves the verified APK; it must never install it.
                         // Open launches an already-installed package, while Install explicitly
@@ -177,8 +188,10 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
                         val result = when {
                             // A newer downloaded APK must go through Android's installer.
                             // Do not open the currently installed version when "Update" is shown.
-                            state?.installed == true && state.isUpdateAvailable ->
-                                InstalledApkStateResolver.launchInstaller(context, file)
+                            state?.installed == true && state.isUpdateAvailable -> {
+                                viewModel.installDownload(item) { errorMessage = it }
+                                Result.success(Unit)
+                            }
 
                             // Only open the installed package when the downloaded APK is
                             // already installed at the same/newer version.
@@ -194,7 +207,10 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
                                 }
                             }
 
-                            else -> InstalledApkStateResolver.launchInstaller(context, file)
+                            else -> {
+                                viewModel.installDownload(item) { errorMessage = it }
+                                Result.success(Unit)
+                            }
                         }
                         result.onFailure { errorMessage = it.message ?: "Android could not complete the application action." }
                     },

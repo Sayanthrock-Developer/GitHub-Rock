@@ -139,6 +139,8 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.security)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     implementation(libs.androidx.browser)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)

@@ -188,7 +188,7 @@ fun DownloadsRedesignScreen(
                 DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.RETRYING -> viewModel.pause(item)
                 DownloadState.PAUSED -> viewModel.resume(item)
                 DownloadState.FAILED, DownloadState.CANCELLED -> viewModel.retry(item)
-                DownloadState.INSTALLABLE -> openDownloadedApk(context, item).onFailure { errorMessage = it.message }
+                DownloadState.INSTALLABLE -> viewModel.installDownload(item) { errorMessage = it }
                 DownloadState.COMPLETED -> if (item.isApkDownload()) openInstalledApplication(context, item).onFailure { errorMessage = it.message } else shareDownloadedFile(context, item).onFailure { errorMessage = it.message }
                 DownloadState.VERIFYING -> Unit
             }
@@ -220,7 +220,8 @@ fun DownloadsRedesignScreen(
                 onResume = { viewModel.resume(item); actionTargetId = null },
                 onRetry = { viewModel.retry(item); actionTargetId = null },
                 onCancel = { actionTargetId = null; cancelTargetId = item.id },
-                onInstall = { openDownloadedApk(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
+                onInstall = { viewModel.installDownload(item) { errorMessage = it }; actionTargetId = null },
+                onApproveSigningChange = { viewModel.approveSigningChange(item) },
                 onOpen = { openInstalledApplication(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
                 onInspect = {
                     val file = item.localPath?.let(::File)?.takeIf(File::exists)
@@ -479,7 +480,10 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
                 )
             }
             if (state == DownloadState.DOWNLOADING || state == DownloadState.RETRYING || state == DownloadState.PAUSED) TransferMeta(item)
-            if (isTerminal && item.sha256 != null) Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text(tr("Verified ✓"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            // A calculated hash alone is not verification: only a matched trusted digest is "Verified".
+            if (isTerminal && item.checksumVerificationStatus == "verified") Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text(tr("Verified ✓"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            else if (isTerminal && item.isApkDownload() && item.checksumVerificationStatus == "unavailable") Text(tr("Unverified"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item.downloadSource?.takeIf { it.isNotBlank() }?.let { source -> Text(tr("Source: ") + source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (state == DownloadState.FAILED && !item.errorMessage.isNullOrBlank()) Text(item.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (isTerminal && item.isApkDownload() && !localFileExists) Text(tr("APK file is missing. Retry to download it again."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -519,7 +523,7 @@ private fun DownloadListCard(item: DownloadEntity, onPrimaryAction: () -> Unit, 
 @Composable private fun StatusBadge(label: String, accent: Color) { Surface(shape = MaterialTheme.shapes.large, color = accent.copy(alpha = .12f), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) { Text(label, Modifier.padding(horizontal = RockSpacing.xs, vertical = RockSpacing.xxs), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) } }
 
 @Composable
-private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onResume: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit, onInstall: () -> Unit, onOpen: () -> Unit, onInspect: () -> Unit, onShare: () -> Unit, onSaveToDownloads: () -> Unit, onViewRelease: () -> Unit, onDelete: () -> Unit) {
+private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onResume: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit, onInstall: () -> Unit, onOpen: () -> Unit, onInspect: () -> Unit, onShare: () -> Unit, onSaveToDownloads: () -> Unit, onViewRelease: () -> Unit, onDelete: () -> Unit, onApproveSigningChange: () -> Unit = {}) {
     val state = item.state
     val localFileExists = item.localPath?.let(::File)?.isFile == true
     val terminal = state == DownloadState.COMPLETED || state == DownloadState.INSTALLABLE
@@ -528,6 +532,7 @@ private fun DownloadActionsSheet(item: DownloadEntity, onPause: () -> Unit, onRe
         item.repositoryFullName?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item.releaseName?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SecurityVerificationSection(item, onApproveSigningChange = onApproveSigningChange)
         if (state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING) ActionRow(Icons.Default.Pause, "Pause download", onPause)
         if (state == DownloadState.PAUSED) ActionRow(Icons.Default.PlayArrow, "Resume download", onResume)
         if (state == DownloadState.FAILED || state == DownloadState.CANCELLED) ActionRow(Icons.Default.Refresh, "Retry download", onRetry)
@@ -577,7 +582,6 @@ internal fun formatDownloadTimestamp(value: Long): String = runCatching {
         .withZone(ZoneId.of("Asia/Kolkata"))
         .format(Instant.ofEpochMilli(value))
 }.getOrDefault("Recently")
-private fun openDownloadedApk(context: Context, item: DownloadEntity): Result<Unit> = runCatching { require(item.isApkDownload()) { "This download is not an APK." }; val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded APK file is no longer available. Download it again."); InstalledApkStateResolver.launchInstaller(context, file).getOrThrow() }
 private fun openInstalledApplication(context: Context, item: DownloadEntity): Result<Unit> = runCatching { require(item.isApkDownload()) { "This download is not an APK application." }; val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded APK file is no longer available. Download it again."); val state = InstalledApkStateResolver.resolve(context, file) ?: error("Unable to read the installed application identity."); require(state.installed) { "This application is not installed yet. Use Install first." }; require(InstalledApkStateResolver.launchInstalledApp(context, state)) { "The installed application cannot be opened on this device." } }
 private fun shareDownloadedFile(context: Context, item: DownloadEntity): Result<Unit> = runCatching { val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded file is no longer available. Download it again."); val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file); val mime = if (item.isApkDownload()) "application/vnd.android.package-archive" else "application/octet-stream"; context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Share ${item.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 private fun viewRelease(context: Context, item: DownloadEntity): Result<Unit> = runCatching {

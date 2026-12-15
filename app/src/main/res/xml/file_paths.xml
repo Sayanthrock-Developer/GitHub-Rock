@@ -2,5 +2,7 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <files-path name="downloads" path="downloads/" />
     <external-files-path name="external_downloads" path="Download/" />
+    <!-- DiagnosticExporter temp TXT/ZIP exports (cacheDir/diagnostics). -->
+    <cache-path name="diagnostics" path="diagnostics/" />
 </paths>
 
