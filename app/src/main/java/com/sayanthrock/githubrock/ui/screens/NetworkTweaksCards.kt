@@ -2,7 +2,9 @@ package com.sayanthrock.githubrock.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -109,20 +111,26 @@ fun DownloadMirrorCard(
                 )
             }
             Text(tr("Mirror preset"), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                listOf(
+                    "gh-proxy" to DownloadMirror.GH_PROXY_PRESET_PREFIX,
+                    "ghfast.top" to DownloadMirror.GHFAST_PRESET_PREFIX,
+                    "gh-proxy-go" to DownloadMirror.GH_PROXY_GO_PRESET_PREFIX
+                ).forEach { (label, preset) ->
+                    FilterChip(
+                        selected = prefixInput.trim().trimEnd('/').equals(preset.trimEnd('/'), ignoreCase = true),
+                        onClick = { prefixInput = preset; error = null },
+                        label = { Text(tr(label)) }
+                    )
+                }
                 FilterChip(
-                    selected = DownloadMirror.isGhProxyPreset(prefixInput),
-                    onClick = { prefixInput = DownloadMirror.GH_PROXY_PRESET_PREFIX; error = null },
-                    label = { Text(tr("gh-proxy (public demo)")) }
-                )
-                FilterChip(
-                    selected = prefixInput.isNotBlank() && !DownloadMirror.isGhProxyPreset(prefixInput),
-                    onClick = { if (DownloadMirror.isGhProxyPreset(prefixInput)) prefixInput = ""; error = null },
+                    selected = prefixInput.isNotBlank() && !DownloadMirror.isPublicPreset(prefixInput),
+                    onClick = { if (DownloadMirror.isPublicPreset(prefixInput)) prefixInput = ""; error = null },
                     label = { Text(tr("Custom")) }
                 )
             }
             Text(
-                tr("gh-proxy puts its prefix before the full GitHub URL and only works for GitHub files. The public demo can be slow or overloaded; for heavy use, self-host gh-proxy and enter it as a custom prefix. Selecting a preset does not turn the mirror on."),
+                tr("Public presets put their prefix before the full GitHub URL and only work for GitHub files. Public services can be slow or overloaded; for heavy use, self-host and enter it as a custom prefix. Selecting a preset does not turn the mirror on."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )

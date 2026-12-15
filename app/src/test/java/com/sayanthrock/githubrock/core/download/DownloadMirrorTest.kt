@@ -99,6 +99,24 @@ class DownloadMirrorTest {
         assertNotNull(DownloadMirror.buildMirrorUrl("https://codeberg.org/owner/repo/releases/download/v1/app.apk", enabled))
     }
 
+    @Test fun ghfastAndGhProxyGoPresets() {
+        listOf(
+            DownloadMirror.GHFAST_PRESET_PREFIX to "ghfast.top",
+            DownloadMirror.GH_PROXY_GO_PRESET_PREFIX to "github.moeyy.xyz"
+        ).forEach { (preset, host) ->
+            assertNull(DownloadMirror.buildMirrorUrl(original, DownloadMirrorSettings(prefix = preset)))
+            assertNull(DownloadMirror.validatePrefix(preset))
+            assertTrue(DownloadMirror.isPublicPreset(preset))
+            val settings = DownloadMirrorSettings(true, preset)
+            val built = DownloadMirror.buildMirrorUrl(original, settings)
+            assertEquals(preset + original, built)
+            assertEquals(listOf(original, built), DownloadMirror.candidateUrls(original, settings))
+            assertTrue(DownloadTokenPolicy.shouldStripCredentials(host))
+            assertNull(DownloadMirror.buildMirrorUrl("https://codeberg.org/owner/repo/releases/download/v1/app.apk", settings))
+            assertTrue(DownloadMirror.sourceLabel(original, built, null, null).contains("unverified"))
+        }
+    }
+
     @Test fun unsafeRedirectsBlocked() {
         assertTrue(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "/releases/download/v1/app.apk"))
         assertTrue(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "https://objects.githubusercontent.com/app.apk"))

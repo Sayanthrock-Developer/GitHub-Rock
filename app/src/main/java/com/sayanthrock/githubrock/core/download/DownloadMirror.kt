@@ -25,6 +25,15 @@ object DownloadMirror {
     const val GH_PROXY_PRESET_PREFIX = "https://gh.api.99988866.xyz/"
     const val GH_PROXY_PROJECT_URL = "https://github.com/hunshcn/gh-proxy"
 
+    /** ghfast.top: prefix + full original GitHub URL, e.g. https://ghfast.top/https://github.com/... */
+    const val GHFAST_PRESET_PREFIX = "https://ghfast.top/"
+
+    /** Public gh-proxy-go instance named in moeyy01/gh-proxy-go README; same prefix format. */
+    const val GH_PROXY_GO_PRESET_PREFIX = "https://github.moeyy.xyz/"
+    const val GH_PROXY_GO_PROJECT_URL = "https://github.com/moeyy01/gh-proxy-go"
+
+    val publicPresetPrefixes = listOf(GH_PROXY_PRESET_PREFIX, GHFAST_PRESET_PREFIX, GH_PROXY_GO_PRESET_PREFIX)
+
     /** Hosts gh-proxy can accelerate (release/archive/raw/gist files). */
     private val ghProxyOriginHosts = setOf(
         "github.com", "raw.githubusercontent.com", "gist.githubusercontent.com",
@@ -32,8 +41,10 @@ object DownloadMirror {
         "release-assets.githubusercontent.com", "github-releases.githubusercontent.com"
     )
 
-    fun isGhProxyPreset(prefix: String): Boolean =
-        prefix.trim().trimEnd('/').equals(GH_PROXY_PRESET_PREFIX.trimEnd('/'), ignoreCase = true)
+    fun isGhProxyPreset(prefix: String): Boolean = isPublicPreset(prefix)
+
+    fun isPublicPreset(prefix: String): Boolean =
+        publicPresetPrefixes.any { prefix.trim().trimEnd('/').equals(it.trimEnd('/'), ignoreCase = true) }
 
     /** Returns a user-readable error, or null when [rawPrefix] is safe to store/use. */
     fun validatePrefix(rawPrefix: String): String? {
@@ -72,7 +83,7 @@ object DownloadMirror {
         // gh-proxy only accelerates GitHub files; never route forge/other hosts
         // through the public demo preset (a custom self-hosted prefix is the
         // user's own choice and keeps the generic behaviour).
-        if (isGhProxyPreset(prefix) && uri.host.lowercase() !in ghProxyOriginHosts) return null
+        if (isPublicPreset(prefix) && uri.host.lowercase() !in ghProxyOriginHosts) return null
         val built = if (URL_PLACEHOLDER in prefix) {
             prefix.replace(URL_PLACEHOLDER, original)
         } else {
