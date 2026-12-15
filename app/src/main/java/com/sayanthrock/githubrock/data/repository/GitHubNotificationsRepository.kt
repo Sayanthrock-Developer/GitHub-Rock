@@ -1,6 +1,9 @@
 package com.sayanthrock.githubrock.data.repository
 
 import com.sayanthrock.githubrock.core.model.GitHubNotification
+import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.core.security.TokenStore
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
@@ -40,6 +43,47 @@ class GitHubNotificationsRepository @Inject constructor(
     }
 
     fun clearSystemNotifications() = systemNotifications.cancelAllGitHub()
+
+    /** Manual (reason=manual) and watched-repository (reason=subscribed) threads. */
+    suspend fun loadSubscriptions(): List<GitHubNotification> = withContext(Dispatchers.IO) {
+        requireSession()
+        val all = mutableListOf<GitHubNotification>()
+        for (page in 1..10) {
+            val batch = githubApi.notifications(page = page, perPage = 50)
+            all += batch
+            if (batch.size < 50) break
+        }
+        all.distinctBy { it.id }.filter { it.reason == "manual" || it.reason == "subscribed" }
+    }
+
+    suspend fun unsubscribeThread(id: String): Boolean = withContext(Dispatchers.IO) {
+        requireSession(); githubApi.unsubscribeNotificationThread(id).isSuccessful
+    }
+
+    suspend fun loadWatched(): List<GitHubRepositoryModel> = withContext(Dispatchers.IO) {
+        requireSession()
+        val all = mutableListOf<GitHubRepositoryModel>()
+        for (page in 1..10) {
+            val batch = githubApi.watchedRepositories(page = page)
+            all += batch
+            if (batch.size < 100) break
+        }
+        all.distinctBy { it.id }
+    }
+
+    suspend fun unwatch(owner: String, repo: String): Boolean = withContext(Dispatchers.IO) {
+        requireSession(); githubApi.unwatchRepository(owner, repo).isSuccessful
+    }
+
+    /** Public API supports all-activity or ignore; custom event types are web-only. */
+    suspend fun setWatchMode(owner: String, repo: String, ignore: Boolean): Boolean = withContext(Dispatchers.IO) {
+        requireSession()
+        runCatching {
+            githubApi.watchRepository(owner, repo, JsonObject(mapOf(
+                "subscribed" to JsonPrimitive(!ignore), "ignored" to JsonPrimitive(ignore)
+            )))
+        }.isSuccess
+    }
 
     suspend fun markAllRead(): Boolean = withContext(Dispatchers.IO) {
         requireSession()
