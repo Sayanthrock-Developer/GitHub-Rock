@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.di
 
+import com.sayanthrock.githubrock.core.network.CustomPropertiesApi
 import com.sayanthrock.githubrock.core.network.GitHubProfileApi
 import dagger.Module
 import dagger.Provides
@@ -15,4 +16,9 @@ object NativeProfileModule {
     @Singleton
     fun nativeProfileApi(retrofit: Retrofit): GitHubProfileApi =
         retrofit.create(GitHubProfileApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customPropertiesApi(retrofit: Retrofit): CustomPropertiesApi =
+        retrofit.create(CustomPropertiesApi::class.java)
 }
