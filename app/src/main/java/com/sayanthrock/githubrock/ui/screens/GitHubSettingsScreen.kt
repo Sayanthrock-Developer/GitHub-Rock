@@ -76,6 +76,7 @@ fun GitHubSettingsScreen(
     onOpenForgeConnections: () -> Unit = {},
     onOpenAdvancedInstaller: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
+    onOpenCustomProperties: () -> Unit = {},
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
     notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
@@ -130,6 +131,13 @@ fun GitHubSettingsScreen(
                     SettingsRow(RockIcon.Person, "Email", profile?.email ?: "Not available from the current GitHub response") { }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Settings, "Connected GitHub accounts", "Add, switch, and remove accounts") { onOpenAccounts() }
+                }
+            }
+
+            item { StandardSectionHeader("Organization") }
+            item {
+                StandardSettingsGroup {
+                    SettingsRow(RockIcon.Repositories, "Custom properties", "Organization repository metadata: properties, values and search") { onOpenCustomProperties() }
                 }
             }
 

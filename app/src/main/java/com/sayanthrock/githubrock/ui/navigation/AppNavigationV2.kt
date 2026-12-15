@@ -85,6 +85,7 @@ private const val AUTO_MATCH_ROUTE = "auto-match"
 private const val FORGE_CONNECTIONS_ROUTE = "forge-connections"
 private const val DIAGNOSTICS_ROUTE = "diagnostics"
 private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
+private const val CUSTOM_PROPERTIES_ROUTE = "custom-properties"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -334,7 +335,8 @@ fun MainNavigationV2(
                 onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
                 onOpenForgeConnections = { navController.navigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
                 onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
-                onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } }) }
+                onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
+                onOpenCustomProperties = { navController.navigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 LaunchedEffect(Unit) {
                     navController.navigate(TopDestinationV2.Options.route) {
@@ -356,6 +358,7 @@ fun MainNavigationV2(
                     onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }
                 )
             }
+            composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::navigateUp) }
             composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::navigateUp) }
             composable(APP_INFORMATION_ROUTE) { AppInformationScreen(navController::navigateUp) }
             composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::navigateUp) }
