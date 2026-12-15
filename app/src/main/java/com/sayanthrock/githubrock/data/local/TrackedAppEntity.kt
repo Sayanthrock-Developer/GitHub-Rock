@@ -31,7 +31,15 @@ data class TrackedAppEntity(
     val permanentlyIgnored: Boolean = false,
     val lastCheckedAt: Long? = null,
     val enabled: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    // Premium security (v10): trusted signing identity for drift detection.
+    // Null on legacy rows until trust is established with evidence/approval.
+    val trustedCertificateSha256: String? = null,
+    /** Newline-separated past trusted certificates (rotation history). */
+    val trustedCertificateHistory: String? = null,
+    val trustEstablishedAt: Long? = null,
+    /** e.g. installed_app, verified_checksum, user_approved, lineage_rotation. */
+    val trustSource: String? = null
 )
 
 @Dao
@@ -68,6 +76,9 @@ interface TrackedAppDao {
 
     @Query("UPDATE tracked_apps SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
+
+    @Query("UPDATE tracked_apps SET trustedCertificateSha256 = :certificateSha256, trustedCertificateHistory = :history, trustEstablishedAt = :establishedAt, trustSource = :source WHERE id = :id")
+    suspend fun updateTrustedCertificate(id: Long, certificateSha256: String?, history: String?, establishedAt: Long?, source: String?)
 
     @Query("DELETE FROM tracked_apps WHERE id = :id")
     suspend fun delete(id: Long)

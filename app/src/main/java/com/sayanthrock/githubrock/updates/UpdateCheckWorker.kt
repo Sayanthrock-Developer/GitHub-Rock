@@ -1,0 +1,99 @@
+package com.sayanthrock.githubrock.updates
+
+import android.content.Context
+import android.os.Build
+import androidx.hilt.work.HiltWorker
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.sayanthrock.githubrock.data.local.TrackedAppDao
+import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+/**
+ * Background check of every enabled tracked app (GitHub + Codeberg/Forgejo/Gitea via
+ * [GitHubAppUpdateRepository.checkForUpdate]). Discovery only: it records the latest
+ * release and notifies once per new version; downloading/installing need explicit taps.
+ */
+@HiltWorker
+class UpdateCheckWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val dao: TrackedAppDao,
+    private val updates: GitHubAppUpdateRepository,
+    private val preferences: AppPreferences,
+    private val notifications: UpdateNotificationManager
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val settings = preferences.scheduledUpdateChecks.first()
+        // Periodic work is cancelled on disable; this guards an already-queued run.
+        // A manual one-off check (KEY_MANUAL) always runs.
+        if (!settings.enabled && !inputData.getBoolean(KEY_MANUAL, false)) return Result.success()
+        val apps = dao.observeAll().first().filter { it.enabled }
+        if (apps.isEmpty()) return Result.success()
+
+        refreshInstalledVersions()
+        var transientFailures = 0
+        var rateLimited = false
+        val notified = preferences.notifiedUpdateKeys.first().toMutableSet()
+        var notifiedChanged = false
+
+        for (app in apps) {
+            try {
+                val check = updates.checkForUpdate(app.id)
+                val refreshed = check.trackedApp
+                if (ScheduledUpdateCheckPolicy.shouldNotify(refreshed, notified)) {
+                    notifications.showUpdateAvailable(refreshed)
+                    notified += ScheduledUpdateCheckPolicy.notificationKey(refreshed)
+                    notifiedChanged = true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                when {
+                    ScheduledUpdateCheckPolicy.isRateLimit(error) -> {
+                        // Respect the limit: stop this run, next period tries again.
+                        rateLimited = true
+                        break
+                    }
+                    ScheduledUpdateCheckPolicy.isTransient(error) -> transientFailures++
+                    else -> Unit // no stable release / bad source: not retryable
+                }
+            }
+        }
+        if (notifiedChanged) {
+            preferences.setNotifiedUpdateKeys(ScheduledUpdateCheckPolicy.pruneNotifiedKeys(notified))
+        }
+        return when {
+            rateLimited -> Result.success()
+            transientFailures > 0 && runAttemptCount < MAX_RETRIES -> Result.retry()
+            else -> Result.success()
+        }
+    }
+
+    /** Installed versions can change outside GitHub Rock; re-read before comparing. */
+    private suspend fun refreshInstalledVersions() = withContext(Dispatchers.IO) {
+        dao.observeAll().first().forEach { app ->
+            val pkg = app.packageName?.takeIf(String::isNotBlank) ?: return@forEach
+            val info = runCatching {
+                @Suppress("DEPRECATION")
+                val packageInfo = applicationContext.packageManager.getPackageInfo(pkg, 0)
+                val code = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode
+                else @Suppress("DEPRECATION") packageInfo.versionCode.toLong()
+                packageInfo.versionName to code
+            }.getOrNull()
+            updates.setInstalledVersion(app.id, pkg, info?.first, info?.second)
+        }
+    }
+
+    companion object {
+        const val KEY_MANUAL = "manual_update_check"
+        private const val MAX_RETRIES = 2
+    }
+}

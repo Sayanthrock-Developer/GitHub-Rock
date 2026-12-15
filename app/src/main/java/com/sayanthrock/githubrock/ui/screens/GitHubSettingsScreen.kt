@@ -74,6 +74,9 @@ fun GitHubSettingsScreen(
     onBack: () -> Unit,
     onOpenNotifications: () -> Unit = {},
     onOpenMoreOptions: () -> Unit = {},
+    onOpenForgeConnections: () -> Unit = {},
+    onOpenAdvancedInstaller: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
     notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
@@ -142,6 +145,8 @@ fun GitHubSettingsScreen(
             item {
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.AccountCircle, "Multiple GitHub accounts", "Manage signed-in identities and active account") { onOpenAccounts() }
+                    StandardSettingsDivider()
+                    SettingsRow(RockIcon.AccountCircle, "Forge Connections", "Codeberg, Gitea and Forgejo tokens, per host") { onOpenForgeConnections() }
                 }
             }
 
@@ -246,6 +251,20 @@ fun GitHubSettingsScreen(
                     SettingsRow(RockIcon.CloudDownload, "Downloads & library", "Downloaded releases, artifacts, and APKs") { onOpenDownloads() }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Storage, "Cache & local data", "Manage app-local cached data and storage") { onOpenDownloads() }
+                }
+            }
+
+            item { StandardSectionHeader("Installation") }
+            item {
+                StandardSettingsGroup {
+                    SettingsRow(RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku or Sui installation") { onOpenAdvancedInstaller() }
+                }
+            }
+
+            item { StandardSectionHeader("Developer & Diagnostics") }
+            item {
+                StandardSettingsGroup {
+                    SettingsRow(RockIcon.Security, "Share Diagnostic Logs", "Preview and share redacted logs") { onOpenDiagnostics() }
                 }
             }
 

@@ -39,9 +39,10 @@ data class UnifiedSearchPage(
 @Singleton
 class GitHubSearchRepository @Inject constructor(
     private val api: GitHubRestApi,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    // AppModule-provided client: per-host forge PAT attached only on exact host match.
+    private val forgeApi: ForgeApiClient
 ) {
-    private val forgeApi = ForgeApiClient()
 
     suspend fun repositories(query: String, page: Int, perPage: Int = 30): RepositorySearchPage =
         withContext(Dispatchers.IO) {
