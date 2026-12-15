@@ -32,16 +32,24 @@ object ScheduledUpdateCheckPolicy {
     fun networkType(settings: ScheduledUpdateCheckSettings): NetworkType =
         if (settings.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
 
-    /** Stable dedupe key: same app + same offered version notifies only once. */
+    /**
+     * Stable dedupe key: same app + same offered version notifies only once.
+     * A rebuilt same-version file (#461) keys on its asset identity too, so a
+     * different rebuild notifies again while the same rebuild does not.
+     */
     fun notificationKey(app: TrackedAppEntity): String =
-        "${app.sourceUrl.lowercase()}|${app.latestVersionName.orEmpty()}|${app.installedVersionName.orEmpty()}"
+        "${app.sourceUrl.lowercase()}|${app.latestVersionName.orEmpty()}|${app.installedVersionName.orEmpty()}" +
+            if (app.rebuiltUpdateAvailable) "|rebuilt:${GitHubAppUpdateRepository.assetIdentity(app).orEmpty()}" else ""
 
     fun shouldNotify(app: TrackedAppEntity, alreadyNotified: Set<String>): Boolean =
         app.enabled && !app.permanentlyIgnored &&
             !app.latestApkUrl.isNullOrBlank() &&
             app.latestVersionName != null &&
             app.latestVersionName != app.ignoredVersion &&
-            GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName) &&
+            (GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName) ||
+                (app.rebuiltUpdateAvailable &&
+                    GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.installedVersionName) &&
+                    GitHubAppUpdateRepository.assetIdentity(app) != app.skippedAssetIdentity)) &&
             notificationKey(app) !in alreadyNotified
 
     fun isRateLimit(error: Throwable): Boolean {

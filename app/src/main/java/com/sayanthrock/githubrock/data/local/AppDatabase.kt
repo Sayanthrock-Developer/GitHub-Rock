@@ -58,7 +58,7 @@ data class DownloadEntity(
     val errorMessage: String? = null,
     val fallbackUrl: String? = null,
     val checksumUrl: String? = null,
-    // Premium security (v10): checksum verification + signing drift.
+    // Premium security (v11): checksum verification + signing drift.
     val checksumVerificationStatus: String = "unavailable",
     val checksumSource: String? = null,
     val checksumVerifiedAt: Long? = null,
@@ -67,7 +67,7 @@ data class DownloadEntity(
     val signingWarning: String? = null,
     val installBlocked: Boolean = false,
     val signingReviewable: Boolean = false,
-    /** Human-readable origin/mirror label shown with the download (v10). */
+    /** Human-readable origin/mirror label shown with the download (v11). */
     val downloadSource: String? = null
 )
 
@@ -198,17 +198,30 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/** v9 -> v10 (main, #461 rebuilt-release detection): tracked-app asset identity columns. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetId INTEGER")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetName TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetSize INTEGER")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetUpdatedAt TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestAssetDigest TEXT")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN rebuiltUpdateAvailable INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN skippedAssetIdentity TEXT")
+    }
+}
 
 /**
- * v9 -> v10 (Premium security + updates): ONE migration combining checksum
+ * v10 -> v11 (Premium security + updates): ONE migration combining checksum
  * verification/signing-drift columns, the downloadSource mirror label, and
- * trusted-certificate columns on tracked_apps. Additive only: every existing
- * download and tracked app is preserved. Legacy rows are backfilled honestly
- * — a legacy download is "verified" only when a stored expected digest exists
- * and equals the stored calculated digest; legacy certificates are marked
- * legacy_untrusted, never trusted. (v8 -> v9 above is current main, untouched.)
+ * trusted-certificate columns on tracked_apps. Premium columns only; the
+ * #461 rebuilt-release columns arrive in MIGRATION_9_10 above. Additive only:
+ * every existing download and tracked app is preserved. Legacy rows are
+ * backfilled honestly — a legacy download is "verified" only when a stored
+ * expected digest exists and equals the stored calculated digest; legacy
+ * certificates are marked legacy_untrusted, never trusted.
  */
-val MIGRATION_9_10 = object : Migration(9, 10) {
+val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(database: SupportSQLiteDatabase) {
         database.execSQL("ALTER TABLE downloads ADD COLUMN checksumVerificationStatus TEXT NOT NULL DEFAULT 'unavailable'")
         database.execSQL("ALTER TABLE downloads ADD COLUMN checksumSource TEXT")
@@ -223,7 +236,7 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
         database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustedCertificateHistory TEXT")
         database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustEstablishedAt INTEGER")
         database.execSQL("ALTER TABLE tracked_apps ADD COLUMN trustSource TEXT")
-        // Backfill checksum state from pre-v10 columns without inventing trust.
+        // Backfill checksum state from pre-v11 columns without inventing trust.
         database.execSQL(
             "UPDATE downloads SET checksumVerificationStatus = 'verified', checksumSource = 'caller_supplied' " +
                 "WHERE expectedSha256 IS NOT NULL AND sha256 IS NOT NULL AND lower(expectedSha256) = lower(sha256)"
@@ -240,7 +253,7 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 10, exportSchema = false)
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 11, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao

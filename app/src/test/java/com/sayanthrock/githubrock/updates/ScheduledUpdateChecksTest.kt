@@ -57,6 +57,24 @@ class ScheduledUpdateChecksTest {
         assertEquals(2, ScheduledUpdateCheckPolicy.pruneNotifiedKeys(setOf("a", "b", "c"), max = 2).size)
     }
 
+    @Test fun rebuiltSameVersionNotifiesOncePerAsset() {
+        val rebuilt = app(latest = "1.0.0").copy(
+            rebuiltUpdateAvailable = true, latestAssetId = 11L,
+            latestAssetName = "app.apk", latestAssetDigest = "sha256:bbbb"
+        )
+        assertTrue(ScheduledUpdateCheckPolicy.shouldNotify(rebuilt, emptySet()))
+        val key = ScheduledUpdateCheckPolicy.notificationKey(rebuilt)
+        assertFalse(ScheduledUpdateCheckPolicy.shouldNotify(rebuilt, setOf(key)))
+        // A different rebuild of the same version is a new key.
+        assertTrue(ScheduledUpdateCheckPolicy.shouldNotify(
+            rebuilt.copy(latestAssetId = 12L, latestAssetDigest = "sha256:dddd"), setOf(key)))
+        // A skipped rebuilt file never notifies.
+        assertFalse(ScheduledUpdateCheckPolicy.shouldNotify(
+            rebuilt.copy(skippedAssetIdentity =
+                com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository.assetIdentity(rebuilt)),
+            emptySet()))
+    }
+
     @Test fun rateLimitRespectedAndTransientClassified() {
         assertTrue(ScheduledUpdateCheckPolicy.isRateLimit(RuntimeException("HTTP 429 too many requests")))
         assertTrue(ScheduledUpdateCheckPolicy.isRateLimit(RuntimeException("API rate limit exceeded")))

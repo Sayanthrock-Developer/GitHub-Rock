@@ -1,6 +1,7 @@
 # GitHub Rock — Premium Upgrade
 
-Ten features, integrated against current `main`. Nothing here weakens the
+Ten features, integrated against current `main` (including the merged
+organization-access rows, dependency bumps, and rebuilt-release detection). Nothing here weakens the
 existing app: every previous screen, option and install path keeps working,
 and the standard Android installer remains the default.
 
@@ -47,6 +48,20 @@ and the standard Android installer remains the default.
     redacted logs (tokens, cookies, passwords, emails and sensitive URL parts
     are removed at write and export time) and shares them only through the
     system share sheet, only when the user taps share.
+
+## Database
+
+Room is at **version 11**. Main's rebuilt-release detection (#461) owns
+v9 → v10 (`MIGRATION_9_10`: tracked-app asset-identity columns
+`latestAssetId/Name/Size/UpdatedAt/Digest`, `rebuiltUpdateAvailable`,
+`skippedAssetIdentity`). The Premium Upgrade adds exactly one further
+migration, **v10 → v11** (`MIGRATION_10_11`, premium columns only: download
+checksum-verification/signing-drift/`downloadSource` columns and tracked-app
+trusted-certificate columns, with the honest legacy backfill). Both
+migrations are registered in `AppModule`, so v9, v10 and fresh installs all
+reach v11 with existing downloads and tracked apps preserved. Scheduled
+update checks also surface a rebuilt same-version file (once per asset,
+never for a skipped rebuild), matching the tracked-apps screen.
 
 ## Honest limitations
 
