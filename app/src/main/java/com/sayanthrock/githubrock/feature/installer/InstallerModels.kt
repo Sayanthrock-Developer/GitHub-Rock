@@ -6,7 +6,7 @@ import java.io.File
  *  privileged modes are opt-in, require explicit authorization, and are
  *  never used silently or without per-install user consent. */
 
-enum class InstallerMode { STANDARD, SHIZUKU, SUI;
+enum class InstallerMode { STANDARD, SHIZUKU, SUI, THIRD_PARTY;
     companion object { fun fromStored(v: String?) = entries.firstOrNull { it.name == v } ?: STANDARD }
 }
 
@@ -45,6 +45,7 @@ object InstallerSelection {
     fun effectiveMode(preferred: InstallerMode, status: InstallerStatus): InstallerMode =
         when (preferred) {
             InstallerMode.STANDARD -> InstallerMode.STANDARD
+            InstallerMode.THIRD_PARTY -> InstallerMode.THIRD_PARTY
             InstallerMode.SHIZUKU, InstallerMode.SUI ->
                 if (status.availability == PrivilegedAvailability.READY) preferred
                 else InstallerMode.STANDARD
@@ -52,13 +53,18 @@ object InstallerSelection {
 
     fun canUsePrivileged(preferred: InstallerMode, status: InstallerStatus,
                          userConfirmed: Boolean): Boolean =
-        userConfirmed && preferred != InstallerMode.STANDARD &&
+        userConfirmed && (preferred == InstallerMode.SHIZUKU ||
+            preferred == InstallerMode.SUI) &&
             status.availability == PrivilegedAvailability.READY
 
     /** Human explanation; never claims silent install. */
     fun explain(preferred: InstallerMode, status: InstallerStatus): String = when {
         preferred == InstallerMode.STANDARD ->
             "Android's standard installer will ask you to confirm each install."
+        preferred == InstallerMode.THIRD_PARTY ->
+            "The APK is handed to the installer app you chose (or Android asks " +
+            "each time). That app asks you to confirm; if it is unavailable, " +
+            "the standard installer is used."
         status.availability == PrivilegedAvailability.READY ->
             "${preferred.name} is authorized. Installs still need your confirmation in GitHub Rock; " +
             "Android may still show its own prompts depending on device and server identity."

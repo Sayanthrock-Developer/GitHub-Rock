@@ -249,7 +249,7 @@ fun GitHubSettingsScreen(
             item { StandardSectionHeader("Installation") }
             item {
                 StandardSettingsGroup {
-                    SettingsRow(RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku or Sui installation") { onOpenAdvancedInstaller() }
+                    SettingsRow(RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku, Sui or third-party installation") { onOpenAdvancedInstaller() }
                 }
             }
 

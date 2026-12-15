@@ -33,14 +33,32 @@ class AdvancedInstallerViewModel @Inject constructor(
     var mode by mutableStateOf(preferences.mode); private set
     var status by mutableStateOf<InstallerStatus?>(null); private set
     var message by mutableStateOf<String?>(null); private set
+    var thirdPartyApps by mutableStateOf<List<ThirdPartyInstallerApp>>(emptyList())
+        private set
+    var thirdPartyPackage by mutableStateOf(service.thirdPartyPackage())
+        private set
 
-    fun refresh() { status = service.status() }
+    fun refresh() {
+        status = service.status()
+        thirdPartyApps = service.thirdPartyInstallers()
+        thirdPartyPackage = service.thirdPartyPackage()
+    }
+    fun selectThirdParty(packageName: String?) {
+        service.selectThirdPartyPackage(packageName)
+        thirdPartyPackage = packageName
+        message = if (packageName == null)
+            "Android will ask which installer to use each time."
+        else "APKs will be handed to the selected installer app."
+    }
     fun select(newMode: InstallerMode) {
         // Selecting a privileged mode does NOT authorize anything by itself.
         mode = newMode; preferences.mode = newMode; refresh()
-        message = if (newMode == InstallerMode.STANDARD)
-            "Standard installer selected."
-        else "Selected ${newMode.name}. It stays inactive until you authorize it below."
+        message = when (newMode) {
+            InstallerMode.STANDARD -> "Standard installer selected."
+            InstallerMode.THIRD_PARTY ->
+                "Third-party installer selected. Choose the app below."
+            else -> "Selected ${newMode.name}. It stays inactive until you authorize it below."
+        }
     }
     fun authorize() = service.requestAuthorization { granted ->
         refresh()
@@ -67,13 +85,15 @@ fun AdvancedInstallerSettings(
             Text("Advanced Installer", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold)
             Text("Standard is the default. Shizuku/Sui are optional, off until " +
-                "you select and authorize them, and never install without your confirmation.",
+                "you select and authorize them. Third-party hands the APK to " +
+                "another installer app. Nothing installs without your confirmation.",
                 style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
             listOf(
                 InstallerMode.STANDARD to "Standard (Android installer)",
                 InstallerMode.SHIZUKU to "Shizuku",
-                InstallerMode.SUI to "Sui (when supported)"
+                InstallerMode.SUI to "Sui (when supported)",
+                InstallerMode.THIRD_PARTY to "Third-party installer app"
             ).forEach { (mode, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = viewModel.mode == mode,
@@ -88,7 +108,29 @@ fun AdvancedInstallerSettings(
                 if (it.detail.isNotBlank())
                     Text(it.detail, style = MaterialTheme.typography.bodySmall)
             }
-            if (viewModel.mode != InstallerMode.STANDARD &&
+            if (viewModel.mode == InstallerMode.THIRD_PARTY) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = viewModel.thirdPartyPackage == null,
+                        onClick = { viewModel.selectThirdParty(null) })
+                    Text("Ask every time")
+                }
+                viewModel.thirdPartyApps.forEach { app ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = viewModel.thirdPartyPackage == app.packageName,
+                            onClick = { viewModel.selectThirdParty(app.packageName) })
+                        Text(app.label)
+                    }
+                }
+                if (viewModel.thirdPartyApps.isEmpty()) {
+                    Text("No other installer app was detected. Android's " +
+                        "chooser or the standard installer will be used.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if ((viewModel.mode == InstallerMode.SHIZUKU ||
+                    viewModel.mode == InstallerMode.SUI) &&
                 status?.availability == PrivilegedAvailability.RUNNING_NOT_AUTHORIZED) {
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = viewModel::authorize) {
