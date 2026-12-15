@@ -74,6 +74,31 @@ class DownloadMirrorTest {
             .forEach { assertTrue(it.toString(), DownloadTokenPolicy.shouldStripCredentials(it)) }
     }
 
+    @Test fun ghProxyPresetBuildsReadmeFormatAndStaysOptIn() {
+        // Still off by default: the preset alone never enables mirroring.
+        assertNull(DownloadMirror.buildMirrorUrl(original, DownloadMirrorSettings(prefix = DownloadMirror.GH_PROXY_PRESET_PREFIX)))
+        assertNull(DownloadMirror.validatePrefix(DownloadMirror.GH_PROXY_PRESET_PREFIX))
+        assertTrue(DownloadMirror.isGhProxyPreset(DownloadMirror.GH_PROXY_PRESET_PREFIX))
+        assertTrue(DownloadMirror.isGhProxyPreset("https://gh.api.99988866.xyz"))
+        val settings = DownloadMirrorSettings(true, DownloadMirror.GH_PROXY_PRESET_PREFIX)
+        val built = DownloadMirror.buildMirrorUrl(original, settings)
+        assertEquals("https://gh.api.99988866.xyz/$original", built)
+        // Original first; gh-proxy only after primary failure.
+        assertEquals(listOf(original, built), DownloadMirror.candidateUrls(original, settings))
+        // Token is never sent to the proxy host, and source stays honest.
+        assertTrue(DownloadTokenPolicy.shouldStripCredentials("gh.api.99988866.xyz"))
+        assertTrue(DownloadMirror.sourceLabel(original, built, null, null).contains("unverified"))
+        assertTrue(DownloadMirror.sourceLabel(original, built, "abc123", null).contains("SHA-256 verified"))
+    }
+
+    @Test fun ghProxyPresetOnlyForGitHubHosts() {
+        val settings = DownloadMirrorSettings(true, DownloadMirror.GH_PROXY_PRESET_PREFIX)
+        assertNull(DownloadMirror.buildMirrorUrl("https://codeberg.org/owner/repo/releases/download/v1/app.apk", settings))
+        assertNotNull(DownloadMirror.buildMirrorUrl("https://raw.githubusercontent.com/owner/repo/main/app.apk", settings))
+        // A custom self-hosted prefix keeps generic behaviour for other hosts.
+        assertNotNull(DownloadMirror.buildMirrorUrl("https://codeberg.org/owner/repo/releases/download/v1/app.apk", enabled))
+    }
+
     @Test fun unsafeRedirectsBlocked() {
         assertTrue(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "/releases/download/v1/app.apk"))
         assertTrue(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "https://objects.githubusercontent.com/app.apk"))
