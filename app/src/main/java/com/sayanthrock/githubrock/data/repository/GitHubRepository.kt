@@ -9,6 +9,10 @@ import com.sayanthrock.githubrock.core.util.SourceFileDecoder
 import com.sayanthrock.githubrock.data.local.RepositoryDao
 import com.sayanthrock.githubrock.data.local.RepositoryEntity
 import java.util.Locale
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -124,6 +128,17 @@ class GitHubRepository @Inject constructor(
                 prerelease = prerelease
             )
         )
+    }
+
+    /** GitHub-generated release notes for an existing tag; returns name to body. */
+    suspend fun generateReleaseNotes(owner: String, repo: String, tag: String): Pair<String, String> {
+        check(BuildRunTracker.isSafeRef(tag)) { "Use a valid release tag" }
+        val result: JsonObject = api.generateReleaseNotes(
+            owner, repo,
+            buildJsonObject { put("tag_name", tag.trim()) }
+        )
+        fun field(name: String) = (result[name] as? JsonPrimitive)?.content.orEmpty()
+        return field("name") to field("body")
     }
 
     suspend fun deleteRelease(owner: String, repo: String, releaseId: Long): Boolean =

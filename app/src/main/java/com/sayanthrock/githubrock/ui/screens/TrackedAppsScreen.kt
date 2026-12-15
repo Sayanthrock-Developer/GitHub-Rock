@@ -786,6 +786,14 @@ private fun TrackedAppCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
+                ReleaseNotesActions(
+                    title = app.latestVersionName ?: app.repository,
+                    tag = app.latestVersionName,
+                    body = notes,
+                    url = app.latestReleaseUrl
+                )
+            }
             app.lastCheckedAt?.let { checkedAt ->
                 Text(
                     "Last checked " + java.time.format.DateTimeFormatter

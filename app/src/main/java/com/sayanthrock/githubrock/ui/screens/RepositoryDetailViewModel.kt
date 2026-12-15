@@ -423,6 +423,21 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = false) }
     }
 
+    fun generateReleaseNotes(tag: String, onResult: (String, String) -> Unit) = viewModelScope.launch {
+        if (tag.isBlank()) {
+            _state.update { it.copy(error = "Enter a tag first to generate release notes") }
+            return@launch
+        }
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching { repository.generateReleaseNotes(owner, repo, tag.trim()) }
+            .onSuccess { (name, body) ->
+                onResult(name, body)
+                _state.update { it.copy(message = "Release notes generated") }
+            }
+            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to generate release notes. The tag must already exist on GitHub.") } }
+        _state.update { it.copy(loading = false) }
+    }
+
     fun deleteRelease(releaseId: Long) = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null, message = null) }
         runCatching { repository.deleteRelease(owner, repo, releaseId) }
