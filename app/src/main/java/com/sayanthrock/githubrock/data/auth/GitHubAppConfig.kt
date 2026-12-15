@@ -39,6 +39,8 @@ object GitHubAppConfig {
     val publicPageUrl: String get() = "https://github.com/apps/$slug"
     val installUrl: String get() = "https://github.com/apps/$slug/installations/new"
     val manageInstallationsUrl: String get() = "https://github.com/settings/installations"
+    /** Review or revoke this app's access for the signed-in user. */
+    val reviewAccessUrl: String? get() = clientId.takeIf { it.isNotBlank() }?.let { "https://github.com/settings/connections/applications/$it" }
 
     /** GitHub App client IDs start with "Iv"; classic OAuth App IDs start with "Ov". */
     fun isGitHubAppClientId(clientId: String): Boolean =
