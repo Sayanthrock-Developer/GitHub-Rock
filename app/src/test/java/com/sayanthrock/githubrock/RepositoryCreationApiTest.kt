@@ -10,8 +10,8 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,18 +41,18 @@ class RepositoryCreationApiTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        server.close()
     }
 
     @Test
     fun personalRepositoryUsesGitHubWriteEndpointAndBody() = runBlocking {
         server.enqueue(
-            MockResponse()
-                .setResponseCode(201)
-                .setHeader("Content-Type", "application/json")
-                .setBody(
+            MockResponse.Builder()
+                .code(201)
+                .addHeader("Content-Type", "application/json")
+                .body(
                     """{"id":1,"name":"native-repo","full_name":"SayanthRock/native-repo","owner":{"login":"SayanthRock"},"private":true,"default_branch":"main"}"""
-                )
+                ).build()
         )
 
         val result = api.createUserRepository(
@@ -68,8 +68,8 @@ class RepositoryCreationApiTest {
 
         val request = server.takeRequest()
         assertEquals("POST", request.method)
-        assertEquals("/user/repos", request.path)
-        val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+        assertEquals("/user/repos", request.target)
+        val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
         assertEquals("native-repo", body.getValue("name").jsonPrimitive.content)
         assertEquals("Native Android repository tools", body.getValue("description").jsonPrimitive.content)
         assertTrue(body.getValue("private").jsonPrimitive.boolean)
@@ -81,7 +81,7 @@ class RepositoryCreationApiTest {
 
     @Test
     fun branchWithSlashIsEncodedAsSinglePathSegment() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(201))
+        server.enqueue(MockResponse.Builder().code(201).build())
 
         val response = api.renameBranch(
             owner = "SayanthRock",
@@ -94,9 +94,9 @@ class RepositoryCreationApiTest {
         assertTrue(response.isSuccessful)
         assertEquals(
             "/repos/SayanthRock/native-repo/branches/release%2F1.0/rename",
-            request.path
+            request.target
         )
-        val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+        val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
         assertEquals("main", body.getValue("new_name").jsonPrimitive.content)
     }
 }

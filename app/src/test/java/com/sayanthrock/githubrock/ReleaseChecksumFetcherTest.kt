@@ -3,8 +3,8 @@ package com.sayanthrock.githubrock
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.download.ReleaseChecksumFetcher
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,12 +24,12 @@ class ReleaseChecksumFetcherTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        server.close()
     }
 
     @Test
     fun checksumEndpointFailure_isNonBlockingAndReturnsNoChecksum() {
-        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse.Builder().code(503).build())
 
         val result = ReleaseChecksumFetcher.tryFetch(
             client = client,
@@ -38,16 +38,16 @@ class ReleaseChecksumFetcherTest {
         )
 
         assertNull(result)
-        assertEquals("/checksums", server.takeRequest().path)
+        assertEquals("/checksums", server.takeRequest().target)
     }
 
     @Test
     fun validChecksumEntry_isParsedForTargetAsset() {
         val sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         server.enqueue(
-            MockResponse()
-                .setResponseCode(200)
-                .setBody("$sha  release.apk\n")
+            MockResponse.Builder()
+                .code(200)
+                .body("$sha  release.apk\n").build()
         )
 
         val result = ReleaseChecksumFetcher.tryFetch(

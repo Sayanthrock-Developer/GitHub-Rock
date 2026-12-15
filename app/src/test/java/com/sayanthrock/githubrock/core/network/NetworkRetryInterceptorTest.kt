@@ -2,8 +2,8 @@ package com.sayanthrock.githubrock.core.network
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -20,13 +20,13 @@ class NetworkRetryInterceptorTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        server.close()
     }
 
     @Test
     fun retriesTransientServerFailureForGet() {
-        server.enqueue(MockResponse().setResponseCode(503))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("ok"))
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(MockResponse.Builder().code(200).build().body("ok"))
 
         val client = OkHttpClient.Builder()
             .addInterceptor(NetworkRetryInterceptor(maxRetries = 1, retryDelayMillis = 1))
@@ -40,7 +40,7 @@ class NetworkRetryInterceptorTest {
 
     @Test
     fun doesNotRetryPostAfterServerFailure() {
-        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse.Builder().code(503).build())
 
         val client = OkHttpClient.Builder()
             .addInterceptor(NetworkRetryInterceptor(maxRetries = 2, retryDelayMillis = 1))

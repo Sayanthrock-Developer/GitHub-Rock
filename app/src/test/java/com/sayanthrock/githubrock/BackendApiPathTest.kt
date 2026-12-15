@@ -8,8 +8,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -32,7 +32,7 @@ class BackendApiPathTest {
     }
 
     @After fun tearDown() {
-        server.shutdown()
+        server.close()
     }
 
     @Test fun mobileClientUsesTheBackendV1Contract() = runBlocking {
@@ -62,15 +62,15 @@ class BackendApiPathTest {
         api.pollDeviceFlow(BackendDevicePollRequest("device"))
         api.refreshToken(BackendTokenRefreshRequest("refresh"))
 
-        assertEquals("/v1/health", server.takeRequest().path)
-        assertEquals("/v1/config", server.takeRequest().path)
-        assertEquals("/v1/auth/device/start", server.takeRequest().path)
-        assertEquals("/v1/auth/device/poll", server.takeRequest().path)
-        assertEquals("/v1/auth/device/refresh", server.takeRequest().path)
+        assertEquals("/v1/health", server.takeRequest().target)
+        assertEquals("/v1/config", server.takeRequest().target)
+        assertEquals("/v1/auth/device/start", server.takeRequest().target)
+        assertEquals("/v1/auth/device/poll", server.takeRequest().target)
+        assertEquals("/v1/auth/device/refresh", server.takeRequest().target)
     }
 
-    private fun jsonResponse(body: String): MockResponse = MockResponse()
-        .setResponseCode(200)
-        .setHeader("Content-Type", "application/json")
-        .setBody(body)
+    private fun jsonResponse(body: String): MockResponse = MockResponse.Builder()
+        .code(200)
+        .addHeader("Content-Type", "application/json")
+        .body(body).build()
 }
