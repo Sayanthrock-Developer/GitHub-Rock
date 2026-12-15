@@ -40,6 +40,17 @@ class InstallerSelectionTest {
         assertFalse(text.lowercase().contains("silent"))
     }
 
+    @Test fun thirdPartyStaysEffectiveAndIsNotPrivileged() {
+        assertEquals(InstallerMode.THIRD_PARTY,
+            InstallerMode.fromStored("THIRD_PARTY"))
+        assertEquals(InstallerMode.THIRD_PARTY, InstallerSelection.effectiveMode(
+            InstallerMode.THIRD_PARTY, status(PrivilegedAvailability.NOT_INSTALLED)))
+        assertFalse(InstallerSelection.canUsePrivileged(InstallerMode.THIRD_PARTY,
+            status(PrivilegedAvailability.READY), userConfirmed = true))
+        assertTrue(InstallerSelection.explain(InstallerMode.THIRD_PARTY,
+            status(PrivilegedAvailability.NOT_INSTALLED)).contains("confirm"))
+    }
+
     @Test fun unconfirmedRequestIsRefused() {
         // Selection-level guard mirror: request without consent must not proceed.
         val request = InstallRequest(File("x.apk"), userConfirmed = false)
