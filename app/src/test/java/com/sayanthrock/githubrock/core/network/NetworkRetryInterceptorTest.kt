@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock.core.network
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
@@ -49,7 +50,7 @@ class NetworkRetryInterceptorTest {
         client.newCall(
             Request.Builder()
                 .url(server.url("/write"))
-                .post(okhttp3.RequestBody.create(null, ByteArray(0)))
+                .post(ByteArray(0).toRequestBody(null))
                 .build()
         ).execute().use { response ->
             assertEquals(503, response.code)
