@@ -941,7 +941,7 @@ private fun SkeletonRevealLoader(compact: Boolean, reduceMotion: Boolean) {
         Column(Modifier.graphicsLayer { alpha = reveal; translationY = (1f - reveal) * 6f }) {
             Text("GitHub Rock", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary, maxLines = 1)
-            Text("Ready", style = MaterialTheme.typography.labelSmall,
+            Text(tr("Ready"), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
