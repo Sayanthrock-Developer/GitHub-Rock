@@ -8,7 +8,7 @@ object DiagnosticRedactor{
         Regex("""(?im)^(\s*(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-github-token|x-gitlab-token)\s*[:=]\s*).+$""") to "$1$R",
         Regex("""(?i)\b(Bearer|token|Basic)\s+[A-Za-z0-9._~+/=-]{8,}""") to "$1 $R",
         // key=value / "key":"value" secrets incl. OAuth code, refresh, password
-        Regex("""(?i)\b(access_token|refresh_token|id_token|oauth_token|token|password|passwd|pwd|client_secret|secret|api[_-]?key|authorization|cookie|session|code|device_code|user_code|private[_-]?key)\b(\s*[:=]\s*"?)[^\s",;}&]+""") to "$1$2$R",
+        Regex("""(?i)\b(access_token|refresh_token|id_token|oauth_token|token|password|passwd|pwd|client_secret|secret|api[_-]?key|authorization|cookie|session|code|device_code|user_code|private[_-]?key)\b("?\s*[:=]\s*"?)[^\s",;}&]+""") to "$1$2$R",
         // URL query params (sensitive) - keep param name, drop value
         Regex("""(?i)([?&](?:access_token|refresh_token|token|code|password|secret|api[_-]?key|auth|session|signature|sig)=)[^&\s"']+""") to "$1$R",
         // URL userinfo https://user:pass@host

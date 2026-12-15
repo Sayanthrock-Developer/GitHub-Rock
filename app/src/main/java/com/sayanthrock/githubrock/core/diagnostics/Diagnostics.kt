@@ -23,7 +23,7 @@ class DiagnosticsStore(context:Context){
         record(DiagnosticCategory.DOWNLOAD,"download failed name=${DiagnosticRedactor.redact(name)} host=${host?:"?"} http=${httpCode?:"-"} error=${error?:""}")
     fun network(method:String,url:String,httpCode:Int?,durationMs:Long)=
         record(DiagnosticCategory.NETWORK,"$method ${DiagnosticRedactor.safeUrl(url)} http=${httpCode?:"-"} ${durationMs}ms")
-    @Synchronized fun read(categories:Set<DiagnosticCategory>,maxLines:Int=500):List<String>=
+    @Synchronized fun read(categories:Set<DiagnosticCategory>,maxLines:Int=500):List<String> =
         if(!file.exists())emptyList() else file.readLines().filter{line->
             // "<instant> <CATEGORY> <message>": match the category token only,
             // not a category word appearing inside the message.

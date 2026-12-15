@@ -71,11 +71,11 @@ class InstallableFeedTest {
             repo("a/closed", stars = 50, assets = listOf("app.apk"), license = null),
         )
         assertEquals(listOf("a/droid", "a/closed"),
-            filterFeed(repos, InstallableFilter.AndroidApk).map { it.fullName }.sorted())
+            filterFeed(repos, InstallableFilter.AndroidApk).map { it.fullName })
         assertEquals(listOf("a/win"), filterFeed(repos, InstallableFilter.Windows).map { it.fullName })
         assertEquals(4, filterFeed(repos, InstallableFilter.AllPlatforms).size)
-        assertEquals(listOf("a/win", "a/droid"),
-            filterFeed(repos, InstallableFilter.OpenSource).map { it.fullName }.sorted())
+        assertEquals(listOf("a/droid", "a/win"),
+            filterFeed(repos, InstallableFilter.OpenSource).map { it.fullName })
         assertEquals("a/win", filterFeed(repos, InstallableFilter.Popular).first().fullName)
         assertTrue(filterFeed(repos, InstallableFilter.InstallableOnly).none { it.fullName == "a/none" })
     }

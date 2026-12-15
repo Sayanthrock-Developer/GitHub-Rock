@@ -30,7 +30,7 @@ class KeystoreForgeCredentialStore internal constructor(private val prefs:Shared
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM))
     private fun key(host:String)=Base64.getUrlEncoder().withoutPadding().encodeToString(host.toByteArray(Charsets.UTF_8))
-    private fun hosts():List<String>=prefs.getStringSet(KEY_HOSTS,emptySet()).orEmpty().sorted()
+    private fun hosts():List<String> = prefs.getStringSet(KEY_HOSTS,emptySet()).orEmpty().sorted()
     override fun connections()=hosts().map{ h->ForgeConnection(h,prefs.getString(key(h)+"_login",null),
         runCatching{ForgeAuthStatus.valueOf(prefs.getString(key(h)+"_status","")?:"")}.getOrDefault(ForgeAuthStatus.UNTESTED),
         prefs.getLong(key(h)+"_saved",0),prefs.getLong(key(h)+"_verified",0).takeIf{it>0}) }

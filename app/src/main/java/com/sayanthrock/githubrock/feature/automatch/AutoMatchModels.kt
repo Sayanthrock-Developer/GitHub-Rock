@@ -64,7 +64,7 @@ object AutoMatchMatcher {
                 // Possible matches only: same normalised app name, different package.
                 // Kept at LOW confidence and clearly labelled; never auto-trusted.
                 val norm = normalize(app.label)
-                if (norm.length >= 4) {
+                if (norm.length >= 3) {
                     index.filter { it.appName != null && normalize(it.appName) == norm }
                         .take(3)
                         .forEach { entry -> out += candidate(app, entry, exactPackage = false,
