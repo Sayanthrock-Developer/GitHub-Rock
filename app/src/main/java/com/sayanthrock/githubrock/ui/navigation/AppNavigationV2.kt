@@ -42,10 +42,9 @@ import com.sayanthrock.githubrock.ui.motion.RockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.*
 import com.sayanthrock.githubrock.feature.automatch.AutoMatchScreen
 import com.sayanthrock.githubrock.feature.installer.AdvancedInstallerSettings
-import android.app.Activity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
 
@@ -307,7 +306,7 @@ fun MainNavigationV2(
             composable(TopDestinationV2.Downloads.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://downloads" })) {
                 // Update notifications open githubrock://downloads with this extra;
                 // consume it once so later tab visits are not forced to App updates.
-                val activity = LocalContext.current as? Activity
+                val activity = LocalActivity.current
                 val openTrackedApps = remember {
                     val requested = activity?.intent?.getBooleanExtra("open_tracked_apps", false) == true
                     if (requested) activity?.intent?.removeExtra("open_tracked_apps")
