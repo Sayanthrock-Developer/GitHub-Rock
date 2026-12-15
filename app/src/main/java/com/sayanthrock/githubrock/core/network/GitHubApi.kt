@@ -41,6 +41,7 @@ interface GitHubRestApi {
     @GET("user/starred") suspend fun starredRepositories(@Query("sort") sort: String = "updated", @Query("direction") direction: String = "desc", @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<GitHubRepositoryModel>
     @POST("repos/{owner}/{repo}/forks") suspend fun forkRepository(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): GitHubRepositoryModel
     @GET("user/orgs") suspend fun userOrganizations(@Query("per_page") perPage: Int = 100): List<Owner>
+    @PATCH("repos/{owner}/{repo}") suspend fun updateRepository(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): GitHubRepositoryModel
     @POST("repos/{owner}/{repo}/merge-upstream") suspend fun mergeUpstream(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
     @POST("repos/{owner}/{repo}/releases") suspend fun createRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: CreateReleaseRequest): Release
     @GET("user/repos") suspend fun repositories(@Query("affiliation") affiliation: String = "owner,collaborator,organization_member", @Query("sort") sort: String = "updated", @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<GitHubRepositoryModel>
