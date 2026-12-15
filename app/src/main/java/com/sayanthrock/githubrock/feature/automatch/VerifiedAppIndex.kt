@@ -6,7 +6,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** Coordinator hook: if Features 1-6 ship a verified index, implement this
  *  and pass it to AutoMatchRepository; F-Droid/IzzyOnDroid remain fallbacks. */
@@ -51,23 +55,29 @@ class FdroidIndexProvider(private val context: Context) : VerifiedIndexProvider 
     companion object {
         /** Pure parser for index-v1 shape: {apps:[{packageName,name,sourceCode,...}],
          *  packages:{pkg:[{versionName, signer?}]}} — tolerant of missing fields. */
+        // kotlinx.serialization (not org.json) so this parser also runs in
+        // local JVM unit tests, where android.jar org.json is a stub that
+        // throws "not mocked" (no testImplementation org.json, no
+        // returnDefaultValues in app/build.gradle.kts).
         fun parseIndexV1(json: String, source: IndexSource): List<VerifiedIndexEntry> = runCatching {
-            val root = JSONObject(json)
-            val apps = root.optJSONArray("apps") ?: return emptyList()
-            val packages = root.optJSONObject("packages")
+            val root = Json.parseToJsonElement(json) as? JsonObject ?: return emptyList()
+            val apps = root["apps"] as? JsonArray ?: return emptyList()
+            val packages = root["packages"] as? JsonObject
+            fun JsonObject?.str(key: String): String? =
+                (this?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
             buildList {
-                for (i in 0 until apps.length()) {
-                    val app = apps.optJSONObject(i) ?: continue
-                    val pkg = app.optString("packageName").takeIf { it.isNotBlank() } ?: continue
-                    val latest = packages?.optJSONArray(pkg)?.optJSONObject(0)
+                for (element in apps) {
+                    val app = element as? JsonObject ?: continue
+                    val pkg = app.str("packageName") ?: continue
+                    val latest = (packages?.get(pkg) as? JsonArray)
+                        ?.firstOrNull() as? JsonObject
                     add(VerifiedIndexEntry(
                         packageName = pkg,
-                        appName = app.optString("name").takeIf { it.isNotBlank() },
-                        sourceRepoUrl = app.optString("sourceCode").takeIf { it.isNotBlank() }
-                            ?: app.optString("webSite").takeIf { it.isNotBlank() },
+                        appName = app.str("name"),
+                        sourceRepoUrl = app.str("sourceCode") ?: app.str("webSite"),
                         source = source,
-                        signerSha256 = latest?.optString("signer")?.takeIf { it.isNotBlank() },
-                        latestVersionName = latest?.optString("versionName")?.takeIf { it.isNotBlank() }
+                        signerSha256 = latest.str("signer"),
+                        latestVersionName = latest.str("versionName")
                     ))
                 }
             }

@@ -83,11 +83,6 @@ object AppModule {
         return OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .addInterceptor(NetworkRetryInterceptor())
-        // Network interceptor: runs per redirect hop, strips GitHub credentials for
-        // mirror/forge hosts and blocks unsafe (http/credential/private) redirects.
-        // AuthInterceptor already only attaches the token on GitHub hosts; this is
-        // defence in depth so a token can never reach a mirror.
-        .addNetworkInterceptor(MirrorSafeDownloadInterceptor())
             .addInterceptor(logger)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -105,6 +100,11 @@ object AppModule {
     fun downloadClient(authInterceptor: AuthInterceptor): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
         .addInterceptor(NetworkRetryInterceptor())
+        // Network interceptor: runs per redirect hop, strips GitHub credentials for
+        // mirror/forge hosts and blocks unsafe (http/credential/private) redirects.
+        // AuthInterceptor already only attaches the token on GitHub hosts; this is
+        // defence in depth so a token can never reach a mirror.
+        .addNetworkInterceptor(MirrorSafeDownloadInterceptor())
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(120, TimeUnit.SECONDS)

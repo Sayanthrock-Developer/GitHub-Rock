@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
             // Register the host so URL parsing, search and update checks
             // recognise self-hosted forges (known hosts are built in).
             if(result.isSuccess)preferences.addForgeHost(n)
-                .onFailure{e->message=when((e as? ForgeHttpException)?.httpCode){401->"Token rejected (revoked or expired). Not saved.";403->"Token forbidden or expired. Not saved.";else->"Could not verify token for $n. Not saved."}}
+            result.onFailure{e->message=when((e as? ForgeHttpException)?.httpCode){401->"Token rejected (revoked or expired). Not saved.";403->"Token forbidden or expired. Not saved.";else->"Could not verify token for $n. Not saved."}}
             busy=false }}){Text(if(busy)"Testing…" else "Test & save / replace token")}
         message?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){

@@ -56,7 +56,7 @@ data class FeedRelease(
 )
 
 @Serializable
-data class FeedLicense(val spdxId: String? = null, val name: String? = null)
+data class FeedLicense(@SerialName("spdx_id") val spdxId: String? = null, val name: String? = null)
 
 @Serializable
 data class FeedRepository(

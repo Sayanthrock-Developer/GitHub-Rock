@@ -136,8 +136,12 @@ class ShizukuInstaller(private val context: Context) {
         val ipmStub = Class.forName("android.content.pm.IPackageManager\$Stub")
         val packageManager = ipmStub.getMethod("asInterface", android.os.IBinder::class.java)
             .invoke(null, wrapped)
-        val installerBinder = packageManager.javaClass
-            .getMethod("getPackageInstaller").invoke(packageManager) as android.os.IBinder
+        // getPackageInstaller() returns an IPackageInstaller proxy, not an
+        // IBinder; take its binder via IInterface.asBinder() before wrapping.
+        val installerProxy = packageManager.javaClass
+            .getMethod("getPackageInstaller").invoke(packageManager)
+        val installerBinder = installerProxy.javaClass.getMethod("asBinder")
+            .invoke(installerProxy) as android.os.IBinder
         val wrappedInstaller = binderWrapper.getConstructor(android.os.IBinder::class.java)
             .newInstance(installerBinder) as android.os.IBinder
         val ipiStub = Class.forName("android.content.pm.IPackageInstaller\$Stub")
@@ -167,7 +171,10 @@ class ShizukuInstaller(private val context: Context) {
 
         val openSession = packageInstaller.javaClass.methods.first {
             it.name == "openSession" && it.parameterTypes.size == 1 }
-        val sessionBinder = openSession.invoke(packageInstaller, sessionId) as android.os.IBinder
+        // openSession() likewise returns an IPackageInstallerSession proxy.
+        val sessionProxy = openSession.invoke(packageInstaller, sessionId)
+        val sessionBinder = sessionProxy.javaClass.getMethod("asBinder")
+            .invoke(sessionProxy) as android.os.IBinder
         val wrappedSession = binderWrapper.getConstructor(android.os.IBinder::class.java)
             .newInstance(sessionBinder) as android.os.IBinder
         val sessionStub = Class.forName("android.content.pm.IPackageInstallerSession\$Stub")
