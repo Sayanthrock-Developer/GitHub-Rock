@@ -107,10 +107,13 @@ class GitHubRepository @Inject constructor(
     }
 
     /** Real activity feed for the signed-in user; empty when signed out. */
-    suspend fun activityFeed(): List<GitHubEvent> = withContext(Dispatchers.IO) {
+    suspend fun activityFeed(): List<GitHubEvent> = activityFeedOrNull().orEmpty()
+
+    /** Null when signed out or the feed cannot be loaded. */
+    suspend fun activityFeedOrNull(): List<GitHubEvent>? = withContext(Dispatchers.IO) {
         runCatchingPreservingCancellation {
             api.receivedEvents(api.me().login, perPage = 50)
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     /** Real contributor count, capped at 100 (shown as "100+"). */

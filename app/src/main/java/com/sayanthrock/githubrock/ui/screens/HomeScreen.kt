@@ -164,6 +164,7 @@ fun HomeScreen(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     onOpenExplore: (() -> Unit)? = null,
+    onOpenActivity: (() -> Unit)? = null,
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel(),
 ) {
     var selectedPlatformName by rememberSaveable { mutableStateOf(HomePlatform.All.name) }
@@ -256,6 +257,40 @@ fun HomeScreen(
                                     Modifier.weight(1f),
                                     accent = MaterialTheme.colorScheme.tertiary
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (onOpenActivity != null) {
+                item {
+                    RockReveal(1) {
+                        GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenActivity) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                    Icon(
+                                        RockIcon.Announcement.vector(),
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(10.dp).size(22.dp),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(tr("Activity"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        tr("Announcements, releases, stars and more"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Icon(RockIcon.ChevronRight.vector(), contentDescription = tr("Open Activity"), modifier = Modifier.size(20.dp))
                             }
                         }
                     }
