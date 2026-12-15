@@ -341,6 +341,17 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /** Save per-app channel (prereleases + asset filter), then re-check with it. */
+    fun setUpdateChannel(app: TrackedAppEntity, includePrereleases: Boolean, assetPattern: String?) {
+        viewModelScope.launch {
+            dao.updateUpdateChannel(app.id, includePrereleases, assetPattern?.trim()?.ifBlank { null })
+            _message.value = if (includePrereleases)
+                "${app.repository}: prerelease updates on."
+            else "${app.repository}: stable updates only."
+            check(app.copy(includePrereleases = includePrereleases, assetPattern = assetPattern))
+        }
+    }
+
     fun remove(app: TrackedAppEntity) {
         viewModelScope.launch { updates.remove(app.id); _message.value = "App source unlinked." }
     }
