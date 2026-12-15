@@ -108,6 +108,24 @@ fun DownloadMirrorCard(
                     }
                 )
             }
+            Text(tr("Mirror preset"), style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = DownloadMirror.isGhProxyPreset(prefixInput),
+                    onClick = { prefixInput = DownloadMirror.GH_PROXY_PRESET_PREFIX; error = null },
+                    label = { Text(tr("gh-proxy (public demo)")) }
+                )
+                FilterChip(
+                    selected = prefixInput.isNotBlank() && !DownloadMirror.isGhProxyPreset(prefixInput),
+                    onClick = { if (DownloadMirror.isGhProxyPreset(prefixInput)) prefixInput = ""; error = null },
+                    label = { Text(tr("Custom")) }
+                )
+            }
+            Text(
+                tr("gh-proxy puts its prefix before the full GitHub URL and only works for GitHub files. The public demo can be slow or overloaded; for heavy use, self-host gh-proxy and enter it as a custom prefix. Selecting a preset does not turn the mirror on."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
             TextField(
                 value = prefixInput,
                 onValueChange = { prefixInput = it; error = null },

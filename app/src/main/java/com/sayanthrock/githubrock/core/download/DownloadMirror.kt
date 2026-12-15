@@ -14,6 +14,27 @@ data class DownloadMirrorSettings(
 object DownloadMirror {
     const val URL_PLACEHOLDER = "{url}"
 
+    /**
+     * Public gh-proxy demo instance from the hunshcn/gh-proxy README. Its format is
+     * simply this prefix followed by the full original GitHub URL, for example
+     * `https://gh.api.99988866.xyz/https://github.com/owner/repo/releases/download/v1/app.apk`.
+     * The README says the demo is a public service under heavy load and asks heavy
+     * users to self-deploy, so this is only an opt-in preset: the mirror stays off
+     * by default and a self-hosted gh-proxy can be entered as a custom prefix.
+     */
+    const val GH_PROXY_PRESET_PREFIX = "https://gh.api.99988866.xyz/"
+    const val GH_PROXY_PROJECT_URL = "https://github.com/hunshcn/gh-proxy"
+
+    /** Hosts gh-proxy can accelerate (release/archive/raw/gist files). */
+    private val ghProxyOriginHosts = setOf(
+        "github.com", "raw.githubusercontent.com", "gist.githubusercontent.com",
+        "codeload.github.com", "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com", "github-releases.githubusercontent.com"
+    )
+
+    fun isGhProxyPreset(prefix: String): Boolean =
+        prefix.trim().trimEnd('/').equals(GH_PROXY_PRESET_PREFIX.trimEnd('/'), ignoreCase = true)
+
     /** Returns a user-readable error, or null when [rawPrefix] is safe to store/use. */
     fun validatePrefix(rawPrefix: String): String? {
         val prefix = rawPrefix.trim()
@@ -48,6 +69,10 @@ object DownloadMirror {
         if (uri.userInfo != null || uri.fragment != null) return null
         val fileName = uri.path?.substringAfterLast('/')?.takeIf(String::isNotBlank) ?: return null
         val prefix = settings.prefix.trim()
+        // gh-proxy only accelerates GitHub files; never route forge/other hosts
+        // through the public demo preset (a custom self-hosted prefix is the
+        // user's own choice and keeps the generic behaviour).
+        if (isGhProxyPreset(prefix) && uri.host.lowercase() !in ghProxyOriginHosts) return null
         val built = if (URL_PLACEHOLDER in prefix) {
             prefix.replace(URL_PLACEHOLDER, original)
         } else {
