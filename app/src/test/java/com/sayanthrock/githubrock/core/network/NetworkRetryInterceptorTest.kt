@@ -26,7 +26,7 @@ class NetworkRetryInterceptorTest {
     @Test
     fun retriesTransientServerFailureForGet() {
         server.enqueue(MockResponse.Builder().code(503).build())
-        server.enqueue(MockResponse.Builder().code(200).build().body("ok"))
+        server.enqueue(MockResponse.Builder().code(200).body("ok").build())
 
         val client = OkHttpClient.Builder()
             .addInterceptor(NetworkRetryInterceptor(maxRetries = 1, retryDelayMillis = 1))
