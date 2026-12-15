@@ -4,6 +4,7 @@ import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +25,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +99,10 @@ fun ExploreScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var query by remember(state.query) { mutableStateOf(state.query) }
     var selectedCategory by remember { mutableStateOf(ExploreCategory.All) }
+    var showActivitySheet by remember { mutableStateOf(false) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
+    var periodMenuOpen by remember { mutableStateOf(false) }
+    var clearMenuOpen by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -107,9 +119,10 @@ fun ExploreScreen(
         if (nearEnd && !state.loadingMore && !state.endReached) viewModel.loadMore()
     }
 
-    val visibleRepositories = remember(state.repositories, selectedCategory) {
+    val visibleRepositories = remember(state.repositories, selectedCategory, state.englishOnly) {
         state.repositories.filter { repository ->
-            selectedCategory == ExploreCategory.All ||
+            (!state.englishOnly || isLikelyEnglish(repository.name, repository.description)) &&
+            (selectedCategory == ExploreCategory.All ||
                 buildString {
                     append(repository.name)
                     append(' ')
@@ -123,7 +136,7 @@ fun ExploreScreen(
                         if (keyword.length <= 2) searchable.split(" ").any { it == keyword }
                         else searchable.contains(keyword)
                     }
-                }
+                })
         }
     }
 
@@ -201,6 +214,145 @@ fun ExploreScreen(
                     },
                     onSelect = { mode -> viewModel.load(mode, query) }
                 )
+            }
+
+            item {
+                // Trending filters: period, programming language, spoken
+                // language, activity and clear-all with an active count.
+                val activeCount = exploreActiveFilterCount(
+                    period = state.period,
+                    language = state.language,
+                    englishOnly = state.englishOnly,
+                    hideArchived = state.hideArchived,
+                    hideForks = state.hideForks,
+                    categorySelected = selectedCategory != ExploreCategory.All,
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item {
+                        Box {
+                            RockFilterPill(
+                                selected = activeCount > 0,
+                                label = if (activeCount > 0) "Filters · $activeCount" else "Filters",
+                                onClick = { clearMenuOpen = true },
+                            )
+                            DropdownMenu(expanded = clearMenuOpen, onDismissRequest = { clearMenuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(tr("Clear all filters")) },
+                                    onClick = {
+                                        clearMenuOpen = false
+                                        selectedCategory = ExploreCategory.All
+                                        viewModel.clearAllFilters()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(tr("Filter Activity")) },
+                                    onClick = { clearMenuOpen = false; showActivitySheet = true },
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        Box {
+                            RockFilterPill(
+                                selected = state.mode == ExploreViewModel.ExploreMode.Trending,
+                                label = state.period.label + " ▾",
+                                onClick = { periodMenuOpen = true },
+                            )
+                            DropdownMenu(expanded = periodMenuOpen, onDismissRequest = { periodMenuOpen = false }) {
+                                TrendingPeriod.entries.forEach { period ->
+                                    DropdownMenuItem(
+                                        text = { Text(period.label) },
+                                        trailingIcon = {
+                                            if (period == state.period) {
+                                                Icon(RockIcon.Check.vector(), contentDescription = null)
+                                            }
+                                        },
+                                        onClick = { periodMenuOpen = false; viewModel.setPeriod(period) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        RockFilterPill(
+                            selected = state.language != null,
+                            label = (state.language ?: "Language") + " ▾",
+                            onClick = { showLanguageSheet = true },
+                        )
+                    }
+                    item {
+                        RockFilterPill(
+                            selected = state.englishOnly,
+                            label = if (state.englishOnly) "English ▾" else "Any language ▾",
+                            onClick = { viewModel.setEnglishOnly(!state.englishOnly) },
+                        )
+                    }
+                    item {
+                        RockFilterPill(
+                            selected = false,
+                            label = tr("Filter Activity"),
+                            onClick = { showActivitySheet = true },
+                        )
+                    }
+                }
+            }
+
+            if (state.englishOnly) {
+                item {
+                    Text(
+                        tr("English filter is best effort: GitHub search has no spoken-language option, so repositories with mostly English descriptions are shown."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (state.visibleActivity.isNotEmpty()) {
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(tr("Activity"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            state.visibleActivity.take(5).forEach { event ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        activityIcon(event.type).vector(),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "${event.actor.login} ${activityVerb(event.type)} ${event.repo.name}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            relativeRepositoryTime(event.createdAt),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            state.starMessage?.let { message ->
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = viewModel::clearStarMessage) {
+                        Text(message, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
 
             item {
@@ -319,6 +471,7 @@ fun ExploreScreen(
                             searchJob?.cancel()
                             selectedCategory = ExploreCategory.All
                             query = ""
+                            viewModel.clearAllFilters()
                             viewModel.search("")
                         }
                     )
@@ -326,7 +479,16 @@ fun ExploreScreen(
             }
 
             items(visibleRepositories, key = { it.id }) { repository ->
-                ExploreRepositoryCard(repository, onOpenRepo, onOpenProfile)
+                ExploreRepositoryCard(
+                    repository = repository,
+                    period = state.period,
+                    starred = repository.id in state.starredIds,
+                    starring = repository.id in state.starringIds,
+                    contributorCount = state.contributorCounts[repository.id],
+                    onOpenRepo = onOpenRepo,
+                    onOpenProfile = onOpenProfile,
+                    onToggleStar = { viewModel.toggleStar(repository) },
+                )
             }
             if (state.loadingMore) {
                 item {
@@ -348,18 +510,139 @@ fun ExploreScreen(
             item { Spacer(Modifier.height(8.dp)) }
         }
     }
+    if (showActivitySheet) {
+        var draft by remember(state.activityFilters) { mutableStateOf(state.activityFilters) }
+        ModalBottomSheet(onDismissRequest = { showActivitySheet = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Filter Activity"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        viewModel.saveActivityFilters(draft)
+                        showActivitySheet = false
+                    }) { Text(tr("SAVE"), fontWeight = FontWeight.Bold) }
+                }
+                ActivityFilter.entries.forEach { filter ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable { draft = if (filter in draft) draft - filter else draft + filter }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Checkbox(
+                            checked = filter in draft,
+                            onCheckedChange = { checked ->
+                                draft = if (checked) draft + filter else draft - filter
+                            },
+                        )
+                        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Icon(
+                                activityFilterIcon(filter).vector(),
+                                contentDescription = null,
+                                modifier = Modifier.padding(8.dp).size(20.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        Text(filter.label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Text(
+                    tr("Activity comes from people you follow on GitHub. Sign in to see it."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (showLanguageSheet) {
+        var languageQuery by remember { mutableStateOf("") }
+        ModalBottomSheet(onDismissRequest = { showLanguageSheet = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        RockIcon.Close.vector(),
+                        contentDescription = tr("Close"),
+                        modifier = Modifier.clickable { showLanguageSheet = false }.padding(4.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(tr("Filter by language"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(
+                    value = languageQuery,
+                    onValueChange = { languageQuery = it },
+                    placeholder = { Text(tr("Search languages")) },
+                    leadingIcon = { Icon(RockIcon.Search.vector(), contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(Modifier.fillMaxWidth().height(420.dp)) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable { viewModel.setLanguage(null); showLanguageSheet = false }
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+                            Text(tr("All languages"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            if (state.language == null) Icon(RockIcon.Check.vector(), contentDescription = null)
+                        }
+                    }
+                    items(ExploreLanguages.filter {
+                        languageQuery.isBlank() || it.name.contains(languageQuery, ignoreCase = true)
+                    }) { language ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable { viewModel.setLanguage(language.name); showLanguageSheet = false }
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(Color(language.colorHex)))
+                            Text(language.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            if (state.language == language.name) Icon(RockIcon.Check.vector(), contentDescription = null)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExploreRepositoryCard(
     repository: GitHubRepositoryModel,
+    period: TrendingPeriod,
+    starred: Boolean,
+    starring: Boolean,
+    contributorCount: Int?,
     onOpenRepo: (GitHubRepositoryModel) -> Unit,
     onOpenProfile: (String) -> Unit,
+    onToggleStar: () -> Unit,
 ) {
     val showImages = LocalRemoteImagesEnabled.current
     GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpenRepo(repository) }) {
         Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            if (showImages && !repository.previewImageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = repository.previewImageUrl,
+                    contentDescription = "${repository.fullName} banner",
+                    modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(18.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -455,7 +738,15 @@ private fun ExploreRepositoryCard(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ExploreMetric(RockIcon.Star.vector(), formatCompact(repository.stars))
+                ExploreMetric(RockIcon.Star.vector(), formatCompact(repository.stars) + " stars")
+                repository.language?.takeIf(String::isNotBlank)?.let { language ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        exploreLanguageColor(language)?.let { hex ->
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(hex)))
+                        }
+                        Text(language, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
                 ExploreMetric(RockIcon.CallSplit.vector(), formatCompact(repository.forks))
                 ExploreMetric(RockIcon.Schedule.vector(), relativeRepositoryTime(repository.updatedAt))
                 Spacer(Modifier.weight(1f))
@@ -468,6 +759,43 @@ private fun ExploreRepositoryCard(
                     modifier = Modifier.size(18.dp),
                 )
             }
+            if (contributorCount != null) {
+                Row(
+                    Modifier.clickable { onOpenRepo(repository) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(RockIcon.Person.vector(), contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (contributorCount >= 100) "100+ contributors" else "$contributorCount contributors",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(RockIcon.ChevronRight.vector(), contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Text(
+                "Trending ${period.starsLabel} · total stars shown",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onToggleStar,
+                enabled = !starring,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                Icon(RockIcon.Star.vector(selected = starred), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    when {
+                        starring -> tr("Working…")
+                        starred -> tr("STARRED")
+                        else -> tr("STAR")
+                    },
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
         }
     }
 }
@@ -486,4 +814,32 @@ private fun formatCompact(value: Int): String = when {
     value >= 1_000_000 -> "%.1fM".format(value / 1_000_000.0)
     value >= 1_000 -> "%.1fk".format(value / 1_000.0)
     else -> value.toString()
+}
+
+private fun activityFilterIcon(filter: ActivityFilter): RockIcon = when (filter) {
+    ActivityFilter.Announcements -> RockIcon.Announcement
+    ActivityFilter.Releases -> RockIcon.Tag
+    ActivityFilter.Stars -> RockIcon.Star
+    ActivityFilter.Repositories -> RockIcon.Repositories
+    ActivityFilter.Follows -> RockIcon.PersonAdd
+    ActivityFilter.Recommendations -> RockIcon.AutoAwesome
+}
+
+private fun activityIcon(eventType: String): RockIcon = when (eventType) {
+    "ReleaseEvent" -> RockIcon.Tag
+    "WatchEvent" -> RockIcon.Star
+    "FollowEvent" -> RockIcon.PersonAdd
+    "PublicEvent", "MemberEvent", "SponsorshipEvent" -> RockIcon.Announcement
+    else -> RockIcon.Repositories
+}
+
+private fun activityVerb(eventType: String): String = when (eventType) {
+    "ReleaseEvent" -> "released"
+    "WatchEvent" -> "starred"
+    "ForkEvent" -> "forked"
+    "CreateEvent" -> "created"
+    "PublicEvent" -> "made public"
+    "MemberEvent" -> "added a member to"
+    "FollowEvent" -> "followed"
+    else -> "updated"
 }

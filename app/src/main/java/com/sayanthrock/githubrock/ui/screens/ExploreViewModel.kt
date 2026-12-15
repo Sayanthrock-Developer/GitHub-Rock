@@ -1,6 +1,9 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
+import com.sayanthrock.githubrock.core.model.GitHubEvent
+import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.RepositorySearchOptions
@@ -18,14 +21,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @HiltViewModel
 class ExploreViewModel @Inject constructor(
+    @ApplicationContext context: Context,
     private val repository: GitHubRepository,
 ) : ViewModel() {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     data class State(
         val repositories: List<GitHubRepositoryModel> = emptyList(),
         val query: String = "",
@@ -40,7 +44,21 @@ class ExploreViewModel @Inject constructor(
         /** Clean results: archived/disabled repositories hidden by default. */
         val hideArchived: Boolean = true,
         val hideForks: Boolean = false,
-    )
+        val period: TrendingPeriod = TrendingPeriod.Today,
+        val language: String? = null,
+        /** Best-effort English descriptions filter (no search qualifier). */
+        val englishOnly: Boolean = false,
+        val activityFilters: Set<ActivityFilter> = ActivityFilter.entries.toSet(),
+        val activity: List<GitHubEvent> = emptyList(),
+        val activityLoaded: Boolean = false,
+        val starredIds: Set<Long> = emptySet(),
+        val starringIds: Set<Long> = emptySet(),
+        val contributorCounts: Map<Long, Int> = emptyMap(),
+        val starMessage: String? = null,
+    ) {
+        val visibleActivity: List<GitHubEvent>
+            get() = activity.filter { activityMatches(it.type, activityFilters) }
+    }
 
     enum class ExploreMode(val title: String, val description: String) {
         Trending("Trending", "Repositories gaining attention"),
@@ -55,7 +73,22 @@ class ExploreViewModel @Inject constructor(
     private var loadMoreRetryAfterMillis = 0L
 
     init {
+        _state.update {
+            it.copy(
+                period = runCatching {
+                    TrendingPeriod.valueOf(prefs.getString(KEY_PERIOD, null) ?: "")
+                }.getOrDefault(TrendingPeriod.Today),
+                language = prefs.getString(KEY_LANGUAGE, null)?.takeIf(String::isNotBlank),
+                englishOnly = prefs.getBoolean(KEY_ENGLISH, false),
+                hideArchived = prefs.getBoolean(KEY_HIDE_ARCHIVED, true),
+                hideForks = prefs.getBoolean(KEY_HIDE_FORKS, false),
+                activityFilters = prefs.getStringSet(KEY_ACTIVITY, null)
+                    ?.mapNotNull { name -> ActivityFilter.entries.firstOrNull { f -> f.name == name } }
+                    ?.toSet() ?: ActivityFilter.entries.toSet(),
+            )
+        }
         load()
+        loadActivity()
         // Automatic checking: trending changes through the day, so re-check
         // every minute while Explore is open.
         viewModelScope.launch {
@@ -68,22 +101,111 @@ class ExploreViewModel @Inject constructor(
 
     fun setCleanResults(hideArchived: Boolean = _state.value.hideArchived, hideForks: Boolean = _state.value.hideForks) {
         if (hideArchived == _state.value.hideArchived && hideForks == _state.value.hideForks) return
+        prefs.edit().putBoolean(KEY_HIDE_ARCHIVED, hideArchived).putBoolean(KEY_HIDE_FORKS, hideForks).apply()
         _state.update { it.copy(hideArchived = hideArchived, hideForks = hideForks) }
         load()
     }
 
     private fun optionsFor(mode: ExploreMode, query: String, page: Int): RepositorySearchOptions {
         val type = if (_state.value.hideForks) RepositoryTypeFilter.Sources else RepositoryTypeFilter.All
-        val hideArchived = _state.value.hideArchived
-        return when (mode) {
-        // Trending is daily: highly starred and pushed in the last day, so the
-        // list keeps changing instead of showing the same all-time chart.
-        ExploreMode.Trending -> RepositorySearchOptions(
-            query = query.ifBlank { "stars:>1000 pushed:>${LocalDate.now().minusDays(1)}" },
-            sort = RepositorySort.Stars, type = type, hideArchived = hideArchived, page = page, perPage = PAGE_SIZE
+        return RepositorySearchOptions(
+            query = exploreQuery(mode, query, _state.value.period),
+            language = _state.value.language,
+            sort = if (mode == ExploreMode.New) RepositorySort.Updated else RepositorySort.Stars,
+            type = type, hideArchived = _state.value.hideArchived, page = page, perPage = PAGE_SIZE
         )
-        ExploreMode.Popular -> RepositorySearchOptions(query = query.ifBlank { "stars:>500" }, sort = RepositorySort.Stars, type = type, hideArchived = hideArchived, page = page, perPage = PAGE_SIZE)
-        ExploreMode.New -> RepositorySearchOptions(query = query.ifBlank { "created:>${LocalDate.now().minusDays(30)}" }, sort = RepositorySort.Updated, type = type, hideArchived = hideArchived, page = page, perPage = PAGE_SIZE)
+    }
+
+    fun setPeriod(period: TrendingPeriod) {
+        if (period == _state.value.period) return
+        prefs.edit().putString(KEY_PERIOD, period.name).apply()
+        _state.update { it.copy(period = period) }
+        load()
+    }
+
+    fun setLanguage(language: String?) {
+        if (language == _state.value.language) return
+        prefs.edit().putString(KEY_LANGUAGE, language).apply()
+        _state.update { it.copy(language = language) }
+        load()
+    }
+
+    fun setEnglishOnly(englishOnly: Boolean) {
+        prefs.edit().putBoolean(KEY_ENGLISH, englishOnly).apply()
+        _state.update { it.copy(englishOnly = englishOnly) }
+    }
+
+    /** Saved from the Filter Activity sheet; persisted across restarts. */
+    fun saveActivityFilters(filters: Set<ActivityFilter>) {
+        prefs.edit().putStringSet(KEY_ACTIVITY, filters.map { it.name }.toSet()).apply()
+        _state.update { it.copy(activityFilters = filters) }
+    }
+
+    fun clearAllFilters() {
+        prefs.edit()
+            .putString(KEY_PERIOD, TrendingPeriod.Today.name)
+            .remove(KEY_LANGUAGE)
+            .putBoolean(KEY_ENGLISH, false)
+            .putBoolean(KEY_HIDE_ARCHIVED, false)
+            .putBoolean(KEY_HIDE_FORKS, false)
+            .apply()
+        _state.update {
+            it.copy(
+                period = TrendingPeriod.Today, language = null, englishOnly = false,
+                hideArchived = false, hideForks = false,
+            )
+        }
+        load()
+    }
+
+    private fun loadActivity() {
+        viewModelScope.launch {
+            val events = repository.activityFeed()
+            _state.update { it.copy(activity = events, activityLoaded = true) }
+        }
+    }
+
+    /** Star/unstar for real; guest or failure shows a clear message. */
+    fun toggleStar(repositoryModel: GitHubRepositoryModel) {
+        if (repositoryModel.id in _state.value.starringIds) return
+        val currentlyStarred = repositoryModel.id in _state.value.starredIds
+        _state.update { it.copy(starringIds = it.starringIds + repositoryModel.id, starMessage = null) }
+        viewModelScope.launch {
+            // If we have never checked, ask GitHub first so the toggle is real.
+            val known = if (currentlyStarred) true
+                else repository.isRepositoryStarred(repositoryModel.owner.login, repositoryModel.name)
+            val target = !(known ?: false)
+            val ok = repository.setRepositoryStarred(repositoryModel.owner.login, repositoryModel.name, target)
+            _state.update { state ->
+                state.copy(
+                    starringIds = state.starringIds - repositoryModel.id,
+                    starredIds = when {
+                        ok && target -> state.starredIds + repositoryModel.id
+                        ok -> state.starredIds - repositoryModel.id
+                        else -> state.starredIds
+                    },
+                    starMessage = when {
+                        ok && target -> "Starred ${repositoryModel.fullName}"
+                        ok -> "Unstarred ${repositoryModel.fullName}"
+                        else -> "Could not star — sign in to GitHub and check your connection."
+                    },
+                )
+            }
+        }
+    }
+
+    fun clearStarMessage() = _state.update { it.copy(starMessage = null) }
+
+    /** Real contributor counts for the first cards, fetched once each. */
+    private fun loadContributorCounts(repositories: List<GitHubRepositoryModel>) {
+        val missing = repositories.take(CONTRIBUTOR_CARD_LIMIT)
+            .filter { it.id !in _state.value.contributorCounts }
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            missing.forEach { repo ->
+                val count = repository.contributorCount(repo.owner.login, repo.name) ?: return@forEach
+                _state.update { it.copy(contributorCounts = it.contributorCounts + (repo.id to count)) }
+            }
         }
     }
 
@@ -117,6 +239,7 @@ class ExploreViewModel @Inject constructor(
                         lastUpdated = LocalTime.now().format(TIME_FORMAT)
                     )
                 }
+                loadContributorCounts(_state.value.repositories)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -150,6 +273,7 @@ class ExploreViewModel @Inject constructor(
                         endReached = !page.hasMore
                     )
                 }
+                loadContributorCounts(_state.value.repositories)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -162,6 +286,14 @@ class ExploreViewModel @Inject constructor(
     }
 
     private companion object {
+        const val PREFS_NAME = "explore_filters"
+        const val KEY_PERIOD = "period"
+        const val KEY_LANGUAGE = "language"
+        const val KEY_ENGLISH = "english_only"
+        const val KEY_HIDE_ARCHIVED = "hide_archived"
+        const val KEY_HIDE_FORKS = "hide_forks"
+        const val KEY_ACTIVITY = "activity_filters"
+        const val CONTRIBUTOR_CARD_LIMIT = 10
         const val PAGE_SIZE = RepositoryPaging.PAGE_SIZE
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     }
