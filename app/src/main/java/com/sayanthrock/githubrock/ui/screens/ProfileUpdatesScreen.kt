@@ -5,6 +5,8 @@ import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -288,7 +290,8 @@ private fun WhatsNewTranslationCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotificationsViewModel = hiltViewModel()) {
+private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotificationsViewModel = hiltViewModel(), manageViewModel: ManageNotificationsViewModel = hiltViewModel()) {
+    var manageTab by rememberSaveable { mutableStateOf(0) } // 0 inbox, 1 subscriptions, 2 watched
     val state by viewModel.state.collectAsState()
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -326,6 +329,15 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                 FilterChip(selected = state.filter is NotificationsFilter.Unread, onClick = { viewModel.setFilter(NotificationsFilter.Unread) }, label = { Text("Unread ${state.unreadCount}") })
                 if (state.unreadCount > 0) AssistChip(onClick = viewModel::markAllRead, label = { Text(tr("Mark all read")) })
             }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Manage notifications"), fontWeight = FontWeight.Bold)
+                FilterChip(selected = manageTab == 0, onClick = { manageTab = 0 }, label = { Text(tr("Inbox")) })
+                FilterChip(selected = manageTab == 1, onClick = { manageTab = 1; manageViewModel.load() }, label = { Text(tr("Subscriptions")) })
+                FilterChip(selected = manageTab == 2, onClick = { manageTab = 2; manageViewModel.load() }, label = { Text(tr("Watched repositories")) })
+            }
+            if (manageTab != 0) {
+                ManageNotificationsPanel(manageTab, manageViewModel)
+            } else {
             if (!notificationPermissionGranted) {
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -359,6 +371,66 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                     }
                     if (state.hasMore) item { LoadMoreRow(state.loadingMore, viewModel::loadMore) }
                 }
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManageDropdown(label: String, options: List<Pair<String?, String>>, selected: String?, onSelect: (String?) -> Unit) {
+    var expanded by rememberSaveable(label) { mutableStateOf(false) }
+    Box { AssistChip(onClick = { expanded = true }, label = { Text(label + ": " + (options.firstOrNull { it.first == selected }?.second ?: "All")) })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { options.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; onSelect(value) }) } } }
+}
+
+@Composable
+private fun ManageNotificationsPanel(tab: Int, viewModel: ManageNotificationsViewModel) {
+    val state by viewModel.state.collectAsState()
+    val uriHandler = LocalUriHandler.current
+    if (state.loading && !state.loaded) { AppLoadingIndicator(Modifier.padding(32.dp)); return }
+    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        state.error?.let { message -> item { Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) } } }
+        if (tab == 1) {
+            item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Manual subscriptions"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Threads you manually subscribed to, plus threads from repositories you watch. Participation and mentions stay in your inbox."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ManageDropdown("Reason", listOf(null to "All reasons", "manual" to "Manual", "subscribed" to "Watching repository"), state.reasonFilter, viewModel::setReason)
+                    ManageDropdown("Repository", listOf(null to "All repositories") + state.repositories.map { it to it }, state.repositoryFilter, viewModel::setRepository)
+                    ManageDropdown("Sort", listOf("least" to "Least recently updated", "most" to "Most recently updated"), if (state.sort == SubscriptionSort.LeastRecent) "least" else "most") { viewModel.setSort(if (it == "most") SubscriptionSort.MostRecent else SubscriptionSort.LeastRecent) }
+                }
+            } }
+            if (state.visibleSubscriptions.isEmpty() && state.error == null) item { Text(tr("No subscriptions match these filters."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(state.visibleSubscriptions, key = { it.id }) { item ->
+                GlassCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(item.subject.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(item.repository.fullName + " · " + if (item.reason == "manual") "Manual" else "Watching repository", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(item.updatedAt.take(10), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistChip(onClick = { uriHandler.openUri(item.htmlUrl()) }, label = { Text(tr("Open")) })
+                        AssistChip(onClick = { viewModel.unsubscribe(item) }, label = { Text(if (item.reason == "manual") tr("Unsubscribe") else tr("Unwatch repository")) })
+                    }
+                } }
+            }
+        } else {
+            item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Watched repositories"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("All activity and Ignore work here. Custom event types (issues, pull requests, releases, security alerts, discussions) are not available in GitHub's public API, so set those on GitHub."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AssistChip(onClick = { uriHandler.openUri("https://github.com/watching") }, label = { Text(tr("Custom watch options on GitHub")) })
+            } }
+            if (state.watched.isEmpty() && state.error == null) item { Text(tr("You are not watching any repositories."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(state.watched, key = { it.id }) { repo ->
+                GlassCard(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(repo.fullName, fontWeight = FontWeight.SemiBold)
+                    repo.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistChip(onClick = { uriHandler.openUri(repo.htmlUrl.ifBlank { "https://github.com/" + repo.fullName }) }, label = { Text(tr("Open")) })
+                        AssistChip(onClick = { viewModel.setWatchMode(repo, false) }, label = { Text(tr("All activity")) })
+                        AssistChip(onClick = { viewModel.setWatchMode(repo, true) }, label = { Text(tr("Ignore")) })
+                        AssistChip(onClick = { viewModel.unwatch(repo) }, label = { Text(tr("Unwatch")) })
+                    }
+                } }
             }
         }
     }

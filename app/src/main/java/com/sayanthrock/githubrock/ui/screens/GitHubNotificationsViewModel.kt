@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubNotification
+import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.NotificationsAuthException
 import com.sayanthrock.githubrock.data.settings.AppPreferences
@@ -105,6 +106,69 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
 
     private companion object {
         const val PAGE_SIZE = 50
+    }
+}
+
+enum class SubscriptionSort { LeastRecent, MostRecent }
+
+data class ManageNotificationsState(
+    val subscriptions: List<GitHubNotification> = emptyList(),
+    val watched: List<GitHubRepositoryModel> = emptyList(),
+    val loading: Boolean = false,
+    val loaded: Boolean = false,
+    val error: String? = null,
+    val reasonFilter: String? = null,
+    val repositoryFilter: String? = null,
+    val sort: SubscriptionSort = SubscriptionSort.LeastRecent
+) {
+    val repositories get() = subscriptions.map { it.repository.fullName }.distinct().sorted()
+    val visibleSubscriptions get() = subscriptions
+        .filter { reasonFilter == null || it.reason == reasonFilter }
+        .filter { repositoryFilter == null || it.repository.fullName == repositoryFilter }
+        .sortedWith(if (sort == SubscriptionSort.LeastRecent) compareBy { it.updatedAt } else compareByDescending { it.updatedAt })
+}
+
+@HiltViewModel
+class ManageNotificationsViewModel @Inject constructor(private val repository: GitHubNotificationsRepository) : ViewModel() {
+    private val _state = MutableStateFlow(ManageNotificationsState())
+    val state: StateFlow<ManageNotificationsState> = _state.asStateFlow()
+
+    fun load(force: Boolean = false) {
+        if (_state.value.loading || (_state.value.loaded && !force)) return
+        _state.update { it.copy(loading = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val subs = repository.loadSubscriptions()
+                val watched = repository.loadWatched()
+                _state.update { it.copy(subscriptions = subs, watched = watched, loading = false, loaded = true) }
+            } catch (error: CancellationException) { throw error }
+            catch (error: Throwable) { _state.update { it.copy(loading = false, error = manageMessage(error)) } }
+        }
+    }
+    fun setReason(value: String?) { _state.update { it.copy(reasonFilter = value) } }
+    fun setRepository(value: String?) { _state.update { it.copy(repositoryFilter = value) } }
+    fun setSort(value: SubscriptionSort) { _state.update { it.copy(sort = value) } }
+
+    fun unsubscribe(item: GitHubNotification) = act {
+        if (item.reason == "manual") repository.unsubscribeThread(item.id)
+        else repository.unwatch(item.repository.owner.login, item.repository.name)
+    }
+    fun unwatch(repo: GitHubRepositoryModel) = act { repository.unwatch(repo.owner.login, repo.name) }
+    fun setWatchMode(repo: GitHubRepositoryModel, ignore: Boolean) = act { repository.setWatchMode(repo.owner.login, repo.name, ignore) }
+
+    private fun act(block: suspend () -> Boolean) {
+        viewModelScope.launch {
+            try {
+                if (block()) load(force = true)
+                else _state.update { it.copy(error = "GitHub could not update that subscription.") }
+            } catch (error: CancellationException) { throw error }
+            catch (error: Throwable) { _state.update { it.copy(error = manageMessage(error)) } }
+        }
+    }
+    private fun manageMessage(error: Throwable) = when (error) {
+        is NotificationsAuthException -> "Sign in to a GitHub account to manage subscriptions. Guests cannot use this."
+        is retrofit2.HttpException -> if (error.code() == 401 || error.code() == 403) "GitHub authentication is required to manage subscriptions." else "GitHub subscriptions are temporarily unavailable (HTTP ${error.code()})."
+        else -> "Unable to reach GitHub. Check your connection and try again."
     }
 }
 
