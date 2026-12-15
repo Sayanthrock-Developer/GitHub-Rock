@@ -1,0 +1,48 @@
+package com.sayanthrock.githubrock
+
+import com.sayanthrock.githubrock.core.model.Release
+import com.sayanthrock.githubrock.core.model.ReleaseAsset
+import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UpdateChannelTest {
+    private fun release(tag: String, prerelease: Boolean = false, draft: Boolean = false) =
+        Release(id = tag.hashCode().toLong(), tagName = tag, draft = draft, prerelease = prerelease)
+
+    private fun asset(name: String) = ReleaseAsset(
+        id = name.hashCode().toLong(), name = name, size = 1000L,
+        downloadUrl = "https://api.github.com/assets/1",
+        browserDownloadUrl = "https://github.com/o/r/releases/download/v1/$name"
+    )
+
+    @Test
+    fun stableChannelSkipsPrereleasesAndDrafts() {
+        val releases = listOf(release("v2.0.0-beta.1", prerelease = true), release("v1.9.0"))
+        assertEquals("v1.9.0", GitHubAppUpdateRepository.pickRelease(releases, false)?.tagName)
+        assertEquals("v2.0.0-beta.1", GitHubAppUpdateRepository.pickRelease(releases, true)?.tagName)
+        assertNull(GitHubAppUpdateRepository.pickRelease(listOf(release("v3", draft = true)), true))
+    }
+
+    @Test
+    fun assetPatternSubstringAndWildcard() {
+        assertTrue(GitHubAppUpdateRepository.matchesAssetPattern("app-arm64-v8a.apk", "ARM64"))
+        assertTrue(GitHubAppUpdateRepository.matchesAssetPattern("app-universal.apk", "*universal*.apk"))
+        assertFalse(GitHubAppUpdateRepository.matchesAssetPattern("app-x86.apk", "arm64"))
+        assertTrue(GitHubAppUpdateRepository.matchesAssetPattern("anything.apk", null))
+        assertTrue(GitHubAppUpdateRepository.matchesAssetPattern("anything.apk", "  "))
+    }
+
+    @Test
+    fun filteredSelectionNeverFallsBackToNonMatchingFile() {
+        val assets = listOf(asset("app-x86_64.apk"), asset("app-arm64-v8a.apk"))
+        assertEquals(
+            "app-arm64-v8a.apk",
+            GitHubAppUpdateRepository.selectApkAsset(assets, "arm64")?.name
+        )
+        assertNull(GitHubAppUpdateRepository.selectApkAsset(assets, "riscv"))
+    }
+}

@@ -516,6 +516,7 @@ fun TrackedAppsScreen(
                             onIgnorePermanently = { viewModel.ignorePermanently(app) },
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
+                            onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
                                     packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
@@ -560,6 +561,7 @@ fun TrackedAppsScreen(
                             onIgnorePermanently = { viewModel.ignorePermanently(app) },
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
+                            onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
                                     packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
@@ -644,11 +646,14 @@ private fun TrackedAppCard(
     onUnignorePermanently: () -> Unit,
     onRemove: () -> Unit,
     onOpen: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
+    onSetChannel: (Boolean, String?) -> Unit = { _, _ -> }
 ) {
     val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
     var showCardMenu by remember { mutableStateOf(false) }
+    var showAssetFilter by remember { mutableStateOf(false) }
+    var assetFilterText by remember(app.id, app.assetPattern) { mutableStateOf(app.assetPattern.orEmpty()) }
     val appLabel = remember(app.packageName, app.repository) {
         app.packageName?.let { pkg ->
             runCatching {
@@ -673,6 +678,33 @@ private fun TrackedAppCard(
                 }.getOrNull()
             }
         }
+    }
+    if (showAssetFilter) {
+        AlertDialog(
+            onDismissRequest = { showAssetFilter = false },
+            title = { Text("APK file filter") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Only APK files matching this are downloaded for ${app.repository}. Use plain text like arm64, or * as a wildcard like *universal*.apk. Leave empty for automatic choice.")
+                    OutlinedTextField(
+                        value = assetFilterText,
+                        onValueChange = { assetFilterText = it },
+                        label = { Text("File name filter") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAssetFilter = false
+                    onSetChannel(app.includePrereleases, assetFilterText.trim().ifBlank { null })
+                }) { Text("Save and check") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAssetFilter = false }) { Text("Cancel") }
+            }
+        )
     }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f), border = BorderStroke(1.dp, if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -716,6 +748,14 @@ private fun TrackedAppCard(
                         } else {
                             DropdownMenuItem(text = { Text("Ignore permanently") }, onClick = { showCardMenu = false; onIgnorePermanently() })
                         }
+                        DropdownMenuItem(
+                            text = { Text(if (app.includePrereleases) "Prerelease updates: On" else "Prerelease updates: Off") },
+                            onClick = { showCardMenu = false; onSetChannel(!app.includePrereleases, app.assetPattern) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (app.assetPattern.isNullOrBlank()) "Set APK file filter…" else "APK filter: ${app.assetPattern}") },
+                            onClick = { showCardMenu = false; showAssetFilter = true }
+                        )
                         DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
                     }
                 }

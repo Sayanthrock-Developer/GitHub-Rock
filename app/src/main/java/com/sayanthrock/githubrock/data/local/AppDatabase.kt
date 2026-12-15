@@ -253,7 +253,15 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 11, exportSchema = false)
+/** v11 -> v12: per-app prerelease channel + preferred asset-pattern filter. Additive only. */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN includePrereleases INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE tracked_apps ADD COLUMN assetPattern TEXT")
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 12, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao

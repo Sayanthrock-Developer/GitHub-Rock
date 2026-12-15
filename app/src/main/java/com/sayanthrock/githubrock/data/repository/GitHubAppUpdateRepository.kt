@@ -73,8 +73,11 @@ class GitHubAppUpdateRepository @Inject constructor(
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
         val release = when {
-            forge != null -> forgeApi.latestStableRelease(forge)
-                ?: throw IllegalStateException("No stable release found on ${forge.host}.")
+            forge != null -> pickRelease(forgeApi.releases(forge), app.includePrereleases)
+                ?: throw IllegalStateException(
+                    if (app.includePrereleases) "No release found on ${forge.host}."
+                    else "No stable release found on ${forge.host}."
+                )
             AppSourceProviders.detect(app.sourceUrl) == AppSourceKind.GITLAB_RELEASES -> {
                 val provider = AppSourceProviders.provider(app.sourceUrl)
                     ?: throw IllegalStateException("GitLab release provider is unavailable.")
@@ -97,12 +100,14 @@ class GitHubAppUpdateRepository @Inject constructor(
                     assets = listOfNotNull(apkAsset)
                 )
             }
+            app.includePrereleases -> pickRelease(api.releases(app.owner, app.repository), true)
+                ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             else -> api.latestRelease(app.owner, app.repository)
         }
-        if (release.draft || release.prerelease) {
+        if (release.draft || (release.prerelease && !app.includePrereleases)) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
-        val apkAsset = selectApkAsset(release.assets)
+        val apkAsset = selectApkAsset(release.assets, app.assetPattern)
         val apk = apkAsset?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         require(version.isNotBlank()) { "The source did not provide a release version." }
@@ -211,13 +216,28 @@ class GitHubAppUpdateRepository @Inject constructor(
          * architecture/universal build (via the shared classifier) instead of
          * simply the largest file, and never pick Alpine/apk-tools packages.
          */
-        fun selectApkAsset(assets: List<ReleaseAsset>): ReleaseAsset? {
+        /** First non-draft release; prereleases only when the app's channel allows them. */
+        fun pickRelease(releases: List<Release>, includePrereleases: Boolean): Release? =
+            releases.firstOrNull { !it.draft && (includePrereleases || !it.prerelease) }
+
+        /** Asset filter: plain text matches as substring, * is a wildcard. Case-insensitive. */
+        fun matchesAssetPattern(name: String, pattern: String?): Boolean {
+            val filter = pattern?.trim().orEmpty()
+            if (filter.isEmpty()) return true
+            if (!filter.contains('*')) return name.contains(filter, ignoreCase = true)
+            val regex = filter.split('*').joinToString(".*") { Regex.escape(it) }
+            return Regex(regex, RegexOption.IGNORE_CASE).matches(name)
+        }
+
+        fun selectApkAsset(assets: List<ReleaseAsset>, assetPattern: String? = null): ReleaseAsset? {
             val apks = assets.filter { asset ->
                 asset.name.endsWith(".apk", ignoreCase = true) &&
                     !asset.name.contains("alpine", ignoreCase = true) &&
                     !asset.name.contains("apk-tools", ignoreCase = true) &&
-                    !asset.browserDownloadUrl.isNullOrBlank()
+                    !asset.browserDownloadUrl.isNullOrBlank() &&
+                    matchesAssetPattern(asset.name, assetPattern)
             }
+            // With a user filter set, never fall back to a non-matching file.
             return ReleaseAssetClassifier.preferredAsset(apks, ReleasePlatform.Android)
                 ?: apks.maxByOrNull { it.size }
         }

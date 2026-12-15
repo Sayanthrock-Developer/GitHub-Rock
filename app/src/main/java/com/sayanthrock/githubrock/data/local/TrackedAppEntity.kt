@@ -46,7 +46,11 @@ data class TrackedAppEntity(
     val trustedCertificateHistory: String? = null,
     val trustEstablishedAt: Long? = null,
     /** e.g. installed_app, verified_checksum, user_approved, lineage_rotation. */
-    val trustSource: String? = null
+    val trustSource: String? = null,
+    /** Per-app update channel: when true, prerelease/beta releases count as updates. */
+    val includePrereleases: Boolean = false,
+    /** Optional APK filename filter (substring or * wildcard), e.g. "arm64" or "*universal*.apk". */
+    val assetPattern: String? = null
 )
 
 @Dao
@@ -89,6 +93,9 @@ interface TrackedAppDao {
 
     @Query("UPDATE tracked_apps SET trustedCertificateSha256 = :certificateSha256, trustedCertificateHistory = :history, trustEstablishedAt = :establishedAt, trustSource = :source WHERE id = :id")
     suspend fun updateTrustedCertificate(id: Long, certificateSha256: String?, history: String?, establishedAt: Long?, source: String?)
+
+    @Query("UPDATE tracked_apps SET includePrereleases = :includePrereleases, assetPattern = :assetPattern WHERE id = :id")
+    suspend fun updateUpdateChannel(id: Long, includePrereleases: Boolean, assetPattern: String?)
 
     @Query("DELETE FROM tracked_apps WHERE id = :id")
     suspend fun delete(id: Long)
