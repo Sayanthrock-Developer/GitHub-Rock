@@ -1,8 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import com.sayanthrock.githubrock.ui.components.RockScrollArea
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -23,7 +22,7 @@ import com.sayanthrock.githubrock.core.diagnostics.*
         DiagnosticCategory.entries.forEach{c->Row{Checkbox(c in categories,{toggle(c)});Text(when(c){DiagnosticCategory.LOG->"Recent logs";DiagnosticCategory.CRASH->"Crashes";DiagnosticCategory.DOWNLOAD->"Download failures";DiagnosticCategory.NETWORK->"Network summaries"})}}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){DiagnosticFormat.entries.forEach{f->FilterChip(format==f,{format=f},label={Text(f.name)})}}
         Text("Preview",style=MaterialTheme.typography.titleMedium)
-        Card(Modifier.weight(1f).fillMaxWidth()){Text(preview,Modifier.padding(12.dp).verticalScroll(rememberScrollState()),style=MaterialTheme.typography.bodySmall)}
+        Card(Modifier.weight(1f).fillMaxWidth()){RockScrollArea(Modifier.fillMaxSize()){Text(preview,Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall)}}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Button(onClick={val file=exporter.writeTemp(categories,format);context.startActivity(exporter.shareIntent(file,format))}){Text("Share…")}
             OutlinedButton(onClick={exporter.deleteTempExports()}){Text("Delete temp export")}

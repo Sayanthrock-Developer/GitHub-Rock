@@ -94,13 +94,19 @@ import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
 import com.sayanthrock.githubrock.core.util.ReleaseAssetInfo
+import com.sayanthrock.githubrock.core.util.ReleaseNotes
 import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.RockLazyScrollArea
+import com.sayanthrock.githubrock.ui.components.RockScrollArea
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationLoader
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import java.util.Locale
 
 internal enum class ReleaseFilter(val label: String) {
@@ -337,8 +343,9 @@ private fun TranslationPickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                RockLazyScrollArea(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxHeight = 420.dp,
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
                     item {
@@ -795,7 +802,7 @@ private fun ReleasePickerHeader(release: Release) {
                     )
                 }
                 Text(
-                    release.publishedAt?.take(10)?.let { "Published $it" } ?: release.tagName,
+                    ReleaseNotes.formatPublishedIst(release.publishedAt)?.let { "Published $it" } ?: release.tagName,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(vertical = RockSpacing.xxs)
@@ -1306,7 +1313,7 @@ private fun WhatsNewCard(
                         )
                     }
                     Text(
-                        release.publishedAt?.take(10) ?: "Unpublished",
+                        ReleaseNotes.formatPublishedIst(release.publishedAt) ?: "Unpublished",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -1333,11 +1340,23 @@ private fun WhatsNewCard(
                 }
                 release.body?.takeIf(String::isNotBlank)?.let { body ->
                     val blocks = remember(body) {
-                        MarkdownRenderer.render(body).take(MAX_RELEASE_BLOCKS)
+                        MarkdownRenderer.render(body)
                     }
-                    blocks.forEachIndexed { index, block ->
-                        MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                    RockScrollArea(
+                        modifier = Modifier.fillMaxWidth(),
+                        maxHeight = 420.dp,
+                        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                    ) {
+                        blocks.forEachIndexed { index, block ->
+                            MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                        }
                     }
+                    ReleaseNotesActions(
+                        title = release.name ?: release.tagName,
+                        tag = release.tagName,
+                        body = body,
+                        url = release.htmlUrl
+                    )
                 } ?: Text(tr("No release notes were provided."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -1370,8 +1389,9 @@ private fun WhatsNewTranslationPickerDialog(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                RockLazyScrollArea(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxHeight = 360.dp,
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
                 ) {
                     items(GoogleTranslationService.supportedLanguages, key = { it.code }) { language ->
@@ -1465,9 +1485,12 @@ private fun RepositoryMarkdownCard(
 ) {
     val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        RockScrollArea(
+            modifier = Modifier.fillMaxWidth(),
+            maxHeight = 560.dp,
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+        ) {
             blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
-
         }
     }
 }
@@ -1629,4 +1652,24 @@ private fun compactCount(value: Int): String = when {
     else -> value.toString()
 }
 
-private const val MAX_RELEASE_BLOCKS = 10
+
+@Composable
+internal fun ReleaseNotesActions(title: String?, tag: String?, body: String?, url: String?) {
+    val context = LocalContext.current
+    val text = remember(title, tag, body, url) { ReleaseNotes.shareText(title, tag, body, url) }
+    Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        TextButton(onClick = {
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Release notes", text))
+            Toast.makeText(context, "Release notes copied", Toast.LENGTH_SHORT).show()
+        }) { Text(tr("Copy notes")) }
+        TextButton(onClick = {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, title ?: tag ?: "Release notes")
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share release notes"))
+        }) { Text(tr("Share notes")) }
+    }
+}

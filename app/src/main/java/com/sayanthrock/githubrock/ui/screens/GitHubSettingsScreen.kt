@@ -73,7 +73,6 @@ fun GitHubSettingsScreen(
     onOpenGitHubUrl: (String) -> Unit,
     onBack: () -> Unit,
     onOpenNotifications: () -> Unit = {},
-    onOpenMoreOptions: () -> Unit = {},
     onOpenForgeConnections: () -> Unit = {},
     onOpenAdvancedInstaller: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
@@ -109,13 +108,6 @@ fun GitHubSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
             item { ProfileHeader(profile = profile, onOpen = { profile?.login?.let(onOpenProfile) }) }
-
-            item { StandardSectionHeader("More options") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Tune, "More options", "All features with selectable settings in one place") { onOpenMoreOptions() }
-                }
-            }
 
             item { StandardSectionHeader("Public Profile") }
             item {
@@ -257,7 +249,7 @@ fun GitHubSettingsScreen(
             item { StandardSectionHeader("Installation") }
             item {
                 StandardSettingsGroup {
-                    SettingsRow(RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku or Sui installation") { onOpenAdvancedInstaller() }
+                    SettingsRow(RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku, Sui or third-party installation") { onOpenAdvancedInstaller() }
                 }
             }
 

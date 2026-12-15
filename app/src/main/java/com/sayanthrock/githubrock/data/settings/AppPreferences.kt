@@ -86,7 +86,7 @@ sealed interface DisplayRefreshRate {
 enum class FontSize { Small, Default, Large; companion object { fun fromStored(value: String?): FontSize = entries.firstOrNull { it.name == value } ?: Default } }
 enum class FontWeightStyle { Light, Default, Bold; companion object { fun fromStored(value: String?): FontWeightStyle = entries.firstOrNull { it.name == value } ?: Default } }
 enum class AppFontFamily { SystemSans, Serif, Monospace, Inter, Poppins, SpaceGrotesk, PlayfairDisplay, JetBrainsMono; companion object { fun fromStored(value: String?): AppFontFamily = entries.firstOrNull { it.name == value } ?: SystemSans } }
-enum class LoadingStyle { Spinner, Linear, Pulse, Skeleton, Liquid, Orbit, Shimmer, Morph, RockRing, AuroraWave, CometTrail, Ripple, Helix, Prism, SignatureDots, WaveRing; companion object { fun fromStored(value: String?): LoadingStyle = entries.firstOrNull { it.name == value } ?: Spinner } }
+enum class LoadingStyle { Spinner, Linear, Pulse, Skeleton, Liquid, Orbit, Shimmer, Morph, RockRing, AuroraWave, CometTrail, Ripple, Helix, Prism, SignatureDots, WaveRing, FinishRing, LeapfrogDots, InchwormBar, SkeletonReveal; companion object { fun fromStored(value: String?): LoadingStyle = entries.firstOrNull { it.name == value } ?: Spinner } }
 
 /** App locations that show loading and can each use their own animation. */
 enum class LoadingLocation {
