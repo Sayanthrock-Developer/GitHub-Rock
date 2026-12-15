@@ -210,6 +210,14 @@ fun GitHubSettingsScreen(
                         }
                     }
                     StandardSettingsDivider()
+                    SettingsRow(RockIcon.Security, "Organization access", "Grant organization access (for example Sayanthrock-Developer) on GitHub") {
+                        onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl)
+                    }
+                    StandardSettingsDivider()
+                    SettingsRow(RockIcon.Security, "Install app on organizations", "Install or manage Sayanth Rock Mobile on your account and organizations") {
+                        onOpenGitHubUrl(GitHubAppConfig.installUrl)
+                    }
+                    StandardSettingsDivider()
                     SettingsRow(RockIcon.Lock, "Re-authentication", "Sensitive actions continue to use the app's secure authentication flow") { }
                 }
             }

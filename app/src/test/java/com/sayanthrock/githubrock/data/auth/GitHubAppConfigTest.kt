@@ -46,6 +46,16 @@ class GitHubAppConfigTest {
     }
 
     @Test
+    fun `organization access url opens grant page`() {
+        val expected = GitHubAppConfig.reviewAccessUrl ?: "https://github.com/settings/applications"
+        assertEquals(expected, GitHubAppConfig.organizationAccessUrl)
+        assertEquals(
+            "https://github.com/orgs/Sayanthrock-Developer/sso",
+            GitHubAppConfig.organizationSsoUrl("Sayanthrock-Developer")
+        )
+    }
+
+    @Test
     fun `install urls point at sayanth rock mobile`() {
         assertEquals("https://github.com/apps/sayanth-rock-mobile", GitHubAppConfig.publicPageUrl)
         assertEquals(
