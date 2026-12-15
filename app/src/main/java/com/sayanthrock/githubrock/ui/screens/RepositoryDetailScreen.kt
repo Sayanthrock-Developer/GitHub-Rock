@@ -237,7 +237,7 @@ fun RepositoryDetailScreen(
                             if (entry.type == "dir") {
                                 TextButton(onClick = { viewModel.openDirectory(entry.path) }) { Text(tr("Open folder")) }
                             } else {
-                                TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Open file")) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("View file")) }; TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Edit file")) } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = {
                                         fileMoveTarget = entry
@@ -249,7 +249,7 @@ fun RepositoryDetailScreen(
                                         fileDeleteTarget = entry
                                         fileOperationBranch = "github-rock/delete-${System.currentTimeMillis() / 1000}"
                                         fileOperationMessage = "Delete ${entry.path}"
-                                    }) { Text(tr("Delete")) }
+                                    }) { Text(tr("Delete file")) }
                                 }
                             }
                         }

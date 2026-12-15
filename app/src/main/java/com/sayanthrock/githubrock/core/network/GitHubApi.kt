@@ -68,6 +68,7 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/labels") suspend fun labels(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<GitHubLabel>
     @GET("repos/{owner}/{repo}/milestones") suspend fun milestones(@Path("owner") owner: String, @Path("repo") repo: String, @Query("state") state: String = "open", @Query("per_page") perPage: Int = 100): List<Milestone>
     @GET("repos/{owner}/{repo}/assignees") suspend fun assignees(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<Owner>
+    @GET("repos/{owner}/{repo}/pulls/{pullNumber}/commits") suspend fun pullCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int, @Query("per_page") perPage: Int = 100): List<PullCommit>
     @GET("repos/{owner}/{repo}/pulls/{pullNumber}/files") suspend fun pullFiles(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int, @Query("per_page") perPage: Int = 100): List<PullRequestFile>
     @GET("repos/{owner}/{repo}/commits/{ref}/check-runs") suspend fun checkRuns(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "ref", encoded = true) ref: String, @Query("per_page") perPage: Int = 100): CheckRunsResponse
     @GET("repos/{owner}/{repo}/branches") suspend fun branches(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<BranchSummary>
@@ -93,6 +94,7 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/pulls") suspend fun pullRequests(@Path("owner") owner: String, @Path("repo") repo: String, @Query("state") state: String = "open", @Query("per_page") perPage: Int = 30): List<PullRequestSummary>
     @GET("repos/{owner}/{repo}/actions/workflows") suspend fun workflows(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): WorkflowList
     @GET("repos/{owner}/{repo}/actions/runs") suspend fun workflowRuns(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30): WorkflowRuns
+    @GET("repos/{owner}/{repo}/actions/runs") suspend fun workflowRunsForHead(@Path("owner") owner: String, @Path("repo") repo: String, @Query("head_sha") headSha: String, @Query("per_page") perPage: Int = 30): WorkflowRuns
     @GET("repos/{owner}/{repo}/actions/workflows/{workflowId}/runs") suspend fun workflowRunsForWorkflow(@Path("owner") owner: String, @Path("repo") ownerRepo: String, @Path("workflowId") workflowId: Long, @Query("per_page") perPage: Int = 20): WorkflowRuns
     @GET("repos/{owner}/{repo}/actions/runs/{runId}") suspend fun workflowRun(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): WorkflowRun
     @POST("repos/{owner}/{repo}/actions/workflows/{workflowId}/dispatches") suspend fun dispatchWorkflow(@Path("owner") owner: String, @Path("repo") repo: String, @Path("workflowId") workflowId: Long, @Body request: WorkflowDispatchRequest): Response<Unit>

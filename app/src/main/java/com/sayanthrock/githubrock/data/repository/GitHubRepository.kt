@@ -403,6 +403,37 @@ class GitHubRepository @Inject constructor(
 
     suspend fun pullDetail(owner: String, repo: String, pullNumber: Int) = api.pullRequest(owner, repo, pullNumber)
     suspend fun pullFiles(owner: String, repo: String, pullNumber: Int) = api.pullFiles(owner, repo, pullNumber)
+    suspend fun pullCommits(owner: String, repo: String, pullNumber: Int) = api.pullCommits(owner, repo, pullNumber)
+    suspend fun runsForHead(owner: String, repo: String, headSha: String) =
+        api.workflowRunsForHead(owner, repo, headSha).runs
+
+    /** Direct edit on an existing branch (used for a PR head branch). */
+    suspend fun updateFileOnBranch(owner: String, repo: String, path: String, content: String, sha: String, branch: String, commitMessage: String) {
+        validateFileOperationPaths(path, path)
+        check(sha.isNotBlank()) { "The file version is unavailable. Refresh and try again." }
+        check(commitMessage.isNotBlank()) { "A commit message is required" }
+        val encoded = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val response = api.commitFile(owner, repo, path, FileCommitRequest(commitMessage.trim(), encoded, branch, sha))
+        check(response.isSuccessful) { fileWriteError(response.code(), "edit") }
+    }
+
+    /** Direct delete on an existing branch (used for a PR head branch). */
+    suspend fun deleteFileOnBranch(owner: String, repo: String, path: String, sha: String, branch: String, commitMessage: String) {
+        validateFileOperationPaths(path, path)
+        check(sha.isNotBlank()) { "The file version is unavailable. Refresh and try again." }
+        check(commitMessage.isNotBlank()) { "A commit message is required" }
+        val response = api.deleteFile(owner, repo, path, FileDeleteRequest(commitMessage.trim(), branch, sha))
+        check(response.isSuccessful) { fileWriteError(response.code(), "delete") }
+    }
+
+    private fun fileWriteError(code: Int, action: String): String = when (code) {
+        401 -> "Sign in again to $action this file."
+        403 -> "GitHub refused permission to $action this file. You need write access to the branch, and branch protection may block direct changes."
+        404 -> "File or branch not found. It may have moved, or you may not have access."
+        409 -> "The file changed on GitHub since it was loaded. Refresh and try again."
+        422 -> "GitHub could not $action this file. Check the branch and commit message."
+        else -> "Unable to $action this file (HTTP $code)."
+    }
     suspend fun checkRuns(owner: String, repo: String, ref: String) = api.checkRuns(owner, repo, ref).checkRuns
     suspend fun branches(owner: String, repo: String) = api.branches(owner, repo)
     suspend fun pullReviews(owner: String, repo: String, pullNumber: Int) =
