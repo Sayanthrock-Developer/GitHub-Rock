@@ -6,14 +6,7 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,6 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +60,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,6 +70,7 @@ import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import java.util.Locale
@@ -176,110 +169,59 @@ fun TrackedAppsScreen(
         Modifier.fillMaxSize().padding(horizontal = RockSpacing.screen, vertical = RockSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
-        // Compact glass header: title stays on one line at any DPI/font scale,
-        // actions sit in one pill so they never squeeze the title.
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .28f))
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    onClick = onBack,
-                    modifier = Modifier.size(44.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .85f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+        RockScreenHeroHeader(
+            title = "App updates",
+            eyebrow = "RELEASES",
+            subtitle = "Last checked: " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
+            onBack = onBack,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showLinkForm = !showLinkForm }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add app for updates")
                     }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)) {
-                        Text(
-                            "RELEASES",
-                            Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
-                        )
+                    IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Check all apps")
                     }
-                    Text(
-                        "App updates",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "Last checked: " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .8f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { showLinkForm = !showLinkForm }) {
-                            Icon(Icons.Default.Add, contentDescription = "Add app for updates")
+                    Box {
+                        IconButton(onClick = { showLibraryMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Library actions")
                         }
-                        IconButton(onClick = viewModel::checkAll, enabled = apps.isNotEmpty() && busyIds.isEmpty()) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Check all apps")
-                        }
-                        Box {
-                            IconButton(onClick = { showLibraryMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Library actions")
-                            }
-                            DropdownMenu(expanded = showLibraryMenu, onDismissRequest = { showLibraryMenu = false }) {
-                                DropdownMenuItem(text = { Text("Export library") }, onClick = {
-                                    showLibraryMenu = false
-                                    obtainiumExport = false
-                                    exportLauncher.launch("github-rock-app-library.json")
-                                })
-                                DropdownMenuItem(text = { Text("Export for Obtainium") }, onClick = {
-                                    showLibraryMenu = false
-                                    obtainiumExport = true
-                                    exportLauncher.launch("obtainium-export.json")
-                                })
-                                DropdownMenuItem(text = { Text("Import from file") }, onClick = {
-                                    showLibraryMenu = false
-                                    importLauncher.launch(arrayOf("application/json", "text/*"))
-                                })
-                                DropdownMenuItem(text = { Text("Scan for GitHub apps") }, onClick = {
-                                    showLibraryMenu = false
-                                    viewModel.scanGitHubApps()
-                                })
-                                DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
-                                    showLibraryMenu = false
-                                    viewModel.addFromStarred()
-                                })
-                                DropdownMenuItem(text = { Text("Ignored updates") }, onClick = {
-                                    showLibraryMenu = false
-                                    onOpenIgnoredUpdates()
-                                })
-                                DropdownMenuItem(text = { Text("Update history") }, onClick = {
-                                    showLibraryMenu = false
-                                    onOpenUpdateHistory()
-                                })
-                            }
+                        DropdownMenu(expanded = showLibraryMenu, onDismissRequest = { showLibraryMenu = false }) {
+                            DropdownMenuItem(text = { Text("Export library") }, onClick = {
+                                showLibraryMenu = false
+                                obtainiumExport = false
+                                exportLauncher.launch("github-rock-app-library.json")
+                            })
+                            DropdownMenuItem(text = { Text("Export for Obtainium") }, onClick = {
+                                showLibraryMenu = false
+                                obtainiumExport = true
+                                exportLauncher.launch("obtainium-export.json")
+                            })
+                            DropdownMenuItem(text = { Text("Import from file") }, onClick = {
+                                showLibraryMenu = false
+                                importLauncher.launch(arrayOf("application/json", "text/*"))
+                            })
+                            DropdownMenuItem(text = { Text("Scan for GitHub apps") }, onClick = {
+                                showLibraryMenu = false
+                                viewModel.scanGitHubApps()
+                            })
+                            DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
+                                showLibraryMenu = false
+                                viewModel.addFromStarred()
+                            })
+                            DropdownMenuItem(text = { Text("Ignored updates") }, onClick = {
+                                showLibraryMenu = false
+                                onOpenIgnoredUpdates()
+                            })
+                            DropdownMenuItem(text = { Text("Update history") }, onClick = {
+                                showLibraryMenu = false
+                                onOpenUpdateHistory()
+                            })
                         }
                     }
                 }
             }
-        }
+        )
 
         if (showLinkForm || apps.isEmpty()) {
         RockExpressiveHeroCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(RockSpacing.md)) {
@@ -317,68 +259,26 @@ fun TrackedAppsScreen(
             }
         }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stackActions = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.25f
-            if (stackActions) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { showInstalledPicker = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Android, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Add installed app", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::checkAll,
-                        enabled = busyIds.isEmpty(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Check all apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { showInstalledPicker = true },
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Android, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Add installed app", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::checkAll,
-                        enabled = busyIds.isEmpty(),
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Check all apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showInstalledPicker = true }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Android, contentDescription = null)
+                Text("Add installed app")
+            }
+            OutlinedButton(
+                onClick = viewModel::checkAll,
+                enabled = busyIds.isEmpty(),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null)
+                Text("Check all apps")
             }
         }
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .6f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-        ) {
-            Text(
-                "Every linked app is checked against its GitHub/forge releases. " +
-                    "Installed apps without a linked source are listed under Add installed app.",
-                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            "Every linked app is checked against its GitHub/forge releases. " +
+                "Installed apps without a linked source are listed under Add installed app.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         RockSearchBar(
             query = search,
@@ -391,32 +291,12 @@ fun TrackedAppsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val updatesTotal = apps.count(::hasPendingAppUpdate)
-                listOf(
-                    "All" to apps.size,
-                    "Updates" to updatesTotal,
-                    "Up to date" to (apps.size - updatesTotal)
-                ).forEach { (option, count) ->
-                    RockFilterPill(
-                        selected = filter == option,
-                        label = "$option · $count",
-                        onClick = { filter = option }
-                    )
-                }
+            listOf("All", "Updates", "Up to date").forEach { option ->
+                RockFilterPill(selected = filter == option, label = option, onClick = { filter = option })
             }
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             Box {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .8f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
-                ) {
-                    IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, contentDescription = "Sort apps") }
-                }
+                IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Default.Sort, contentDescription = "Sort apps") }
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                     listOf("Recently added", "Recently checked", "Name").forEach { option ->
                         DropdownMenuItem(text = { Text(option) }, onClick = { sort = option; showSortMenu = false })
@@ -429,8 +309,8 @@ fun TrackedAppsScreen(
         if (updateCount > 0) {
             Surface(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -444,18 +324,13 @@ fun TrackedAppsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = viewModel::updateAll,
-                            enabled = busyIds.isEmpty(),
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(50)
-                        ) { Text("Update All", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        OutlinedButton(
-                            onClick = { hideUpdateList = !hideUpdateList },
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(50)
-                        ) { Text(if (hideUpdateList) "Show list" else "Hide list", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = viewModel::updateAll, enabled = busyIds.isEmpty()) {
+                            Text("Update All")
+                        }
+                        OutlinedButton(onClick = { hideUpdateList = !hideUpdateList }) {
+                            Text(if (hideUpdateList) "Show list" else "Hide list")
+                        }
                     }
                 }
             }
@@ -463,13 +338,8 @@ fun TrackedAppsScreen(
             Button(
                 onClick = viewModel::updateAll,
                 enabled = busyIds.isEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = RoundedCornerShape(50)
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Check & update all", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Check & update all") }
         }
 
         if (visibleApps.isEmpty()) {
@@ -483,27 +353,7 @@ fun TrackedAppsScreen(
         } else {
             val updateApps = visibleApps.filter(::hasPendingAppUpdate)
             val otherApps = visibleApps - updateApps.toSet()
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (updateApps.isNotEmpty() && !hideUpdateList) {
-                    item(key = "updates-header") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Updates available", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .15f)) {
-                                Text(
-                                    "${updateApps.size}",
-                                    Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!hideUpdateList) {
                     items(updateApps, key = { "update-" + it.id }) { app ->
                         TrackedAppCard(
@@ -532,22 +382,12 @@ fun TrackedAppsScreen(
                 }
                 if (otherApps.isNotEmpty()) {
                     item(key = "up-to-date-header") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Up to date", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .7f)) {
-                                Text(
-                                    "${otherApps.size}",
-                                    Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        Text(
+                            "Up to date · ${otherApps.size}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
                     }
                     items(otherApps, key = { "other-" + it.id }) { app ->
                         TrackedAppCard(
@@ -631,7 +471,6 @@ fun TrackedAppsScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrackedAppCard(
     app: TrackedAppEntity,
@@ -675,7 +514,7 @@ private fun TrackedAppCard(
             }
         }
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f), border = BorderStroke(1.dp, if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(Modifier.size(52.dp), shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .32f))) {
@@ -721,7 +560,7 @@ private fun TrackedAppCard(
                     }
                 }
             }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)) {
+            Surface(shape = RoundedCornerShape(50), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)) {
                 Text(
                     when {
                         app.permanentlyIgnored -> "Permanently ignored"
@@ -734,49 +573,21 @@ private fun TrackedAppCard(
                         hasUpdate -> "Update available · ${app.installedVersionName} → ${app.latestVersionName}"
                         else -> "Up to date · installed ${app.installedVersionName}"
                     },
-                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (hasUpdate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (!app.latestVersionName.isNullOrBlank()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(
-                        Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f)
-                    ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("INSTALLED", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            Text(
-                                app.installedVersionName?.takeIf(String::isNotBlank) ?: "Not linked",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
-                    ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("LATEST", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                            Text(
-                                app.latestVersionName + (releaseDateLabel(app.latestReleasePublishedAt)?.let { " · $it" } ?: ""),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+            if (!app.installedVersionName.isNullOrBlank() && !app.latestVersionName.isNullOrBlank()) {
+                Text(
+                    "${app.installedVersionName} → ${app.latestVersionName}" +
+                        (releaseDateLabel(app.latestReleasePublishedAt)?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             if (app.rebuiltUpdateAvailable) {
                 Text(
@@ -785,6 +596,14 @@ private fun TrackedAppCard(
                         " · " + com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository.verificationLabel(app.latestAssetDigest),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
+                ReleaseNotesActions(
+                    title = app.latestVersionName ?: app.repository,
+                    tag = app.latestVersionName,
+                    body = notes,
+                    url = app.latestReleaseUrl
                 )
             }
             app.lastCheckedAt?.let { checkedAt ->
@@ -799,27 +618,16 @@ private fun TrackedAppCard(
             }
             app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
                 var expanded by rememberSaveable(app.id) { mutableStateOf(false) }
-                OutlinedButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Text(if (expanded) "Hide what's new" else "What's new", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Hide what's new" else "What's new")
                 }
                 if (expanded) {
-                    SelectionContainer {
-                        Text(
-                            notes,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            overflow = TextOverflow.Visible
-                        )
-                    }
-                    ReleaseNotesActions(
-                        title = app.latestVersionName ?: app.repository,
-                        tag = app.latestVersionName,
-                        body = notes,
-                        url = app.latestReleaseUrl
+                    Text(
+                        notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 12,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -827,30 +635,25 @@ private fun TrackedAppCard(
             if (app.latestApkUrl == null && app.latestVersionName != null) {
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = onDownload,
-                    enabled = app.latestApkUrl != null,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(50)
-                ) {
-                    Icon(Icons.Default.Download, contentDescription = null)
-                    Spacer(Modifier.size(6.dp))
-                    Text(if (hasUpdate) "Download update" else "Download", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (hasUpdate) {
+                    Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Default.Download, contentDescription = null)
+                        Text("Download update")
+                    }
+                } else {
+                    Button(onClick = onDownload, enabled = app.latestApkUrl != null, shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Default.Download, contentDescription = null)
+                        Text("Download")
+                    }
                 }
-                OutlinedButton(
-                    onClick = onRemove,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(50)
-                ) { Text("Unlink", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            if (app.packageName != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("Open") }
-                    TextButton(onClick = onUninstall, modifier = Modifier.weight(1f)) { Text("Uninstall") }
+                if (app.packageName != null) {
+                    TextButton(onClick = onOpen) { Text("Open") }
+                    TextButton(onClick = onUninstall) { Text("Uninstall") }
                 }
+                TextButton(onClick = onRemove) { Text("Unlink") }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
                     TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
                         Text("Release notes")
