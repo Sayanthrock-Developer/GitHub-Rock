@@ -159,7 +159,7 @@ fun RepositoryDetailScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { viewModel.setRepositoryStarred(true) }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Star")) }
                                 OutlinedButton(onClick = { viewModel.setRepositoryStarred(false) }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Unstar")) }
-                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Fork")) }
+                                OutlinedButton(onClick = { showForkConfirmation = true }, Modifier.weight(1f), shape = androidx.compose.foundation.shape.CircleShape) { Text(tr("Fork") + " ${repository?.forks ?: 0}") }
                             }
                             FilledTonalButton(
                                 onClick = {
@@ -571,13 +571,24 @@ fun RepositoryDetailScreen(
         )
     }
     if (showForkConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showForkConfirmation = false },
-            title = { Text("Fork ${repository?.name ?: "repository"}?") },
-            text = { Text(tr("GitHub will create a separate repository copy in your account. This does not change the original repository.")) },
-            confirmButton = { TextButton(onClick = { showForkConfirmation = false; viewModel.forkRepository() }) { Text(tr("Fork")) } },
-            dismissButton = { TextButton(onClick = { showForkConfirmation = false }) { Text(tr("Cancel")) } }
-        )
+        repository?.let { repo ->
+            ForkRepositorySheet(
+                repository = repo,
+                owners = state.forkOwners,
+                ownersLoading = state.forkOwnersLoading,
+                busy = state.forkBusy,
+                error = state.forkError,
+                createdFork = state.createdFork,
+                onLoadOwners = viewModel::loadForkOwners,
+                onCreateFork = viewModel::createFork,
+                onSyncFork = viewModel::syncFork,
+                onOpenFork = { url ->
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    catch (_: Exception) { Toast.makeText(context, "Unable to open fork", Toast.LENGTH_SHORT).show() }
+                },
+                onDismiss = { showForkConfirmation = false }
+            )
+        }
     }
     if (showCreateRelease) {
         AlertDialog(
