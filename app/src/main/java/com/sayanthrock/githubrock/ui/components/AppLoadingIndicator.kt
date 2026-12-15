@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -177,6 +180,10 @@ fun AppLoadingIndicator(
             LoadingStyle.WaveRing -> {
                 WaveRingLoader(compact = compact, reduceMotion = reduceMotion)
             }
+            LoadingStyle.FinishRing -> FinishRingLoader(compact, reduceMotion)
+            LoadingStyle.LeapfrogDots -> LeapfrogDotsLoader(compact, reduceMotion)
+            LoadingStyle.InchwormBar -> InchwormBarLoader(compact, reduceMotion)
+            LoadingStyle.SkeletonReveal -> SkeletonRevealLoader(compact, reduceMotion)
         }
     }
 }
@@ -831,5 +838,111 @@ private fun WaveRingLoader(compact: Boolean, reduceMotion: Boolean) {
                 centerY + (baseRadius * sin(dotAngle).toFloat())
             )
         )
+    }
+}
+
+
+/** Phase 0..1 loop; last quarter is the finish, then it replays. */
+@Composable
+private fun loaderPhase(label: String, durationMs: Int, reduceMotion: Boolean): Float {
+    if (reduceMotion) return 0.9f
+    val transition = rememberInfiniteTransition(label = label)
+    val value by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMs), repeatMode = RepeatMode.Restart),
+        label = "$label-phase"
+    )
+    return value
+}
+
+/** Arc spins, then closes into a full ring while a check draws inside it. */
+@Composable
+private fun FinishRingLoader(compact: Boolean, reduceMotion: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val phase = loaderPhase("finish-ring", 2200, reduceMotion)
+    val finish = ((phase - 0.68f) / 0.18f).coerceIn(0f, 1f)
+    val spin = if (phase < 0.68f) phase / 0.68f * 720f else 720f
+    Canvas(Modifier.size(if (compact) 28.dp else 40.dp)) {
+        val strokePx = if (compact) 5f else 7f
+        val r = size.minDimension / 2f - strokePx
+        val tl = androidx.compose.ui.geometry.Offset(center.x - r, center.y - r)
+        val sz = androidx.compose.ui.geometry.Size(r * 2, r * 2)
+        val style = androidx.compose.ui.graphics.drawscope.Stroke(strokePx, cap = StrokeCap.Round)
+        drawArc(primary.copy(alpha = .15f), 0f, 360f, false, tl, sz, style = style)
+        drawArc(primary, -90f + spin, 90f + finish * 270f, false, tl, sz, style = style)
+        if (finish > 0f) {
+            val c = ((finish - .35f) / .65f).coerceIn(0f, 1f)
+            val p1 = androidx.compose.ui.geometry.Offset(center.x - r * .42f, center.y)
+            val p2 = androidx.compose.ui.geometry.Offset(center.x - r * .12f, center.y + r * .34f)
+            val p3 = androidx.compose.ui.geometry.Offset(center.x + r * .48f, center.y - r * .36f)
+            if (c < .4f) drawLine(primary, p1, androidx.compose.ui.geometry.Offset(p1.x + (p2.x-p1.x)*(c/.4f), p1.y + (p2.y-p1.y)*(c/.4f)), strokePx*.8f, StrokeCap.Round)
+            else { drawLine(primary, p1, p2, strokePx*.8f, StrokeCap.Round)
+                   val t=(c-.4f)/.6f; drawLine(primary, p2, androidx.compose.ui.geometry.Offset(p2.x+(p3.x-p2.x)*t, p2.y+(p3.y-p2.y)*t), strokePx*.8f, StrokeCap.Round) }
+        }
+    }
+}
+
+/** Three dots leapfrog; on finish they merge into one full stop. */
+@Composable
+private fun LeapfrogDotsLoader(compact: Boolean, reduceMotion: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val phase = loaderPhase("leapfrog-dots", 2400, reduceMotion)
+    val finish = ((phase - 0.78f) / 0.16f).coerceIn(0f, 1f)
+    Canvas(Modifier.size(width = if (compact) 54.dp else 76.dp, height = if (compact) 28.dp else 40.dp)) {
+        val pitch = size.width / 4f
+        val radius = if (compact) 5f else 7f
+        repeat(3) { i ->
+            val local = (phase * 3f + i) % 1f
+            val hop = if (phase < 0.78f) sin(local * Math.PI.toFloat()) else 0f
+            val slotX = pitch * (i + 1)
+            val x = slotX + (center.x - slotX) * finish
+            val y = center.y + size.height * .18f - hop * size.height * .38f * (1f - finish)
+            drawCircle(primary.copy(alpha = .55f + .45f * hop), radius * (1f + finish * .25f),
+                androidx.compose.ui.geometry.Offset(x, y))
+        }
+    }
+}
+
+/** Inchworm segment stretches along its track, then fills it completely. */
+@Composable
+private fun InchwormBarLoader(compact: Boolean, reduceMotion: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f)
+    val phase = loaderPhase("inchworm-bar", 2000, reduceMotion)
+    Canvas(Modifier.size(width = if (compact) 76.dp else 110.dp, height = if (compact) 18.dp else 24.dp)) {
+        val h = if (compact) 6f else 8f
+        val y = center.y - h / 2f
+        drawRoundRect(track, androidx.compose.ui.geometry.Offset(0f, y),
+            androidx.compose.ui.geometry.Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h/2, h/2))
+        val (start, end) = when {
+            phase < 0.45f -> { val t = phase / 0.45f; 0f to (0.08f + 0.62f * t) }
+            phase < 0.78f -> { val t = (phase - 0.45f) / 0.33f; (0.70f * t) to (0.70f + 0.30f * t) }
+            else -> { val t = ((phase - 0.78f) / 0.14f).coerceIn(0f, 1f); (0.70f * (1f - t)) to 1f }
+        }
+        drawRoundRect(primary, androidx.compose.ui.geometry.Offset(size.width * start, y),
+            androidx.compose.ui.geometry.Size(size.width * (end - start).coerceAtLeast(0.02f), h),
+            androidx.compose.ui.geometry.CornerRadius(h/2, h/2))
+    }
+}
+
+/** Shimmering skeleton bones cross-dissolve into the text they held. */
+@Composable
+private fun SkeletonRevealLoader(compact: Boolean, reduceMotion: Boolean) {
+    val phase = loaderPhase("skeleton-reveal", 2600, reduceMotion)
+    val reveal = ((phase - 0.62f) / 0.22f).coerceIn(0f, 1f)
+    val bone = MaterialTheme.colorScheme.onSurface.copy(alpha = .14f)
+    Box(Modifier.width(if (compact) 86.dp else 120.dp), contentAlignment = Alignment.CenterStart) {
+        Column(Modifier.graphicsLayer { alpha = 1f - reveal }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.fillMaxWidth().height(if (compact) 9.dp else 12.dp)
+                .background(bone, RoundedCornerShape(50)))
+            Box(Modifier.fillMaxWidth(.62f).height(if (compact) 8.dp else 10.dp)
+                .background(bone, RoundedCornerShape(50)))
+        }
+        Column(Modifier.graphicsLayer { alpha = reveal; translationY = (1f - reveal) * 6f }) {
+            Text("GitHub Rock", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            Text(tr("Ready"), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }
