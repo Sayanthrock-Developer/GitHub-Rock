@@ -44,6 +44,11 @@ class DeviceFlowPollTimingTest {
         )
     }
 
+    @Test fun slowDownUsesServerIntervalWhenLarger() {
+        assertEquals(15, nextPollIntervalSeconds(5, "slow_down", serverIntervalSeconds = 15))
+        assertEquals(10, nextPollIntervalSeconds(5, "slow_down", serverIntervalSeconds = 7))
+    }
+
     @Test fun slowDownUsesTheExpandedInterval() {
         assertEquals(
             7_000L,

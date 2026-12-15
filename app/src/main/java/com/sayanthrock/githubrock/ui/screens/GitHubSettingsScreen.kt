@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubUser
+import com.sayanthrock.githubrock.data.auth.GitHubAppConfig
 import java.util.Locale
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
@@ -201,6 +202,12 @@ fun GitHubSettingsScreen(
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.Security, "Authentication & sessions", "Manage GitHub sessions and authorized access") {
                         onOpenGitHubUrl("https://github.com/settings/security")
+                    }
+                    GitHubAppConfig.reviewAccessUrl?.let { reviewUrl ->
+                        StandardSettingsDivider()
+                        SettingsRow(RockIcon.Security, "Review app access", "Review or revoke GitHub Rock access on GitHub") {
+                            onOpenGitHubUrl(reviewUrl)
+                        }
                     }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Lock, "Re-authentication", "Sensitive actions continue to use the app's secure authentication flow") { }

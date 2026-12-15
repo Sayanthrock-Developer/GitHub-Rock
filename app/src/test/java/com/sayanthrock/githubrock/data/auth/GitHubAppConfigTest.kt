@@ -38,6 +38,14 @@ class GitHubAppConfigTest {
     }
 
     @Test
+    fun `review access url uses client id`() {
+        val url = GitHubAppConfig.reviewAccessUrl
+        if (GitHubAppConfig.clientId.isBlank()) assertEquals(null, url)
+        else assertEquals("https://github.com/settings/connections/applications/${GitHubAppConfig.clientId}", url)
+        assertFalse(GitHubAppConfig.CALLBACK_URI.contains("#"))
+    }
+
+    @Test
     fun `install urls point at sayanth rock mobile`() {
         assertEquals("https://github.com/apps/sayanth-rock-mobile", GitHubAppConfig.publicPageUrl)
         assertEquals(

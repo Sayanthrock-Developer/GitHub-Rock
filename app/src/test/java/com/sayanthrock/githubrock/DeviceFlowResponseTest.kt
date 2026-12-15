@@ -16,6 +16,7 @@ class DeviceFlowResponseTest {
     @Test fun decodesPendingResponseWithoutInventingToken() {
         val response = json.decodeFromString<DeviceTokenResponse>("""{"error":"authorization_pending","interval":5}""")
         assertEquals("authorization_pending", response.error)
+        assertEquals(5, response.interval)
         assertNull(response.accessToken)
     }
 
@@ -26,6 +27,15 @@ class DeviceFlowResponseTest {
         assertEquals("token", response.accessToken)
         assertEquals(28_800L, response.expiresIn)
         assertEquals("refresh", response.refreshToken)
+    }
+
+    @Test fun decodesErrorDescriptionAndSlowDownInterval() {
+        val response = json.decodeFromString<DeviceTokenResponse>(
+            """{"error":"slow_down","error_description":"Too many requests","interval":10}"""
+        )
+        assertEquals("slow_down", response.error)
+        assertEquals("Too many requests", response.errorDescription)
+        assertEquals(10, response.interval)
     }
 
     @Test fun directVerificationUriUsesCompleteUrlFromGitHub() {
