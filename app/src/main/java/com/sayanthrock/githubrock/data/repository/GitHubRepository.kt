@@ -123,7 +123,31 @@ class GitHubRepository @Inject constructor(
         }.getOrNull()
     }
 
-    suspend fun forkRepository(owner: String, repo: String) = api.forkRepository(owner, repo)
+    /** Personal login first, then organizations the user belongs to. */
+    suspend fun forkOwners(): List<String> = withContext(Dispatchers.IO) {
+        val me = api.me().login
+        val orgs = runCatchingPreservingCancellation { api.userOrganizations().map { it.login } }.getOrDefault(emptyList())
+        (listOf(me) + orgs).distinctBy { it.lowercase(Locale.ROOT) }
+    }
+
+    suspend fun forkRepository(
+        owner: String, repo: String, organization: String? = null,
+        name: String? = null, description: String? = null, defaultBranchOnly: Boolean = false
+    ): GitHubRepositoryModel = withContext(Dispatchers.IO) {
+        api.forkRepository(owner, repo, buildJsonObject {
+            organization?.takeIf(String::isNotBlank)?.let { put("organization", it.trim()) }
+            name?.takeIf(String::isNotBlank)?.let { put("name", it.trim()) }
+            description?.takeIf(String::isNotBlank)?.let { put("description", it.trim()) }
+            put("default_branch_only", defaultBranchOnly)
+        })
+    }
+
+    /** Sync a fork branch with its upstream parent; returns GitHub's message. */
+    suspend fun syncFork(owner: String, repo: String, branch: String): String = withContext(Dispatchers.IO) {
+        val result = api.mergeUpstream(owner, repo, buildJsonObject { put("branch", branch.ifBlank { "main" }) })
+        (result["message"] as? JsonPrimitive)?.content?.takeIf(String::isNotBlank)
+            ?: "Fork synced with upstream."
+    }
 
     suspend fun createDraftRelease(
         owner: String,

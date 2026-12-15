@@ -51,7 +51,15 @@ data class DashboardPayload(
     @SerialName("open_issues_count") val openIssues: Int = 0, @SerialName("updated_at") val updatedAt: String = "",
     val topics: List<String> = emptyList(), @SerialName("is_template") val isTemplate: Boolean = false,
     val archived: Boolean = false, val disabled: Boolean = false,
+    @SerialName("ssh_url") val sshUrl: String = "",
+    @SerialName("allow_forking") val allowForking: Boolean? = null,
+    val parent: ForkParent? = null,
     @Transient val previewImageUrl: String? = null
+)
+@Serializable data class ForkParent(
+    val name: String = "", @SerialName("full_name") val fullName: String = "",
+    val owner: Owner = Owner(""), @SerialName("html_url") val htmlUrl: String = "",
+    @SerialName("default_branch") val defaultBranch: String = "main"
 )
 @Serializable data class RepositorySearchResponse(@SerialName("total_count") val totalCount: Int, val items: List<GitHubRepositoryModel>)
 @Serializable data class ContentEntry(val name: String = "", val path: String = "", val sha: String = "", val size: Long = 0, val type: String = "file", @SerialName("download_url") val downloadUrl: String? = null, val content: String? = null, val encoding: String? = null)
