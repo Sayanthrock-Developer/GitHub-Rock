@@ -72,7 +72,10 @@ fun GitHubSettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
     onBack: () -> Unit,
-    onOpenNotifications: ()
+    onOpenNotifications: () -> Unit = {},
+    onOpenForgeConnections: () -> Unit = {},
+    onOpenAdvancedInstaller: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
     notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {

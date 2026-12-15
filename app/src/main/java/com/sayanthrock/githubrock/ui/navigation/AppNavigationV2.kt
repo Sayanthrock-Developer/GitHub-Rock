@@ -326,7 +326,11 @@ fun MainNavigationV2(
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
-                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenG
+                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
+                onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
+                onOpenForgeConnections = { navController.navigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
+                onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 LaunchedEffect(Unit) {
                     navController.navigate(TopDestinationV2.Options.route) {
