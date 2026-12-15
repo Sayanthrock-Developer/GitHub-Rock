@@ -142,7 +142,7 @@ class RepositoryHubScreenTest {
 
         compose.onNodeWithText("Sayanthrock-Developer").assertIsDisplayed()
         compose.onNodeWithText("GitHub-Rock").assertIsDisplayed()
-        compose.onNodeWithContentDescription("More options").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More options").assertDoesNotExist()
         compose.onNodeWithText("Public · main").assertIsDisplayed()
         compose.onNodeWithContentDescription("Manage repository").performClick()
         compose.onNodeWithContentDescription("Browse repository files").performClick()

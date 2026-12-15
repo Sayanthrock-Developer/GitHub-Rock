@@ -73,7 +73,6 @@ fun GitHubSettingsScreen(
     onOpenGitHubUrl: (String) -> Unit,
     onBack: () -> Unit,
     onOpenNotifications: () -> Unit = {},
-    onOpenMoreOptions: () -> Unit = {},
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
     notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
@@ -106,13 +105,6 @@ fun GitHubSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
             item { ProfileHeader(profile = profile, onOpen = { profile?.login?.let(onOpenProfile) }) }
-
-            item { StandardSectionHeader("More options") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Tune, "More options", "All features with selectable settings in one place") { onOpenMoreOptions() }
-                }
-            }
 
             item { StandardSectionHeader("Public Profile") }
             item {
