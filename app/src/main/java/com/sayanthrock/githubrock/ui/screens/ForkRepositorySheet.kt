@@ -118,6 +118,7 @@ fun ForkRepositorySheet(
                 ownersLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(); Text(tr("Loading your accounts…"))
                 }
+                owners.isEmpty() && error != null -> OutlinedButton(onClick = onLoadOwners) { Text(tr("Retry")) }
                 owners.isEmpty() -> Text(
                     tr("Sign in with GitHub to fork. Guest mode is read-only."),
                     color = MaterialTheme.colorScheme.error
