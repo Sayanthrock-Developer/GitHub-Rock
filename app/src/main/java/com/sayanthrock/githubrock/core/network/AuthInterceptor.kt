@@ -16,7 +16,8 @@ class AuthInterceptor @Inject constructor(
             ?.removePrefix("@")
             ?.takeIf { it.matches(Regex("^[A-Za-z0-9_.-]+$")) }
 
-        val scopedUrl = if (organization != null && original.url.encodedPath == "/user/repos") {
+        val gitHubHost = isGitHubHost(original.url.host)
+        val scopedUrl = if (gitHubHost && organization != null && original.url.encodedPath == "/user/repos") {
             original.url.newBuilder()
                 .encodedPath("/orgs/$organization/repos")
                 .build()
@@ -30,18 +31,29 @@ class AuthInterceptor @Inject constructor(
             // application/octet-stream; replacing it with GitHub's JSON media
             // type can make binary download endpoints return metadata instead.
             .apply {
-                if (original.header("Accept") == null) {
+                // GitHub media type / API version only for GitHub hosts; forge,
+                // mirror and storage hosts keep their own (or no) headers.
+                if (gitHubHost && original.header("Accept") == null) {
                     header("Accept", "application/vnd.github+json")
                 }
-            }
-            .header("X-GitHub-API-Version", BuildConfig.GITHUB_API_VERSION)
-            .apply {
+                if (gitHubHost) {
+                    header("X-GitHub-API-Version", BuildConfig.GITHUB_API_VERSION)
+                } else {
+                    removeHeader("X-GitHub-API-Version")
+                }
                 // Never send the GitHub token to forge/mirror/storage hosts: it can
-                // make those downloads fail and would leak the credential.
-                if (isGitHubHost(original.url.host)) {
+                // make those downloads fail and would leak the credential. Also
+                // strip any pre-set Authorization there so a GitHub credential
+                // can never ride along on a forge/mirror request (forge PATs are
+                // attached separately, per exact host, by ForgeApiClient).
+                // HTTPS only: a plaintext GitHub URL must not carry the token.
+                if (gitHubHost && original.url.isHttps) {
                     tokenStore.read()?.accessToken?.takeIf(String::isNotBlank)?.let {
                         header("Authorization", "Bearer $it")
                     }
+                } else {
+                    // Non-GitHub host, or plaintext GitHub URL: no credential.
+                    removeHeader("Authorization")
                 }
             }
             .build()

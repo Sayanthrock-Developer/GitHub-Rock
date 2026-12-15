@@ -115,6 +115,8 @@ import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 import com.sayanthrock.githubrock.data.settings.RockShapePreset
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
+import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
+import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
@@ -142,6 +144,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
     val downloadsSaveToPublicFolder by viewModel.downloadsSaveToPublicFolder.collectAsStateWithLifecycle()
     val deleteApkAfterInstall by viewModel.deleteApkAfterInstall.collectAsStateWithLifecycle()
     val pendingUpdatesBadge by viewModel.pendingUpdatesBadge.collectAsStateWithLifecycle()
+    val scheduledUpdateChecks by viewModel.scheduledUpdateChecks.collectAsStateWithLifecycle()
+    val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
     AppearanceContent(
         state = state,
         onBack = onBack,
@@ -183,6 +187,12 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onDeleteApkAfterInstall = viewModel::setDeleteApkAfterInstall,
         pendingUpdatesBadge = pendingUpdatesBadge,
         onPendingUpdatesBadge = viewModel::setPendingUpdatesBadge,
+        scheduledUpdateChecks = scheduledUpdateChecks,
+        onScheduledUpdateChecks = viewModel::setScheduledUpdateChecks,
+        onCheckTrackedAppsNow = viewModel::checkTrackedAppsNow,
+        downloadMirror = downloadMirror,
+        onDownloadMirror = viewModel::setDownloadMirror,
+        onResetDownloadMirror = viewModel::resetDownloadMirror,
     )
 }
 
@@ -238,6 +248,12 @@ fun AppearanceContent(
     onDeleteApkAfterInstall: (Boolean) -> Unit = {},
     pendingUpdatesBadge: Boolean = true,
     onPendingUpdatesBadge: (Boolean) -> Unit = {},
+    scheduledUpdateChecks: ScheduledUpdateCheckSettings = ScheduledUpdateCheckSettings(),
+    onScheduledUpdateChecks: (ScheduledUpdateCheckSettings) -> Unit = {},
+    onCheckTrackedAppsNow: () -> Unit = {},
+    downloadMirror: DownloadMirrorSettings = DownloadMirrorSettings(),
+    onDownloadMirror: (DownloadMirrorSettings) -> Unit = {},
+    onResetDownloadMirror: () -> Unit = {},
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var showAccentPicker by remember { mutableStateOf(false) }
@@ -314,6 +330,8 @@ fun AppearanceContent(
             item { AppearanceSectionHeader(tr("Network")) }
             item { ForgeHostsCard(forgeHosts, onAddForgeHost, onRemoveForgeHost) }
             item { GlassCard { ToggleRow(Icons.Default.Wifi, tr("Downloads on Wi-Fi only"), tr("Downloads wait for an unmetered network instead of using mobile data"), downloadsWifiOnly, onDownloadsWifiOnly) } }
+            item { ScheduledUpdateChecksCard(scheduledUpdateChecks, onScheduledUpdateChecks, onCheckTrackedAppsNow) }
+            item { DownloadMirrorCard(downloadMirror, onDownloadMirror, onResetDownloadMirror) }
             item { GlassCard { ToggleRow(Icons.Default.Folder, tr("Save APKs to Download folder"), tr("Also export completed APKs to Download/GitHubRock"), downloadsSaveToPublicFolder, onDownloadsSaveToPublicFolder) } }
             item { GlassCard { ToggleRow(Icons.Default.Delete, tr("Delete APK after install"), tr("Remove the internal APK file once installation succeeds"), deleteApkAfterInstall, onDeleteApkAfterInstall) } }
             item { AppearanceSectionHeader(tr("Loading")) }

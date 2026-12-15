@@ -9,7 +9,15 @@ import com.sayanthrock.githubrock.core.util.ReleaseChecksumResolver
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadDao
 import com.sayanthrock.githubrock.data.local.DownloadEntity
+import com.sayanthrock.githubrock.core.download.DownloadMirror
+import com.sayanthrock.githubrock.core.security.AssetDigest
+import com.sayanthrock.githubrock.core.security.ChecksumSource
+import com.sayanthrock.githubrock.core.security.ChecksumVerificationResult
+import com.sayanthrock.githubrock.core.security.ChecksumVerificationStatus
+import com.sayanthrock.githubrock.core.security.SigningAssessment
+import com.sayanthrock.githubrock.core.security.normaliseCertificateSha256
 import com.sayanthrock.githubrock.data.local.DownloadState
+import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -38,6 +46,7 @@ import okhttp3.Request
 @Singleton
 class DownloadRepository @Inject constructor(
     private val dao: DownloadDao,
+    private val trackedAppDao: TrackedAppDao,
     @ApplicationContext context: Context,
     @Named("downloadClient") private val downloadClient: OkHttpClient,
     private val json: Json,
@@ -59,7 +68,10 @@ class DownloadRepository @Inject constructor(
         assetId: Long? = null,
         expectedSha256: String? = null,
         fallbackUrl: String? = null,
-        checksumUrl: String? = null
+        checksumUrl: String? = null,
+        /** Raw asset digest, e.g. GitHub/Forge `sha256:<hex>`; parsed strictly. */
+        assetDigest: String? = null,
+        assetDigestSource: ChecksumSource = ChecksumSource.GITHUB_ASSET_DIGEST
     ) = enqueueMutex.withLock {
         val requestedUrl = url.trim().takeIf(String::isNotBlank) ?: return@withLock
         val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
@@ -70,9 +82,39 @@ class DownloadRepository @Inject constructor(
         val resolvedUrl = releaseAssetUrl ?: requestedUrl
         val resolvedChecksumUrl = checksumUrl?.trim()?.takeIf(String::isNotBlank)
             ?: releaseContext?.checksumUrl
+        // Automatic SHA-256 (#437 already resolved the asset digest; this adds
+        // source tracking + strict parsing): explicit caller digest wins, then
+        // the digest the forge published on the asset itself, then a release
+        // checksum file (fetched by the worker). Unparseable digests are
+        // discarded, never treated as verification.
+        val callerDigest = AssetDigest.parse(expectedSha256)
+        val publishedDigest = AssetDigest.parse(assetDigest) ?: AssetDigest.parse(resolvedAsset?.digest)
+        val resolvedExpectedSha256 = callerDigest ?: publishedDigest
+        val resolvedChecksumSource = when {
+            callerDigest != null -> ChecksumSource.CALLER_SUPPLIED
+            publishedDigest != null -> assetDigestSource
+            resolvedChecksumUrl != null -> ChecksumSource.RELEASE_CHECKSUM_FILE
+            else -> ChecksumSource.NONE
+        }
+        val initialVerificationStatus = if (resolvedExpectedSha256 != null ||
+            resolvedChecksumSource == ChecksumSource.RELEASE_CHECKSUM_FILE
+        ) ChecksumVerificationStatus.PENDING else ChecksumVerificationStatus.UNAVAILABLE
+        // Opt-in mirror fallback (Tweaks > Network, off by default, settings
+        // only — no picker): the original URL stays primary; DownloadWorker
+        // only tries the fallback after the primary fails. An explicit caller
+        // fallback still wins over the mirror. Tokens never go to mirrors:
+        // AuthInterceptor is host-scoped and MirrorSafeDownloadInterceptor
+        // strips credentials per redirect hop (see AppModule).
+        val mirrorUrl = DownloadMirror.buildMirrorUrl(resolvedUrl, preferences.downloadMirror.first())
         val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank)
+            ?: mirrorUrl
             ?: resolvedAsset?.browserDownloadUrl?.trim()?.takeIf { it.isNotBlank() && it != resolvedUrl }
-        val resolvedExpectedSha256 = resolveExpectedSha256(expectedSha256, resolvedAsset?.digest)
+        val downloadSource = DownloadMirror.sourceLabel(
+            resolvedUrl,
+            mirrorUrl?.takeIf { resolvedFallbackUrl == it },
+            resolvedExpectedSha256,
+            resolvedChecksumUrl
+        )
 
         val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl)
         if (existing != null) {
@@ -85,9 +127,19 @@ class DownloadRepository @Inject constructor(
                 fileName = fileName,
                 sourceUrl = resolvedUrl,
                 fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
+                downloadSource = downloadSource,
                 checksumUrl = resolvedChecksumUrl,
                 status = DownloadState.QUEUED.wireValue,
                 expectedSha256 = resolvedExpectedSha256 ?: existing.expectedSha256,
+                checksumVerificationStatus = if (resolvedExpectedSha256 != null) {
+                    initialVerificationStatus.wireValue
+                } else existing.checksumVerificationStatus,
+                checksumSource = if (resolvedExpectedSha256 != null) {
+                    resolvedChecksumSource.wireValue
+                } else existing.checksumSource,
+                checksumVerifiedAt = null,
+                installBlocked = false,
+                signingReviewable = false,
                 packageName = expectedPackage ?: existing.packageName,
                 repositoryFullName = repositoryName ?: existing.repositoryFullName,
                 releaseName = releaseName ?: existing.releaseName,
@@ -105,8 +157,11 @@ class DownloadRepository @Inject constructor(
             sourceUrl = resolvedUrl,
             fallbackUrl = resolvedFallbackUrl,
             checksumUrl = resolvedChecksumUrl,
+            downloadSource = downloadSource,
             status = DownloadState.QUEUED.wireValue,
             expectedSha256 = resolvedExpectedSha256,
+            checksumVerificationStatus = initialVerificationStatus.wireValue,
+            checksumSource = resolvedChecksumSource.wireValue,
             packageName = expectedPackage,
             repositoryFullName = repositoryName,
             releaseName = releaseName,
@@ -125,6 +180,14 @@ class DownloadRepository @Inject constructor(
             totalBytes = 0,
             downloadedBytes = 0,
             sha256 = null,
+            checksumVerificationStatus = if (download.expectedSha256 != null || download.checksumUrl != null) {
+                ChecksumVerificationStatus.PENDING.wireValue
+            } else ChecksumVerificationStatus.UNAVAILABLE.wireValue,
+            checksumVerifiedAt = null,
+            signingDriftStatus = "unavailable",
+            signingWarning = null,
+            installBlocked = false,
+            signingReviewable = false,
             status = DownloadState.QUEUED.wireValue,
             speedBytesPerSecond = 0,
             etaSeconds = null,
@@ -216,6 +279,84 @@ class DownloadRepository @Inject constructor(
 
     suspend fun latestCompletedForPackage(packageName: String): DownloadEntity? = dao.latestCompletedForPackage(packageName)
 
+    suspend fun recordChecksumVerification(id: Long, result: ChecksumVerificationResult) {
+        dao.updateChecksumVerification(
+            id = id,
+            expectedSha256 = result.expectedSha256,
+            calculatedSha256 = result.calculatedSha256,
+            status = result.status.wireValue,
+            source = result.source.wireValue,
+            verifiedAt = if (result.isVerified) System.currentTimeMillis() else null
+        )
+    }
+
+    suspend fun recordSigningAssessment(id: Long, assessment: SigningAssessment) {
+        dao.updateSigningDrift(
+            id = id,
+            status = assessment.status.wireValue,
+            trustedCertificateSha256 = assessment.trustedCertificateSha256,
+            warning = assessment.warning,
+            installBlocked = assessment.isBlocked,
+            reviewable = assessment.canBeApprovedByUser
+        )
+    }
+
+    /** Trusted cert for [packageName] from tracked apps, if established. */
+    suspend fun trustedCertificateFor(packageName: String): String? =
+        trackedAppDao.findByPackageName(packageName)?.trustedCertificateSha256
+            ?.let(::normaliseCertificateSha256)
+
+    /**
+     * Records [certificateSha256] as trusted for the tracked app owning
+     * [packageName] (no-op when the app is not tracked; the download row
+     * still carries the assessment). Previous trusted certs are kept in the
+     * history so later lineage checks can recognise rotations back.
+     */
+    suspend fun establishTrust(packageName: String, certificateSha256: String, source: String) {
+        val normalised = normaliseCertificateSha256(certificateSha256) ?: return
+        val tracked = trackedAppDao.findByPackageName(packageName) ?: return
+        if (tracked.trustedCertificateSha256 == normalised) return
+        val history = (listOfNotNull(tracked.trustedCertificateSha256) +
+            tracked.trustedCertificateHistory.orEmpty().split("\n"))
+            .mapNotNull(::normaliseCertificateSha256)
+            .filter { it != normalised }.distinct()
+        trackedAppDao.updateTrustedCertificate(
+            id = tracked.id,
+            certificateSha256 = normalised,
+            history = history.takeIf { it.isNotEmpty() }?.joinToString("\n"),
+            establishedAt = System.currentTimeMillis(),
+            source = source
+        )
+    }
+
+    /**
+     * Explicit user approval after reviewing a signing change. Only
+     * reviewable blocks can be approved; hard blocks (package mismatch,
+     * downgrade, checksum failure) stay blocked. On approval the downloaded
+     * certificate becomes trusted and the APK becomes installable again.
+     */
+    suspend fun approveSigningChange(download: DownloadEntity): Boolean {
+        val current = dao.findById(download.id) ?: return false
+        if (!current.installBlocked || !current.signingReviewable) return false
+        if (current.checksumVerificationStatus == ChecksumVerificationStatus.FAILED.wireValue) return false
+        val packageName = current.packageName ?: return false
+        val certificate = current.certificateSha256?.let(::normaliseCertificateSha256) ?: return false
+        establishTrust(packageName, certificate, "user_approved")
+        dao.updateSigningDrift(
+            id = current.id,
+            status = "match",
+            trustedCertificateSha256 = certificate,
+            warning = null,
+            installBlocked = false,
+            reviewable = false
+        )
+        val file = current.localPath?.let(::File)
+        if (file?.isFile == true && current.isApkDownload()) {
+            dao.updateStatus(current.id, DownloadState.INSTALLABLE.wireValue, null)
+        }
+        return true
+    }
+
     /** Best-effort export of completed APKs to Download/GitHubRock when enabled by user preference. */
     suspend fun exportApkIfConfigured(file: File, displayName: String) {
         if (!preferences.downloadsSaveToPublicFolder.first()) return
@@ -245,6 +386,7 @@ class DownloadRepository @Inject constructor(
                     DownloadWorker.KEY_FALLBACK_URL to download.fallbackUrl,
                     DownloadWorker.KEY_NAME to download.fileName,
                     DownloadWorker.KEY_SHA256 to download.expectedSha256,
+                    DownloadWorker.KEY_CHECKSUM_SOURCE to download.checksumSource,
                     DownloadWorker.KEY_CHECKSUM_URL to download.checksumUrl,
                     DownloadWorker.KEY_PARTIAL_PATH to download.localPath?.takeIf { it.endsWith(".part") },
                     DownloadWorker.KEY_EXPECTED_PACKAGE to download.packageName
