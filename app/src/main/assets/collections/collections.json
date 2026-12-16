@@ -1,0 +1,1133 @@
+{
+ "lastUpdated": "2026-12-16T00:00:00Z",
+ "totalCount": 30,
+ "categories": [
+  "privacy-security",
+  "media-players",
+  "productivity",
+  "file-managers",
+  "utilities",
+  "networking",
+  "development-tools",
+  "browsers",
+  "emulators",
+  "customization"
+ ],
+ "entries": [
+  {
+   "category": "development-tools",
+   "note": "Code editor",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 41881900,
+    "name": "vscode",
+    "full_name": "microsoft/vscode",
+    "owner": {
+     "login": "microsoft",
+     "avatar_url": ""
+    },
+    "description": "Visual Studio Code",
+    "html_url": "https://github.com/microsoft/vscode",
+    "language": "TypeScript",
+    "stargazers_count": 194415,
+    "forks_count": 43811,
+    "updated_at": "2026-12-16T16:55:37Z",
+    "pushed_at": null,
+    "topics": [
+     "editor",
+     "electron",
+     "microsoft",
+     "typescript",
+     "visual-studio-code"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "networking",
+   "note": "Local file sharing",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 578822531,
+    "name": "localsend",
+    "full_name": "localsend/localsend",
+    "owner": {
+     "login": "localsend",
+     "avatar_url": ""
+    },
+    "description": "An open-source cross-platform alternative to AirDrop",
+    "html_url": "https://github.com/localsend/localsend",
+    "language": "Dart",
+    "stargazers_count": 104307,
+    "forks_count": 6086,
+    "updated_at": "2026-12-16T17:09:58Z",
+    "pushed_at": null,
+    "topics": [
+     "dart",
+     "file-sharing",
+     "flutter",
+     "flutter-apps"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "networking",
+   "note": "File synchronization",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 14712850,
+    "name": "syncthing",
+    "full_name": "syncthing/syncthing",
+    "owner": {
+     "login": "syncthing",
+     "avatar_url": ""
+    },
+    "description": "Open Source Continuous File Synchronization",
+    "html_url": "https://github.com/syncthing/syncthing",
+    "language": "Go",
+    "stargazers_count": 91757,
+    "forks_count": 5681,
+    "updated_at": "2026-12-16T17:17:25Z",
+    "pushed_at": null,
+    "topics": [
+     "go",
+     "p2p",
+     "peer-to-peer",
+     "synchronization"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "utilities",
+   "note": "Terminal emulator",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 44804216,
+    "name": "termux-app",
+    "full_name": "termux/termux-app",
+    "owner": {
+     "login": "termux",
+     "avatar_url": ""
+    },
+    "description": "Termux - a terminal emulator application for Android OS extendible by variety of packages.",
+    "html_url": "https://github.com/termux/termux-app",
+    "language": "Java",
+    "stargazers_count": 67196,
+    "forks_count": 8736,
+    "updated_at": "2026-12-16T17:16:38Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "hacktoberfest",
+     "linux",
+     "terminal",
+     "termux"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "development-tools",
+   "note": "Terminal and Linux environment",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 44804216,
+    "name": "termux-app",
+    "full_name": "termux/termux-app",
+    "owner": {
+     "login": "termux",
+     "avatar_url": ""
+    },
+    "description": "Termux - a terminal emulator application for Android OS extendible by variety of packages.",
+    "html_url": "https://github.com/termux/termux-app",
+    "language": "Java",
+    "stargazers_count": 67196,
+    "forks_count": 8736,
+    "updated_at": "2026-12-16T17:16:38Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "hacktoberfest",
+     "linux",
+     "terminal",
+     "termux"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "productivity",
+   "note": "Notes",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 79162682,
+    "name": "joplin",
+    "full_name": "laurent22/joplin",
+    "owner": {
+     "login": "laurent22",
+     "avatar_url": ""
+    },
+    "description": "Joplin - the privacy-focused note taking app with sync capabilities for Windows, macOS, Linux, Android and iOS.",
+    "html_url": "https://github.com/laurent22/joplin",
+    "language": "TypeScript",
+    "stargazers_count": 57645,
+    "forks_count": 6548,
+    "updated_at": "2026-12-16T16:57:07Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "dropbox",
+     "electron",
+     "enex-files",
+     "evernote",
+     "javascript",
+     "joplin",
+     "nextcloud",
+     "nodejs",
+     "note-taking",
+     "notesnook",
+     "obsidian",
+     "onedrive",
+     "react-native",
+     "standardnotes",
+     "synchronisation",
+     "web-clipper",
+     "webdav"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "productivity",
+   "note": "Knowledge base",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 266231149,
+    "name": "logseq",
+    "full_name": "logseq/logseq",
+    "owner": {
+     "login": "logseq",
+     "avatar_url": ""
+    },
+    "description": "A privacy-first, open-source platform for knowledge management and collaboration. Download link:  http://github.com/logseq/logseq/releases. roadmap: https://logseq.io/p/NX4mc_ggEV",
+    "html_url": "https://github.com/logseq/logseq",
+    "language": "Clojure",
+    "stargazers_count": 45909,
+    "forks_count": 2909,
+    "updated_at": "2026-12-16T16:52:09Z",
+    "pushed_at": null,
+    "topics": [
+     "clojure",
+     "git",
+     "graph",
+     "knowledge-base",
+     "knowledge-graph",
+     "local-first",
+     "markdown",
+     "note-taking",
+     "ocaml",
+     "org-mode",
+     "pkm"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "media-players",
+   "note": "Streaming client",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 41889031,
+    "name": "NewPipe",
+    "full_name": "TeamNewPipe/NewPipe",
+    "owner": {
+     "login": "TeamNewPipe",
+     "avatar_url": ""
+    },
+    "description": "A libre lightweight streaming front-end for Android.",
+    "html_url": "https://github.com/TeamNewPipe/NewPipe",
+    "language": "Java",
+    "stargazers_count": 41460,
+    "forks_count": 4114,
+    "updated_at": "2026-12-16T17:18:56Z",
+    "pushed_at": null,
+    "topics": [
+     "4k",
+     "android",
+     "bandcamp",
+     "download-videos",
+     "newpipe",
+     "peertube",
+     "soundcloud",
+     "translation",
+     "video",
+     "watch",
+     "youtube-video"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "media-players",
+   "note": "Media player",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 6201092,
+    "name": "mpv",
+    "full_name": "mpv-player/mpv",
+    "owner": {
+     "login": "mpv-player",
+     "avatar_url": ""
+    },
+    "description": "\ud83c\udfa5 Command line media player",
+    "html_url": "https://github.com/mpv-player/mpv",
+    "language": "C",
+    "stargazers_count": 38629,
+    "forks_count": 3755,
+    "updated_at": "2026-12-16T17:05:38Z",
+    "pushed_at": null,
+    "topics": [
+     "audio",
+     "c",
+     "ffmpeg",
+     "mplayer",
+     "mpv",
+     "multimedia",
+     "video"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "privacy-security",
+   "note": "Password manager",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 52729242,
+    "name": "keepassxc",
+    "full_name": "keepassxreboot/keepassxc",
+    "owner": {
+     "login": "keepassxreboot",
+     "avatar_url": ""
+    },
+    "description": "KeePassXC is a cross-platform community-driven port of the Windows application \u201cKeePass Password Safe\u201d.",
+    "html_url": "https://github.com/keepassxreboot/keepassxc",
+    "language": "C++",
+    "stargazers_count": 30651,
+    "forks_count": 2150,
+    "updated_at": "2026-12-16T17:15:32Z",
+    "pushed_at": null,
+    "topics": [
+     "cross-platform",
+     "hacktoberfest",
+     "keepass",
+     "keepassxc",
+     "linux",
+     "macos",
+     "password",
+     "password-manager",
+     "privacy",
+     "security",
+     "windows",
+     "yubikey"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "privacy-security",
+   "note": "Encrypted messaging",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 2990192,
+    "name": "Signal-Android",
+    "full_name": "signalapp/Signal-Android",
+    "owner": {
+     "login": "signalapp",
+     "avatar_url": ""
+    },
+    "description": "A private messenger for Android.",
+    "html_url": "https://github.com/signalapp/Signal-Android",
+    "language": "Kotlin",
+    "stargazers_count": 29802,
+    "forks_count": 6977,
+    "updated_at": "2026-12-16T12:23:37Z",
+    "pushed_at": null,
+    "topics": [],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "browsers",
+   "note": "Web browser",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 110178895,
+    "name": "brave-browser",
+    "full_name": "brave/brave-browser",
+    "owner": {
+     "login": "brave",
+     "avatar_url": ""
+    },
+    "description": "Brave browser for Android, iOS, Linux, macOS, Windows.",
+    "html_url": "https://github.com/brave/brave-browser",
+    "language": null,
+    "stargazers_count": 24503,
+    "forks_count": 3323,
+    "updated_at": "2026-12-16T15:16:03Z",
+    "pushed_at": null,
+    "topics": [
+     "brave",
+     "browser",
+     "chromium",
+     "linux",
+     "macos",
+     "windows"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "media-players",
+   "note": "Media player",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 3299208,
+    "name": "vlc",
+    "full_name": "videolan/vlc",
+    "owner": {
+     "login": "videolan",
+     "avatar_url": ""
+    },
+    "description": "VLC media player - plays everything, runs anywhere. Code here: https://code.videolan.org/videolan/vlc",
+    "html_url": "https://github.com/videolan/vlc",
+    "language": "C",
+    "stargazers_count": 20854,
+    "forks_count": 6523,
+    "updated_at": "2026-12-16T16:07:13Z",
+    "pushed_at": null,
+    "topics": [
+     "c",
+     "framework",
+     "gplv2",
+     "lgpl",
+     "multimedia",
+     "open-source",
+     "vlc"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "emulators",
+   "note": "GameCube and Wii emulator",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 11577304,
+    "name": "dolphin",
+    "full_name": "dolphin-emu/dolphin",
+    "owner": {
+     "login": "dolphin-emu",
+     "avatar_url": ""
+    },
+    "description": "Dolphin is a GameCube / Wii emulator, allowing you to play games for these two platforms on PC with improvements.",
+    "html_url": "https://github.com/dolphin-emu/dolphin",
+    "language": "C++",
+    "stargazers_count": 15981,
+    "forks_count": 3465,
+    "updated_at": "2026-12-16T09:15:48Z",
+    "pushed_at": null,
+    "topics": [
+     "cpp",
+     "emulation",
+     "emulator",
+     "gamecube",
+     "wii"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "emulators",
+   "note": "PSP emulator",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 6486826,
+    "name": "ppsspp",
+    "full_name": "hrydgard/ppsspp",
+    "owner": {
+     "login": "hrydgard",
+     "avatar_url": ""
+    },
+    "description": "A PSP emulator for Android, Windows, Mac, Linux and iOS, written in C++. Want to contribute? Join us on Discord at https://discord.gg/5NJB6dD or just send pull requests / issues.",
+    "html_url": "https://github.com/hrydgard/ppsspp",
+    "language": "C++",
+    "stargazers_count": 15302,
+    "forks_count": 2969,
+    "updated_at": "2026-12-16T17:10:39Z",
+    "pushed_at": null,
+    "topics": [
+     "emulators",
+     "ppsspp",
+     "psp"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "emulators",
+   "note": "Multi-system emulator frontend",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 689344,
+    "name": "RetroArch",
+    "full_name": "libretro/RetroArch",
+    "owner": {
+     "login": "libretro",
+     "avatar_url": ""
+    },
+    "description": "Cross-platform, sophisticated frontend for the libretro API. Licensed GPLv3.",
+    "html_url": "https://github.com/libretro/RetroArch",
+    "language": "C",
+    "stargazers_count": 14859,
+    "forks_count": 2425,
+    "updated_at": "2026-12-16T16:10:35Z",
+    "pushed_at": null,
+    "topics": [
+     "c",
+     "libretro",
+     "retroarch"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "customization",
+   "note": "Android launcher",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 83799439,
+    "name": "lawnchair",
+    "full_name": "LawnchairLauncher/lawnchair",
+    "owner": {
+     "login": "LawnchairLauncher",
+     "avatar_url": ""
+    },
+    "description": "No clever tagline needed.",
+    "html_url": "https://github.com/LawnchairLauncher/lawnchair",
+    "language": "Java",
+    "stargazers_count": 14198,
+    "forks_count": 1914,
+    "updated_at": "2026-12-16T15:58:23Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "app",
+     "hacktoberfest",
+     "java",
+     "kotlin",
+     "launcher",
+     "launcher3"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "file-managers",
+   "note": "Android file manager",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 135088590,
+    "name": "MaterialFiles",
+    "full_name": "zhanghai/MaterialFiles",
+    "owner": {
+     "login": "zhanghai",
+     "avatar_url": ""
+    },
+    "description": "Material Design file manager for Android",
+    "html_url": "https://github.com/zhanghai/MaterialFiles",
+    "language": "Kotlin",
+    "stargazers_count": 9789,
+    "forks_count": 821,
+    "updated_at": "2026-12-16T15:01:37Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "android-application",
+     "file-manager",
+     "kotlin",
+     "kotlin-android",
+     "material-design"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "media-players",
+   "note": "Podcast player",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 5244445,
+    "name": "AntennaPod",
+    "full_name": "AntennaPod/AntennaPod",
+    "owner": {
+     "login": "AntennaPod",
+     "avatar_url": ""
+    },
+    "description": "A podcast manager for Android",
+    "html_url": "https://github.com/AntennaPod/AntennaPod",
+    "language": "Java",
+    "stargazers_count": 8464,
+    "forks_count": 2021,
+    "updated_at": "2026-12-16T13:52:12Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "apps",
+     "podcast-manager",
+     "podcasting20"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "productivity",
+   "note": "Encrypted notes",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 75675698,
+    "name": "app",
+    "full_name": "standardnotes/app",
+    "owner": {
+     "login": "standardnotes",
+     "avatar_url": ""
+    },
+    "description": "Think fearlessly with end-to-end encrypted notes and files. For issues, visit https://standardnotes.com/forum or https://standardnotes.com/help.",
+    "html_url": "https://github.com/standardnotes/app",
+    "language": "TypeScript",
+    "stargazers_count": 6765,
+    "forks_count": 578,
+    "updated_at": "2026-12-16T15:22:13Z",
+    "pushed_at": null,
+    "topics": [
+     "encrypted",
+     "evernote",
+     "markdown",
+     "note-taking",
+     "notes",
+     "privacy",
+     "secure",
+     "snippets"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "file-managers",
+   "note": "Android file manager",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 21833183,
+    "name": "AmazeFileManager",
+    "full_name": "TeamAmaze/AmazeFileManager",
+    "owner": {
+     "login": "TeamAmaze",
+     "avatar_url": ""
+    },
+    "description": "Material design file manager for Android",
+    "html_url": "https://github.com/TeamAmaze/AmazeFileManager",
+    "language": "Kotlin",
+    "stargazers_count": 6513,
+    "forks_count": 1725,
+    "updated_at": "2026-12-16T15:01:39Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "fdroid",
+     "filemanager",
+     "frontend",
+     "java",
+     "kotlin",
+     "material-design",
+     "mobile",
+     "mvvm",
+     "playstore",
+     "rxjava"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "productivity",
+   "note": "File sync and sharing",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 60561834,
+    "name": "android",
+    "full_name": "nextcloud/android",
+    "owner": {
+     "login": "nextcloud",
+     "avatar_url": ""
+    },
+    "description": "\ud83d\udcf1 Nextcloud Android app",
+    "html_url": "https://github.com/nextcloud/android",
+    "language": "Kotlin",
+    "stargazers_count": 5793,
+    "forks_count": 2109,
+    "updated_at": "2026-12-16T16:25:54Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "hacktoberfest",
+     "java",
+     "kotlin",
+     "mobile",
+     "mobile-app",
+     "nextcloud",
+     "open-source",
+     "opensource"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "customization",
+   "note": "Android launcher",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 407972408,
+    "name": "Kvaesitso",
+    "full_name": "MM2-0/Kvaesitso",
+    "owner": {
+     "login": "MM2-0",
+     "avatar_url": ""
+    },
+    "description": "A search-focused Android launcher",
+    "html_url": "https://github.com/MM2-0/Kvaesitso",
+    "language": "Kotlin",
+    "stargazers_count": 5516,
+    "forks_count": 326,
+    "updated_at": "2026-12-16T15:07:37Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "jetpack-compose",
+     "kotlin",
+     "launcher"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "browsers",
+   "note": "Web browser",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 78869127,
+    "name": "Android",
+    "full_name": "duckduckgo/Android",
+    "owner": {
+     "login": "duckduckgo",
+     "avatar_url": ""
+    },
+    "description": "DuckDuckGo Android App",
+    "html_url": "https://github.com/duckduckgo/Android",
+    "language": "Kotlin",
+    "stargazers_count": 4958,
+    "forks_count": 1438,
+    "updated_at": "2026-12-16T16:03:06Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "duckduckgo",
+     "duckduckgo-android",
+     "hacktoberfest",
+     "translations"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "privacy-security",
+   "note": "VPN client",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 227615179,
+    "name": "android-app",
+    "full_name": "ProtonVPN/android-app",
+    "owner": {
+     "login": "ProtonVPN",
+     "avatar_url": ""
+    },
+    "description": "Official ProtonVPN Android app",
+    "html_url": "https://github.com/ProtonVPN/android-app",
+    "language": "Kotlin",
+    "stargazers_count": 4443,
+    "forks_count": 551,
+    "updated_at": "2026-12-16T09:10:55Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "ikev2",
+     "java",
+     "kotlin",
+     "openvpn",
+     "protonvpn",
+     "strongswan",
+     "vpn"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "privacy-security",
+   "note": "No-root firewall",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 44877925,
+    "name": "NetGuard",
+    "full_name": "M66B/NetGuard",
+    "owner": {
+     "login": "M66B",
+     "avatar_url": ""
+    },
+    "description": "A simple way to block access to the internet per app",
+    "html_url": "https://github.com/M66B/NetGuard",
+    "language": "Java",
+    "stargazers_count": 4086,
+    "forks_count": 384,
+    "updated_at": "2026-12-16T11:46:54Z",
+    "pushed_at": null,
+    "topics": [],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "utilities",
+   "note": "Gallery",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 502586319,
+    "name": "Gallery",
+    "full_name": "FossifyOrg/Gallery",
+    "owner": {
+     "login": "FossifyOrg",
+     "avatar_url": ""
+    },
+    "description": "Browse your memories without any interruptions with this photo and video gallery",
+    "html_url": "https://github.com/FossifyOrg/Gallery",
+    "language": "Kotlin",
+    "stargazers_count": 4031,
+    "forks_count": 362,
+    "updated_at": "2026-12-16T14:56:09Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "foss",
+     "gallery",
+     "kotlin",
+     "open-source"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "media-players",
+   "note": "Media server client",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 281379981,
+    "name": "jellyfin-android",
+    "full_name": "jellyfin/jellyfin-android",
+    "owner": {
+     "login": "jellyfin",
+     "avatar_url": ""
+    },
+    "description": "Android Client for Jellyfin",
+    "html_url": "https://github.com/jellyfin/jellyfin-android",
+    "language": "Kotlin",
+    "stargazers_count": 2923,
+    "forks_count": 616,
+    "updated_at": "2026-12-16T03:25:26Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "java",
+     "jellyfin",
+     "kotlin"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "utilities",
+   "note": "Calendar",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 492611621,
+    "name": "Calendar",
+    "full_name": "FossifyOrg/Calendar",
+    "owner": {
+     "login": "FossifyOrg",
+     "avatar_url": ""
+    },
+    "description": "A simple calendar with events, customizable widgets and no ads.",
+    "html_url": "https://github.com/FossifyOrg/Calendar",
+    "language": "Kotlin",
+    "stargazers_count": 2340,
+    "forks_count": 273,
+    "updated_at": "2026-12-15T18:51:28Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "calendar",
+     "foss",
+     "kotlin",
+     "open-source"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  },
+  {
+   "category": "file-managers",
+   "note": "Android file manager",
+   "verified_at": "2026-12-16T00:00:00Z",
+   "repository": {
+    "id": 496918131,
+    "name": "File-Manager",
+    "full_name": "FossifyOrg/File-Manager",
+    "owner": {
+     "login": "FossifyOrg",
+     "avatar_url": ""
+    },
+    "description": "Easy app for managing your files without ads, respecting your privacy & security",
+    "html_url": "https://github.com/FossifyOrg/File-Manager",
+    "language": "Kotlin",
+    "stargazers_count": 1949,
+    "forks_count": 150,
+    "updated_at": "2026-12-16T07:31:13Z",
+    "pushed_at": null,
+    "topics": [
+     "android",
+     "file-manager",
+     "foss",
+     "kotlin",
+     "open-source"
+    ],
+    "license": null,
+    "archived": false,
+    "disabled": false,
+    "platforms": [],
+    "package_name": null,
+    "min_android_version": null,
+    "target_android_version": null,
+    "latest_release": null
+   }
+  }
+ ]
+}

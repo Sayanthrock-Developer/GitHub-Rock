@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: 01dfe7b31f363b3b032de5837c933bfd62e24d13)
 # GitHub Rock — Premium Upgrade
 
 Ten features, integrated against current `main` (including the merged
@@ -65,12 +66,15 @@ never for a skipped rebuild), matching the tracked-apps screen.
 
 ## Honest limitations
 
-- **Backend still needed for Explore feeds.** Installable Apps and Curated
-  Collections read from the GitHub Rock backend (`/v1/feed`,
-  `/v1/collections`) and/or the backend-data pipeline's published
-  `cached-data/installable/feed.json` + `cached-data/collections/collections.json`.
-  Until that service/pipeline publishes data, both screens show an honest
-  empty/unavailable state — there is no fake or sample data in the app.
+- **Curated Collections feed is published; Installable Apps backend still
+  pending.** Curated Collections reads the GitHub Rock backend
+  (`/v1/collections`) when configured, otherwise the published
+  `cached-data/collections/collections.json` in this repository, otherwise
+  the bundled snapshot in `app/src/main/assets/collections/` — see
+  `docs/CURATED_COLLECTIONS_FEED.md`. Installable Apps still reads
+  `/v1/feed` / the backend-data pipeline's
+  `cached-data/installable/feed.json`; until that publishes it shows an
+  honest empty/unavailable state. There is no fake or sample data.
 - **Shizuku/Sui is device-unverified.** The privileged installer is coded
   against the Shizuku 13.1.5 API but has not yet been verified on real
   devices (Shizuku shell/root, Sui, denial, binder death). Every failure

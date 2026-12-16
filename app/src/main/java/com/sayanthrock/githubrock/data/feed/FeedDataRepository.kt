@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: 36afc3ca6c7b70edeaad938424413b1e81589bcd)
 package com.sayanthrock.githubrock.data.feed
 
 import android.content.Context
@@ -14,7 +15,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class FeedSource { BackendApi, CachedDataFeed, OfflineCache, Unavailable }
+enum class FeedSource { BackendApi, CachedDataFeed, OfflineCache, BundledFeed, Unavailable }
 
 data class FeedResult(
     val repositories: List<FeedRepository>,
@@ -32,7 +33,9 @@ data class CollectionsResult(
 
 /**
  * Source order (Feature 4/5): backend API when configured -> verified
- * cached-data JSON in GitHub-Rock-backend-data -> last good on-device cache.
+ * cached-data JSON -> last good on-device cache -> (collections only) the
+ * bundled curated snapshot shipped in assets, so the shelf is never empty
+ * just because the backend-data pipeline has not published yet.
  * A successful remote payload is written to the offline cache. Failures are
  * surfaced honestly; an empty/unavailable feed is never filled with fake data.
  */
@@ -80,7 +83,7 @@ class FeedDataRepository @Inject constructor(
         var lastError: String? = null
         val urls = buildList {
             endpointStore.endpoint()?.let { add(it.trimEnd('/') + "/v1/collections" to FeedSource.BackendApi) }
-            add(CACHED_DATA_BASE + "collections/collections.json" to FeedSource.CachedDataFeed)
+            add(COLLECTIONS_DATA_BASE + "collections/collections.json" to FeedSource.CachedDataFeed)
         }
         for ((url, source) in urls) {
             runCatching { fetch(url) }
@@ -104,6 +107,16 @@ class FeedDataRepository @Inject constructor(
                 )
             }
         }
+        // Bundled curated snapshot: real entries verified against GitHub at
+        // build time (see docs/CURATED_COLLECTIONS_FEED.md). Remote data
+        // above always wins when it is reachable, so this only fills the
+        // gap until the backend-data pipeline publishes collections.json.
+        readBundledCollections()?.let { envelope ->
+            return@withContext CollectionsResult(
+                filterCollections(envelope.entries, null), FeedSource.BundledFeed,
+                envelope.lastUpdated, lastError,
+            )
+        }
         CollectionsResult(emptyList(), FeedSource.Unavailable, error = lastError ?: "No collections data available yet.")
     }
 
@@ -125,6 +138,13 @@ class FeedDataRepository @Inject constructor(
         }
     }
 
+    private fun readBundledCollections(): CollectionsEnvelope? = runCatching {
+        val body = context.assets.open(BUNDLED_COLLECTIONS_ASSET)
+            .bufferedReader().use { it.readText() }
+        json.decodeFromString<CollectionsEnvelope>(body)
+            .takeIf { it.entries.isNotEmpty() }
+    }.getOrNull()
+
     private fun cacheFile(name: String) = File(context.filesDir, "feed-cache/$name")
     private fun writeCache(name: String, body: String) {
         runCatching { cacheFile(name).apply { parentFile?.mkdirs() }.writeText(body) }
@@ -135,6 +155,15 @@ class FeedDataRepository @Inject constructor(
     companion object {
         const val CACHED_DATA_BASE =
             "https://raw.githubusercontent.com/Sayanthrock-Developer/GitHub-Rock-backend-data/main/cached-data/"
+
+        /**
+         * Published curated-collections feed. It lives in this repository
+         * (cached-data/collections/collections.json) so it is served as soon
+         * as it lands on main, without waiting for a separate backend.
+         */
+        const val COLLECTIONS_DATA_BASE =
+            "https://raw.githubusercontent.com/Sayanthrock-Developer/GitHub-Rock/main/cached-data/"
+        const val BUNDLED_COLLECTIONS_ASSET = "collections/collections.json"
         private const val INSTALLABLE_CACHE = "installable-feed.json"
         private const val COLLECTIONS_CACHE = "collections.json"
     }

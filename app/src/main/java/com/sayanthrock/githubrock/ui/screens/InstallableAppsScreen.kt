@@ -276,7 +276,8 @@ internal fun FeedRepositoryCard(
 
 internal fun feedSourceLabel(source: FeedSource?, lastUpdated: String?): String = when (source) {
     FeedSource.BackendApi -> "Live from GitHub Rock backend"
-    FeedSource.CachedDataFeed -> "Verified feed from GitHub-Rock-backend-data"
+    FeedSource.CachedDataFeed -> "Verified curated feed"
+    FeedSource.BundledFeed -> "Curated collections (bundled snapshot)"
     FeedSource.OfflineCache -> "Offline — showing last saved feed"
     FeedSource.Unavailable -> "Feed unavailable"
     null -> "Verified release assets only"

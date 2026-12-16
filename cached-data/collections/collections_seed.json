@@ -1,0 +1,143 @@
+{
+ "_comment": "Curated seed = owner/name + curator note only. Every entry was verified against the live GitHub repository on 2026-12-16; renamed/missing seed entries were dropped, never fabricated. Regenerate collections.json from this seed with the backend-data generator (scripts/generate_collections.py) to refresh metadata and latest-release assets.",
+ "development-tools": [
+  {
+   "repo": "microsoft/vscode",
+   "note": "Code editor"
+  },
+  {
+   "repo": "termux/termux-app",
+   "note": "Terminal and Linux environment"
+  }
+ ],
+ "networking": [
+  {
+   "repo": "localsend/localsend",
+   "note": "Local file sharing"
+  },
+  {
+   "repo": "syncthing/syncthing",
+   "note": "File synchronization"
+  }
+ ],
+ "utilities": [
+  {
+   "repo": "termux/termux-app",
+   "note": "Terminal emulator"
+  },
+  {
+   "repo": "FossifyOrg/Gallery",
+   "note": "Gallery"
+  },
+  {
+   "repo": "FossifyOrg/Calendar",
+   "note": "Calendar"
+  }
+ ],
+ "productivity": [
+  {
+   "repo": "laurent22/joplin",
+   "note": "Notes"
+  },
+  {
+   "repo": "logseq/logseq",
+   "note": "Knowledge base"
+  },
+  {
+   "repo": "standardnotes/app",
+   "note": "Encrypted notes"
+  },
+  {
+   "repo": "nextcloud/android",
+   "note": "File sync and sharing"
+  }
+ ],
+ "media-players": [
+  {
+   "repo": "TeamNewPipe/NewPipe",
+   "note": "Streaming client"
+  },
+  {
+   "repo": "mpv-player/mpv",
+   "note": "Media player"
+  },
+  {
+   "repo": "videolan/vlc",
+   "note": "Media player"
+  },
+  {
+   "repo": "AntennaPod/AntennaPod",
+   "note": "Podcast player"
+  },
+  {
+   "repo": "jellyfin/jellyfin-android",
+   "note": "Media server client"
+  }
+ ],
+ "privacy-security": [
+  {
+   "repo": "keepassxreboot/keepassxc",
+   "note": "Password manager"
+  },
+  {
+   "repo": "signalapp/Signal-Android",
+   "note": "Encrypted messaging"
+  },
+  {
+   "repo": "ProtonVPN/android-app",
+   "note": "VPN client"
+  },
+  {
+   "repo": "M66B/NetGuard",
+   "note": "No-root firewall"
+  }
+ ],
+ "browsers": [
+  {
+   "repo": "brave/brave-browser",
+   "note": "Web browser"
+  },
+  {
+   "repo": "duckduckgo/Android",
+   "note": "Web browser"
+  }
+ ],
+ "emulators": [
+  {
+   "repo": "dolphin-emu/dolphin",
+   "note": "GameCube and Wii emulator"
+  },
+  {
+   "repo": "hrydgard/ppsspp",
+   "note": "PSP emulator"
+  },
+  {
+   "repo": "libretro/RetroArch",
+   "note": "Multi-system emulator frontend"
+  }
+ ],
+ "customization": [
+  {
+   "repo": "LawnchairLauncher/lawnchair",
+   "note": "Android launcher"
+  },
+  {
+   "repo": "MM2-0/Kvaesitso",
+   "note": "Android launcher"
+  }
+ ],
+ "file-managers": [
+  {
+   "repo": "zhanghai/MaterialFiles",
+   "note": "Android file manager"
+  },
+  {
+   "repo": "TeamAmaze/AmazeFileManager",
+   "note": "Android file manager"
+  },
+  {
+   "repo": "FossifyOrg/File-Manager",
+   "note": "Android file manager"
+  }
+ ]
+}
