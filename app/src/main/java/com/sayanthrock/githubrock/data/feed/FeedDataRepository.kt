@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 36afc3ca6c7b70edeaad938424413b1e81589bcd)
 package com.sayanthrock.githubrock.data.feed
 
 import android.content.Context

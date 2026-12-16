@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 01dfe7b31f363b3b032de5837c933bfd62e24d13)
 # GitHub Rock — Premium Upgrade
 
 Ten features, integrated against current `main` (including the merged
