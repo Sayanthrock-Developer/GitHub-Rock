@@ -8,11 +8,23 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,47 +36,151 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.LoadingStyle
+import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
+import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
-import com.sayanthrock.githubrock.data.settings.LoadingStyle
+import com.sayanthrock.githubrock.ui.DeviceAuthState
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 
-private val SetupCardShape = RoundedCornerShape(28.dp)
+/** Setup Experience 2.0 steps, in order. Pure logic, unit-tested. */
+enum class SetupStep { Welcome, Connect, Appearance, Permissions, Complete }
 
+fun setupStepAt(index: Int): SetupStep =
+    SetupStep.entries[index.coerceIn(0, SetupStep.entries.lastIndex)]
+
+fun setupNextIndex(index: Int): Int = (index + 1).coerceAtMost(SetupStep.entries.lastIndex)
+
+fun setupPreviousIndex(index: Int): Int = (index - 1).coerceAtLeast(0)
+
+/** Setup navigation choices mapped onto the real persisted navigation styles. */
+enum class SetupNavigationChoice(val label: String, val style: NavigationBarStyle) {
+    FloatingCapsule("Floating Capsule", NavigationBarStyle.Signature),
+    Classic("Classic", NavigationBarStyle.Classic),
+    Minimal("Minimal", NavigationBarStyle.DotIndicator),
+    Glass("Glass", NavigationBarStyle.GlassDock),
+    Compact("Compact", NavigationBarStyle.Compact)
+}
+
+fun setupNavigationChoiceFor(style: NavigationBarStyle): SetupNavigationChoice =
+    SetupNavigationChoice.entries.firstOrNull { it.style == style }
+        ?: SetupNavigationChoice.FloatingCapsule
+
+/** True when the setup palette should use the dark luxury colours. */
+fun setupUsesDarkPalette(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
+    ThemeMode.Light -> false
+    ThemeMode.Dark -> true
+    ThemeMode.System -> systemDark
+}
+
+private data class SetupPalette(
+    val background: Color,
+    val secondary: Color,
+    val surface: Color,
+    val border: Color,
+    val primaryText: Color,
+    val secondaryText: Color,
+    val accent: Color
+)
+
+private fun setupPalette(dark: Boolean, amoled: Boolean): SetupPalette = if (dark) {
+    SetupPalette(
+        background = if (amoled) Color.Black else Color(0xFF0B0D10),
+        secondary = Color(0xFF111418),
+        surface = Color(0xFF191D22),
+        border = Color(0xFF30363D),
+        primaryText = Color.White,
+        secondaryText = Color(0xFF9AA4B2),
+        accent = Color(0xFF2F81F7)
+    )
+} else {
+    SetupPalette(
+        background = Color(0xFFF6F8FA),
+        secondary = Color.White,
+        surface = Color.White,
+        border = Color(0xFFD0D7DE),
+        primaryText = Color(0xFF1F2328),
+        secondaryText = Color(0xFF59636E),
+        accent = Color(0xFF0969DA)
+    )
+}
+
+private val SetupCardShape = RoundedCornerShape(24.dp)
+
+/**
+ * Setup Experience 2.0: Welcome -> Connect GitHub (existing Device Flow,
+ * never a personal access token) -> Appearance -> Permissions -> Complete.
+ * Every choice writes through the existing DataStore-backed preferences and
+ * every button performs its real action; nothing here is simulated.
+ */
 @Composable
 fun PremiumSetupScreen(
     appearance: AppearancePreferences,
     onThemeMode: (ThemeMode) -> Unit,
     onThemeStyle: (ThemeStyle) -> Unit,
     onTrueBlack: (Boolean) -> Unit,
-    onSetupComplete: () -> Unit
+    onSetupComplete: () -> Unit,
+    auth: DeviceAuthState = DeviceAuthState(),
+    connected: Boolean = false,
+    profileLogin: String? = null,
+    loginConfigured: Boolean = true,
+    authLoading: Boolean = false,
+    onConnectGitHub: () -> Unit = {},
+    onCancelConnect: () -> Unit = {},
+    onCheckAuthorization: () -> Unit = {},
+    onOpenGitHubUrl: (String) -> Unit = {},
+    onSurfaceStyle: (RockSurfaceStyle) -> Unit = {},
+    onNavigationStyle: (NavigationBarStyle) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var stepIndex by rememberSaveable { mutableStateOf(0) }
+    val step = setupStepAt(stepIndex)
+    val dark = setupUsesDarkPalette(appearance.themeMode, isSystemInDarkTheme())
+    val palette = setupPalette(dark, appearance.trueBlack && dark)
+    val reduceMotion = appearance.reduceMotion
+
     var notificationGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -76,7 +192,6 @@ fun PremiumSetupScreen(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
         )
     }
-
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationGranted =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -84,205 +199,790 @@ fun PremiumSetupScreen(
         canInstallPackages =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
     }
-
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { notificationGranted = it }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+    // Copy the one-time code exactly once when a fresh code arrives.
+    var copiedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    val userCode = auth.code?.userCode
+    LaunchedEffect(userCode) {
+        if (userCode != null && copiedCode != userCode) {
+            clipboard.setText(AnnotatedString(userCode))
+            copiedCode = userCode
+        }
+    }
+
+    BackHandler(enabled = stepIndex > 0) { stepIndex = setupPreviousIndex(stepIndex) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(palette.secondary, palette.background, palette.background)
+                )
+            )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .widthIn(max = 640.dp)
+                .align(Alignment.TopCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(64.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+            SetupProgress(stepIndex = stepIndex, palette = palette)
+            AnimatedContent(
+                targetState = step,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                    } else {
+                        (fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 6 }) togetherWith
+                            (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 6 })
+                    }
+                },
+                label = "setupStep"
+            ) { current ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Icon(
-                        imageVector = RockIcon.Code.vector(),
-                        contentDescription = null,
-                        modifier = Modifier.padding(16.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                Spacer(Modifier.size(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        tr("GitHub Rock"),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        tr("Expressive setup · personalize your workspace"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    tr("Welcome to GitHub Rock"),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    tr("Choose how the app looks, review optional permissions, and get started."),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Appearance"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    tr("Pick a starting look. You can change it anytime in Settings."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ThemeCard("System", "Follow your device settings", appearance.themeMode == ThemeMode.System) {
-                    onThemeMode(ThemeMode.System)
-                    onTrueBlack(false)
-                }
-                ThemeCard("Light", "Bright and minimal", appearance.themeMode == ThemeMode.Light) {
-                    onThemeMode(ThemeMode.Light)
-                    onTrueBlack(false)
-                }
-                ThemeCard("Dark", "Comfortable dark surfaces", appearance.themeMode == ThemeMode.Dark && !appearance.trueBlack) {
-                    onThemeMode(ThemeMode.Dark)
-                    onTrueBlack(false)
-                }
-                ThemeCard("AMOLED", "Pure black background", appearance.themeMode == ThemeMode.Dark && appearance.trueBlack) {
-                    onThemeMode(ThemeMode.Dark)
-                    onTrueBlack(true)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StyleChip("iPhone style", ThemeStyle.RockSignature, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
-                    StyleChip("Liquid Glass", ThemeStyle.LiquidGlass, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
-                    StyleChip("Clean", ThemeStyle.Clean, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SetupCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(tr("Loading effect"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        AppLoadingIndicator(
-                            compact = true,
-                            style = LoadingStyle.SignatureDots,
-                            reduceMotion = appearance.reduceMotion
+                    when (current) {
+                        SetupStep.Welcome -> WelcomeStep(palette, reduceMotion)
+                        SetupStep.Connect -> ConnectStep(
+                            palette = palette,
+                            appearance = appearance,
+                            auth = auth,
+                            connected = connected,
+                            profileLogin = profileLogin,
+                            loginConfigured = loginConfigured,
+                            authLoading = authLoading,
+                            codeCopied = userCode != null && copiedCode == userCode,
+                            onConnectGitHub = onConnectGitHub,
+                            onCancelConnect = onCancelConnect,
+                            onCheckAuthorization = onCheckAuthorization,
+                            onOpenGitHubUrl = onOpenGitHubUrl,
+                            onCopyCode = {
+                                userCode?.let {
+                                    clipboard.setText(AnnotatedString(it))
+                                    copiedCode = it
+                                }
+                            }
+                        )
+                        SetupStep.Appearance -> AppearanceStep(
+                            palette = palette,
+                            appearance = appearance,
+                            onThemeMode = onThemeMode,
+                            onThemeStyle = onThemeStyle,
+                            onTrueBlack = onTrueBlack,
+                            onSurfaceStyle = onSurfaceStyle,
+                            onNavigationStyle = onNavigationStyle
+                        )
+                        SetupStep.Permissions -> PermissionsStep(
+                            palette = palette,
+                            connected = connected,
+                            profileLogin = profileLogin,
+                            notificationGranted = notificationGranted,
+                            canInstallPackages = canInstallPackages,
+                            onAllowNotifications = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onSetupInstall = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:${context.packageName}")
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                        SetupStep.Complete -> CompleteStep(
+                            palette = palette,
+                            reduceMotion = reduceMotion,
+                            connected = connected,
+                            profileLogin = profileLogin,
+                            notificationGranted = notificationGranted,
+                            canInstallPackages = canInstallPackages
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
                 }
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("Optional permissions"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    tr("Only allow what you need. You can also do this later when a feature needs it."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                PermissionCard(
-                    icon = RockIcon.Notifications.vector(),
-                    title = "Notifications",
-                    description = "Get updates about builds and downloads.",
-                    granted = notificationGranted,
-                    action = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    },
-                    actionLabel = "Allow"
-                )
-                PermissionCard(
-                    icon = RockIcon.Download.vector(),
-                    title = "Install downloaded apps",
-                    description = "Allow Android to install APKs downloaded by GitHub Rock.",
-                    granted = canInstallPackages,
-                    action = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:${context.packageName}")
-                                )
-                            )
-                        }
-                    },
-                    actionLabel = "Set up"
-                )
-            }
-
-            Button(
-                onClick = onSetupComplete,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = androidx.compose.foundation.shape.CircleShape
-            ) {
-                Text(tr("Get started"), fontWeight = FontWeight.Bold)
-            }
-            Text(
-                tr("You can finish permissions and personalize everything later in Settings."),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            SetupFooter(
+                palette = palette,
+                step = step,
+                connected = connected,
+                onBack = { stepIndex = setupPreviousIndex(stepIndex) },
+                onNext = { stepIndex = setupNextIndex(stepIndex) },
+                onSkipConnect = {
+                    onCancelConnect()
+                    stepIndex = setupNextIndex(stepIndex)
+                },
+                onFinish = onSetupComplete
             )
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun ThemeCard(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
+private fun SetupProgress(stepIndex: Int, palette: SetupPalette) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SetupStep.entries.forEachIndexed { index, _ ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(if (index <= stepIndex) palette.accent else palette.border)
+                        .semantics {
+                            contentDescription = "Step ${index + 1} of ${SetupStep.entries.size}"
+                        }
+                )
+            }
+        }
+        Text(
+            text = "Step ${stepIndex + 1} of ${SetupStep.entries.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.secondaryText
+        )
+    }
+}
+
+@Composable
+private fun SetupFooter(
+    palette: SetupPalette,
+    step: SetupStep,
+    connected: Boolean,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    onSkipConnect: () -> Unit,
+    onFinish: () -> Unit
 ) {
-    val shape = SetupCardShape
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (step) {
+            SetupStep.Welcome -> GlassButton(palette, tr("Get Started"), onNext)
+            SetupStep.Connect -> {
+                GlassButton(
+                    palette,
+                    if (connected) tr("Continue") else tr("Continue without connecting"),
+                    onNext
+                )
+                if (!connected) {
+                    TextButton(onClick = onSkipConnect, modifier = Modifier.fillMaxWidth()) {
+                        Text(tr("Skip for now"), color = palette.secondaryText)
+                    }
+                }
+            }
+            SetupStep.Appearance, SetupStep.Permissions -> {
+                GlassButton(palette, tr("Continue"), onNext)
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Back"), color = palette.secondaryText)
+                }
+            }
+            SetupStep.Complete -> {
+                GlassButton(palette, tr("Enter GitHub Rock"), onFinish)
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Back"), color = palette.secondaryText)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassButton(palette: SetupPalette, label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .border(1.dp, palette.accent.copy(alpha = 0.55f), CircleShape),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = palette.accent.copy(alpha = 0.88f),
+            contentColor = Color.White
+        )
+    ) {
+        Text(label, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun RockLogo(palette: SetupPalette, size: Int, reduceMotion: Boolean) {
+    var shown by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.86f,
+        animationSpec = tween(if (reduceMotion) 0 else 450),
+        label = "logoScale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(if (reduceMotion) 0 else 450),
+        label = "logoAlpha"
+    )
+    Surface(
+        modifier = Modifier
+            .size(size.dp)
+            .scale(scale)
+            .alpha(alpha)
+            .border(1.dp, palette.border, RoundedCornerShape((size / 3).dp)),
+        shape = RoundedCornerShape((size / 3).dp),
+        color = palette.surface.copy(alpha = 0.72f)
+    ) {
+        Icon(
+            imageVector = RockIcon.Code.vector(),
+            contentDescription = tr("GitHub Rock logo"),
+            modifier = Modifier.padding((size / 4).dp),
+            tint = palette.primaryText
+        )
+    }
+}
+
+@Composable
+private fun StepTitle(palette: SetupPalette, title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = palette.primaryText
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.secondaryText
+        )
+    }
+}
+
+@Composable
+private fun GlassCard(
+    palette: SetupPalette,
+    surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Glass,
+    content: @Composable () -> Unit
+) {
+    val alpha = when (surfaceStyle) {
+        RockSurfaceStyle.Solid -> 1f
+        RockSurfaceStyle.Soft -> 0.92f
+        RockSurfaceStyle.Glass -> 0.72f
+        RockSurfaceStyle.Frosted -> 0.55f
+        RockSurfaceStyle.Adaptive -> 0.85f
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .border(1.dp, palette.border, SetupCardShape),
+        shape = SetupCardShape,
+        color = palette.surface.copy(alpha = alpha)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) { content() }
+    }
+}
+
+@Composable
+private fun WelcomeStep(palette: SetupPalette, reduceMotion: Boolean) {
+    Spacer(Modifier.height(24.dp))
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        RockLogo(palette, size = 96, reduceMotion = reduceMotion)
+        Text(
+            tr("GitHub Rock"),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            color = palette.primaryText,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            tr("Your repositories, builds and downloads — beautifully native on Android."),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.secondaryText,
+            textAlign = TextAlign.Center
+        )
+    }
+    GlassCard(palette) {
+        StatusRow(palette, RockIcon.Security.vector(), tr("Secure GitHub sign-in"), tr("Device Flow in your browser. No password or token is typed here."), null)
+        StatusRow(palette, RockIcon.Palette.vector(), tr("Make it yours"), tr("Themes, surfaces and navigation preview live as you choose."), null)
+        StatusRow(palette, RockIcon.Check.vector(), tr("Nothing fake"), tr("Every option works and is saved on this device."), null)
+    }
+}
+
+@Composable
+private fun ConnectStep(
+    palette: SetupPalette,
+    appearance: AppearancePreferences,
+    auth: DeviceAuthState,
+    connected: Boolean,
+    profileLogin: String?,
+    loginConfigured: Boolean,
+    authLoading: Boolean,
+    codeCopied: Boolean,
+    onConnectGitHub: () -> Unit,
+    onCancelConnect: () -> Unit,
+    onCheckAuthorization: () -> Unit,
+    onOpenGitHubUrl: (String) -> Unit,
+    onCopyCode: () -> Unit
+) {
+    StepTitle(
+        palette,
+        tr("Connect GitHub"),
+        tr("Approve GitHub Rock in your browser with a one-time code. You never type a password or token here.")
+    )
+    GlassCard(palette, appearance.surfaceStyle) {
+        when {
+            connected -> {
+                StatusRow(
+                    palette,
+                    RockIcon.Check.vector(),
+                    if (profileLogin != null) "Connected as @$profileLogin" else tr("GitHub account connected"),
+                    tr("You are ready. Continue to personalise the app."),
+                    true
+                )
+            }
+            auth.code != null -> {
+                Text(
+                    tr("Your one-time code"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.primaryText
+                )
+                Text(
+                    auth.code.userCode,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.primaryText,
+                    modifier = Modifier.semantics {
+                        contentDescription = "One-time code ${auth.code.userCode}"
+                    }
+                )
+                Text(
+                    if (codeCopied) tr("Code copied. Paste it on GitHub.") else tr("Copy the code, then open GitHub."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.secondaryText
+                )
+                auth.status?.let {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AppLoadingIndicator(
+                            compact = true,
+                            style = LoadingStyle.RockRing,
+                            reduceMotion = appearance.reduceMotion
+                        )
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = palette.secondaryText)
+                    }
+                }
+                GlassButton(palette, tr("Open GitHub authorization")) {
+                    onOpenGitHubUrl(auth.code.verificationUri)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onCopyCode, modifier = Modifier.weight(1f)) {
+                        Text(tr("Copy code"))
+                    }
+                    OutlinedButton(onClick = onCheckAuthorization, modifier = Modifier.weight(1f)) {
+                        Text(tr("Check status"))
+                    }
+                }
+                TextButton(onClick = onCancelConnect, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Cancel"), color = palette.secondaryText)
+                }
+            }
+            else -> {
+                auth.error?.let {
+                    StatusRow(palette, RockIcon.ErrorOutline.vector(), tr("Connection failed"), it, false)
+                }
+                if (authLoading || auth.status != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AppLoadingIndicator(
+                            compact = true,
+                            style = LoadingStyle.RockRing,
+                            reduceMotion = appearance.reduceMotion
+                        )
+                        Text(
+                            auth.status ?: tr("Connecting…"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.secondaryText
+                        )
+                    }
+                }
+                if (!loginConfigured) {
+                    Text(
+                        tr("GitHub sign-in is not configured in this build. You can continue and sign in later from the login screen."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.secondaryText
+                    )
+                }
+                GlassButton(
+                    palette,
+                    if (auth.error != null) tr("Try again") else tr("Connect GitHub Account"),
+                    onConnectGitHub
+                )
+                if (authLoading) {
+                    TextButton(onClick = onCancelConnect, modifier = Modifier.fillMaxWidth()) {
+                        Text(tr("Cancel"), color = palette.secondaryText)
+                    }
+                }
+            }
+        }
+    }
+    Text(
+        tr("Skipping is fine — you can connect later, or continue as guest."),
+        style = MaterialTheme.typography.bodySmall,
+        color = palette.secondaryText
+    )
+}
+
+@Composable
+private fun AppearanceStep(
+    palette: SetupPalette,
+    appearance: AppearancePreferences,
+    onThemeMode: (ThemeMode) -> Unit,
+    onThemeStyle: (ThemeStyle) -> Unit,
+    onTrueBlack: (Boolean) -> Unit,
+    onSurfaceStyle: (RockSurfaceStyle) -> Unit,
+    onNavigationStyle: (NavigationBarStyle) -> Unit
+) {
+    StepTitle(
+        palette,
+        tr("Appearance"),
+        tr("Preview changes immediately. Everything is saved and can be changed later in Settings.")
+    )
+    AppearancePreview(palette, appearance)
+    SectionLabel(palette, tr("Theme"))
+    ChoiceRow(palette, "System Default", appearance.themeMode == ThemeMode.System) {
+        onThemeMode(ThemeMode.System); onTrueBlack(false)
+    }
+    ChoiceRow(palette, "Light", appearance.themeMode == ThemeMode.Light) {
+        onThemeMode(ThemeMode.Light); onTrueBlack(false)
+    }
+    ChoiceRow(palette, "Dark", appearance.themeMode == ThemeMode.Dark && !appearance.trueBlack) {
+        onThemeMode(ThemeMode.Dark); onTrueBlack(false)
+    }
+    ChoiceRow(palette, "AMOLED", appearance.themeMode == ThemeMode.Dark && appearance.trueBlack) {
+        onThemeMode(ThemeMode.Dark); onTrueBlack(true)
+    }
+    SectionLabel(palette, tr("Surface style"))
+    RockSurfaceStyle.entries.forEach { style ->
+        ChoiceRow(palette, style.name, appearance.surfaceStyle == style) { onSurfaceStyle(style) }
+    }
+    SectionLabel(palette, tr("Navigation style"))
+    SetupNavigationChoice.entries.forEach { choice ->
+        ChoiceRow(
+            palette,
+            choice.label,
+            setupNavigationChoiceFor(appearance.navigationBarStyle) == choice &&
+                appearance.navigationBarStyle == choice.style
+        ) { onNavigationStyle(choice.style) }
+    }
+    SectionLabel(palette, tr("Design style"))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StyleChip(palette, "Signature", ThemeStyle.RockSignature, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
+        StyleChip(palette, "Liquid Glass", ThemeStyle.LiquidGlass, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
+        StyleChip(palette, "Clean", ThemeStyle.Clean, appearance.themeStyle, onThemeStyle, Modifier.weight(1f))
+    }
+    GlassCard(palette, appearance.surfaceStyle) {
+        Text(
+            tr("Loading effect"),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.primaryText
+        )
+        AppLoadingIndicator(
+            compact = true,
+            style = LoadingStyle.RockRing,
+            reduceMotion = appearance.reduceMotion
+        )
+    }
+}
+
+@Composable
+private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePreferences) {
+    val navChoice = setupNavigationChoiceFor(appearance.navigationBarStyle)
+    GlassCard(palette, appearance.surfaceStyle) {
+        Text(
+            tr("Preview"),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.primaryText
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.border, RoundedCornerShape(18.dp)),
+            shape = RoundedCornerShape(18.dp),
+            color = palette.background
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "GitHub Rock",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.primaryText
+                )
+                Text(
+                    "${appearance.themeMode.name} · ${appearance.surfaceStyle.name} · ${navChoice.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.secondaryText
+                )
+                val navShape = when (navChoice) {
+                    SetupNavigationChoice.FloatingCapsule, SetupNavigationChoice.Glass -> CircleShape
+                    SetupNavigationChoice.Classic -> RoundedCornerShape(4.dp)
+                    SetupNavigationChoice.Minimal -> RoundedCornerShape(10.dp)
+                    SetupNavigationChoice.Compact -> RoundedCornerShape(14.dp)
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, palette.border, navShape),
+                    shape = navShape,
+                    color = palette.surface.copy(
+                        alpha = if (navChoice == SetupNavigationChoice.Glass) 0.6f else 1f
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        listOf(RockIcon.Home, RockIcon.Repositories, RockIcon.Builds, RockIcon.Downloads, RockIcon.Profile)
+                            .forEachIndexed { index, icon ->
+                                Icon(
+                                    icon.vector(selected = index == 0),
+                                    contentDescription = null,
+                                    tint = if (index == 0) palette.accent else palette.secondaryText,
+                                    modifier = Modifier.size(if (navChoice == SetupNavigationChoice.Compact) 18.dp else 22.dp)
+                                )
+                            }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionsStep(
+    palette: SetupPalette,
+    connected: Boolean,
+    profileLogin: String?,
+    notificationGranted: Boolean,
+    canInstallPackages: Boolean,
+    onAllowNotifications: () -> Unit,
+    onSetupInstall: () -> Unit
+) {
+    StepTitle(
+        palette,
+        tr("Permissions & configuration"),
+        tr("Only allow what you need. Each status below is checked live on this device.")
+    )
+    GlassCard(palette) {
+        PermissionRow(
+            palette,
+            RockIcon.Notifications.vector(),
+            tr("Notifications"),
+            tr("Build and download updates. Optional."),
+            notificationGranted,
+            tr("Allow"),
+            onAllowNotifications
+        )
+        PermissionRow(
+            palette,
+            RockIcon.InstallMobile.vector(),
+            tr("Install downloaded apps"),
+            tr("Lets Android install APKs you download in GitHub Rock. Optional."),
+            canInstallPackages,
+            tr("Set up"),
+            onSetupInstall
+        )
+    }
+    SectionLabel(palette, tr("Configuration check"))
+    GlassCard(palette) {
+        StatusRow(
+            palette,
+            RockIcon.AccountCircle.vector(),
+            tr("GitHub account"),
+            if (connected) {
+                if (profileLogin != null) "Connected as @$profileLogin" else tr("Connected")
+            } else {
+                tr("Not connected yet — sign in later or continue as guest.")
+            },
+            connected
+        )
+        StatusRow(
+            palette,
+            RockIcon.Palette.vector(),
+            tr("Appearance"),
+            tr("Saved on this device."),
+            true
+        )
+        StatusRow(
+            palette,
+            RockIcon.Notifications.vector(),
+            tr("Notifications"),
+            if (notificationGranted) tr("Allowed") else tr("Not allowed — you can enable it later."),
+            notificationGranted
+        )
+        StatusRow(
+            palette,
+            RockIcon.Download.vector(),
+            tr("App installs"),
+            if (canInstallPackages) tr("Allowed") else tr("Not allowed — Android will ask when you install."),
+            canInstallPackages
+        )
+    }
+}
+
+@Composable
+private fun CompleteStep(
+    palette: SetupPalette,
+    reduceMotion: Boolean,
+    connected: Boolean,
+    profileLogin: String?,
+    notificationGranted: Boolean,
+    canInstallPackages: Boolean
+) {
+    Spacer(Modifier.height(16.dp))
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            RockLogo(palette, size = 96, reduceMotion = reduceMotion)
+            AnimatedVisibility(
+                visible = true,
+                enter = if (reduceMotion) fadeIn() else scaleIn(tween(350)) + fadeIn(tween(350))
+            ) {
+                Surface(shape = CircleShape, color = palette.accent) {
+                    Icon(
+                        RockIcon.Check.vector(),
+                        contentDescription = tr("Setup complete"),
+                        tint = Color.White,
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .size(22.dp)
+                    )
+                }
+            }
+        }
+        Text(
+            tr("You're all set"),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            color = palette.primaryText,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            tr("GitHub Rock is configured and ready."),
+            style = MaterialTheme.typography.bodyLarge,
+            color = palette.secondaryText,
+            textAlign = TextAlign.Center
+        )
+    }
+    GlassCard(palette) {
+        StatusRow(
+            palette,
+            RockIcon.AccountCircle.vector(),
+            tr("GitHub account"),
+            if (connected) {
+                if (profileLogin != null) "Connected as @$profileLogin" else tr("Connected")
+            } else {
+                tr("Not connected — sign in or continue as guest next.")
+            },
+            connected
+        )
+        StatusRow(palette, RockIcon.Palette.vector(), tr("Appearance"), tr("Saved on this device."), true)
+        StatusRow(
+            palette,
+            RockIcon.Notifications.vector(),
+            tr("Notifications"),
+            if (notificationGranted) tr("Allowed") else tr("Off for now"),
+            notificationGranted
+        )
+        StatusRow(
+            palette,
+            RockIcon.InstallMobile.vector(),
+            tr("App installs"),
+            if (canInstallPackages) tr("Allowed") else tr("Android will ask when needed"),
+            canInstallPackages
+        )
+        StatusRow(palette, RockIcon.Check.vector(), tr("Setup"), tr("Complete"), true)
+    }
+}
+
+@Composable
+private fun SectionLabel(palette: SetupPalette, label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = palette.primaryText
+    )
+}
+
+@Composable
+private fun ChoiceRow(
+    palette: SetupPalette,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SetupCardShape)
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant,
-                shape = shape
+                color = if (selected) palette.accent else palette.border,
+                shape = SetupCardShape
             )
-            .clickable(onClick = onClick),
-        shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
-        else MaterialTheme.colorScheme.surfaceContainerLow
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = if (selected) "$label, selected" else label },
+        shape = SetupCardShape,
+        color = if (selected) palette.accent.copy(alpha = 0.16f) else palette.surface.copy(alpha = 0.72f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.primaryText
+            )
             if (selected) {
                 Icon(
-                    imageVector = RockIcon.Check.vector(),
+                    RockIcon.Check.vector(),
                     contentDescription = tr("Selected"),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = palette.accent,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -292,6 +992,7 @@ private fun ThemeCard(
 
 @Composable
 private fun StyleChip(
+    palette: SetupPalette,
     label: String,
     value: ThemeStyle,
     selected: ThemeStyle,
@@ -304,53 +1005,97 @@ private fun StyleChip(
             .clip(shape)
             .border(
                 1.dp,
-                if (selected == value) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant,
+                if (selected == value) palette.accent else palette.border,
                 shape
             )
             .clickable { onSelected(value) },
         shape = shape,
-        color = if (selected == value) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
-        else MaterialTheme.colorScheme.surfaceContainerLow
+        color = if (selected == value) palette.accent.copy(alpha = 0.16f)
+        else palette.surface.copy(alpha = 0.72f)
     ) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.primaryText
         )
     }
 }
 
 @Composable
-private fun PermissionCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun StatusRow(
+    palette: SetupPalette,
+    icon: ImageVector,
+    title: String,
+    description: String,
+    ok: Boolean?
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.primaryText
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.secondaryText
+            )
+        }
+        if (ok != null) {
+            Icon(
+                if (ok) RockIcon.Check.vector() else RockIcon.ErrorOutline.vector(),
+                contentDescription = if (ok) tr("Ready") else tr("Needs attention"),
+                tint = if (ok) palette.accent else palette.secondaryText,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    palette: SetupPalette,
+    icon: ImageVector,
     title: String,
     description: String,
     granted: Boolean,
-    action: () -> Unit,
-    actionLabel: String
+    actionLabel: String,
+    action: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = SetupCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (granted) {
-                Icon(RockIcon.Check.vector(), contentDescription = tr("Allowed"), tint = MaterialTheme.colorScheme.primary)
-            } else {
-                OutlinedButton(onClick = action, shape = RoundedCornerShape(12.dp)) {
-                    Text(actionLabel)
-                }
+        Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.primaryText
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.secondaryText
+            )
+        }
+        if (granted) {
+            Icon(
+                RockIcon.Check.vector(),
+                contentDescription = tr("Allowed"),
+                tint = palette.accent
+            )
+        } else {
+            OutlinedButton(onClick = action, shape = RoundedCornerShape(12.dp)) {
+                Text(actionLabel, color = palette.primaryText)
             }
         }
     }
