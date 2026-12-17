@@ -26,6 +26,10 @@ jobs:
     timeout-minutes: 45
     env:
       GITHUB_CLIENT_ID: ${{ vars.PUBLIC_GITHUB_OAUTH_CLIENT_ID || 'Ov23lim8WhLjeUMqvuMj' }}
+      GITHUB_ROCK_BACKEND_URL: ${{ vars.GITHUB_ROCK_BACKEND_URL || '' }}
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || '' }}
+      FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID || '' }}
+      FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
       ARTIFACT_TYPE: ${{ inputs.artifact_type || 'debug-apk' }}
     steps:
       - uses: actions/checkout@v7

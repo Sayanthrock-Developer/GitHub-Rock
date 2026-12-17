@@ -41,16 +41,34 @@ object GitHubUrlPolicy {
         return query.isBlank() || query.matches(Regex("user_code=[A-Za-z0-9-]+"))
     }
 
-    /** Only the fixed GitHub Rock backend OAuth start endpoint may be handed to a browser intent. */
-    fun isBackendOAuthStartUrl(rawUrl: String): Boolean {
+    /** Only the configured GitHub Rock backend OAuth start endpoint may be handed to a browser intent. */
+    fun isBackendOAuthStartUrl(rawUrl: String, configuredBackendBaseUrl: String? = null): Boolean {
         val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
-        return uri.scheme?.equals("https", ignoreCase = true) == true &&
-            uri.host?.equals("auth.githubrock.app", ignoreCase = true) == true &&
-            (uri.port == -1 || uri.port == 443) &&
-            uri.userInfo == null &&
-            uri.fragment == null &&
-            uri.path == "/v1/auth/github/start" &&
-            uri.query.orEmpty().isNotBlank()
+        if (uri.scheme?.equals("https", ignoreCase = true) != true ||
+            uri.userInfo != null ||
+            uri.fragment != null ||
+            uri.query.orEmpty().isBlank()
+        ) return false
+
+        val expectedUri = configuredBackendBaseUrl
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { rawBase ->
+                runCatching { URI(rawBase) }.getOrNull()?.takeIf {
+                    it.scheme?.equals("https", ignoreCase = true) == true &&
+                        !it.host.isNullOrBlank() &&
+                        it.userInfo == null &&
+                        it.query == null &&
+                        it.fragment == null
+                }
+            }
+        val expectedHost = expectedUri?.host ?: "auth.githubrock.app"
+        val expectedPort = expectedUri?.port?.takeIf { it != -1 } ?: 443
+        val basePath = expectedUri?.path?.trimEnd('/').orEmpty()
+        val actualPort = if (uri.port == -1) 443 else uri.port
+        return uri.host?.equals(expectedHost, ignoreCase = true) == true &&
+            actualPort == expectedPort &&
+            uri.path == "$basePath/v1/auth/github/start"
     }
 
     /** Only the GitLab OAuth authorize endpoint may be handed to a browser intent. */
@@ -96,11 +114,13 @@ object GitHubExternalLinkLauncher {
         return launchBrowserIntent(context, rawUrl)
     }
 
-    fun openOAuthUrl(context: Context, rawUrl: String): Boolean {
-        if (!GitHubUrlPolicy.isBackendOAuthStartUrl(rawUrl)) return false
-        val customTabsPackage = findCustomTabsPackage(context) ?: return false
-        if (!isExternalBrowserPackage(customTabsPackage, context.packageName)) return false
-        return launchCustomTab(context, rawUrl, customTabsPackage, false)
+    fun openOAuthUrl(context: Context, rawUrl: String, configuredBackendBaseUrl: String? = null): Boolean {
+        if (!GitHubUrlPolicy.isBackendOAuthStartUrl(rawUrl, configuredBackendBaseUrl)) return false
+        val customTabsPackage = findCustomTabsPackage(context)
+        if (isExternalBrowserPackage(customTabsPackage, context.packageName) &&
+            launchCustomTab(context, rawUrl, requireNotNull(customTabsPackage), false)
+        ) return true
+        return launchBrowserIntent(context, rawUrl)
     }
 
     private fun openStandard(context: Context, rawUrl: String): Boolean = if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) false else openStandardUnchecked(context, rawUrl)
