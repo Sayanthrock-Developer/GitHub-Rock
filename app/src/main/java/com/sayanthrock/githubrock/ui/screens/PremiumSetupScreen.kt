@@ -548,6 +548,7 @@ private fun ConnectStep(
         tr("Connect GitHub"),
         tr("Approve GitHub Rock in your browser with a one-time code. You never type a password or token here.")
     )
+    val deviceCode = auth.code
     GlassCard(palette, appearance.surfaceStyle) {
         when {
             connected -> {
@@ -559,7 +560,7 @@ private fun ConnectStep(
                     true
                 )
             }
-            auth.code != null -> {
+            deviceCode != null -> {
                 Text(
                     tr("Your one-time code"),
                     style = MaterialTheme.typography.titleSmall,
@@ -567,12 +568,12 @@ private fun ConnectStep(
                     color = palette.primaryText
                 )
                 Text(
-                    auth.code.userCode,
+                    deviceCode.userCode,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = palette.primaryText,
                     modifier = Modifier.semantics {
-                        contentDescription = "One-time code ${auth.code.userCode}"
+                        contentDescription = "One-time code ${deviceCode.userCode}"
                     }
                 )
                 Text(
@@ -594,7 +595,7 @@ private fun ConnectStep(
                     }
                 }
                 GlassButton(palette, tr("Open GitHub authorization")) {
-                    onOpenGitHubUrl(auth.code.verificationUri)
+                    onOpenGitHubUrl(deviceCode.verificationUri)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = onCopyCode, modifier = Modifier.weight(1f)) {
