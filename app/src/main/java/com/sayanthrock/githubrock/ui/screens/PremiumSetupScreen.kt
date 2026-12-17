@@ -11,16 +11,12 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -234,26 +230,14 @@ fun PremiumSetupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             SetupProgress(stepIndex = stepIndex, palette = palette)
-            AnimatedContent(
-                targetState = step,
-                modifier = Modifier.weight(1f),
-                transitionSpec = {
-                    if (reduceMotion) {
-                        fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                    } else {
-                        (fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 6 }) togetherWith
-                            (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 6 })
-                    }
-                },
-                label = "setupStep"
-            ) { current ->
+            Box(modifier = Modifier.weight(1f)) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    when (current) {
+                    when (step) {
                         SetupStep.Welcome -> WelcomeStep(palette, reduceMotion)
                         SetupStep.Connect -> ConnectStep(
                             palette = palette,
