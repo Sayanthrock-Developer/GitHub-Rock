@@ -11,12 +11,8 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -860,11 +856,11 @@ private fun CompleteStep(
     ) {
         Box(contentAlignment = Alignment.Center) {
             RockLogo(palette, size = 96, reduceMotion = reduceMotion)
-            AnimatedVisibility(
-                visible = true,
-                enter = if (reduceMotion) fadeIn() else scaleIn(tween(350)) + fadeIn(tween(350))
+            Surface(
+                shape = CircleShape,
+                color = palette.accent,
+                modifier = Modifier.scale(if (reduceMotion) 1f else 1f)
             ) {
-                Surface(shape = CircleShape, color = palette.accent) {
                     Icon(
                         RockIcon.Check.vector(),
                         contentDescription = tr("Setup complete"),
@@ -873,7 +869,6 @@ private fun CompleteStep(
                             .padding(6.dp)
                             .size(22.dp)
                     )
-                }
             }
         }
         Text(
