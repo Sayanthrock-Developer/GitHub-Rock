@@ -70,7 +70,18 @@ fun GitHubRockRoot(
             onThemeMode = appearanceViewModel::setThemeMode,
             onThemeStyle = appearanceViewModel::setThemeStyle,
             onTrueBlack = appearanceViewModel::setTrueBlack,
-            onSetupComplete = setupViewModel::completeSetup
+            onSetupComplete = setupViewModel::completeSetup,
+            auth = state.auth,
+            connected = state.mode == AppMode.Connected,
+            profileLogin = state.profile?.login,
+            loginConfigured = viewModel.loginConfigured,
+            authLoading = state.isLoading,
+            onConnectGitHub = viewModel::startDeviceCodeLogin,
+            onCancelConnect = viewModel::cancelBrowserLogin,
+            onCheckAuthorization = viewModel::checkLoginStatus,
+            onOpenGitHubUrl = { url -> GitHubExternalLinkLauncher.openAuthenticationUrl(context, url) },
+            onSurfaceStyle = appearanceViewModel::setSurfaceStyle,
+            onNavigationStyle = appearanceViewModel::setNavigationBarStyle
         )
         }
         }
