@@ -483,7 +483,7 @@ private fun IssueArtifactsSection(state: IssuesUiState, viewModel: IssuesViewMod
         when {
             state.artifactsLoading -> AppLoadingIndicator(compact = true)
             state.artifactsError != null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(state.artifactsError, color = MaterialTheme.colorScheme.error)
+                Text(state.artifactsError.orEmpty(), color = MaterialTheme.colorScheme.error)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { viewModel.loadArtifacts() }) { Text(tr("Retry")) }
                     TextButton(onClick = { openUrl(viewModel.issueUrl()) }) {
