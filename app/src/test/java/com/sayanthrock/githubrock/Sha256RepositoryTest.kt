@@ -42,7 +42,7 @@ class Sha256RepositoryTest {
         assertTrue(encoded.contains("\"hash_algorithm\":\"sha256\""))
 
         val default = RepositoryCreationForm(ownerLogin = "owner", name = "repo").toRequest()
-        assertEquals("sha1", default.hashAlgorithm)
+        assertEquals(null, default.hashAlgorithm)
     }
 
     @Test fun apiValuesMapBack() {

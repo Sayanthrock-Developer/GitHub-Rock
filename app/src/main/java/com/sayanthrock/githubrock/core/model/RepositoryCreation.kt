@@ -52,7 +52,7 @@ data class CreateRepositoryRequest(
     @SerialName("auto_init") val initializeReadme: Boolean = false,
     @SerialName("gitignore_template") val gitignoreTemplate: String? = null,
     @SerialName("license_template") val licenseTemplate: String? = null,
-    @SerialName("hash_algorithm") val hashAlgorithm: String = RepositoryHashAlgorithm.Sha1.apiValue
+    @SerialName("hash_algorithm") val hashAlgorithm: String? = null
 )
 
 @Serializable
@@ -97,7 +97,7 @@ data class RepositoryCreationForm(
         initializeReadme = initializeReadme,
         gitignoreTemplate = gitignoreTemplate?.takeIf { initializeReadme },
         licenseTemplate = licenseTemplate?.takeIf { initializeReadme },
-        hashAlgorithm = hashAlgorithm.apiValue
+        hashAlgorithm = hashAlgorithm.takeIf { it == RepositoryHashAlgorithm.Sha256 }?.apiValue
     )
 }
 
