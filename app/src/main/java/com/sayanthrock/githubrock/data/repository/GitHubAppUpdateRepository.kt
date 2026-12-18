@@ -101,7 +101,7 @@ class GitHubAppUpdateRepository @Inject constructor(
     ): AppReleaseCheck {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
-        val cacheKey = app.sourceUrl.lowercase() + "|" + app.includePrereleases
+        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases
         val cached = releaseCache[cacheKey]
         if (cached != null) return finishCheck(app, forge, cached.getOrThrow())
         val fetched = try {

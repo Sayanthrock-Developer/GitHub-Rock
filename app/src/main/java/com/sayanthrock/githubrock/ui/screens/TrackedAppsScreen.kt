@@ -427,8 +427,8 @@ fun TrackedAppsScreen(
             }
         }
 
+        val health = remember(apps) { UpdateHealth.summarize(apps) }
         if (apps.isNotEmpty()) {
-            val health = remember(apps) { UpdateHealth.summarize(apps) }
             Surface(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),

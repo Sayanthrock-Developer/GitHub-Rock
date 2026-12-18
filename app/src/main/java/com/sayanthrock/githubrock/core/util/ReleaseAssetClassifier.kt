@@ -195,8 +195,7 @@ object ReleaseAssetClassifier {
         val tokens = name.split(Regex("[^a-z0-9]+")).filter(String::isNotBlank)
         fun has(vararg values: String) = values.any { it in tokens }
         return when {
-            has("arm64", "aarch64", "arm64v8a") ||
-                (has("arm64") || name.contains("arm64-v8a")) -> "ARM64"
+            has("arm64", "aarch64", "arm64v8a") || name.contains("arm64-v8a") -> "ARM64"
             has("armeabi", "armv7", "arm32", "armeabiv7a") ||
                 name.contains("armeabi-v7a") -> "ARMv7"
             has("riscv64") || name.contains("risc-v64") -> "RISC-V 64"
