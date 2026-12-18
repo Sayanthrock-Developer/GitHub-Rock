@@ -10,6 +10,8 @@ import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
+import com.sayanthrock.githubrock.updates.OlderVersionOption
+import com.sayanthrock.githubrock.updates.OlderVersions
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,10 +46,6 @@ class TrackedAppsViewModel @Inject constructor(
         viewModelScope.launch { preferences.setHideNonInstalledApps(hide) }
     }
 
-    /**
-     * Pause/resume automatic checks for one app. A manual check from the
-     * app card always works, even while checks are paused.
-     */
     fun setChecksEnabled(app: TrackedAppEntity, enabled: Boolean) {
         viewModelScope.launch {
             dao.setEnabled(app.id, enabled)
@@ -58,6 +56,7 @@ class TrackedAppsViewModel @Inject constructor(
             }
         }
     }
+
     val apps: StateFlow<List<TrackedAppEntity>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -136,7 +135,6 @@ class TrackedAppsViewModel @Inject constructor(
                 return@launch
             }
             _busyIds.value = _busyIds.value + current.map { it.id }
-            // One release request per source for the whole batch.
             val failures = updates.checkForUpdates(current.map { it.id }).count { it.isFailure }
             _busyIds.value = _busyIds.value - current.map { it.id }.toSet()
             val refreshed = dao.observeAll().first()
@@ -388,6 +386,79 @@ class TrackedAppsViewModel @Inject constructor(
 
     fun remove(app: TrackedAppEntity) {
         viewModelScope.launch { updates.remove(app.id); _message.value = "App source unlinked." }
+    }
+
+
+    /** Older-version picker state (Aurora "fetch an older version"). */
+    data class OlderVersionsState(
+        val app: TrackedAppEntity,
+        val loading: Boolean = true,
+        val options: List<OlderVersionOption> = emptyList(),
+        val error: String? = null
+    )
+
+    private val _olderVersions = MutableStateFlow<OlderVersionsState?>(null)
+    val olderVersions = _olderVersions.asStateFlow()
+
+    fun loadOlderVersions(app: TrackedAppEntity) {
+        _olderVersions.value = OlderVersionsState(app)
+        val github = GitHubAppUpdateRepository.parseGitHubRepository(app.sourceUrl)
+        if (github == null) {
+            _olderVersions.value = OlderVersionsState(
+                app,
+                loading = false,
+                error = "Older versions can be picked here for GitHub sources. " +
+                    "For this source, open its releases page and download the version you want."
+            )
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val releases = withContext(Dispatchers.IO) { api.releases(github.first, github.second, perPage = 30) }
+                OlderVersions.options(releases, app)
+            }.onSuccess { options ->
+                _olderVersions.value = OlderVersionsState(
+                    app,
+                    loading = false,
+                    options = options,
+                    error = if (options.isEmpty()) {
+                        "No release with a matching APK file was found for ${app.repository}."
+                    } else null
+                )
+            }.onFailure { error ->
+                _olderVersions.value = OlderVersionsState(
+                    app,
+                    loading = false,
+                    error = error.message ?: "Could not load older versions."
+                )
+            }
+        }
+    }
+
+    fun dismissOlderVersions() { _olderVersions.value = null }
+
+    fun downloadOlderVersion(app: TrackedAppEntity, option: OlderVersionOption) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(NonCancellable) {
+                    downloads.enqueue(
+                        url = option.apkUrl,
+                        fileName = option.assetName,
+                        expectedPackage = app.packageName,
+                        repositoryFullName = "${app.owner}/${app.repository}",
+                        releaseName = option.tag,
+                        releaseUrl = option.releaseUrl ?: app.latestReleaseUrl,
+                        assetId = option.assetId,
+                        assetDigest = option.assetDigest
+                    )
+                }
+            }.onSuccess {
+                _olderVersions.value = null
+                _message.value = "Downloading ${app.repository} ${option.tag}. " +
+                    "When it finishes, open Downloads and tap Install. " +
+                    "Android may refuse a downgrade; uninstall first only if you really want the older version."
+            }.onFailure { _message.value = it.message ?: "Could not queue this version." }
+        }
     }
 
     fun dismissMessage() { _message.value = null }
