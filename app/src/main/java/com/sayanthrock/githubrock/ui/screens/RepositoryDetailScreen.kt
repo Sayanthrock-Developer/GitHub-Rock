@@ -186,7 +186,7 @@ fun RepositoryDetailScreen(
                             Text(
                                 tr("Hash algorithm") + ": " + when {
                                     !state.hashAlgorithmLoaded -> tr("Checking…")
-                                    state.hashAlgorithm != null -> state.hashAlgorithm.label
+                                    state.hashAlgorithm != null -> state.hashAlgorithm?.label ?: tr("Unknown")
                                     else -> tr("Unknown")
                                 },
                                 style = MaterialTheme.typography.bodySmall,

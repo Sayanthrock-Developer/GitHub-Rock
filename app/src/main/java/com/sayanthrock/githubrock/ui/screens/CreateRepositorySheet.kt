@@ -97,6 +97,7 @@ fun CreateRepositorySheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreateRepositoryFormContent(
     state: CreateRepositoryState,
