@@ -42,4 +42,19 @@ class FirebaseGitHubAuthTest {
             FirebaseGitHubAuthClient.formatErrorMessage(IllegalStateException("A network error occurred"))
         )
     }
+
+    @Test
+    fun `invalid app id and cert hash messages explain firebase setup and one-time code fallback`() {
+        val appIdMsg = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("An internal error has occurred. [ INVALID_APP_ID ]")
+        )
+        assertTrue(appIdMsg.contains("com.sayanthrock.githubrock"))
+        assertTrue(appIdMsg.contains("One-time code"))
+
+        val certMsg = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("An internal error has occurred. [ INVALID_CERT_HASH ]")
+        )
+        assertTrue(certMsg.contains("SHA-1"))
+        assertTrue(certMsg.contains("One-time code"))
+    }
 }
