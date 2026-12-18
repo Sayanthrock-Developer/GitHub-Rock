@@ -79,6 +79,7 @@ import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.updates.ExodusPrivacy
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,6 +104,7 @@ fun TrackedAppsScreen(
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
+    val olderVersions by viewModel.olderVersions.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
     var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
     var installedVersion by rememberSaveable(initialInstalledVersion) { mutableStateOf(initialInstalledVersion.orEmpty()) }
@@ -130,6 +132,68 @@ fun TrackedAppsScreen(
     // Refresh real installed versions whenever this screen opens, so apps
     // installed/updated since the last visit show the correct state.
     LaunchedEffect(Unit) { viewModel.refreshInstalled() }
+
+    olderVersions?.let { state ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissOlderVersions,
+            title = { Text("Older versions · ${state.app.repository}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Real releases from ${state.app.owner}/${state.app.repository}. " +
+                            "Installing an older version is a downgrade: Android may refuse it, " +
+                            "and uninstalling first can delete app data.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when {
+                        state.loading -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(Modifier.size(22.dp))
+                            Text("Loading releases…")
+                        }
+                        state.error != null -> Text(state.error)
+                        else -> LazyColumn(
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(state.options, key = { it.tag + "|" + it.assetName }) { option ->
+                                TextButton(
+                                    onClick = { viewModel.downloadOlderVersion(state.app, option) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(
+                                            option.tag +
+                                                (if (option.prerelease) " · prerelease" else "") +
+                                                (releaseDateLabel(option.publishedAt)?.let { " · $it" } ?: ""),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            option.assetName + " · " +
+                                                GitHubAppUpdateRepository.formatAssetSize(option.assetSize) +
+                                                (if (option.isDowngradeOrSame) " · downgrade/same as installed" else ""),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissOlderVersions) { Text("Close") }
+            }
+        )
+    }
 
     val installedApps = remember(packageManager, showInstalledPicker) {
         if (!showInstalledPicker) emptyList() else runCatching {
@@ -517,6 +581,7 @@ fun TrackedAppsScreen(
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                            onOlderVersions = { viewModel.loadOlderVersions(app) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
                                     packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
@@ -562,6 +627,7 @@ fun TrackedAppsScreen(
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                            onOlderVersions = { viewModel.loadOlderVersions(app) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
                                     packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
@@ -647,7 +713,8 @@ private fun TrackedAppCard(
     onRemove: () -> Unit,
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
-    onSetChannel: (Boolean, String?) -> Unit = { _, _ -> }
+    onSetChannel: (Boolean, String?) -> Unit = { _, _ -> },
+    onOlderVersions: () -> Unit = {}
 ) {
     val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
@@ -756,6 +823,7 @@ private fun TrackedAppCard(
                             text = { Text(if (app.assetPattern.isNullOrBlank()) "Set APK file filter…" else "APK filter: ${app.assetPattern}") },
                             onClick = { showCardMenu = false; showAssetFilter = true }
                         )
+                        DropdownMenuItem(text = { Text("Older versions…") }, onClick = { showCardMenu = false; onOlderVersions() })
                         DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
                     }
                 }
@@ -893,6 +961,12 @@ private fun TrackedAppCard(
                 app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
                     TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
                         Text("Release notes")
+                    }
+                }
+                TextButton(onClick = onOlderVersions) { Text("Older versions") }
+                ExodusPrivacy.reportUrl(app.packageName)?.let { url ->
+                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                        Text("Tracker check (Exodus)")
                     }
                 }
                 if (app.permanentlyIgnored) {
