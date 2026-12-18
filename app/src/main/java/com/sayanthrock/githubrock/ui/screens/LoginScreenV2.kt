@@ -37,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -179,7 +180,11 @@ fun LoginScreenV2(
             }
             AnimatedVisibility(visible = authorizationUrl == null && gitLabAuthorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
-                    auth.error != null -> ErrorCard(auth.error, when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin })
+                    auth.error != null -> ErrorCard(
+                        message = auth.error,
+                        onRetry = when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin },
+                        onBackToOptions = onCancelBrowserLogin
+                    )
                     else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onGitLabLogin, onTokenLogin, onOpenGitHubUrl)
                 }
             }
@@ -604,7 +609,7 @@ private fun AuthorizationCard(
 }
 
 @Composable
-private fun ErrorCard(message: String, onRetry: () -> Unit) {
+private fun ErrorCard(message: String, onRetry: () -> Unit, onBackToOptions: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -631,6 +636,14 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 Text(tr("Try again"), fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = onBackToOptions,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).semantics { contentDescription = "Back to login options" },
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, colors.outlineVariant)
+            ) {
+                Text(tr("Back to login options"), fontWeight = FontWeight.SemiBold, color = colors.onSurface)
             }
         }
     }

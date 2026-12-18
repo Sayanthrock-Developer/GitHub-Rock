@@ -134,6 +134,10 @@ object FirebaseGitHubAuthClient {
         return when {
             error is FirebaseAuthUserCollisionException ->
                 "This email is already linked to another sign-in method in Firebase."
+            raw.contains("INVALID_APP_ID", ignoreCase = true) ->
+                "Firebase rejected this APK's package ID (debug builds use .debug). Install the release APK (com.sayanthrock.githubrock) with its SHA-1 registered in Firebase Console, or go back and sign in with Continue with GitHub (One-time code)."
+            raw.contains("INVALID_CERT_HASH", ignoreCase = true) ->
+                "Firebase rejected this APK's signing certificate. Add the release SHA-1 fingerprint in Firebase Console -> Project Settings -> Your apps, or go back and sign in with Continue with GitHub (One-time code)."
             raw.contains("canceled", ignoreCase = true) || raw.contains("cancelled", ignoreCase = true) ->
                 "GitHub sign-in was cancelled."
             raw.contains("network", ignoreCase = true) ->
