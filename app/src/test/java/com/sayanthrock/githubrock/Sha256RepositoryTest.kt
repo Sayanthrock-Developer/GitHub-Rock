@@ -26,7 +26,7 @@ class Sha256RepositoryTest {
     }
 
     @Test fun shortDisplayStaysShortForBoth() {
-        assertEquals("abcdefg".take(7), GitObjectId.short("abcdefg" + "0".repeat(33)))
+        assertEquals("abcdef0", GitObjectId.short("abcdef0" + "0".repeat(33)))
         assertEquals(7, GitObjectId.short("f".repeat(64)).length)
     }
 
