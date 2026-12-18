@@ -2,6 +2,10 @@ package com.sayanthrock.githubrock.data.repository
 
 import com.sayanthrock.githubrock.core.model.GitHubIssue
 import com.sayanthrock.githubrock.core.model.IssueComment
+import com.sayanthrock.githubrock.core.model.IssueArtifact
+import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
+import com.sayanthrock.githubrock.core.model.IssueArtifactRequest
+import com.sayanthrock.githubrock.core.model.IssueArtifactUpdateRequest
 import com.sayanthrock.githubrock.core.model.IssueReactionRequest
 import com.sayanthrock.githubrock.core.model.ProjectSummary
 import com.sayanthrock.githubrock.core.model.UpdateIssueRequest
@@ -134,6 +138,79 @@ class GitHubIssuesRepository @Inject constructor(
                 ?: "Projects could not be loaded. Check project permissions."
         }
         return parseProjects(response.data)
+    }
+
+
+    /** Issue artifacts list. Public repos can be read as guest. */
+    suspend fun artifacts(owner: String, repo: String, issueNumber: Int): List<IssueArtifact> =
+        withContext(Dispatchers.IO) {
+            val response = api.issueArtifacts(owner, repo, issueNumber)
+            when {
+                response.isSuccessful -> response.body().orEmpty()
+                response.code() == 404 -> throw IllegalStateException(
+                    "Issue artifacts were not found for this issue (HTTP 404). " +
+                        "They are available on GitHub Free, Team and Enterprise Cloud."
+                )
+                response.code() == 410 -> throw IllegalStateException(
+                    "Issue artifacts are gone for this issue (HTTP 410)."
+                )
+                else -> throw IllegalStateException(
+                    "Could not load issue artifacts (HTTP ${response.code()})."
+                )
+            }
+        }
+
+    suspend fun createArtifact(
+        owner: String, repo: String, issueNumber: Int,
+        type: String, name: String, body: String
+    ): IssueArtifact {
+        requireSignedIn()
+        check(type in IssueArtifactLinks.types) { "Unsupported artifact type" }
+        check(name.isNotBlank()) { "Artifact name cannot be empty" }
+        check(body.isNotBlank()) { "Artifact content cannot be empty" }
+        return withContext(Dispatchers.IO) {
+            val response = api.createIssueArtifact(
+                owner, repo, issueNumber,
+                IssueArtifactRequest(type, name.trim(), body)
+            )
+            check(response.isSuccessful) { artifactWriteError(response.code(), "create") }
+            checkNotNull(response.body()) { "GitHub did not return the created artifact." }
+        }
+    }
+
+    suspend fun updateArtifact(
+        owner: String, repo: String, issueNumber: Int, artifactNumber: Int,
+        name: String, body: String
+    ): IssueArtifact {
+        requireSignedIn()
+        check(name.isNotBlank()) { "Artifact name cannot be empty" }
+        check(body.isNotBlank()) { "Artifact content cannot be empty" }
+        return withContext(Dispatchers.IO) {
+            val response = api.updateIssueArtifact(
+                owner, repo, issueNumber, artifactNumber,
+                IssueArtifactUpdateRequest(name.trim(), body)
+            )
+            check(response.isSuccessful) { artifactWriteError(response.code(), "edit") }
+            checkNotNull(response.body()) { "GitHub did not return the updated artifact." }
+        }
+    }
+
+    suspend fun deleteArtifact(owner: String, repo: String, issueNumber: Int, artifactNumber: Int) {
+        requireSignedIn()
+        withContext(Dispatchers.IO) {
+            val response = api.deleteIssueArtifact(owner, repo, issueNumber, artifactNumber)
+            check(response.isSuccessful) { artifactWriteError(response.code(), "delete") }
+        }
+    }
+
+    private fun artifactWriteError(code: Int, action: String): String = when (code) {
+        403 -> "GitHub did not allow you to $action this artifact (HTTP 403). " +
+            "Updating the issue permission is required; guest mode is read-only."
+        404 -> "Artifact not found (HTTP 404)."
+        410 -> "Artifact is gone (HTTP 410)."
+        422 -> "GitHub rejected the artifact (HTTP 422). Check the name and content."
+        429 -> "Artifact writes are temporarily throttled (HTTP 429). Try again shortly."
+        else -> "Could not $action artifact (HTTP $code)."
     }
 
     private fun requireSignedIn() {

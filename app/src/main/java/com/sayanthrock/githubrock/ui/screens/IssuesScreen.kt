@@ -45,6 +45,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubIssue
+import android.content.Intent
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState as rememberArtifactScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
+import com.sayanthrock.githubrock.core.model.IssueArtifact
+import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
 import com.sayanthrock.githubrock.core.model.IssueComment
 import com.sayanthrock.githubrock.core.model.IssueReactionSummary
 import com.sayanthrock.githubrock.data.repository.GitHubIssuesRepository
@@ -74,6 +81,9 @@ data class IssuesUiState(
     val actionLoading: Boolean = false,
     val message: String? = null,
     val organiseOptions: IssueOrganiseOptions = IssueOrganiseOptions(),
+    val artifacts: List<IssueArtifact> = emptyList(),
+    val artifactsLoading: Boolean = false,
+    val artifactsError: String? = null,
     val error: String? = null
 )
 
@@ -95,13 +105,62 @@ class IssuesViewModel @Inject constructor(
     }
 
     fun open(issue: GitHubIssue) {
-        _state.update { it.copy(selectedIssue = issue, comments = emptyList(), commentsLoading = true, error = null) }
+        _state.update {
+            it.copy(
+                selectedIssue = issue, comments = emptyList(), commentsLoading = true,
+                artifacts = emptyList(), artifactsLoading = true, artifactsError = null, error = null
+            )
+        }
         viewModelScope.launch {
             runCatching { repository.comments(owner, repo, issue.number) }
                 .onSuccess { comments -> _state.update { it.copy(comments = comments, commentsLoading = false) } }
                 .onFailure { error -> _state.update { it.copy(commentsLoading = false, error = friendlyError(error)) } }
         }
+        loadArtifacts(issue.number)
     }
+
+    fun loadArtifacts(issueNumber: Int? = _state.value.selectedIssue?.number) {
+        val number = issueNumber ?: return
+        _state.update { it.copy(artifactsLoading = true, artifactsError = null) }
+        viewModelScope.launch {
+            runCatching { repository.artifacts(owner, repo, number) }
+                .onSuccess { artifacts ->
+                    _state.update { it.copy(artifacts = artifacts, artifactsLoading = false) }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(artifactsLoading = false, artifactsError = friendlyError(error))
+                    }
+                }
+        }
+    }
+
+    fun createArtifact(type: String, name: String, body: String) = action("Artifact added") {
+        val issue = checkNotNull(_state.value.selectedIssue)
+        repository.createArtifact(owner, repo, issue.number, type, name, body)
+        _state.update { it.copy(artifacts = repository.artifacts(owner, repo, issue.number)) }
+    }
+
+    fun updateArtifact(artifact: IssueArtifact, name: String, body: String) = action("Artifact updated") {
+        val issue = checkNotNull(_state.value.selectedIssue)
+        repository.updateArtifact(owner, repo, issue.number, artifact.number, name, body)
+        _state.update { it.copy(artifacts = repository.artifacts(owner, repo, issue.number)) }
+    }
+
+    fun deleteArtifact(artifact: IssueArtifact) = action("Artifact deleted") {
+        val issue = checkNotNull(_state.value.selectedIssue)
+        repository.deleteArtifact(owner, repo, issue.number, artifact.number)
+        _state.update { it.copy(artifacts = repository.artifacts(owner, repo, issue.number)) }
+    }
+
+    fun artifactUrl(artifact: IssueArtifact): String =
+        artifact.htmlUrl?.takeIf(String::isNotBlank) ?: IssueArtifactLinks.artifactUrl(
+            owner, repo, checkNotNull(_state.value.selectedIssue).number, artifact.number
+        )
+
+    fun issueUrl(): String = IssueArtifactLinks.issueUrl(
+        owner, repo, checkNotNull(_state.value.selectedIssue).number
+    )
 
     fun addComment(body: String) = action("Comment posted") {
         val issue = checkNotNull(_state.value.selectedIssue)
@@ -163,7 +222,7 @@ class IssuesViewModel @Inject constructor(
         }
     }
 
-    fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList()) }
+    fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList(), artifacts = emptyList(), artifactsError = null) }
     fun retry() = load(_state.value.selected)
 
     private fun load(state: IssueListState) {
@@ -268,6 +327,7 @@ private fun IssueDetailsScreen(
             }
             item { androidx.compose.material3.Card(Modifier.fillMaxWidth()) { Text(issue.body?.ifBlank { "No description." } ?: "No description.", Modifier.padding(16.dp)) } }
             item { ReactionRow(issue.reactions, enabled = !state.actionLoading) { viewModel.addReaction(it) } }
+            item { IssueArtifactsSection(state, viewModel) }
             item { Text("Comments (${issue.commentCount})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             if (state.commentsLoading) item { AppLoadingIndicator(compact = true) }
             state.error?.let { message -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(message, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text(tr("Retry")) } } } }
@@ -382,4 +442,260 @@ internal fun friendlyError(error: Throwable): String {
         message.isNotBlank() -> message
         else -> "Something went wrong. Please try again."
     }
+}
+
+
+@Composable
+private fun IssueArtifactsSection(state: IssuesUiState, viewModel: IssuesViewModel) {
+    val context = LocalContext.current
+    var showAdd by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<IssueArtifact?>(null) }
+    var editing by remember { mutableStateOf<IssueArtifact?>(null) }
+    var deleting by remember { mutableStateOf<IssueArtifact?>(null) }
+
+    fun openUrl(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                tr("Artifacts") + " (${state.artifacts.size})",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(onClick = { showAdd = true }, enabled = !state.actionLoading) {
+                Text(tr("Add artifact"))
+            }
+        }
+        Text(
+            tr("Plans, research, links and HTML attached to this issue. Available on GitHub Free, Team and Enterprise Cloud."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        when {
+            state.artifactsLoading -> AppLoadingIndicator(compact = true)
+            state.artifactsError != null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(state.artifactsError, color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { viewModel.loadArtifacts() }) { Text(tr("Retry")) }
+                    TextButton(onClick = { openUrl(viewModel.issueUrl()) }) {
+                        Text(tr("Open issue on GitHub"))
+                    }
+                }
+            }
+            state.artifacts.isEmpty() -> Text(
+                tr("No artifacts yet. Add a plan, Markdown document, link or HTML artifact."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            else -> state.artifacts.forEach { artifact ->
+                androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(artifact.name, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            artifact.typeLabel +
+                                (artifact.creator?.login?.let { " · $it" } ?: "") +
+                                (artifact.updatedAt?.let { " · Updated ${formatIst(it)}" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        (artifact.description?.takeIf(String::isNotBlank) ?: artifact.body)
+                            .takeIf(String::isNotBlank)?.let { preview ->
+                                Text(preview, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            }
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            TextButton(onClick = { viewing = artifact }) { Text(tr("View")) }
+                            TextButton(onClick = { editing = artifact }, enabled = !state.actionLoading) {
+                                Text(tr("Edit"))
+                            }
+                            TextButton(onClick = { deleting = artifact }, enabled = !state.actionLoading) {
+                                Text(tr("Delete"))
+                            }
+                            TextButton(onClick = {
+                                val url = viewModel.artifactUrl(artifact)
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, artifact.name)
+                                    putExtra(Intent.EXTRA_TEXT, url)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(share, artifact.name))
+                                }
+                            }) { Text(tr("Share")) }
+                            TextButton(onClick = { openUrl(viewModel.artifactUrl(artifact)) }) {
+                                Text(tr("Open on GitHub"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAdd) {
+        ArtifactEditorDialog(
+            title = tr("Add artifact"),
+            initialType = "generic",
+            initialName = "",
+            initialBody = "",
+            showTypePicker = true,
+            onDismiss = { showAdd = false },
+            onSave = { type, name, body ->
+                showAdd = false
+                viewModel.createArtifact(type, name, body)
+            }
+        )
+    }
+    editing?.let { artifact ->
+        ArtifactEditorDialog(
+            title = tr("Edit artifact"),
+            initialType = artifact.type,
+            initialName = artifact.name,
+            initialBody = artifact.body,
+            showTypePicker = false,
+            onDismiss = { editing = null },
+            onSave = { _, name, body ->
+                editing = null
+                viewModel.updateArtifact(artifact, name, body)
+            }
+        )
+    }
+    viewing?.let { artifact ->
+        AlertDialog(
+            onDismissRequest = { viewing = null },
+            title = { Text(artifact.name) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                        .verticalScroll(rememberArtifactScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        artifact.typeLabel +
+                            (artifact.updatedAt?.let { " · Updated ${formatIst(it)}" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (artifact.type == "embedded_html") {
+                        Text(
+                            tr("HTML source is shown here. Open on GitHub and choose Preview to render it in GitHub's sandbox; only preview HTML from sources you trust."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(artifact.body.ifBlank { tr("No content.") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { openUrl(viewModel.artifactUrl(artifact)) }) {
+                    Text(tr("Open on GitHub"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewing = null }) { Text(tr("Close")) }
+            }
+        )
+    }
+    deleting?.let { artifact ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(tr("Delete artifact?")) },
+            text = {
+                Text(tr("Deleting is permanent and also deletes its version history: ") + artifact.name)
+            },
+            confirmButton = {
+                TextButton(onClick = { deleting = null; viewModel.deleteArtifact(artifact) }) {
+                    Text(tr("Delete"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ArtifactEditorDialog(
+    title: String,
+    initialType: String,
+    initialName: String,
+    initialBody: String,
+    showTypePicker: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit
+) {
+    var type by remember(initialType) { mutableStateOf(initialType) }
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var body by remember(initialBody) { mutableStateOf(initialBody) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                    .verticalScroll(rememberArtifactScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (showTypePicker) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IssueArtifactLinks.types.forEach { candidate ->
+                            FilterChip(
+                                selected = type == candidate,
+                                onClick = { type = candidate },
+                                label = { Text(IssueArtifactLinks.typeLabel(candidate)) }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(tr("Name")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = {
+                        Text(
+                            when (type) {
+                                "link" -> tr("Link URL")
+                                "embedded_html" -> tr("HTML source")
+                                else -> tr("Markdown content")
+                            }
+                        )
+                    },
+                    minLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    tr("Creating and editing need permission to update this issue. Guest mode is read-only."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(type, name, body) },
+                enabled = name.isNotBlank() && body.isNotBlank()
+            ) { Text(tr("Save")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
+    )
 }
