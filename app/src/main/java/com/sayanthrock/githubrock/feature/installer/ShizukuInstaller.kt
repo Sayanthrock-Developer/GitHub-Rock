@@ -157,9 +157,9 @@ class ShizukuInstaller(private val context: Context) {
                 .invoke(params, context.packageName)
         }
         if (Build.VERSION.SDK_INT >= 31) runCatching {
+            // PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED = 2 (0 is UNSPECIFIED).
             paramsClass.getMethod("setRequireUserAction", Int::class.javaPrimitiveType)
-                .invoke(params, 0 /* USER_ACTION_NOT_REQUIRED only if system allows;
-                                   we already obtained explicit in-app consent */)
+                .invoke(params, 2)
         }
 
         val createSession = packageInstaller.javaClass.methods.first {

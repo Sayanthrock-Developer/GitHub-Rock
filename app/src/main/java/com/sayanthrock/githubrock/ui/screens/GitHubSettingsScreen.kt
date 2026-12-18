@@ -19,10 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -36,10 +40,23 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sayanthrock.githubrock.core.diagnostics.BugReportHelper
+import com.sayanthrock.githubrock.core.model.CreateIssueRequest
+import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.core.util.AppCacheManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +78,42 @@ import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
+@HiltViewModel
+class BugReportViewModel @Inject constructor(
+    private val api: GitHubRestApi
+) : ViewModel() {
+    var submitting by mutableStateOf(false); private set
+    var resultMessage by mutableStateOf<String?>(null); private set
+
+    fun submitToGitHub(title: String, body: String) {
+        if (title.isBlank()) {
+            resultMessage = "Enter a short title for the bug report."
+            return
+        }
+        viewModelScope.launch {
+            submitting = true
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    api.createIssue(
+                        BugReportHelper.REPOSITORY_OWNER,
+                        BugReportHelper.REPOSITORY_NAME,
+                        CreateIssueRequest(title = title.trim(), body = body)
+                    )
+                }
+            }.onSuccess { issue ->
+                resultMessage = "Submitted GitHub issue #${issue.number}. Thank you!"
+            }.onFailure { error ->
+                resultMessage = error.message ?: "Could not submit the issue directly. Try opening in browser."
+            }
+            submitting = false
+        }
+    }
+
+    fun dismissResult() {
+        resultMessage = null
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GitHubSettingsScreen(
@@ -78,15 +131,28 @@ fun GitHubSettingsScreen(
     onOpenDiagnostics: () -> Unit = {},
     onOpenCustomProperties: () -> Unit = {},
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
-    notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
+    notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel(),
+    bugReportViewModel: BugReportViewModel = hiltViewModel()
 ) {
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) notificationSettingsViewModel.setEnabled(true)
     }
     var showBuildSettings by remember { mutableStateOf(false) }
+    var showCacheDialog by remember { mutableStateOf(false) }
+    var cacheSizeBytes by remember { mutableStateOf(0L) }
+    var cacheFeedback by remember { mutableStateOf<String?>(null) }
+    var showBugReportDialog by remember { mutableStateOf(false) }
+    var bugTitle by remember { mutableStateOf("") }
+    var bugDescription by remember { mutableStateOf("") }
+    var includeDeviceInfo by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        cacheSizeBytes = withContext(Dispatchers.IO) { AppCacheManager.measure(context).totalBytes }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -250,7 +316,16 @@ fun GitHubSettingsScreen(
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.CloudDownload, "Downloads & library", "Downloaded releases, artifacts, and APKs") { onOpenDownloads() }
                     StandardSettingsDivider()
-                    SettingsRow(RockIcon.Storage, "Cache & local data", "Manage app-local cached data and storage") { onOpenDownloads() }
+                    SettingsRow(
+                        RockIcon.Storage,
+                        "Clear cache",
+                        "Current cache: ${AppCacheManager.formatBytes(cacheSizeBytes)} (keeps login & APKs)"
+                    ) {
+                        scope.launch {
+                            cacheSizeBytes = withContext(Dispatchers.IO) { AppCacheManager.measure(context).totalBytes }
+                            showCacheDialog = true
+                        }
+                    }
                 }
             }
 
@@ -265,6 +340,8 @@ fun GitHubSettingsScreen(
             item {
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.Security, "Share Diagnostic Logs", "Preview and share redacted logs") { onOpenDiagnostics() }
+                    StandardSettingsDivider()
+                    SettingsRow(RockIcon.Info, "Report a bug", "Send an issue directly to GitHub Rock") { showBugReportDialog = true }
                 }
             }
 
@@ -310,6 +387,123 @@ fun GitHubSettingsScreen(
             onFileTools = appearanceViewModel::setFileTools,
             onCompactCards = appearanceViewModel::setCompactCards,
             onDismiss = { showBuildSettings = false }
+        )
+    }
+
+    if (showCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { showCacheDialog = false },
+            title = { Text(tr("Clear app cache")) },
+            text = {
+                Text(
+                    "Current cache size is ${AppCacheManager.formatBytes(cacheSizeBytes)}. " +
+                        "Clearing cache removes temporary images and cached files without signing you out or deleting downloaded APKs."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCacheDialog = false
+                        scope.launch {
+                            val cleared = withContext(Dispatchers.IO) { AppCacheManager.clearCache(context) }
+                            cacheSizeBytes = withContext(Dispatchers.IO) { AppCacheManager.measure(context).totalBytes }
+                            cacheFeedback = "Cleared ${AppCacheManager.formatBytes(cleared.totalBytes)} of cached data."
+                        }
+                    }
+                ) { Text(tr("Clear cache")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCacheDialog = false }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+
+    cacheFeedback?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { cacheFeedback = null },
+            title = { Text(tr("Cache cleared")) },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { cacheFeedback = null }) { Text(tr("OK")) } }
+        )
+    }
+
+    if (showBugReportDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!bugReportViewModel.submitting) showBugReportDialog = false },
+            title = { Text(tr("Report a bug")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    OutlinedTextField(
+                        value = bugTitle,
+                        onValueChange = { bugTitle = it },
+                        label = { Text(tr("Short title")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !bugReportViewModel.submitting
+                    )
+                    OutlinedTextField(
+                        value = bugDescription,
+                        onValueChange = { bugDescription = it },
+                        label = { Text(tr("What went wrong?")) },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !bugReportViewModel.submitting
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = includeDeviceInfo,
+                            onCheckedChange = { includeDeviceInfo = it },
+                            enabled = !bugReportViewModel.submitting
+                        )
+                        Text(tr("Include app version & Android device info"), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !bugReportViewModel.submitting && bugTitle.isNotBlank() && bugDescription.isNotBlank(),
+                    onClick = {
+                        val body = BugReportHelper.buildIssueBody(bugDescription, includeDeviceInfo)
+                        if (profile != null) {
+                            bugReportViewModel.submitToGitHub(bugTitle, body)
+                            showBugReportDialog = false
+                            bugTitle = ""
+                            bugDescription = ""
+                        } else {
+                            onOpenGitHubUrl(BugReportHelper.newIssueBrowserUrl(bugTitle, body))
+                            showBugReportDialog = false
+                        }
+                    }
+                ) {
+                    Text(if (bugReportViewModel.submitting) tr("Sending…") else if (profile != null) tr("Submit issue") else tr("Open in GitHub"))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (profile != null && bugTitle.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                val body = BugReportHelper.buildIssueBody(bugDescription, includeDeviceInfo)
+                                onOpenGitHubUrl(BugReportHelper.newIssueBrowserUrl(bugTitle, body))
+                                showBugReportDialog = false
+                            }
+                        ) { Text(tr("Browser")) }
+                    }
+                    TextButton(
+                        enabled = !bugReportViewModel.submitting,
+                        onClick = { showBugReportDialog = false }
+                    ) { Text(tr("Cancel")) }
+                }
+            }
+        )
+    }
+
+    bugReportViewModel.resultMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = bugReportViewModel::dismissResult,
+            title = { Text(tr("Bug report")) },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = bugReportViewModel::dismissResult) { Text(tr("OK")) } }
         )
     }
 }

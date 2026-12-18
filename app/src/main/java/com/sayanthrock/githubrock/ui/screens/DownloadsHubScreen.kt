@@ -18,10 +18,12 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.feature.automatch.AutoMatchScreen
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.material.icons.filled.AutoAwesome
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
@@ -54,17 +58,32 @@ fun DownloadsHubScreen(
     onOpenProfile: (String) -> Unit,
     openTrackedApps: Boolean = false,
     viewModel: DownloadsViewModel = hiltViewModel(),
-    badgeViewModel: PendingUpdatesBadgeViewModel = hiltViewModel()
+    badgeViewModel: PendingUpdatesBadgeViewModel = hiltViewModel(),
+    trackedAppsViewModel: TrackedAppsViewModel = hiltViewModel()
 ) {
     var subPageName by rememberSaveable { mutableStateOf(DownloadsSubPage.Main.name) }
     var prefillPackageName by rememberSaveable { mutableStateOf<String?>(null) }
     var prefillVersionName by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingUpdates by badgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
+    val pendingUpdateApps by badgeViewModel.pendingUpdateApps.collectAsStateWithLifecycle()
+    var dismissedUpdateSignature by rememberSaveable { mutableStateOf<String?>(null) }
+    var updatePopupFeedback by remember { mutableStateOf<String?>(null) }
     val subPage = DownloadsSubPage.entries.firstOrNull { it.name == subPageName } ?: DownloadsSubPage.Main
 
     // Update-notification deep link (githubrock://downloads + open_tracked_apps extra).
     LaunchedEffect(openTrackedApps) {
         if (openTrackedApps) subPageName = DownloadsSubPage.AppUpdates.name
+    }
+
+    // Automatically check linked GitHub apps only when the user opens Downloads.
+    LaunchedEffect(subPage) {
+        if (subPage == DownloadsSubPage.Main) {
+            trackedAppsViewModel.checkUpdatesSilently()
+        }
+    }
+
+    val updateSignature = remember(pendingUpdateApps) {
+        pendingUpdateApps.joinToString("|") { "${it.id}:${it.latestVersionName}:${GitHubAppUpdateRepository.assetIdentity(it)}" }
     }
 
     BackHandler(enabled = subPage != DownloadsSubPage.Main) {
@@ -222,6 +241,71 @@ fun DownloadsHubScreen(
                     }
                 }
             )
+            // Update popup appears strictly inside the Downloads screen, never elsewhere.
+            if (pendingUpdateApps.isNotEmpty() && updateSignature.isNotBlank() && updateSignature != dismissedUpdateSignature) {
+                AlertDialog(
+                    onDismissRequest = { dismissedUpdateSignature = updateSignature },
+                    icon = { Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    title = {
+                        Text(
+                            "${pendingUpdateApps.size} ${tr("update${if (pendingUpdateApps.size == 1) "" else "s"} available")}",
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                            Text(
+                                tr("New GitHub releases are ready to download and install:"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            pendingUpdateApps.take(5).forEach { app ->
+                                val current = app.installedVersionName?.takeIf(String::isNotBlank) ?: "installed"
+                                val latest = app.latestVersionName?.takeIf(String::isNotBlank) ?: "latest"
+                                Text(
+                                    "• ${app.repository}: $current → $latest",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (pendingUpdateApps.size > 5) {
+                                Text(
+                                    "+${pendingUpdateApps.size - 5} more",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                dismissedUpdateSignature = updateSignature
+                                viewModel.queuePendingUpdates(pendingUpdateApps) { updatePopupFeedback = it }
+                            }
+                        ) { Text(if (pendingUpdateApps.size > 1) tr("Update all") else tr("Update now")) }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(
+                                onClick = {
+                                    dismissedUpdateSignature = updateSignature
+                                    subPageName = DownloadsSubPage.AppUpdates.name
+                                }
+                            ) { Text(tr("Review")) }
+                            TextButton(onClick = { dismissedUpdateSignature = updateSignature }) { Text(tr("Later")) }
+                        }
+                    }
+                )
+            }
+            updatePopupFeedback?.let { message ->
+                AlertDialog(
+                    onDismissRequest = { updatePopupFeedback = null },
+                    title = { Text(tr("App updates")) },
+                    text = { Text(message) },
+                    confirmButton = { TextButton(onClick = { updatePopupFeedback = null }) { Text(tr("OK")) } }
+                )
+            }
         }
     }
 }

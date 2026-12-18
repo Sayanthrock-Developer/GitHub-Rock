@@ -50,6 +50,7 @@ fun GitHubRockRoot(
     val appearanceState by appearanceViewModel.state.collectAsStateWithLifecycle()
     val setupComplete by setupViewModel.setupComplete.collectAsStateWithLifecycle()
     val pendingAppUpdateCount by pendingUpdatesBadgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
+    val activeDownloadCount by pendingUpdatesBadgeViewModel.activeDownloadCount.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -207,7 +208,7 @@ fun GitHubRockRoot(
                         NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
                             MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
                         }
-                        RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount)
+                        RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                     }
                 }
             }

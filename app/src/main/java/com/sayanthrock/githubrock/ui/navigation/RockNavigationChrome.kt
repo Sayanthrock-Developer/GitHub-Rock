@@ -3,18 +3,20 @@ package com.sayanthrock.githubrock.ui.navigation
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.res.Configuration
-import android.view.HapticFeedbackConstants
-import android.view.View
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,9 +50,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
@@ -90,7 +91,8 @@ fun RockNavigationChrome(
     reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
     profileBadgeCount: Int = 0,
-    downloadsBadgeCount: Int = 0
+    downloadsBadgeCount: Int = 0,
+    activeDownloadCount: Int = 0
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val visibleDestinations = remember(destinations) { destinations.distinctBy { it.route } }
@@ -118,6 +120,7 @@ fun RockNavigationChrome(
             reduceMotion = reduceMotion,
             profileBadgeCount = profileBadgeCount,
             downloadsBadgeCount = downloadsBadgeCount,
+            activeDownloadCount = activeDownloadCount,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
             modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f)
         )
@@ -127,8 +130,11 @@ fun RockNavigationChrome(
 private fun navigateToTopLevel(navController: NavHostController, destination: TopDestinationV2) {
     val currentRoute = navController.currentBackStackEntry?.destination?.route
     if (currentRoute == destination.route) return
+    if (topLevelNavigationRoute(currentRoute) == destination.route) {
+        if (navController.popBackStack(destination.route, inclusive = false)) return
+    }
     navController.navigate(destination.route) {
-        popUpTo(TopDestinationV2.Home.route) { saveState = true }
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
@@ -142,6 +148,9 @@ internal fun topLevelNavigationRoute(route: String?): String? {
         route == TopDestinationV2.Builds.route -> TopDestinationV2.Builds.route
         route == TopDestinationV2.Downloads.route -> TopDestinationV2.Downloads.route
         route == TopDestinationV2.Profile.route -> TopDestinationV2.Profile.route
+        route == "activity" || route == "installable-apps" ||
+            route == "curated-collections" -> TopDestinationV2.Home.route
+        route == "auto-match" -> TopDestinationV2.Downloads.route
         route.startsWith("repo/") || route.startsWith("release/") -> TopDestinationV2.Repositories.route
         route.startsWith("build/") || route.startsWith("builds/") ||
             route.startsWith("build-details/") -> TopDestinationV2.Builds.route
@@ -149,7 +158,9 @@ internal fun topLevelNavigationRoute(route: String?): String? {
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
             route == "settings" || route == "app-customization" ||
             route == "app-information" || route == "features-preview" ||
-            route == "notifications" -> TopDestinationV2.Profile.route
+            route == "notifications" || route == "forge-connections" ||
+            route == "diagnostics" || route == "advanced-installer" ||
+            route == "custom-properties" -> TopDestinationV2.Profile.route
         else -> null
     }
 }
@@ -192,11 +203,11 @@ private fun PremiumBottomBar(
     reduceMotion: Boolean,
     profileBadgeCount: Int = 0,
     downloadsBadgeCount: Int = 0,
+    activeDownloadCount: Int = 0,
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (destinations.isEmpty()) return
-    val view = LocalView.current
     val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val compact = style == NavigationBarStyle.Compact || style == NavigationBarStyle.IconOnly
@@ -254,13 +265,13 @@ private fun PremiumBottomBar(
                 NavigationBarStyle.NeonGlow -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
                 else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
             },
-            tonalElevation = 2.dp,
+            tonalElevation = 3.dp,
             // Restrained shadow: large blurred shadows are redrawn on every
             // frame of the indicator animation and muddy the background.
             shadowElevation = when (style) {
-                NavigationBarStyle.NeonGlow -> 8.dp
-                NavigationBarStyle.GlassDock -> 4.dp
-                else -> 6.dp
+                NavigationBarStyle.NeonGlow -> 10.dp
+                NavigationBarStyle.GlassDock -> 6.dp
+                else -> 8.dp
             }
         ) {
             BoxWithConstraints(
@@ -281,7 +292,6 @@ private fun PremiumBottomBar(
                         } else Modifier
                     )
                     .padding(horizontal = if (style == NavigationBarStyle.Classic) 4.dp else 8.dp, vertical = 6.dp)
-                    .then(navigationSlideGesture(view, destinations, onDestinationSelected))
             ) {
                 val itemWidth = maxWidth / destinations.size
                 val signatureShape: Shape = CircleShape
@@ -343,6 +353,7 @@ private fun PremiumBottomBar(
                             TopDestinationV2.Downloads.route -> downloadsBadgeCount
                             else -> 0
                         }
+                        val isDownloadingTab = destination == TopDestinationV2.Downloads && activeDownloadCount > 0
                         PremiumNavItem(
                             destination = destination,
                             selected = destination.route == selectedRoute,
@@ -352,6 +363,7 @@ private fun PremiumBottomBar(
                             duration = duration,
                             width = itemWidth,
                             badgeCount = itemBadgeCount,
+                            isDownloading = isDownloadingTab,
                             onClick = { onDestinationSelected(destination) }
                         )
                     }
@@ -371,6 +383,7 @@ private fun PremiumNavItem(
     duration: Int,
     width: Dp,
     badgeCount: Int = 0,
+    isDownloading: Boolean = false,
     onClick: () -> Unit
 ) {
     val activeIcon = when {
@@ -385,7 +398,7 @@ private fun PremiumNavItem(
     }
     val inactive = MaterialTheme.colorScheme.onSurfaceVariant
     val iconTint by animateColorAsState(
-        targetValue = if (selected) activeIcon else inactive,
+        targetValue = if (selected || isDownloading) activeIcon else inactive,
         animationSpec = colorSpec(animationStyle, reduceMotion, duration),
         label = "nav-icon-tint"
     )
@@ -395,13 +408,27 @@ private fun PremiumNavItem(
         label = "nav-label-tint"
     )
     // Fixed icon size: animating layout size relayouts the whole bar on every
-    // frame. Selection is already shown by the indicator, tint and label.
-    val iconSize = if (selected && style == NavigationBarStyle.NeonGlow) 25.dp else 23.dp
+    // frame. Downloads gets a slightly larger active icon with smooth vertical motion.
+    val iconSize = when {
+        destination == TopDestinationV2.Downloads && (selected || isDownloading) -> 26.dp
+        selected && style == NavigationBarStyle.NeonGlow -> 26.dp
+        else -> 24.dp
+    }
     // Graphics-layer scale only: no relayout while the indicator slides.
     val iconScale by animateFloatAsState(
-        targetValue = if (selected && style == NavigationBarStyle.Signature && !reduceMotion) 1.07f else 1f,
+        targetValue = if (selected && style == NavigationBarStyle.Signature && !reduceMotion) 1.08f else 1f,
         animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 440f, dampingRatio = 0.78f),
         label = "nav-icon-scale"
+    )
+    val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
+    val downloadMotionOffset by infiniteTransition.animateFloat(
+        initialValue = -2.2f,
+        targetValue = 2.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "navDownloadFloat"
     )
 
     Box(
@@ -432,7 +459,11 @@ private fun PremiumNavItem(
                 Icon(
                     imageVector = if (selected) destination.selectedIcon else destination.icon,
                     contentDescription = destination.accessibilityLabel,
-                    modifier = Modifier.size(iconSize).graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+                    modifier = Modifier.size(iconSize).graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                        if (isDownloading && !reduceMotion) translationY = downloadMotionOffset
+                    },
                     tint = iconTint
                 )
                 if (badgeCount > 0) {
@@ -500,32 +531,4 @@ private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: In
     style == AnimationStyle.Liquid -> tween(200)
     style == AnimationStyle.Magnetic -> spring(stiffness = 680f, dampingRatio = 0.82f)
     else -> spring(stiffness = 480f, dampingRatio = 0.82f)
-}
-
-private fun navigationSlideGesture(view: View, destinations: List<TopDestinationV2>, onDestinationSelected: (TopDestinationV2) -> Unit): Modifier = Modifier.pointerInput(destinations) {
-    var lastIndex = -1
-    var totalX = 0f
-    var totalY = 0f
-    detectDragGesturesAfterLongPress(
-        onDragStart = {
-            lastIndex = -1
-            totalX = 0f
-            totalY = 0f
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        },
-        onDragEnd = { lastIndex = -1 },
-        onDragCancel = { lastIndex = -1 },
-        onDrag = { change, dragAmount ->
-            if (size.width <= 0) return@detectDragGesturesAfterLongPress
-            totalX += dragAmount.x
-            totalY += dragAmount.y
-            if (kotlin.math.abs(totalX) < 16f || kotlin.math.abs(totalX) <= kotlin.math.abs(totalY)) return@detectDragGesturesAfterLongPress
-            change.consume()
-            val index = (change.position.x / size.width * destinations.size).toInt().coerceIn(0, destinations.lastIndex)
-            if (index != lastIndex) {
-                lastIndex = index
-                onDestinationSelected(destinations[index])
-            }
-        }
-    )
 }
