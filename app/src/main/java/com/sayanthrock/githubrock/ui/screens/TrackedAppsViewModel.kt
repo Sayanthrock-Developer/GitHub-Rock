@@ -12,6 +12,7 @@ import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import com.sayanthrock.githubrock.updates.OlderVersionOption
 import com.sayanthrock.githubrock.updates.OlderVersions
+import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -34,8 +35,28 @@ class TrackedAppsViewModel @Inject constructor(
     private val dao: TrackedAppDao,
     private val updates: GitHubAppUpdateRepository,
     private val downloads: DownloadRepository,
-    private val api: GitHubRestApi
+    private val api: GitHubRestApi,
+    private val preferences: AppPreferences
 ) : ViewModel() {
+    /** Persisted update-health option: hide apps not installed on this phone. */
+    val hideNonInstalledApps: StateFlow<Boolean> =
+        preferences.hideNonInstalledApps.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setHideNonInstalledApps(hide: Boolean) {
+        viewModelScope.launch { preferences.setHideNonInstalledApps(hide) }
+    }
+
+    fun setChecksEnabled(app: TrackedAppEntity, enabled: Boolean) {
+        viewModelScope.launch {
+            dao.setEnabled(app.id, enabled)
+            _message.value = if (enabled) {
+                "Update checks resumed for ${app.repository}."
+            } else {
+                "Update checks paused for ${app.repository}. Manual check still works."
+            }
+        }
+    }
+
     val apps: StateFlow<List<TrackedAppEntity>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -113,12 +134,9 @@ class TrackedAppsViewModel @Inject constructor(
                     "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
                 return@launch
             }
-            var failures = 0
-            current.forEach { app ->
-                _busyIds.value = _busyIds.value + app.id
-                runCatching { updates.checkForUpdate(app.id) }.onFailure { failures++ }
-                _busyIds.value = _busyIds.value - app.id
-            }
+            _busyIds.value = _busyIds.value + current.map { it.id }
+            val failures = updates.checkForUpdates(current.map { it.id }).count { it.isFailure }
+            _busyIds.value = _busyIds.value - current.map { it.id }.toSet()
             val refreshed = dao.observeAll().first()
             val updateCount = refreshed.count(::hasPendingAppUpdate)
             _message.value = when {
@@ -266,9 +284,7 @@ class TrackedAppsViewModel @Inject constructor(
             runCatching { refreshInstalledVersions() }
             val current = runCatching { dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored } }
                 .getOrDefault(emptyList())
-            current.forEach { app ->
-                runCatching { updates.checkForUpdate(app.id) }
-            }
+            updates.checkForUpdates(current.map { it.id })
         }
     }
 
@@ -281,11 +297,10 @@ class TrackedAppsViewModel @Inject constructor(
             runCatching {
                 withContext(NonCancellable) {
                     refreshInstalledVersions()
-                    dao.observeAll().first().filter { it.enabled }.forEach { app ->
-                        _busyIds.value = _busyIds.value + app.id
-                        runCatching { updates.checkForUpdate(app.id) }
-                        _busyIds.value = _busyIds.value - app.id
-                    }
+                    val toCheck = dao.observeAll().first().filter { it.enabled }
+                    _busyIds.value = _busyIds.value + toCheck.map { it.id }
+                    updates.checkForUpdates(toCheck.map { it.id })
+                    _busyIds.value = _busyIds.value - toCheck.map { it.id }.toSet()
                     val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
                     var queued = 0
                     pending.forEach { app ->
@@ -324,7 +339,7 @@ class TrackedAppsViewModel @Inject constructor(
         val version = app.latestVersionName ?: return
         viewModelScope.launch {
             dao.ignoreVersion(app.id, version)
-            _message.value = "Ignored ${app.repository} $version."
+            _message.value = "Skipped ${app.repository} $version. A newer version will be offered."
         }
     }
 
