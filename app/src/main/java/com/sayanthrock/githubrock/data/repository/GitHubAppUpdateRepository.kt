@@ -15,6 +15,10 @@ import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.source.AppSourceKind
 import com.sayanthrock.githubrock.data.source.AppSourceProviders
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import com.sayanthrock.githubrock.updates.UpdateManifests
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Named
 import java.net.URI
 import javax.inject.Inject
@@ -75,12 +79,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         checkForUpdateLocked(id, mutableMapOf())
     }
 
-    /**
-     * Batch check that reuses one release request per source within the
-     * batch: several tracked entries pointing at the same repository (or a
-     * repeated check-all) no longer repeat the same GitHub/forge request.
-     * Failures are reused too, so a rate-limited source is hit once.
-     */
+    /** Batch check reusing one release request per source within the batch. */
     suspend fun checkForUpdates(ids: List<Long>): List<Result<AppReleaseCheck>> =
         checkMutex.withLock {
             val releaseCache = mutableMapOf<String, Result<Release>>()
@@ -147,15 +146,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                     assets = listOfNotNull(apkAsset)
                 )
             }
-            app.includePrereleases -> pickRelease(api.releases(app.owner, app.repository), true)
-                ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
-            else -> try {
-                api.latestRelease(app.owner, app.repository)
-            } catch (notFound: HttpException) {
-                if (notFound.code() != 404) throw notFound
-                pickRelease(api.releases(app.owner, app.repository), false)
-                    ?: throw IllegalStateException("No stable release found for ${app.owner}/${app.repository}.")
-            }
+            else -> githubReleaseWithFallback(app)
         }
         return release
     }
@@ -198,6 +189,130 @@ class GitHubAppUpdateRepository @Inject constructor(
             rebuiltUpdateAvailable = rebuilt
         )
         AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName) || rebuilt)
+    }
+
+
+    /**
+     * GitHub release lookup with a shared-IP fallback: when the REST API
+     * is rate-limited (anonymous quota is shared per public IP), read a
+     * predictable release manifest through the direct latest-release
+     * download route, then the releases Atom feed. A failed fallback is
+     * a failed check, never "up to date".
+     */
+    private suspend fun githubReleaseWithFallback(app: TrackedAppEntity): Release {
+        try {
+            return if (app.includePrereleases) {
+                pickRelease(api.releases(app.owner, app.repository), true)
+                    ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
+            } else try {
+                api.latestRelease(app.owner, app.repository)
+            } catch (notFound: HttpException) {
+                if (notFound.code() != 404) throw notFound
+                pickRelease(api.releases(app.owner, app.repository), false)
+                    ?: throw IllegalStateException("No stable release found for ${app.owner}/${app.repository}.")
+            }
+        } catch (error: HttpException) {
+            val remaining = error.response()?.headers()?.get("x-ratelimit-remaining")
+            val body = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
+            if (!UpdateManifests.isRateLimited(error.code(), body ?: error.message(), remaining)) {
+                throw error
+            }
+            val reset = error.response()?.headers()?.get("x-ratelimit-reset")?.toLongOrNull()
+            val retryAfter = error.response()?.headers()?.get("retry-after")?.toLongOrNull()
+            return fallbackRelease(app) ?: throw IllegalStateException(
+                "Update check failed: GitHub rate limit reached" +
+                    (UpdateManifests.resetLabelIst(reset)?.let { " (resets $it)" } ?: "") +
+                    (retryAfter?.let { " (retry after $it sec)" } ?: "") +
+                    ", and no update manifest or releases feed was available. " +
+                    "This does not mean the app is up to date."
+            )
+        }
+    }
+
+    // Plain client: no auth interceptor, so no GitHub token is ever sent
+    // to download hosts. Redirects are followed manually and restricted.
+    private val fallbackClient: OkHttpClient by lazy {
+        OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+    }
+    private data class CachedText(val etag: String?, val lastModified: String?, val body: String)
+    private val fallbackCache = mutableMapOf<String, CachedText>()
+
+    private suspend fun fallbackRelease(app: TrackedAppEntity): Release? =
+        withContext(Dispatchers.IO) {
+            for (name in UpdateManifests.manifestNames(app.repository)) {
+                val url = UpdateManifests.latestDownloadUrl(app.owner, app.repository, name)
+                val body = runCatching { getTextConditional(url, 256 * 1024) }.getOrNull() ?: continue
+                val manifest = UpdateManifests.parse(body) ?: continue
+                val assetUrl = UpdateManifests.latestDownloadUrl(app.owner, app.repository, manifest.asset)
+                return@withContext Release(
+                    id = 0L,
+                    tagName = manifest.version,
+                    name = manifest.version,
+                    htmlUrl = "https://github.com/${app.owner}/${app.repository}/releases/latest",
+                    assets = listOf(
+                        ReleaseAsset(
+                            id = 0L,
+                            name = manifest.asset,
+                            size = manifest.size,
+                            downloadUrl = assetUrl,
+                            browserDownloadUrl = assetUrl,
+                            digest = "sha256:" + manifest.sha256
+                        )
+                    )
+                )
+            }
+            val feed = runCatching {
+                getTextConditional(
+                    UpdateManifests.releasesAtomUrl(app.owner, app.repository),
+                    512 * 1024
+                )
+            }.getOrNull()
+            val tag = feed?.let { UpdateManifests.latestTagFromAtom(it) } ?: return@withContext null
+            Release(
+                id = 0L,
+                tagName = tag,
+                name = tag,
+                htmlUrl = "https://github.com/${app.owner}/${app.repository}/releases/tag/$tag",
+                assets = emptyList()
+            )
+        }
+
+    /** Conditional GET with ETag/Last-Modified cache and safe redirects. */
+    private fun getTextConditional(startUrl: String, maxBytes: Int): String? {
+        var url = startUrl
+        repeat(6) {
+            if (!UpdateManifests.isPermittedRedirect(url)) return null
+            val cached = fallbackCache[startUrl]
+            val request = Request.Builder().url(url)
+                .header("Accept", "application/json, application/atom+xml, text/plain")
+                .apply {
+                    cached?.etag?.let { header("If-None-Match", it) }
+                    cached?.lastModified?.let { header("If-Modified-Since", it) }
+                }
+                .build()
+            fallbackClient.newCall(request).execute().use { response ->
+                when {
+                    response.code == 304 -> return cached?.body
+                    response.code in 301..308 -> {
+                        val location = response.header("Location") ?: return null
+                        url = java.net.URI(url).resolve(location).toString()
+                    }
+                    response.isSuccessful -> {
+                        val bytes = response.body?.bytes() ?: return null
+                        if (bytes.size > maxBytes) return null
+                        val body = bytes.toString(Charsets.UTF_8)
+                        fallbackCache[startUrl] = CachedText(
+                            response.header("ETag"),
+                            response.header("Last-Modified"),
+                            body
+                        )
+                        return body
+                    }
+                    else -> return null
+                }
+            }
+        }
+        return null
     }
 
     suspend fun setInstalledVersion(
