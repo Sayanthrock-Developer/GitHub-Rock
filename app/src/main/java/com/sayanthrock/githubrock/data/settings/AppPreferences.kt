@@ -23,7 +23,7 @@ private val Context.dataStore by preferencesDataStore(name = "github_rock_prefer
 enum class ThemeMode { System, Light, Dark; companion object { fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: System } }
 enum class RockSurfaceStyle { Solid, Soft, Glass, Frosted, Adaptive; companion object { fun fromStored(value: String?): RockSurfaceStyle = entries.firstOrNull { it.name == value } ?: Adaptive } }
 enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: Rounded } }
-enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: Clean } }
+enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: Clean } }
 enum class GlassBlur { Off, Low, Medium, High; companion object { fun fromStored(value: String?): GlassBlur = entries.firstOrNull { it.name == value } ?: Medium } }
 enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: Auto } }
 enum class AccentColor { DefaultGitHubRock, Red, Orange, Yellow, Green, Teal, Cyan, Blue, Indigo, Purple, Pink, Custom, Violet, Emerald, Rose, Coral, Amber; companion object { fun fromStored(value: String?): AccentColor = entries.firstOrNull { it.name == value } ?: DefaultGitHubRock } }
@@ -290,6 +290,8 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val downloadMirror: Flow<DownloadMirrorSettings> = context.dataStore.data.map {
         DownloadMirrorSettings(enabled = it[DOWNLOAD_MIRROR_ENABLED] ?: false, prefix = it[DOWNLOAD_MIRROR_PREFIX].orEmpty())
     }
+    /** Update health: hide tracked apps that are not installed on this phone. */
+    val hideNonInstalledApps: Flow<Boolean> = context.dataStore.data.map { it[HIDE_NON_INSTALLED_APPS] ?: false }
     /** Dedupe keys for update-available notifications already shown. */
     val notifiedUpdateKeys: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
     /** Thread ids already notified, prefixed with the account login. */
@@ -391,6 +393,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         it.remove(DOWNLOAD_MIRROR_ENABLED); it.remove(DOWNLOAD_MIRROR_PREFIX)
     }
     suspend fun setNotifiedUpdateKeys(keys: Set<String>) = context.dataStore.edit { it[NOTIFIED_UPDATE_KEYS] = keys }
+    suspend fun setHideNonInstalledApps(hide: Boolean) = context.dataStore.edit { it[HIDE_NON_INSTALLED_APPS] = hide }
     suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
@@ -450,6 +453,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val DOWNLOADS_SAVE_TO_PUBLIC_FOLDER = booleanPreferencesKey("downloads_save_to_public_folder")
         val DELETE_APK_AFTER_INSTALL = booleanPreferencesKey("delete_apk_after_install")
         val PENDING_UPDATES_BADGE = booleanPreferencesKey("pending_updates_badge")
+        val HIDE_NON_INSTALLED_APPS = booleanPreferencesKey("hide_non_installed_apps")
         val UPDATE_CHECKS_ENABLED = booleanPreferencesKey("scheduled_update_checks_enabled")
         val UPDATE_CHECKS_INTERVAL_HOURS = androidx.datastore.preferences.core.intPreferencesKey("scheduled_update_checks_interval_hours")
         val UPDATE_CHECKS_WIFI_ONLY = booleanPreferencesKey("scheduled_update_checks_wifi_only")

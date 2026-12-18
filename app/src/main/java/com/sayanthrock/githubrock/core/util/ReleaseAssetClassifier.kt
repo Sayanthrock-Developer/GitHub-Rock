@@ -185,15 +185,27 @@ object ReleaseAssetClassifier {
         else -> "File"
     }
 
-    private fun assetArchitecture(name: String): String = when {
-        listOf("arm64", "aarch64", "arm64-v8a").any { name.contains(it) } -> "ARM64"
-        listOf("armeabi", "armv7", "arm32").any { name.contains(it) } -> "ARMv7"
-        listOf("riscv64", "risc-v64").any { name.contains(it) } -> "RISC-V 64"
-        listOf("x86_64", "amd64", "x64").any { name.contains(it) } -> "x64"
-        listOf("i386", "i686", "x86").any { name.contains(it) } -> "x86"
-        listOf("universal", "universal2", "all-platforms", "noarch", "fat")
-            .any { name.contains(it) } -> "Universal"
-        else -> "Architecture not specified"
+    /**
+     * Architecture from whole name tokens only. Substring matching treated
+     * every APK of an app whose name contains "universal" (or "fat") as a
+     * universal build; a leading "universal" token is the app name, while a
+     * later token (app-1.0-universal.apk) describes the build.
+     */
+    private fun assetArchitecture(name: String): String {
+        val tokens = name.split(Regex("[^a-z0-9]+")).filter(String::isNotBlank)
+        fun has(vararg values: String) = values.any { it in tokens }
+        return when {
+            has("arm64", "aarch64", "arm64v8a") ||
+                (has("arm64") || name.contains("arm64-v8a")) -> "ARM64"
+            has("armeabi", "armv7", "arm32", "armeabiv7a") ||
+                name.contains("armeabi-v7a") -> "ARMv7"
+            has("riscv64") || name.contains("risc-v64") -> "RISC-V 64"
+            has("x8664", "amd64", "x64") || name.contains("x86_64") || name.contains("x86-64") -> "x64"
+            has("i386", "i686", "x86") -> "x86"
+            tokens.drop(1).any { it in setOf("universal", "universal2", "noarch", "fat") } ||
+                name.contains("all-platforms") -> "Universal"
+            else -> "Architecture not specified"
+        }
     }
 
     private fun assetPreferenceScore(name: String, platform: ReleasePlatform): Int {

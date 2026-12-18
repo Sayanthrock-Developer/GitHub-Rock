@@ -208,6 +208,26 @@ class ReleaseAssetClassifierTest {
         assertEquals("github-rock-windows.exe", windowsAssets.first().name)
     }
 
+    @Test fun universalInAppNameIsNotUniversalBuild() {
+        // Leading "universal" is the app name, not the build architecture.
+        assertEquals(
+            "Architecture not specified",
+            ReleaseAssetClassifier.classify("universal-music-1.0.apk").architecture
+        )
+        assertEquals(
+            "Universal",
+            ReleaseAssetClassifier.classify("music-1.0-universal.apk").architecture
+        )
+        assertEquals(
+            "Architecture not specified",
+            ReleaseAssetClassifier.classify("fatcat-2.0.apk").architecture
+        )
+        assertEquals(
+            "ARM64",
+            ReleaseAssetClassifier.classify("universal-music-arm64-v8a.apk").architecture
+        )
+    }
+
     private fun asset(id: Long, name: String) = ReleaseAsset(
         id = id,
         name = name,

@@ -47,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,6 +80,7 @@ import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.updates.UpdateHealth
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,6 +105,7 @@ fun TrackedAppsScreen(
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
+    val hideNonInstalled by viewModel.hideNonInstalledApps.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
     var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
     var installedVersion by rememberSaveable(initialInstalledVersion) { mutableStateOf(initialInstalledVersion.orEmpty()) }
@@ -150,8 +153,8 @@ fun TrackedAppsScreen(
         }.getOrDefault(emptyList())
     }
 
-    val visibleApps = remember(apps, search, filter, sort) {
-        apps.filter { app ->
+    val visibleApps = remember(apps, search, filter, sort, hideNonInstalled) {
+        UpdateHealth.visible(apps, hideNonInstalled).filter { app ->
             val matchesSearch = search.isBlank() ||
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
@@ -424,6 +427,45 @@ fun TrackedAppsScreen(
             }
         }
 
+        if (apps.isNotEmpty()) {
+            val health = remember(apps) { UpdateHealth.summarize(apps) }
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Update health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${health.healthy} of ${health.total} healthy" +
+                            (if (health.notInstalled > 0) " · ${health.notInstalled} not installed" else "") +
+                            (if (health.noCertificateHash > 0) " · ${health.noCertificateHash} without a trusted certificate hash" else "") +
+                            (if (health.multipleSources > 0) " · ${health.multipleSources} with several sources for one package" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Hide non-installed apps",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Switch(
+                            checked = hideNonInstalled,
+                            onCheckedChange = viewModel::setHideNonInstalledApps
+                        )
+                    }
+                }
+            }
+        }
+
         val updateCount = apps.count(::hasPendingAppUpdate)
         if (updateCount > 0) {
             Surface(
@@ -517,6 +559,7 @@ fun TrackedAppsScreen(
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                            onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
                                     packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
@@ -562,6 +605,7 @@ fun TrackedAppsScreen(
                             onUnignorePermanently = { viewModel.unignorePermanently(app) },
                             onRemove = { viewModel.remove(app) },
                             onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                            onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                             onOpen = {
                                 app.packageName?.let { pkg ->
                                     packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
@@ -647,7 +691,8 @@ private fun TrackedAppCard(
     onRemove: () -> Unit,
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
-    onSetChannel: (Boolean, String?) -> Unit = { _, _ -> }
+    onSetChannel: (Boolean, String?) -> Unit = { _, _ -> },
+    onSetChecksEnabled: (Boolean) -> Unit = {}
 ) {
     val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
@@ -733,6 +778,10 @@ private fun TrackedAppCard(
                     }
                     DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
                         DropdownMenuItem(text = { Text("Check for updates") }, onClick = { showCardMenu = false; onCheck() })
+                        DropdownMenuItem(
+                            text = { Text(if (app.enabled) "Pause update checks" else "Resume update checks") },
+                            onClick = { showCardMenu = false; onSetChecksEnabled(!app.enabled) }
+                        )
                         if (app.packageName != null) {
                             DropdownMenuItem(text = { Text("Open app") }, onClick = { showCardMenu = false; onOpen() })
                             DropdownMenuItem(text = { Text("Uninstall") }, onClick = { showCardMenu = false; onUninstall() })
@@ -741,7 +790,7 @@ private fun TrackedAppCard(
                             DropdownMenuItem(text = { Text("Skip this rebuilt file") }, onClick = { showCardMenu = false; onSkipRebuilt() })
                         }
                         if (hasUpdate) {
-                            DropdownMenuItem(text = { Text("Ignore this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
+                            DropdownMenuItem(text = { Text("Skip this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
                         }
                         if (app.permanentlyIgnored) {
                             DropdownMenuItem(text = { Text("Restore updates") }, onClick = { showCardMenu = false; onUnignorePermanently() })
@@ -763,6 +812,7 @@ private fun TrackedAppCard(
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)) {
                 Text(
                     when {
+                        !app.enabled -> "Update checks paused — manual check still works"
                         app.permanentlyIgnored -> "Permanently ignored"
                         app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
                         app.packageName.isNullOrBlank() ->
@@ -901,7 +951,7 @@ private fun TrackedAppCard(
                     if (app.rebuiltUpdateAvailable) {
                         TextButton(onClick = onSkipRebuilt) { Text("Skip this rebuilt file") }
                     }
-                    TextButton(onClick = onIgnoreUpdate) { Text("Ignore this version") }
+                    TextButton(onClick = onIgnoreUpdate) { Text("Skip this version") }
                     TextButton(onClick = onIgnorePermanently) { Text("Ignore permanently") }
                 } else if (app.ignoredVersion != null && app.ignoredVersion == app.latestVersionName) {
                     TextButton(onClick = onUnignoreUpdate) { Text("Show ignored update") }
