@@ -58,6 +58,7 @@ import com.sayanthrock.githubrock.core.copilot.CopilotModelChoice
 import com.sayanthrock.githubrock.core.copilot.OFFICIAL_COPILOT_URL
 import com.sayanthrock.githubrock.core.copilot.copilotChoiceSummary
 import com.sayanthrock.githubrock.core.copilot.copilotPromptForClipboard
+import com.sayanthrock.githubrock.core.files.OfficeCopilotPrompts
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -269,6 +270,28 @@ fun CopilotFusionScreen(
                                 Spacer(Modifier.size(8.dp))
                                 Text(tr("Open Copilot"))
                             }
+                        }
+                    }
+                }
+            }
+
+            item {
+                GlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("Office files with Copilot"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            tr("Creating and editing Word, Excel and PowerPoint files happens in the official Copilot app with a Microsoft 365 Copilot licence. Pick a shortcut to fill the request above, copy it, then open Copilot."),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OfficeCopilotPrompts.shortcuts.forEach { shortcut ->
+                            OutlinedButton(
+                                onClick = {
+                                    prompt = OfficeCopilotPrompts.promptFor(shortcut, null)
+                                    copied = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(tr(shortcut.title)) }
                         }
                     }
                 }
