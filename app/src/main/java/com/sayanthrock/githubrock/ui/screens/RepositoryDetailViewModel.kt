@@ -34,6 +34,8 @@ data class RepositoryDetailState(
     val releases: List<Release> = emptyList(),
     val securityAdvisories: List<SecurityAdvisory> = emptyList(),
     val securityPolicy: String? = null,
+    val aiScan: AiScanState? = null,
+    val aiScanBusy: Boolean = false,
     val issueComments: List<IssueComment> = emptyList(),
     val pullReviews: List<PullRequestReview> = emptyList(),
     val currentPath: String = "",
@@ -520,6 +522,29 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = false) }
     }
 
+    /** Explicit user action only; enabling is cost-bearing and confirmed in UI. */
+    fun setWeeklyAiScan(enabled: Boolean) {
+        if (_state.value.aiScanBusy) return
+        _state.update { it.copy(aiScanBusy = true) }
+        viewModelScope.launch {
+            val result = runCatching { repository.setWeeklyAiScan(owner, repo, enabled) }
+                .getOrElse { AiScanState.Unavailable(it.message ?: "Could not update weekly AI Scan.") }
+            _state.update {
+                it.copy(
+                    aiScan = result,
+                    aiScanBusy = false,
+                    message = when (result) {
+                        is AiScanState.Available ->
+                            if (enabled) "Weekly AI Scan enabled. First scan runs within 7 days, then weekly."
+                            else "Weekly AI Scan disabled."
+                        is AiScanState.Unavailable -> null
+                    },
+                    error = (result as? AiScanState.Unavailable)?.reason
+                )
+            }
+        }
+    }
+
     private fun load(section: RepoSection) = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null) }
         runCatching {
@@ -550,7 +575,12 @@ class RepositoryDetailViewModel @Inject constructor(
                 RepoSection.Security -> {
                     val advisories = repository.securityAdvisories(owner, repo)
                     val policy = repository.securityPolicy(owner, repo)
-                    _state.update { it.copy(securityAdvisories = advisories, securityPolicy = policy) }
+                    // Isolated: AI Scan unavailability must not hide advisories/policy.
+                    val aiScan = runCatching { repository.aiScanEnablement(owner, repo) }
+                        .getOrElse { AiScanState.Unavailable(it.message ?: "AI Scan status unavailable.") }
+                    _state.update {
+                        it.copy(securityAdvisories = advisories, securityPolicy = policy, aiScan = aiScan)
+                    }
                 }
             }
         }.onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to load this section") } }

@@ -109,6 +109,8 @@ interface GitHubRestApi {
     @POST("repos/{owner}/{repo}/actions/workflows/{workflowId}/dispatches") suspend fun dispatchWorkflow(@Path("owner") owner: String, @Path("repo") repo: String, @Path("workflowId") workflowId: Long, @Body request: WorkflowDispatchRequest): Response<Unit>
     @POST("repos/{owner}/{repo}/actions/runs/{runId}/cancel") suspend fun cancelWorkflow(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): Response<Unit>
     @POST("repos/{owner}/{repo}/actions/runs/{runId}/rerun") suspend fun rerunWorkflow(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): Response<Unit>
+    @GET("repos/{owner}/{repo}/code-scanning/ai-scan") suspend fun aiScanEnablement(@Path("owner") owner: String, @Path("repo") repo: String): Response<AiScanEnablement>
+    @PATCH("repos/{owner}/{repo}/code-scanning/ai-scan") suspend fun updateAiScanEnablement(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: AiScanUpdateRequest): Response<AiScanEnablement>
     @GET("repos/{owner}/{repo}/security-advisories") suspend fun securityAdvisories(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<SecurityAdvisory>>
     @GET("repos/{owner}/{repo}/releases/latest") suspend fun latestRelease(@Path("owner") owner: String, @Path("repo") repo: String): Release
     @GET("repos/{owner}/{repo}/releases") suspend fun releases(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30): List<Release>

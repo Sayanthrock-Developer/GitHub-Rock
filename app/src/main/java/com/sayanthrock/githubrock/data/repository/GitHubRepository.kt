@@ -289,6 +289,76 @@ class GitHubRepository @Inject constructor(
             .sortedByDescending { it.publishedAt }
     }
 
+    /**
+     * Weekly AI Scan state from the documented API. 403/404 are honest
+     * unavailable states (plan, permissions, or preview not enabled),
+     * never fake success.
+     */
+    suspend fun aiScanEnablement(owner: String, repo: String): AiScanState = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.aiScanEnablement(owner, repo)
+            when {
+                response.isSuccessful -> AiScanState.Available(response.body() ?: AiScanEnablement())
+                response.code() == 403 -> AiScanState.Unavailable(
+                    "AI Scan is not available for this repository or your account (HTTP 403). " +
+                        "Weekly AI Scan is a public preview for GitHub Team and Enterprise Cloud, " +
+                        "and needs repository admin or security manager access."
+                )
+                response.code() == 404 -> AiScanState.Unavailable(
+                    "AI Scan was not found for this repository (HTTP 404). It may not be enabled " +
+                        "for this plan or repository yet."
+                )
+                else -> AiScanState.Unavailable("Could not load AI Scan status (HTTP ${response.code()}).")
+            }
+        }.getOrElse { error ->
+            AiScanState.Unavailable(error.message ?: "Could not load AI Scan status.")
+        }
+    }
+
+    /** Enable/disable the weekly schedule only; explicit user action. */
+    suspend fun setWeeklyAiScan(owner: String, repo: String, enabled: Boolean): AiScanState =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val value = if (enabled) "enabled" else "disabled"
+                val response = api.updateAiScanEnablement(owner, repo, AiScanUpdateRequest(value))
+                when {
+                    response.isSuccessful -> {
+                        val body = response.body() ?: AiScanEnablement()
+                        if (body.scheduledRepositoryScan != null) {
+                            AiScanState.Available(body)
+                        } else {
+                            // Reference may not echo the weekly field yet:
+                            // re-read, and only then fall back to the
+                            // confirmed PATCH value.
+                            val reread = aiScanEnablement(owner, repo)
+                            if (reread is AiScanState.Available &&
+                                reread.enablement.scheduledRepositoryScan != null
+                            ) reread else AiScanState.Available(
+                                body.copy(scheduledRepositoryScan = value)
+                            )
+                        }
+                    }
+                    response.code() == 403 -> AiScanState.Unavailable(
+                        "GitHub refused the change (HTTP 403). Weekly AI Scan needs GitHub Team " +
+                            "or Enterprise Cloud and repository admin or security manager access."
+                    )
+                    response.code() == 404 -> AiScanState.Unavailable(
+                        "AI Scan was not found for this repository (HTTP 404)."
+                    )
+                    response.code() == 422 -> AiScanState.Unavailable(
+                        "GitHub could not apply the change (HTTP 422). An organization or " +
+                            "enterprise policy may disallow AI Scan, or repository AI Scan " +
+                            "must be enabled first."
+                    )
+                    else -> AiScanState.Unavailable(
+                        "Could not update weekly AI Scan (HTTP ${response.code()})."
+                    )
+                }
+            }.getOrElse { error ->
+                AiScanState.Unavailable(error.message ?: "Could not update weekly AI Scan.")
+            }
+        }
+
     suspend fun securityPolicy(owner: String, repo: String): String? = withContext(Dispatchers.IO) {
         runCatching { SourceFileDecoder.decode(api.file(owner, repo, "SECURITY.md", null)) }
             .getOrNull()
