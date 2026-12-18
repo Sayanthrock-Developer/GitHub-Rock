@@ -29,6 +29,9 @@ object FirebaseGitHubAuthConfig {
     internal fun isConfiguredValues(projectId: String, appId: String, apiKey: String): Boolean =
         projectId.isNotBlank() && appId.isNotBlank() && apiKey.isNotBlank()
 
+    internal fun authDomainFor(projectId: String): String =
+        "${projectId.trim()}.firebaseapp.com"
+
     internal fun buildOptions(projectId: String, appId: String, apiKey: String): FirebaseOptions {
         val cleanProjectId = projectId.trim()
         require(isConfiguredValues(cleanProjectId, appId, apiKey)) {
@@ -48,6 +51,10 @@ object FirebaseGitHubAuthConfig {
  * encrypted [com.sayanthrock.githubrock.core.security.TokenStore].
  */
 object FirebaseGitHubAuthClient {
+    internal const val GITHUB_PROVIDER_ID = "github.com"
+    internal const val PROMPT_PARAM = "prompt"
+    internal const val PROMPT_SELECT_ACCOUNT = "select_account"
+
     fun ensureAuth(context: Context): FirebaseAuth? {
         if (!FirebaseGitHubAuthConfig.isConfigured) return null
         val appContext = context.applicationContext
@@ -65,8 +72,8 @@ object FirebaseGitHubAuthClient {
     }
 
     internal fun buildGitHubProvider(): OAuthProvider =
-        OAuthProvider.newBuilder("github.com")
-            .addCustomParameter("prompt", "select_account")
+        OAuthProvider.newBuilder(GITHUB_PROVIDER_ID)
+            .addCustomParameter(PROMPT_PARAM, PROMPT_SELECT_ACCOUNT)
             .build()
 
     fun consumePendingResult(

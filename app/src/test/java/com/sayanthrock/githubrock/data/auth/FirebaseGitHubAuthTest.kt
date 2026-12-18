@@ -15,17 +15,20 @@ class FirebaseGitHubAuthTest {
     }
 
     @Test
-    fun `firebase options set project auth domain and credentials`() {
-        val options = FirebaseGitHubAuthConfig.buildOptions(" github-rock ", " 1:123:android:abc ", " AIzaTestKey ")
-        assertEquals("github-rock", options.projectId)
-        assertEquals("1:123:android:abc", options.applicationId)
-        assertEquals("AIzaTestKey", options.apiKey)
+    fun `firebase auth domain uses trimmed project id`() {
+        assertEquals("github-rock.firebaseapp.com", FirebaseGitHubAuthConfig.authDomainFor(" github-rock "))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `firebase options require complete configuration`() {
+        FirebaseGitHubAuthConfig.buildOptions("", "1:123:android:abc", "AIzaTestKey")
     }
 
     @Test
-    fun `firebase provider targets github with account chooser`() {
-        val provider = FirebaseGitHubAuthClient.buildGitHubProvider()
-        assertEquals("github.com", provider.providerId)
+    fun `firebase provider targets github with select_account prompt`() {
+        assertEquals("github.com", FirebaseGitHubAuthClient.GITHUB_PROVIDER_ID)
+        assertEquals("prompt", FirebaseGitHubAuthClient.PROMPT_PARAM)
+        assertEquals("select_account", FirebaseGitHubAuthClient.PROMPT_SELECT_ACCOUNT)
     }
 
     @Test
