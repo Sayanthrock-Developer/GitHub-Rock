@@ -23,7 +23,6 @@ import javax.inject.Named
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -76,48 +75,8 @@ class GitHubAppUpdateRepository @Inject constructor(
     }
 
     suspend fun checkForUpdate(id: Long): AppReleaseCheck = checkMutex.withLock {
-        checkForUpdateLocked(id, mutableMapOf())
-    }
-
-    /** Batch check reusing one release request per source within the batch. */
-    suspend fun checkForUpdates(ids: List<Long>): List<Result<AppReleaseCheck>> =
-        checkMutex.withLock {
-            val releaseCache = mutableMapOf<String, Result<Release>>()
-            ids.map { id ->
-                try {
-                    Result.success(checkForUpdateLocked(id, releaseCache))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Result.failure(error)
-                }
-            }
-        }
-
-    private suspend fun checkForUpdateLocked(
-        id: Long,
-        releaseCache: MutableMap<String, Result<Release>>
-    ): AppReleaseCheck {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
-        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases
-        val cached = releaseCache[cacheKey]
-        if (cached != null) return finishCheck(app, forge, cached.getOrThrow())
-        val fetched = try {
-            Result.success(fetchRelease(app, forge))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Result.failure(error)
-        }
-        releaseCache[cacheKey] = fetched
-        return finishCheck(app, forge, fetched.getOrThrow())
-    }
-
-    private suspend fun fetchRelease(
-        app: TrackedAppEntity,
-        forge: com.sayanthrock.githubrock.core.forge.ForgeRepositoryRef?
-    ): Release {
         val release = when {
             forge != null -> pickRelease(forgeApi.releases(forge), app.includePrereleases)
                 ?: throw IllegalStateException(
@@ -148,14 +107,6 @@ class GitHubAppUpdateRepository @Inject constructor(
             }
             else -> githubReleaseWithFallback(app)
         }
-        return release
-    }
-
-    private suspend fun finishCheck(
-        app: TrackedAppEntity,
-        forge: com.sayanthrock.githubrock.core.forge.ForgeRepositoryRef?,
-        release: Release
-    ): AppReleaseCheck {
         if (release.draft || (release.prerelease && !app.includePrereleases)) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
@@ -489,38 +440,16 @@ class GitHubAppUpdateRepository @Inject constructor(
             return if (unit == 0) "$size B" else String.format(java.util.Locale.US, "%.1f %s", value, units[unit])
         }
 
-        /**
-         * Parses real version strings and release tags, including a channel
-         * label before the version (stable-1.2.3, beta_v2, release-2026.1)
-         * and real APK versionName suffixes (1.2.3 (45), 1.2.3+45).
-         * A bare date-like or hash-like token is not treated as a version
-         * unless it is the whole tag or follows a channel label.
-         */
         private fun parseVersion(value: String): Pair<List<Long>, List<String>?>? {
-            val raw = value.trim().substringBefore('(').trim()
-            // Prefer a dotted version anywhere in the tag.
-            val dotted = Regex("\\d+(\\.\\d+)+").find(raw)
-            val candidate = when {
-                dotted != null -> raw.substring(dotted.range.first)
-                else -> {
-                    // Single-number version after a channel label, e.g.
-                    // stable-2, beta_v3, or a plain v2 tag.
-                    val labelled = Regex(
-                        "(?i)(?:^|[-_ ])(?:stable|beta|alpha|rc|release|channel|prod|production|final|v)[-_ ]?v?(\\d+)(?:[-+].*)?$"
-                    ).find(raw)
-                    val plain = Regex("(?i)^v?(\\d+)(?:[-+].*)?$").find(raw)
-                    val number = labelled?.groupValues?.get(1) ?: plain?.groupValues?.get(1)
-                        ?: return null
-                    val suffix = raw.substringAfter(number, "")
-                    number + suffix
-                }
-            }
-            val normalized = candidate.removePrefix("v").removePrefix("V").substringBefore('+')
+            // Accept common tag shapes: v1.2.3, release-1.2.3, app-v1.2.3.
+            val raw = value.trim()
+            val versionStart = Regex("\\d+(\\.\\d+)+").find(raw)?.range?.first
+            val normalized = (if (versionStart != null && versionStart > 0) raw.substring(versionStart) else raw)
+                .removePrefix("v").removePrefix("V").substringBefore('+')
             val core = normalized.substringBefore('-')
             if (core.isBlank() || !core.matches(Regex("\\d+(\\.\\d+)*"))) return null
             val numbers = core.split('.').map { it.toLongOrNull() ?: return null }
-            val pre = normalized.substringAfter('-', "").takeIf(String::isNotBlank)
-                ?.split('.')?.map { it.trim() }?.filter(String::isNotBlank)
+            val pre = normalized.substringAfter('-', "").takeIf(String::isNotBlank)?.split('.')
             return numbers to pre
         }
 
