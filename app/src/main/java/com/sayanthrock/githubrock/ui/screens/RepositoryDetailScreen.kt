@@ -183,6 +183,15 @@ fun RepositoryDetailScreen(
                                 Text(tr("Copy repository details"))
                             }
                             if (repository?.private == true) Text(tr("Private repository"), color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                tr("Hash algorithm") + ": " + when {
+                                    !state.hashAlgorithmLoaded -> tr("Checking…")
+                                    state.hashAlgorithm != null -> state.hashAlgorithm.label
+                                    else -> tr("Unknown")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
