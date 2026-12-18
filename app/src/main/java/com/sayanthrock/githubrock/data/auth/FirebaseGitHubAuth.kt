@@ -55,6 +55,9 @@ object FirebaseGitHubAuthClient {
     internal const val PROMPT_PARAM = "prompt"
     internal const val PROMPT_SELECT_ACCOUNT = "select_account"
 
+    internal val GITHUB_SCOPES: List<String> =
+        GITHUB_OAUTH_SCOPES.split(' ').filter { it.isNotBlank() }
+
     fun ensureAuth(context: Context): FirebaseAuth? {
         if (!FirebaseGitHubAuthConfig.isConfigured) return null
         val appContext = context.applicationContext
@@ -71,10 +74,17 @@ object FirebaseGitHubAuthClient {
         return FirebaseAuth.getInstance()
     }
 
-    internal fun buildGitHubProvider(): OAuthProvider =
-        OAuthProvider.newBuilder(GITHUB_PROVIDER_ID)
+    internal fun buildGitHubProvider(auth: FirebaseAuth? = null): OAuthProvider {
+        val builder = if (auth != null) {
+            OAuthProvider.newBuilder(GITHUB_PROVIDER_ID, auth)
+        } else {
+            OAuthProvider.newBuilder(GITHUB_PROVIDER_ID)
+        }
+        return builder
+            .setScopes(GITHUB_SCOPES)
             .addCustomParameter(PROMPT_PARAM, PROMPT_SELECT_ACCOUNT)
             .build()
+    }
 
     fun consumePendingResult(
         activity: Activity,
@@ -106,7 +116,7 @@ object FirebaseGitHubAuthClient {
                 .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error)) }
             return
         }
-        auth.startActivityForSignInWithProvider(activity, buildGitHubProvider())
+        auth.startActivityForSignInWithProvider(activity, buildGitHubProvider(auth))
             .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
             .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error)) }
     }
