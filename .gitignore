@@ -19,6 +19,7 @@ dist/
 **/.kotlin/
 
 # Local and backend secrets
+google-services.json
 .env
 .env.*
 !*.env.example

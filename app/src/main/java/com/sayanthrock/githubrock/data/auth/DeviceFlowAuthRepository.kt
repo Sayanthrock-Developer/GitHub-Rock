@@ -32,8 +32,9 @@ private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton
 class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthApi, private val tokenStore: TokenStore, private val backendGateway: BackendGateway, private val personalAccessTokenValidator: GitHubPersonalAccessTokenValidator) {
-    val isConfigured: Boolean get() = backendGateway.isConfigured || BuildConfig.GITHUB_CLIENT_ID.isNotBlank()
+    val isConfigured: Boolean get() = backendGateway.isConfigured || BuildConfig.GITHUB_CLIENT_ID.isNotBlank() || FirebaseGitHubAuthConfig.isConfigured
     val isWebOAuthConfigured: Boolean get() = backendGateway.isConfigured
+    val configuredBackendEndpoint: String? get() = backendGateway.configuredEndpoint
     val hasSession: Boolean get() = tokenStore.read() != null
     val accounts: List<StoredAccount> get() = tokenStore.accounts()
     val activeAccountId: String? get() = tokenStore.activeAccountId()
@@ -72,12 +73,25 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
 
     suspend fun startWebAuthorization(state: String, codeChallenge: String): String { require(backendGateway.isConfigured) { "Connect GitHub Rock Backend to use browser-based GitHub sign-in." }; return backendGateway.startWebOAuth(state, codeChallenge) }
     /**
-     * Last-resort sign-in: validate a pasted personal access token against
-     * GitHub, then save it in encrypted storage as the active account.
+     * Validates a pasted personal access token against GitHub, then saves it
+     * in encrypted storage as the active account.
      */
-    suspend fun loginWithPersonalAccessToken(rawToken: String): PersonalAccessTokenValidation {
+    suspend fun loginWithPersonalAccessToken(rawToken: String): PersonalAccessTokenValidation =
+        validateAndSaveToken(rawToken, invalidMessage = "Enter a complete GitHub personal access token.")
+
+    /**
+     * Validates an OAuth access token obtained via Firebase GitHub sign-in
+     * against GitHub, then saves it in encrypted storage as the active account.
+     */
+    suspend fun loginWithGitHubAccessToken(accessToken: String): PersonalAccessTokenValidation =
+        validateAndSaveToken(accessToken, invalidMessage = "GitHub did not return a valid access token.")
+
+    private suspend fun validateAndSaveToken(
+        rawToken: String,
+        invalidMessage: String
+    ): PersonalAccessTokenValidation {
         val token = PersonalAccessTokens.normalize(rawToken)
-            ?: throw DeviceFlowException("Enter a complete GitHub personal access token.")
+            ?: throw DeviceFlowException(invalidMessage)
         val validation = personalAccessTokenValidator.validate(token)
         tokenStore.addAccount(
             StoredTokens(token, null, null, null),

@@ -21,6 +21,9 @@ jobs:
     env:
       GITHUB_CLIENT_ID: ${{ vars.PUBLIC_GITHUB_OAUTH_CLIENT_ID || 'Ov23lim8WhLjeUMqvuMj' }}
       GITHUB_ROCK_BACKEND_URL: ${{ vars.GITHUB_ROCK_BACKEND_URL || '' }}
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || '' }}
+      FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID || '' }}
+      FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
       GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
     steps:
       - name: Checkout

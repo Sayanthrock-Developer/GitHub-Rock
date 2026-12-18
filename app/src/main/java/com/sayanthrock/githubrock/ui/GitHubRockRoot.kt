@@ -20,6 +20,8 @@ import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.core.navigation.NativeProfileDestination
 import com.sayanthrock.githubrock.core.navigation.NativeProfileSection
+import com.sayanthrock.githubrock.data.auth.FirebaseGitHubAuthClient
+import com.sayanthrock.githubrock.data.auth.findActivity
 import com.sayanthrock.githubrock.ui.components.LocalOpenGitHubProfile
 import com.sayanthrock.githubrock.ui.navigation.MainNavigationV2
 import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
@@ -100,6 +102,14 @@ fun GitHubRockRoot(
     LaunchedEffect(Unit) { AccountContextRefreshBus.guestEvents.collect { viewModel.switchToGuest() } }
     LaunchedEffect(Unit) { AccountContextRefreshBus.connectedEvents.collect { viewModel.activateSavedAccount() } }
     LaunchedEffect(Unit) { AccountContextRefreshBus.gitLabLoginEvents.collect { viewModel.startGitLabLogin() } }
+    LaunchedEffect(Unit) {
+        val activity = context.findActivity() ?: return@LaunchedEffect
+        FirebaseGitHubAuthClient.consumePendingResult(
+            activity = activity,
+            onSuccess = viewModel::completeFirebaseGitHubSignIn,
+            onError = viewModel::failFirebaseGitHubSignIn
+        )
+    }
     val gitLabAuthorizationUrl = state.auth.gitLabAuthorizationUrl
     LaunchedEffect(gitLabAuthorizationUrl) {
         // GitLab login opens the browser authorization page directly.
@@ -112,10 +122,12 @@ fun GitHubRockRoot(
             }
         }
     }
-    val openGitHubUrl = remember(context, snackbar, scope, verificationUri) { { url: String ->
-        val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isGitHubDeviceVerificationUrl(url) || GitHubUrlPolicy.isBackendOAuthStartUrl(url)
+    val openGitHubUrl = remember(context, snackbar, scope, verificationUri, viewModel.configuredBackendEndpoint) { { url: String ->
+        val backendEndpoint = viewModel.configuredBackendEndpoint
+        val isBackendOAuth = GitHubUrlPolicy.isBackendOAuthStartUrl(url, backendEndpoint)
+        val isAuthenticationUrl = url == verificationUri || GitHubUrlPolicy.isGitHubDeviceVerificationUrl(url) || isBackendOAuth
         val opened = if (isAuthenticationUrl) {
-            if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
+            if (isBackendOAuth) GitHubExternalLinkLauncher.openOAuthUrl(context, url, backendEndpoint)
             else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
         } else {
             GitHubExternalLinkLauncher.open(context, url)
@@ -127,7 +139,7 @@ fun GitHubRockRoot(
             )
             if (result == SnackbarResult.ActionPerformed) {
                 if (isAuthenticationUrl) {
-                    if (GitHubUrlPolicy.isBackendOAuthStartUrl(url)) GitHubExternalLinkLauncher.openOAuthUrl(context, url)
+                    if (isBackendOAuth) GitHubExternalLinkLauncher.openOAuthUrl(context, url, backendEndpoint)
                     else GitHubExternalLinkLauncher.openAuthenticationUrl(context, url)
                 } else GitHubExternalLinkLauncher.open(context, url)
             }
@@ -161,7 +173,25 @@ fun GitHubRockRoot(
                 onOpenGitHubUrl = openGitHubUrl,
                 onCheckAuthorization = viewModel::checkLoginStatus,
                 onGuest = viewModel::continueAsGuest,
-                onBrowserLogin = viewModel::startBrowserLogin,
+                onBrowserLogin = {
+                    if (viewModel.backendWebOAuthConfigured) {
+                        viewModel.startBrowserLogin()
+                    } else if (viewModel.firebaseGitHubConfigured) {
+                        val activity = context.findActivity()
+                        if (activity == null) {
+                            viewModel.failFirebaseGitHubSignIn("Unable to open GitHub browser sign-in from this screen.")
+                        } else {
+                            viewModel.startFirebaseGitHubSignIn()
+                            FirebaseGitHubAuthClient.startSignIn(
+                                activity = activity,
+                                onSuccess = viewModel::completeFirebaseGitHubSignIn,
+                                onError = viewModel::failFirebaseGitHubSignIn
+                            )
+                        }
+                    } else {
+                        viewModel.startDeviceCodeLogin()
+                    }
+                },
                 browserLoginConfigured = viewModel.browserLoginConfigured,
                 onGitLabLogin = viewModel::startGitLabLogin,
                 onCancelGitLabLogin = viewModel::cancelGitLabLogin,

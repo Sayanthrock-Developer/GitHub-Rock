@@ -59,7 +59,10 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     )
     val state: StateFlow<MainUiState> = _state.asStateFlow()
     val loginConfigured: Boolean get() = authRepository.isConfigured
-    val browserLoginConfigured: Boolean get() = authRepository.isWebOAuthConfigured
+    val backendWebOAuthConfigured: Boolean get() = authRepository.isWebOAuthConfigured
+    val firebaseGitHubConfigured: Boolean get() = com.sayanthrock.githubrock.data.auth.FirebaseGitHubAuthConfig.isConfigured
+    val browserLoginConfigured: Boolean get() = backendWebOAuthConfigured || firebaseGitHubConfigured
+    val configuredBackendEndpoint: String? get() = authRepository.configuredBackendEndpoint
     val gitLabLoginConfigured: Boolean get() = gitLabAuthRepository.isConfigured
     private var authJob: Job? = null
     private var webOAuthTimeoutJob: Job? = null
@@ -163,22 +166,75 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
 
     /** Last-resort sign-in with a personal access token pasted in the app. */
-    fun loginWithPersonalAccessToken(token: String) {
+    fun loginWithPersonalAccessToken(token: String) =
+        launchTokenValidation(
+            status = "Checking token with GitHub…",
+            retryWithToken = true
+        ) { authRepository.loginWithPersonalAccessToken(token) }
+
+    fun startFirebaseGitHubSignIn() {
+        clearPendingWebOAuth()
+        clearPendingGitLabOAuth()
+        cancelDataJobs()
+        authJob?.cancel()
+        _state.update {
+            it.copy(
+                isLoading = true,
+                isRefreshing = false,
+                message = null,
+                auth = DeviceAuthState(status = "Opening GitHub sign-in…")
+            )
+        }
+    }
+
+    fun completeFirebaseGitHubSignIn(accessToken: String) =
+        launchTokenValidation(
+            status = "Verifying GitHub account…",
+            retryWithBrowser = browserLoginConfigured
+        ) { authRepository.loginWithGitHubAccessToken(accessToken) }
+
+    fun failFirebaseGitHubSignIn(message: String) {
+        _state.update {
+            it.copy(
+                isLoading = false,
+                auth = DeviceAuthState(
+                    error = message,
+                    retryWithBrowser = browserLoginConfigured
+                )
+            )
+        }
+    }
+
+    private fun launchTokenValidation(
+        status: String,
+        retryWithToken: Boolean = false,
+        retryWithBrowser: Boolean = false,
+        validate: suspend () -> com.sayanthrock.githubrock.data.auth.PersonalAccessTokenValidation
+    ) {
         clearPendingWebOAuth()
         clearPendingGitLabOAuth()
         cancelDataJobs()
         authJob?.cancel()
         authJob = viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, auth = DeviceAuthState(status = "Checking token with GitHub…")) }
+            _state.update { it.copy(isLoading = true, isRefreshing = false, message = null, auth = DeviceAuthState(status = status)) }
             try {
-                val validation = authRepository.loginWithPersonalAccessToken(token)
+                val validation = validate()
                 authRepository.setGuestMode(false)
                 _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = "Signed in as @${validation.login}.") }
                 loadConnectedDashboard()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                _state.update { it.copy(isLoading = false, auth = DeviceAuthState(error = error.userMessage(), retryWithToken = true)) }
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        auth = DeviceAuthState(
+                            error = error.userMessage(),
+                            retryWithToken = retryWithToken,
+                            retryWithBrowser = retryWithBrowser
+                        )
+                    )
+                }
             }
         }
     }
