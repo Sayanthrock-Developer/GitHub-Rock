@@ -25,10 +25,15 @@ class FirebaseGitHubAuthTest {
     }
 
     @Test
-    fun `firebase provider targets github with select_account prompt`() {
+    fun `firebase provider targets github with select_account prompt and full safe scopes`() {
         assertEquals("github.com", FirebaseGitHubAuthClient.GITHUB_PROVIDER_ID)
         assertEquals("prompt", FirebaseGitHubAuthClient.PROMPT_PARAM)
         assertEquals("select_account", FirebaseGitHubAuthClient.PROMPT_SELECT_ACCOUNT)
+        assertEquals(
+            listOf("repo", "workflow", "gist", "read:user", "user:email", "read:org", "notifications", "user:follow"),
+            FirebaseGitHubAuthClient.GITHUB_SCOPES
+        )
+        assertTrue(FirebaseGitHubAuthClient.GITHUB_SCOPES.none { OAuthScopes.isDangerous(it) })
     }
 
     @Test
