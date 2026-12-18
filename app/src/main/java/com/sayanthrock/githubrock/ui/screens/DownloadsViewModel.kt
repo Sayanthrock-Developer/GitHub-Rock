@@ -2,27 +2,34 @@ package com.sayanthrock.githubrock.ui.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.core.security.InstallGate
 import com.sayanthrock.githubrock.core.util.ApkInspection
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
+import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
-import com.sayanthrock.githubrock.core.security.InstallGate
+import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.feature.installer.InstallOutcome
 import com.sayanthrock.githubrock.feature.installer.InstallRequest
 import com.sayanthrock.githubrock.feature.installer.InstallerService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 
 @HiltViewModel
 class DownloadsViewModel @Inject constructor(
     private val repository: DownloadRepository,
-    private val installer: InstallerService
+    private val installer: InstallerService,
+    private val api: GitHubRestApi
 ) : ViewModel() {
     /**
      * Expose the durable state unchanged. Masking INSTALLABLE as COMPLETED made the
@@ -91,6 +98,103 @@ class DownloadsViewModel @Inject constructor(
     /** Approve a reviewable signing-certificate change (see SecurityVerificationSection). */
     fun approveSigningChange(download: DownloadEntity) =
         viewModelScope.launch { repository.approveSigningChange(download) }
+
+    /**
+     * Checks the source GitHub repository's latest release for this APK and
+     * queues the newer APK in Downloads when an update is available.
+     */
+    fun checkForDownloadUpdate(
+        download: DownloadEntity,
+        installedVersionName: String?,
+        onResult: (String) -> Unit
+    ) {
+        val repoFull = download.repositoryFullName?.trim().orEmpty()
+        val owner = repoFull.substringBefore('/', "").trim()
+        val repo = repoFull.substringAfter('/', "").trim()
+        if (owner.isBlank() || repo.isBlank()) {
+            onResult("No GitHub repository is linked to this download.")
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val release = try {
+                    api.latestRelease(owner, repo)
+                } catch (notFound: HttpException) {
+                    if (notFound.code() != 404) throw notFound
+                    GitHubAppUpdateRepository.pickRelease(api.releases(owner, repo), includePrereleases = false)
+                        ?: throw IllegalStateException("No published release found for $repoFull.")
+                }
+                val asset = GitHubAppUpdateRepository.selectApkAsset(release.assets)
+                    ?: run {
+                        onResult("Latest release ${release.tagName} has no Android APK asset.")
+                        return@launch
+                    }
+                val latestVersion = release.tagName.ifBlank { release.name.orEmpty() }
+                val currentVersion = installedVersionName?.takeIf(String::isNotBlank)
+                    ?: download.versionName?.takeIf(String::isNotBlank)
+                    ?: download.releaseName?.takeIf(String::isNotBlank)
+                val isNewer = currentVersion == null ||
+                    GitHubAppUpdateRepository.isNewerVersion(latestVersion, currentVersion) ||
+                    (asset.id != 0L && download.assetId != null && asset.id != download.assetId)
+                if (!isNewer) {
+                    onResult("$repo is already up to date ($currentVersion).")
+                    return@launch
+                }
+                val apkUrl = asset.browserDownloadUrl?.takeIf(String::isNotBlank)
+                    ?: asset.downloadUrl?.takeIf(String::isNotBlank)
+                    ?: run {
+                        onResult("Latest release $latestVersion has no downloadable APK link.")
+                        return@launch
+                    }
+                withContext(NonCancellable) {
+                    repository.enqueue(
+                        url = apkUrl,
+                        fileName = asset.name.ifBlank { "$repo-$latestVersion.apk" },
+                        expectedPackage = download.packageName,
+                        repositoryFullName = repoFull,
+                        releaseName = latestVersion,
+                        releaseUrl = release.htmlUrl ?: "https://github.com/$repoFull/releases/tag/$latestVersion",
+                        assetId = asset.id.takeIf { it != 0L },
+                        assetDigest = asset.digest
+                    )
+                }
+                onResult("Update $latestVersion queued in Downloads. Tap Install when it finishes.")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onResult(error.message ?: "Unable to check GitHub for updates.")
+            }
+        }
+    }
+
+    /** Queues pending tracked-app updates from the in-Downloads update popup. */
+    fun queuePendingUpdates(apps: List<TrackedAppEntity>, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            var queued = 0
+            withContext(NonCancellable) {
+                apps.forEach { app ->
+                    val url = app.latestApkUrl ?: return@forEach
+                    runCatching {
+                        repository.enqueue(
+                            url = url,
+                            fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                                ?: "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+                            expectedPackage = app.packageName,
+                            repositoryFullName = "${app.owner}/${app.repository}",
+                            releaseName = app.latestVersionName,
+                            releaseUrl = app.latestReleaseUrl,
+                            assetId = app.latestAssetId,
+                            assetDigest = app.latestAssetDigest
+                        )
+                    }.onSuccess { queued++ }
+                }
+            }
+            onResult(
+                if (queued > 0) "Downloading $queued update${if (queued == 1) "" else "s"} — tap Install when complete."
+                else "No downloadable update URLs found."
+            )
+        }
+    }
 
     /**
      * Install from an explicit user tap only. Consults InstallGate first, then

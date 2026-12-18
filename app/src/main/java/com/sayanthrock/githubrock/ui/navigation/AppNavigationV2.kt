@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -277,8 +279,19 @@ fun MainNavigationV2(
             composable(FORGE_CONNECTIONS_ROUTE) { ForgeConnectionsScreen(navController::navigateUp) }
             composable(DIAGNOSTICS_ROUTE) { DiagnosticsScreen(navController::navigateUp) }
             composable(ADVANCED_INSTALLER_ROUTE) {
-                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(tr("Installation"), style = MaterialTheme.typography.headlineSmall)
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconButton(onClick = navController::navigateUp) {
+                            Icon(RockIcon.Back.vector(), contentDescription = tr("Back"))
+                        }
+                        Text(tr("Installation"), style = MaterialTheme.typography.headlineSmall)
+                    }
                     AdvancedInstallerSettings()
                 }
             }

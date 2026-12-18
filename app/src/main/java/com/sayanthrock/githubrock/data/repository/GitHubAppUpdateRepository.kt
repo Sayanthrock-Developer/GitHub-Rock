@@ -4,6 +4,7 @@ import com.sayanthrock.githubrock.core.forge.ForgeApiClient
 import com.sayanthrock.githubrock.core.forge.ForgeUrlParser
 import com.sayanthrock.githubrock.core.model.Release
 import com.sayanthrock.githubrock.core.model.ReleaseAsset
+import retrofit2.HttpException
 import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
 import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import com.sayanthrock.githubrock.data.settings.AppPreferences
@@ -102,7 +103,13 @@ class GitHubAppUpdateRepository @Inject constructor(
             }
             app.includePrereleases -> pickRelease(api.releases(app.owner, app.repository), true)
                 ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
-            else -> api.latestRelease(app.owner, app.repository)
+            else -> try {
+                api.latestRelease(app.owner, app.repository)
+            } catch (notFound: HttpException) {
+                if (notFound.code() != 404) throw notFound
+                pickRelease(api.releases(app.owner, app.repository), false)
+                    ?: throw IllegalStateException("No stable release found for ${app.owner}/${app.repository}.")
+            }
         }
         if (release.draft || (release.prerelease && !app.includePrereleases)) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")

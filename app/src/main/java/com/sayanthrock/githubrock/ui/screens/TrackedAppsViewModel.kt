@@ -239,25 +239,34 @@ class TrackedAppsViewModel @Inject constructor(
     }
 
     fun download(app: TrackedAppEntity) {
-        val url = app.latestApkUrl ?: run { _message.value = "This release has no APK asset."; return }
+        if (app.latestApkUrl == null) {
+            _message.value = "This release has no APK asset."
+            return
+        }
         viewModelScope.launch {
             // NonCancellable: leaving this screen must not cancel the queueing.
             runCatching {
-                withContext(NonCancellable) {
-                    downloads.enqueue(
-                        url = url,
-                        fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
-                        expectedPackage = app.packageName,
-                        repositoryFullName = "${app.owner}/${app.repository}",
-                        releaseName = app.latestVersionName,
-                        releaseUrl = app.latestReleaseUrl
-                    )
-                }
+                withContext(NonCancellable) { enqueueUpdateDownload(app) }
             }.onSuccess {
                 _message.value = "Downloading ${app.repository} ${app.latestVersionName ?: ""}. " +
                     "When it finishes, open Downloads and tap Install to install the new version."
             }
                 .onFailure { _message.value = it.message ?: "Could not queue this APK." }
+        }
+    }
+
+    /**
+     * Silently checks linked apps from the Downloads hub without surfacing
+     * transient network errors; results feed the in-Downloads update popup.
+     */
+    fun checkUpdatesSilently() {
+        viewModelScope.launch {
+            runCatching { refreshInstalledVersions() }
+            val current = runCatching { dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored } }
+                .getOrDefault(emptyList())
+            current.forEach { app ->
+                runCatching { updates.checkForUpdate(app.id) }
+            }
         }
     }
 
@@ -278,16 +287,7 @@ class TrackedAppsViewModel @Inject constructor(
                     val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
                     var queued = 0
                     pending.forEach { app ->
-                        runCatching {
-                            downloads.enqueue(
-                                url = app.latestApkUrl!!,
-                                fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
-                                expectedPackage = app.packageName,
-                                repositoryFullName = "${app.owner}/${app.repository}",
-                                releaseName = app.latestVersionName,
-                                releaseUrl = app.latestReleaseUrl
-                            )
-                        }.onSuccess { queued++ }
+                        runCatching { enqueueUpdateDownload(app) }.onSuccess { queued++ }
                     }
                     queued
                 }
@@ -300,6 +300,21 @@ class TrackedAppsViewModel @Inject constructor(
                 }
             }.onFailure { _message.value = it.message ?: "Update all failed." }
         }
+    }
+
+    private suspend fun enqueueUpdateDownload(app: TrackedAppEntity) {
+        val url = requireNotNull(app.latestApkUrl) { "This release has no APK asset." }
+        downloads.enqueue(
+            url = url,
+            fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                ?: "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+            expectedPackage = app.packageName,
+            repositoryFullName = "${app.owner}/${app.repository}",
+            releaseName = app.latestVersionName,
+            releaseUrl = app.latestReleaseUrl,
+            assetId = app.latestAssetId,
+            assetDigest = app.latestAssetDigest
+        )
     }
 
     /** Skip the currently offered version; a newer release will be offered again. */
