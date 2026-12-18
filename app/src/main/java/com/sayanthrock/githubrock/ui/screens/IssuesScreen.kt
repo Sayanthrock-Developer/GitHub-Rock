@@ -625,6 +625,7 @@ private fun IssueArtifactsSection(state: IssuesUiState, viewModel: IssuesViewMod
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ArtifactEditorDialog(
     title: String,
