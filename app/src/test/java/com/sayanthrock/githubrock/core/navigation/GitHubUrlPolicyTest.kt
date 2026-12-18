@@ -21,6 +21,15 @@ class GitHubUrlPolicyTest {
         assertFalse(GitHubUrlPolicy.isGitHubHttpsUrl("https://gist.github.com.example.com/SayanthRock"))
     }
 
+    @Test fun noodlesAndDocsHostsOpenSafelyButAreNotRepositoryDeepLinks() {
+        assertTrue(GitHubUrlPolicy.isGitHubHttpsUrl("https://github.com/github_noodles_waitlist"))
+        assertTrue(GitHubUrlPolicy.isGitHubHttpsUrl("https://noodles.github.com"))
+        assertTrue(GitHubUrlPolicy.isGitHubHttpsUrl("https://docs.github.com/github-noodles"))
+        assertFalse(GitHubUrlPolicy.isRepositoryUrl("https://noodles.github.com/workspace"))
+        assertFalse(GitHubUrlPolicy.isGitHubHttpsUrl("https://noodles.github.com.example.com"))
+        assertFalse(GitHubUrlPolicy.isGitHubHttpsUrl("https://docs.github.com.example.com/github-noodles"))
+    }
+
     @Test fun nonGitHubAndLookalikeHostsAreRejected() {
         assertFalse(GitHubUrlPolicy.isGitHubHttpsUrl("http://github.com/signup"))
         assertFalse(GitHubUrlPolicy.isGitHubHttpsUrl("https://github.com.example.com/signup"))

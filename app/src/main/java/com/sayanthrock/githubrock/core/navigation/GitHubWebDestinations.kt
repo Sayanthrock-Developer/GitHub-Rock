@@ -62,7 +62,10 @@ fun githubWebSections(login: String?): List<GitHubWebSection> {
                 destination("codespaces", "Codespaces", "Create and manage browser-based cloud development environments.", "https://github.com/codespaces"),
                 destination("copilot", "GitHub Copilot", "Open Copilot chat, select Copilot Fusion from the model picker, and let Copilot handle model selection.", "https://github.com/copilot"),
                 destination("copilot-settings", "Copilot settings", "Manage suggestions, coding agents, policies, and Copilot preferences.", "https://github.com/settings/copilot"),
-                destination("copilot-fusion", "Copilot Fusion", "Automatic model routing and orchestration in official Copilot clients.", "https://github.com/features/copilot"),
+                destination("copilot-fusion", "Copilot Fusion", "Automatic model routing and orchestration in official Copilot clients.", "https://github.com/features/copilot"),,
+                destination("github-noodles-waitlist", "GitHub Noodles — join waitlist", "Living workspace for humans and coding agents: decisions, prototypes, Markdown, checklists and whiteboards. Technical preview by invitation only; Copilot features consume GitHub AI Credits and may need a paid Copilot plan.", "https://github.com/github_noodles_waitlist"),
+                destination("github-noodles", "GitHub Noodles — open", "Open Noodles in your browser. Invitation-only technical preview; access is not guaranteed by joining the waitlist.", "https://noodles.github.com"),
+                destination("github-noodles-docs", "GitHub Noodles — documentation", "Read how GitHub Noodles works, who can access the technical preview, and how Copilot AI Credits apply.", "https://docs.github.com/github-noodles")
                 destination("gists", "Gists", "Create and manage shareable code snippets and notes.", gistsUrl),
                 destination("packages", "Packages", "View packages published by your account.", packagesUrl)
             )

@@ -13,7 +13,7 @@ const val GITHUB_ACCOUNT_SECURITY_URL = "https://github.com/settings/security"
 object GitHubUrlPolicy {
     private val repositorySegment = Regex("[A-Za-z0-9_.-]+")
     private val repositoryHosts = setOf("github.com", "www.github.com")
-    private val trustedHosts = repositoryHosts + "gist.github.com"
+    private val trustedHosts = repositoryHosts + setOf("gist.github.com", "noodles.github.com", "docs.github.com")
     private val reservedRoots = setOf("about", "account", "apps", "collections", "contact", "customer-stories", "enterprise", "events", "explore", "features", "gist", "issues", "login", "marketplace", "new", "notifications", "organizations", "orgs", "pricing", "pulls", "readme", "security", "settings", "signup", "site", "sponsors", "team", "topics", "trending", "users")
 
     fun isGitHubHttpsUrl(rawUrl: String): Boolean {
