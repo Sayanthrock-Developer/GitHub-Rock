@@ -321,7 +321,10 @@ fun RepositoryDetailScreen(
                         securityPolicy = state.securityPolicy,
                         onOpenUrl = { url ->
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }
+                        },
+                        aiScan = state.aiScan,
+                        aiScanBusy = state.aiScanBusy,
+                        onSetWeeklyAiScan = viewModel::setWeeklyAiScan
                     )
                 }
                 RepoSection.Releases -> {
