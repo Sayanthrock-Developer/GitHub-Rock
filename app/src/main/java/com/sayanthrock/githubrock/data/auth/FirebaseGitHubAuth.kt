@@ -38,7 +38,6 @@ object FirebaseGitHubAuthConfig {
             .setProjectId(cleanProjectId)
             .setApplicationId(appId.trim())
             .setApiKey(apiKey.trim())
-            .setAuthDomain("$cleanProjectId.firebaseapp.com")
             .build()
     }
 }
