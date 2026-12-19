@@ -130,6 +130,112 @@ class GitHubRepository @Inject constructor(
         (listOf(me) + orgs).distinctBy { it.lowercase(Locale.ROOT) }
     }
 
+    /** GitHub Pages site, or null when GitHub returns 404 (not enabled / hidden). */
+    suspend fun pagesSite(owner: String, repo: String): PagesSite? = withContext(Dispatchers.IO) {
+        val response = api.pages(owner, repo)
+        when {
+            response.isSuccessful -> response.body()?.let(::parsePagesSite)
+            response.code() == 404 -> null
+            else -> throw PagesException(
+                pagesErrorMessage(response.code(), response.errorBody()?.string())
+            )
+        }
+    }
+
+    suspend fun pagesBuilds(owner: String, repo: String): List<PagesBuild> =
+        withContext(Dispatchers.IO) {
+            val response = api.pagesBuilds(owner, repo)
+            when {
+                response.isSuccessful -> response.body()?.let(::parsePagesBuilds).orEmpty()
+                response.code() == 404 -> emptyList()
+                else -> throw PagesException(
+                    pagesErrorMessage(response.code(), response.errorBody()?.string())
+                )
+            }
+        }
+
+    suspend fun requestPagesBuild(owner: String, repo: String): PagesBuild =
+        withContext(Dispatchers.IO) {
+            val response = api.requestPagesBuild(owner, repo)
+            if (response.isSuccessful) {
+                response.body()?.let(::parsePagesBuild)
+                    ?: throw PagesException("GitHub did not return the requested Pages build.")
+            } else {
+                throw PagesException(
+                    pagesErrorMessage(response.code(), response.errorBody()?.string())
+                )
+            }
+        }
+
+    suspend fun createPagesSite(
+        owner: String,
+        repo: String,
+        buildType: String,
+        branch: String?,
+        path: String?
+    ): PagesSite = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("build_type", buildType)
+            if (buildType == "legacy" && !branch.isNullOrBlank()) {
+                put("source", buildJsonObject {
+                    put("branch", branch.trim())
+                    put("path", path?.takeIf { it == "/docs" } ?: "/")
+                })
+            }
+        }
+        val response = api.createPages(owner, repo, body)
+        if (response.isSuccessful) {
+            response.body()?.let(::parsePagesSite)
+                ?: throw PagesException("GitHub did not return the Pages site.")
+        } else {
+            throw PagesException(
+                pagesErrorMessage(response.code(), response.errorBody()?.string())
+            )
+        }
+    }
+
+    suspend fun updatePagesSite(
+        owner: String,
+        repo: String,
+        customDomain: String?,
+        httpsEnforced: Boolean?,
+        buildType: String?,
+        branch: String?,
+        path: String?
+    ): PagesSite = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            // Explicit null removes the custom domain on GitHub.
+            put("cname", customDomain?.trim()?.takeIf(String::isNotEmpty)?.let(::JsonPrimitive)
+                ?: JsonPrimitive(null as String?))
+            httpsEnforced?.let { put("https_enforced", it) }
+            buildType?.let { put("build_type", it) }
+            if (!branch.isNullOrBlank()) {
+                put("source", buildJsonObject {
+                    put("branch", branch.trim())
+                    put("path", path?.takeIf { it == "/docs" } ?: "/")
+                })
+            }
+        }
+        val response = api.updatePages(owner, repo, body)
+        if (response.isSuccessful) {
+            response.body()?.let(::parsePagesSite)
+                ?: throw PagesException("GitHub did not return the Pages site.")
+        } else {
+            throw PagesException(
+                pagesErrorMessage(response.code(), response.errorBody()?.string())
+            )
+        }
+    }
+
+    suspend fun deletePagesSite(owner: String, repo: String) = withContext(Dispatchers.IO) {
+        val response = api.deletePages(owner, repo)
+        if (!response.isSuccessful && response.code() != 404) {
+            throw PagesException(
+                pagesErrorMessage(response.code(), response.errorBody()?.string())
+            )
+        }
+    }
+
     suspend fun forkRepository(
         owner: String, repo: String, organization: String? = null,
         name: String? = null, description: String? = null, defaultBranchOnly: Boolean = false
