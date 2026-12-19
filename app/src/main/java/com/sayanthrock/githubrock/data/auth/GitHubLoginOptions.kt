@@ -95,7 +95,7 @@ object PersonalAccessTokens {
     }
 
     fun parseScopes(scopesHeader: String?): List<String> =
-        scopesHeader.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        OAuthScopes.parseGrantedScopes(scopesHeader)
 }
 
 /**
@@ -179,5 +179,35 @@ object OAuthScopes {
     fun missingScopes(granted: Collection<String>, requested: Collection<String>): List<String> {
         val expanded = expand(granted)
         return requested.filter { it !in expanded }
+    }
+
+    /**
+     * Parse granted scopes from a token response `scope` field or an
+     * `X-OAuth-Scopes` header. Token responses are space-separated;
+     * the header is comma-separated. Both forms are accepted.
+     */
+    fun parseGrantedScopes(raw: String?): List<String> =
+        raw.orEmpty().split(',', ' ', '\t')
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /**
+     * Honest note when GitHub granted fewer classic OAuth scopes than
+     * requested (users can reduce scopes during authorization, and scopes
+     * can be revoked later). Returns null when nothing is missing, and
+     * also when no classic scopes were reported at all — GitHub App and
+     * fine-grained tokens report no OAuth scopes, so an empty or
+     * `offline_access`-only grant must not be reported as reduced.
+     */
+    fun reducedGrantNote(
+        granted: Collection<String>,
+        requested: Collection<String>
+    ): String? {
+        val classic = granted.filter { it != "offline_access" }
+        if (classic.isEmpty()) return null
+        val missing = missingScopes(classic, requested)
+        if (missing.isEmpty()) return null
+        return "GitHub granted fewer permissions than requested " +
+            "(missing: ${missing.joinToString(", ")}). Some features may be " +
+            "unavailable until you sign in again and approve the full access."
     }
 }
