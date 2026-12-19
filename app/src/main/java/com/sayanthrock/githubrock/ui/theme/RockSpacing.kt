@@ -32,5 +32,5 @@ object RockSpacing {
     val xxl = 32.dp
 
     /** The 16 dp gutter used by every top-level screen. */
-    val screen = md
+    val screen = 18.dp
 }

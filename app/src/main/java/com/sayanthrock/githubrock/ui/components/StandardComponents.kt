@@ -70,8 +70,21 @@ fun StandardScreenHeader(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
+        Box(
+            Modifier
+                .size(width = 44.dp, height = 5.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.tertiary
+                        )
+                    )
+                )
+        )
         Text(
             title,
             style = MaterialTheme.typography.headlineLarge,
@@ -102,11 +115,17 @@ fun StandardSectionHeader(
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
         Text(
             title,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -182,9 +201,10 @@ fun StandardSettingsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(42.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = containerColor
+            modifier = Modifier.size(46.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
@@ -196,14 +216,14 @@ fun StandardSettingsRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (destructive) accent else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -280,8 +300,8 @@ fun RockScreenHeroHeader(
         if (onBack != null) {
             Surface(
                 onClick = onBack,
-                modifier = Modifier.size(44.dp).rockPressScale(),
-                shape = CircleShape,
+                modifier = Modifier.size(46.dp).rockPressScale(),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             ) {
@@ -389,9 +409,9 @@ fun RockSearchBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.34f))
     ) {
         val textFieldModifier = if (focusRequester != null) {
             Modifier.fillMaxWidth().focusRequester(focusRequester)
@@ -480,9 +500,9 @@ fun RockFilterPill(
             }
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
@@ -490,7 +510,7 @@ fun RockFilterPill(
             enabled = true,
             selected = selected,
             borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            selectedBorderColor = MaterialTheme.colorScheme.primary
         )
     )
 }
@@ -506,8 +526,8 @@ fun <T> RockSegmentedBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     ) {
         Row(
@@ -521,14 +541,14 @@ fun <T> RockSegmentedBar(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 40.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(20.dp))
                         .selectable(
                             selected = isSelected,
                             role = Role.Tab,
                             onClick = { onSelect(option) }
                         )
                         .rockPressScale(),
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(20.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
@@ -559,10 +579,10 @@ fun RockStatTile(
         modifier = modifier,
         shape = RockShapes.smallCardShape(),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.38f))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(

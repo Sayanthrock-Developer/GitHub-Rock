@@ -170,11 +170,11 @@ private fun lightColors(accentColor: AccentColor, customAccentHex: String?) = ac
 private fun shapesFor(scale: Float): Shapes {
     fun radius(max: Float): androidx.compose.ui.unit.Dp = (max * scale.coerceIn(0f, 1f)).dp
     return Shapes(
-        extraSmall = RoundedCornerShape(radius(10f)),
-        small = RoundedCornerShape(radius(16f)),
-        medium = RoundedCornerShape(radius(22f)),
-        large = RoundedCornerShape(radius(28f)),
-        extraLarge = RoundedCornerShape(radius(36f))
+        extraSmall = RoundedCornerShape(radius(12f)),
+        small = RoundedCornerShape(radius(18f)),
+        medium = RoundedCornerShape(radius(24f)),
+        large = RoundedCornerShape(radius(30f)),
+        extraLarge = RoundedCornerShape(radius(38f))
     )
 }
 
@@ -217,7 +217,20 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
 }
 
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
-    ThemeStyle.Clean -> this
+    ThemeStyle.Clean -> copy(
+        // Rock 2.0 default: tinted canvas, lifted cards, accent-tinted outlines
+        // in light, dark and AMOLED-adjacent dark. Other theme styles keep
+        // their own palettes below, so selecting a theme still changes everything.
+        background = if (dark) Color(0xFF070B12) else Color(0xFFF3F6FB),
+        surface = if (dark) Color(0xFF101722) else Color.White,
+        surfaceVariant = if (dark) Color(0xFF182130) else Color(0xFFE8EEF6),
+        surfaceContainerLowest = if (dark) Color(0xFF05080E) else Color.White,
+        surfaceContainerLow = if (dark) Color(0xFF0C121C) else Color(0xFFF7FAFD),
+        surfaceContainer = if (dark) Color(0xFF121A28) else Color(0xFFEEF3F9),
+        surfaceContainerHigh = if (dark) Color(0xFF1A2436) else Color(0xFFE3EAF4),
+        surfaceContainerHighest = if (dark) Color(0xFF232F45) else Color(0xFFD7E1EE),
+        outlineVariant = primary.copy(alpha = if (dark) 0.30f else 0.24f)
+    )
     ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
         // Liquid glass: a complete translucent surface system over a vivid

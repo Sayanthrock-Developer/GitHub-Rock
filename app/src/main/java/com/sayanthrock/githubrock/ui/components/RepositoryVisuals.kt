@@ -73,9 +73,9 @@ fun RepositoryGalleryCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         repository.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -106,7 +106,7 @@ fun RepositoryGalleryCard(
                 repository.description ?: "No repository description.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 3,
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis
             )
 
@@ -278,13 +278,13 @@ private fun RepositoryMetaPill(
     val foreground = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     Surface(
         modifier = Modifier.clearAndSetSemantics { contentDescription = "$label: $value" },
-        shape = MaterialTheme.shapes.large,
-        color = if (accent) MaterialTheme.colorScheme.primary.copy(alpha = .10f)
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = if (accent) MaterialTheme.colorScheme.primary.copy(alpha = .14f)
         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .58f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

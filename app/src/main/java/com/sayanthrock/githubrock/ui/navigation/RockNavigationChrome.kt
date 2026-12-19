@@ -227,7 +227,7 @@ private fun PremiumBottomBar(
     val barHeight = when (style) {
         NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 56.dp
         NavigationBarStyle.DotIndicator -> 58.dp
-        else -> 64.dp
+        else -> 68.dp
     }
     val horizontalInset = when (style) {
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
@@ -243,7 +243,7 @@ private fun PremiumBottomBar(
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(22.dp)
         NavigationBarStyle.NeonGlow -> RoundedCornerShape(28.dp)
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
-        else -> RoundedCornerShape(30.dp)
+        else -> RoundedCornerShape(34.dp)
     }
     val isTransparentBar = when (style) {
         NavigationBarStyle.Signature,
@@ -281,7 +281,7 @@ private fun PremiumBottomBar(
                 else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
             },
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+            shadowElevation = 8.dp
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -327,7 +327,7 @@ private fun PremiumBottomBar(
                         style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                         style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
                         style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.74f)
+                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
                     },
                     animationSpec = colorSpec(animationStyle, reduceMotion, duration),
                     label = "nav-indicator-color"
@@ -426,12 +426,16 @@ private fun PremiumNavItem(
     val activeIcon = when {
         style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.onPrimaryContainer
         style == NavigationBarStyle.NeonGlow || style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSecondaryContainer
+        style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
+        // Rock 2.0 solid primary indicator: active content uses onPrimary.
+        else -> MaterialTheme.colorScheme.onPrimary
     }
-    val activeLabel = if (style == NavigationBarStyle.Signature) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val activeLabel = when {
+        style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.onPrimaryContainer
+        style == NavigationBarStyle.NeonGlow ||
+            style == NavigationBarStyle.GradientBar ||
+            style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onPrimary
     }
     val inactive = MaterialTheme.colorScheme.onSurfaceVariant
     val iconTint by animateColorAsState(
