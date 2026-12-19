@@ -61,5 +61,11 @@ class FirebaseGitHubAuthTest {
         )
         assertTrue(certMsg.contains("SHA-1"))
         assertTrue(certMsg.contains("One-time code"))
+
+        val localizedCertMsg = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("There was an error while trying to get your package certificate hash.")
+        )
+        assertTrue(localizedCertMsg.contains("SHA-1"))
+        assertTrue(localizedCertMsg.contains("One-time code"))
     }
 }
