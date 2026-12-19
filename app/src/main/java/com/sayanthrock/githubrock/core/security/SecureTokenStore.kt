@@ -28,6 +28,8 @@ data class StoredAccount(
 interface TokenStore {
     fun read(): StoredTokens?
     fun save(tokens: StoredTokens)
+    /** Save only if [accountId] still exists; never writes into another account. */
+    fun saveForAccount(accountId: String, tokens: StoredTokens): Boolean = false
     fun clear()
     fun accounts(): List<StoredAccount> = emptyList()
     fun activeAccountId(): String? = accounts().firstOrNull()?.id
@@ -61,6 +63,11 @@ class KeystoreTokenStore internal constructor(
     override fun save(tokens: StoredTokens) {
         val active = activeAccount()
         if (active == null) addAccount(tokens) else writeAccount(active.copy(tokens = tokens))
+    }
+    override fun saveForAccount(accountId: String, tokens: StoredTokens): Boolean {
+        val account = accounts().firstOrNull { it.id == accountId } ?: return false
+        writeAccount(account.copy(tokens = tokens))
+        return true
     }
     override fun clear() { preferences.edit().clear().apply() }
 

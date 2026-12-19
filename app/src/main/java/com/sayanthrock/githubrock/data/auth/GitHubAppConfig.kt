@@ -52,8 +52,17 @@ object GitHubAppConfig {
         get() = reviewAccessUrl ?: "https://github.com/settings/applications"
 
     /** SAML SSO sign-in page for an organization that requires it. */
-    fun organizationSsoUrl(organization: String): String =
-        "https://github.com/orgs/${organization.trim()}/sso"
+    fun organizationSsoUrl(organization: String): String {
+        val login = organization.trim().removePrefix("@")
+        // Only a plain organization login may form the path; anything else
+        // falls back to GitHub's security settings instead of building a
+        // crafted URL from untrusted text.
+        return if (login.matches(Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"))) {
+            "https://github.com/orgs/$login/sso"
+        } else {
+            "https://github.com/settings/security"
+        }
+    }
 
     /** GitHub App client IDs start with "Iv"; classic OAuth App IDs start with "Ov". */
     fun isGitHubAppClientId(clientId: String): Boolean =

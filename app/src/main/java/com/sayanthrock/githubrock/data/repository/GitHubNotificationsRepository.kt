@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.core.security.TokenStore
+import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,12 +20,16 @@ class NotificationsAuthException : IllegalStateException("GitHub authentication 
 class GitHubNotificationsRepository @Inject constructor(
     private val githubApi: GitHubRestApi,
     private val tokenStore: TokenStore,
-    private val systemNotifications: GitHubNotificationManager
+    private val systemNotifications: GitHubNotificationManager,
+    private val authRepository: DeviceFlowAuthRepository
 ) {
-    private fun requireSession() {
+    private suspend fun requireSession() {
         if (tokenStore.guestMode() || tokenStore.read()?.accessToken.isNullOrBlank()) {
             throw NotificationsAuthException()
         }
+        // Expiring GitHub App user tokens last 8 hours; refresh before use
+        // so background sync does not keep calling with a dead token.
+        if (!authRepository.refreshIfNeeded()) throw NotificationsAuthException()
     }
 
     suspend fun load(page: Int, perPage: Int = 50): List<GitHubNotification> =
@@ -41,6 +46,8 @@ class GitHubNotificationsRepository @Inject constructor(
             if (ok) systemNotifications.cancel(id)
         }
     }
+
+    fun currentAccessToken(): String? = tokenStore.read()?.accessToken
 
     fun clearSystemNotifications() = systemNotifications.cancelAllGitHub()
 
