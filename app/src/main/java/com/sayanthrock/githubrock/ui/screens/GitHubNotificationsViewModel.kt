@@ -6,6 +6,7 @@ import com.sayanthrock.githubrock.core.model.GitHubNotification
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.NotificationsAuthException
+import com.sayanthrock.githubrock.data.auth.classifyGitHubAuthError
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -100,7 +101,11 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
 
     private fun message(error: Throwable) = when (error) {
         is NotificationsAuthException -> "Sign in to a GitHub account to see notifications."
-        is retrofit2.HttpException -> if (error.code() == 401 || error.code() == 403) "GitHub authentication is required to load notifications." else "GitHub notifications are temporarily unavailable (HTTP ${error.code()})."
+        // A GitHub App user token (ghu_) has no notifications permission;
+        // say so honestly instead of claiming the user is signed out.
+        is retrofit2.HttpException -> classifyGitHubAuthError(
+            error, accessToken = repository.currentAccessToken(), notificationsEndpoint = true
+        ).message
         else -> "Unable to reach GitHub. Check your connection and try again."
     }
 
@@ -167,7 +172,9 @@ class ManageNotificationsViewModel @Inject constructor(private val repository: G
     }
     private fun manageMessage(error: Throwable) = when (error) {
         is NotificationsAuthException -> "Sign in to a GitHub account to manage subscriptions. Guests cannot use this."
-        is retrofit2.HttpException -> if (error.code() == 401 || error.code() == 403) "GitHub authentication is required to manage subscriptions." else "GitHub subscriptions are temporarily unavailable (HTTP ${error.code()})."
+        is retrofit2.HttpException -> classifyGitHubAuthError(
+            error, accessToken = repository.currentAccessToken(), notificationsEndpoint = true
+        ).message
         else -> "Unable to reach GitHub. Check your connection and try again."
     }
 }

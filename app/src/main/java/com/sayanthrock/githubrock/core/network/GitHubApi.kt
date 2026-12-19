@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Headers
@@ -16,13 +18,21 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/**
+ * OAuth token endpoints. Device and refresh codes are credentials, so they
+ * travel in the POST form body — never in the URL query string, where they
+ * could be captured by logs, proxies, or diagnostics.
+ */
 interface GitHubAuthApi {
     @Headers("Accept: application/json")
-    @POST("login/device/code") suspend fun requestDeviceCode(@Query("client_id") clientId: String, @Query("scope") scope: String): DeviceCodeResponse
+    @FormUrlEncoded
+    @POST("login/device/code") suspend fun requestDeviceCode(@Field("client_id") clientId: String, @Field("scope") scope: String): DeviceCodeResponse
     @Headers("Accept: application/json")
-    @POST("login/oauth/access_token") suspend fun requestToken(@Query("client_id") clientId: String, @Query("device_code") deviceCode: String, @Query("grant_type") grantType: String = "urn:ietf:params:oauth:grant-type:device_code"): DeviceTokenResponse
+    @FormUrlEncoded
+    @POST("login/oauth/access_token") suspend fun requestToken(@Field("client_id") clientId: String, @Field("device_code") deviceCode: String, @Field("grant_type") grantType: String = "urn:ietf:params:oauth:grant-type:device_code"): DeviceTokenResponse
     @Headers("Accept: application/json")
-    @POST("login/oauth/access_token") suspend fun refreshToken(@Query("client_id") clientId: String, @Query("grant_type") grantType: String = "refresh_token", @Query("refresh_token") refreshToken: String): DeviceTokenResponse
+    @FormUrlEncoded
+    @POST("login/oauth/access_token") suspend fun refreshToken(@Field("client_id") clientId: String, @Field("grant_type") grantType: String = "refresh_token", @Field("refresh_token") refreshToken: String): DeviceTokenResponse
 }
 
 interface GitHubRestApi {

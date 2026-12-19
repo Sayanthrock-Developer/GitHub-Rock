@@ -191,10 +191,13 @@ object DownloadMirror {
  * Authorization/Cookie stripped before the request leaves the device.
  */
 object DownloadTokenPolicy {
+    // Signed asset hosts (objects/release-assets/github-releases
+    // githubusercontent.com) are intentionally absent: their URLs already
+    // carry a signature, so the user token must not be sent there too.
     private val githubHosts = setOf(
         "api.github.com", "github.com", "uploads.github.com",
-        "objects.githubusercontent.com", "release-assets.githubusercontent.com",
-        "github-releases.githubusercontent.com", "codeload.github.com"
+        "codeload.github.com", "raw.githubusercontent.com",
+        "gist.githubusercontent.com", "media.githubusercontent.com"
     )
 
     fun maySendGitHubToken(host: String?): Boolean {

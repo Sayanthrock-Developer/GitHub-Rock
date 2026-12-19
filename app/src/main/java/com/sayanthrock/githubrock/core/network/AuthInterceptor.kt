@@ -47,7 +47,7 @@ class AuthInterceptor @Inject constructor(
                 // can never ride along on a forge/mirror request (forge PATs are
                 // attached separately, per exact host, by ForgeApiClient).
                 // HTTPS only: a plaintext GitHub URL must not carry the token.
-                if (gitHubHost && original.url.isHttps) {
+                if (isGitHubTokenHost(original.url.host) && original.url.isHttps) {
                     tokenStore.read()?.accessToken?.takeIf(String::isNotBlank)?.let {
                         header("Authorization", "Bearer $it")
                     }
@@ -66,3 +66,18 @@ internal fun isGitHubHost(host: String): Boolean {
     return normalized == "github.com" || normalized == "api.github.com" ||
         normalized.endsWith(".github.com") || normalized.endsWith(".githubusercontent.com")
 }
+
+/**
+ * Hosts that may receive the user access token. Deliberately narrower than
+ * [isGitHubHost]: signed download hosts (objects/release-assets
+ * githubusercontent.com) already carry their own signature and must not
+ * also receive the credential, and arbitrary *.github.com subdomains are
+ * not API endpoints. Private raw/gist content hosts are included because
+ * they serve authenticated content directly.
+ */
+internal fun isGitHubTokenHost(host: String): Boolean =
+    host.lowercase().removeSuffix(".") in setOf(
+        "api.github.com", "github.com", "uploads.github.com",
+        "codeload.github.com", "raw.githubusercontent.com",
+        "gist.githubusercontent.com", "media.githubusercontent.com"
+    )
