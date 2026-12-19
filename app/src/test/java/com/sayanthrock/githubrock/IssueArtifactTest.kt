@@ -40,7 +40,7 @@ class IssueArtifactTest {
     }
 
     @Test fun createRequestEncodesDocumentedFields() {
-        val encoded = Json.encodeToString(
+        val encoded = Json { encodeDefaults = true }.encodeToString(
             IssueArtifactRequest.serializer(),
             IssueArtifactRequest("generic", "Research", "## Findings")
         )
