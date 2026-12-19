@@ -31,19 +31,19 @@ data class CommunityData(
     val notes: List<String>
 )
 
-private fun JsonObject.str(key: String): String? =
+private fun JsonObject.strOrNull(key: String): String? =
     this[key]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
 
 internal fun parseDiscussionNodes(data: JsonObject?): Pair<Boolean?, List<CommunityItem>> {
-    val repo = (data?.get("repository") as? JsonObject) ?: return null to emptyList()
+    val repo = (data?.get("repository") as? JsonObject) ?: return Pair<Boolean?, List<CommunityItem>>(null, emptyList())
     val enabled = repo["hasDiscussionsEnabled"]?.jsonPrimitive?.booleanOrNull
     val nodes = ((repo["discussions"] as? JsonObject)?.get("nodes") as? JsonArray)
         .orEmpty()
     val items = nodes.mapNotNull { node ->
         val obj = node as? JsonObject ?: return@mapNotNull null
-        val title = obj.str("title") ?: return@mapNotNull null
-        val category = (obj["category"] as? JsonObject)?.str("name")
-        val author = (obj["author"] as? JsonObject)?.str("login")
+        val title = obj.strOrNull("title") ?: return@mapNotNull null
+        val category = (obj["category"] as? JsonObject)?.strOrNull("name")
+        val author = (obj["author"] as? JsonObject)?.strOrNull("login")
         val comments = ((obj["comments"] as? JsonObject)?.get("totalCount"))
             ?.jsonPrimitive?.intOrNull
         CommunityItem(
@@ -52,9 +52,9 @@ internal fun parseDiscussionNodes(data: JsonObject?): Pair<Boolean?, List<Commun
                 category,
                 author?.let { "@$it" },
                 comments?.let { "$it comments" },
-                obj.str("updatedAt")?.take(10)
+                obj.strOrNull("updatedAt")?.take(10)
             ).joinToString(" · ").takeIf { it.isNotBlank() },
-            url = obj.str("url")
+            url = obj.strOrNull("url")
         )
     }
     return enabled to items
@@ -66,30 +66,30 @@ internal fun parseProjectNodes(data: JsonObject?): List<CommunityItem> {
         .orEmpty()
     return nodes.mapNotNull { node ->
         val obj = node as? JsonObject ?: return@mapNotNull null
-        val title = obj.str("title") ?: return@mapNotNull null
+        val title = obj.strOrNull("title") ?: return@mapNotNull null
         CommunityItem(
             title = title,
             subtitle = listOfNotNull(
-                obj.str("shortDescription"),
+                obj.strOrNull("shortDescription"),
                 if (obj["closed"]?.jsonPrimitive?.booleanOrNull == true) "closed" else "open",
-                obj.str("updatedAt")?.take(10)
+                obj.strOrNull("updatedAt")?.take(10)
             ).joinToString(" · ").takeIf { it.isNotBlank() },
-            url = obj.str("url")
+            url = obj.strOrNull("url")
         )
     }
 }
 
 internal fun parsePackages(items: List<JsonObject>): List<CommunityItem> =
     items.mapNotNull { obj ->
-        val name = obj.str("name") ?: return@mapNotNull null
+        val name = obj.strOrNull("name") ?: return@mapNotNull null
         CommunityItem(
             title = name,
             subtitle = listOfNotNull(
-                obj.str("package_type"),
-                obj.str("visibility"),
-                obj.str("updated_at")?.take(10)
+                obj.strOrNull("package_type"),
+                obj.strOrNull("visibility"),
+                obj.strOrNull("updated_at")?.take(10)
             ).joinToString(" · ").takeIf { it.isNotBlank() },
-            url = obj.str("html_url")
+            url = obj.strOrNull("html_url")
         )
     }
 
@@ -97,16 +97,16 @@ internal fun parseCodespaces(body: JsonObject?): List<CommunityItem> {
     val list = (body?.get("codespaces") as? JsonArray).orEmpty()
     return list.mapNotNull { node ->
         val obj = node as? JsonObject ?: return@mapNotNull null
-        val name = obj.str("display_name") ?: obj.str("name")
+        val name = obj.strOrNull("display_name") ?: obj.strOrNull("name")
             ?: return@mapNotNull null
         CommunityItem(
             title = name,
             subtitle = listOfNotNull(
-                obj.str("state"),
-                (obj["repository"] as? JsonObject)?.str("full_name"),
-                obj.str("last_used_at")?.take(10)
+                obj.strOrNull("state"),
+                (obj["repository"] as? JsonObject)?.strOrNull("full_name"),
+                obj.strOrNull("last_used_at")?.take(10)
             ).joinToString(" · ").takeIf { it.isNotBlank() },
-            url = obj.str("web_url")
+            url = obj.strOrNull("web_url")
         )
     }
 }
@@ -143,7 +143,7 @@ class GitHubCommunityRepository @Inject constructor(
             val (discussionsEnabled, discussions) = discussionsResult
                 .getOrElse {
                     notes += "Discussions could not be loaded: ${it.message ?: "unknown error"}"
-                    null to emptyList()
+                    Pair<Boolean?, List<CommunityItem>>(null, emptyList())
                 }
 
             val projects = runCatchingPreservingCancellation {
