@@ -5,12 +5,12 @@ import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,10 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
@@ -47,9 +48,7 @@ import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.ProfileExplorerState
 import com.sayanthrock.githubrock.ui.components.LogoutConfirmationSheet
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
-import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
-import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
@@ -158,28 +157,20 @@ fun ProfileScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = StandardScreenPadding,
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
     ) {
-        item {
-            RockReveal(0) {
-                RockScreenHeroHeader(
-                    title = tr("Profile"),
-                    eyebrow = tr("GITHUB ROCK"),
-                    subtitle = tr("Your account, libraries and app preferences.")
-                )
-            }
-        }
-        item { RockReveal(1) { CompactProfileCard(displayedProfile, mode, openFullProfile, onOpenRepositories, onOpenFollowers, onOpenFollowing) } }
+        item { RockReveal(0) { ProfileHeader() } }
+        item { RockReveal(1) { ProfileHeroCard(displayedProfile, mode, openFullProfile, onOpenRepositories, onOpenFollowers, onOpenFollowing) } }
         if (explorerState.loading) {
             item { RockReveal(2) { AppLoadingIndicator(compact = true) } }
         }
         explorerState.error?.let { message ->
             item { RockReveal(2) { Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(RockSpacing.md), color = MaterialTheme.colorScheme.onErrorContainer) } } }
         }
-        item { RockReveal(2) { ProfileMenuGroup("Library", libraryItems) } }
-        item { RockReveal(3) { ProfileMenuGroup("Updates", updateItems) } }
-        item { RockReveal(4) { ProfileMenuGroup("App", appItems) } }
-        item { RockReveal(5) { ProfileMenuGroup("Account", accountItems) } }
+        item { RockReveal(2) { ProfileMenuGroup("Library", libraryItems, accentOffset = 0) } }
+        item { RockReveal(3) { ProfileMenuGroup("Updates", updateItems, accentOffset = 1) } }
+        item { RockReveal(4) { ProfileMenuGroup("App", appItems, accentOffset = 2) } }
+        item { RockReveal(5) { ProfileMenuGroup("Account", accountItems, accentOffset = 0) } }
     }
 
     if (showLogoutSheet) {
@@ -198,7 +189,35 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun CompactProfileCard(
+private fun ProfileHeader() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+    ) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+            Text(
+                tr("GITHUB ROCK"),
+                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+        Text(
+            tr("Profile"),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Text(
+            tr("Your account, libraries and app preferences."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+@Composable
+private fun ProfileHeroCard(
     profile: GitHubUser?,
     mode: AppMode,
     onClick: (() -> Unit)?,
@@ -212,177 +231,223 @@ private fun CompactProfileCard(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.md),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                modifier = Modifier.size(96.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
             ) {
-                Surface(
-                    modifier = Modifier.size(78.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
-                ) {
-                    if (!profile?.avatarUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = profile?.avatarUrl,
-                            contentDescription = "${profile?.login} avatar",
-                            modifier = Modifier.size(78.dp).clip(CircleShape)
-                        )
-                    } else {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                profile?.login?.take(2)?.uppercase(Locale.ROOT) ?: "GR",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                if (!profile?.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = profile?.avatarUrl,
+                        contentDescription = "${profile?.login} avatar",
+                        modifier = Modifier.size(96.dp).clip(CircleShape)
+                    )
+                } else {
+                    Box(contentAlignment = Alignment.Center) {
                         Text(
-                            mode.name.uppercase(Locale.ROOT),
-                            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            profile?.name ?: profile?.login ?: "GitHub Rock",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            profile?.login?.let { "@$it" } ?: mode.name,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            profile?.login?.take(2)?.uppercase(Locale.ROOT) ?: "GR",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
+            }
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                Text(
+                    mode.name.uppercase(Locale.ROOT),
+                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    profile?.name ?: profile?.login ?: "GitHub Rock",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    profile?.login?.let { "@$it" } ?: mode.name,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
             }
             profile?.bio?.takeIf(String::isNotBlank)?.let { bio ->
                 Text(
                     bio,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                    textAlign = TextAlign.Center
                 )
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RockShapes.smallCardShape(),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = .74f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             ) {
-                CompactProfileMetric(profile?.publicRepos ?: 0, "Repos", Modifier.weight(1f), onOpenRepositories)
-                CompactProfileMetric(profile?.followers ?: 0, "Followers", Modifier.weight(1f), onOpenFollowers)
-                CompactProfileMetric(profile?.following ?: 0, "Following", Modifier.weight(1f), onOpenFollowing)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = RockSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ProfileMetric(profile?.publicRepos ?: 0, "Repos", Modifier.weight(1f), onOpenRepositories)
+                    ProfileMetricDivider()
+                    ProfileMetric(profile?.followers ?: 0, "Followers", Modifier.weight(1f), onOpenFollowers)
+                    ProfileMetricDivider()
+                    ProfileMetric(profile?.following ?: 0, "Following", Modifier.weight(1f), onOpenFollowing)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CompactProfileMetric(value: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+private fun ProfileMetricDivider() {
+    Box(
+        Modifier
+            .width(1.dp)
+            .height(40.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+    )
+}
+
+@Composable
+private fun ProfileMetric(value: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     Surface(
         onClick = onClick,
         modifier = modifier.rockPressScale(),
         shape = RockShapes.smallCardShape(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = .74f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+        color = Color.Transparent
     ) {
         Column(
-            modifier = Modifier.padding(vertical = RockSpacing.sm),
+            modifier = Modifier.padding(vertical = RockSpacing.sm, horizontal = RockSpacing.xxs),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(value.toString(), style = MaterialTheme.typography.titleLarge.tabular, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value.toString(),
+                style = MaterialTheme.typography.titleLarge.tabular,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
 
 @Composable
-private fun ProfileMenuGroup(title: String, items: List<ProfileMenuItem>) {
+private fun ProfileMenuGroup(title: String, items: List<ProfileMenuItem>, accentOffset: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-        StandardSectionHeader(title = title)
-        items.chunked(2).forEach { rowItems ->
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-            ) {
-                rowItems.forEach { item ->
-                    ProfileMenuRow(item, Modifier.weight(1f))
-                }
-                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileMenuRow(item: ProfileMenuItem, modifier: Modifier = Modifier) {
-    val accent = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    val iconTint = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimaryContainer
-    val iconBackground = if (item.destructive) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
-    }
-    Surface(
-        onClick = item.onClick,
-        modifier = modifier.heightIn(min = 122.dp).rockPressScale(),
-        shape = RockShapes.cardShape(),
-        color = rockSurfaceColor(RockSurfaceRole.Card),
-        border = if (item.destructive) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = .35f))
-        } else {
-            rockSurfaceBorder(RockSurfaceRole.Card)
-        }
-    ) {
-        Column(
-            Modifier.padding(RockSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = RockSpacing.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.size(44.dp), shape = RoundedCornerShape(15.dp), color = iconBackground) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(item.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(21.dp))
-                    }
-                }
-                if (!item.destructive) {
-                    Surface(Modifier.size(28.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                RockIcon.ChevronRight.vector(),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.title, color = accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(
-                    item.subtitle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    items.size.toString(),
+                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RockShapes.cardShape(),
+            color = rockSurfaceColor(RockSurfaceRole.Card),
+            border = rockSurfaceBorder(RockSurfaceRole.Card)
+        ) {
+            Column {
+                items.forEachIndexed { index, item ->
+                    ProfileMenuRow(item, accentIndex = accentOffset + index)
+                    if (index != items.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 80.dp, end = RockSpacing.md),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(item: ProfileMenuItem, accentIndex: Int) {
+    val accent = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val iconTint = when {
+        item.destructive -> MaterialTheme.colorScheme.error
+        accentIndex % 3 == 1 -> MaterialTheme.colorScheme.onSecondaryContainer
+        accentIndex % 3 == 2 -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val iconBackground = when {
+        item.destructive -> MaterialTheme.colorScheme.errorContainer
+        accentIndex % 3 == 1 -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+        accentIndex % 3 == 2 -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
+        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 76.dp)
+            .clickable(onClick = item.onClick)
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = iconBackground) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(item.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(23.dp))
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                item.title,
+                color = accent,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                item.subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        Icon(
+            RockIcon.ChevronRight.vector(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
