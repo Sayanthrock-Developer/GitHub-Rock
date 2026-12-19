@@ -182,4 +182,31 @@ object SigningDriftPolicy {
             establishes = true
         )
     }
+
+    /**
+     * Decides whether the live installed app's signing certificate may update
+     * a tracked app's stored trust baseline.
+     *
+     * - Unreadable installed signer: never erase or alter the baseline.
+     * - No stored baseline yet: adopt the installed app's real signer (`installed_app`).
+     * - Same signer: no update needed.
+     * - Different signer with valid Android signing lineage proving rotation from
+     *   the stored baseline: advance the baseline (`lineage_rotation`).
+     * - Different signer without lineage proof: keep the stored baseline so the
+     *   signing-drift warning and explicit user review remain active.
+     */
+    fun resolveInstalledTrustUpdate(
+        trustedCertificateSha256: String?,
+        installedCertificateSha256: String?,
+        installedLineageCertificateSha256: Set<String> = emptySet()
+    ): Pair<String, String>? {
+        val installed = normaliseCertificateSha256(installedCertificateSha256) ?: return null
+        val trusted = normaliseCertificateSha256(trustedCertificateSha256)
+            ?: return installed to "installed_app"
+        if (certificatesEqual(installed, trusted)) return null
+        val lineage = installedLineageCertificateSha256
+            .mapNotNull(::normaliseCertificateSha256)
+            .toSet()
+        return if (trusted in lineage) installed to "lineage_rotation" else null
+    }
 }

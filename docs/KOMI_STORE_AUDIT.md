@@ -65,3 +65,45 @@ Still not added: ratings/reviews/announcements and desktop builds (backend /
 platform), AI options (excluded). GitLab tracked apps keep using the
 provider's latest release; the prerelease channel applies to GitHub/forge
 sources.
+
+## Re-audit 2026-12-19
+
+Updated `~/komi-store` to `efda530` (including commits `#1179`–`#1224` and
+`#1273`) and `~/GitHub-Rock` to `cd37192` (PR `#500`–`#502`). No Komi Store
+code, branding, or assets were copied.
+
+Already covered in GitHub Rock:
+
+- Download mirror picker with `Direct GitHub` default, `Pick fastest`, real
+  mirror probing, and `Test selected` (PR `#501`)
+- On-device diagnostics ring buffer, redaction, and uncaught-exception handler
+  (`DiagnosticsStore`)
+- Third-party installer handoff (`ThirdPartyInstaller`) and standard package
+  installer with downgrade/signature pre-checks (`StandardPackageInstaller`)
+- Rebuilt-release detection using digest, asset id, and size+updated timestamp
+  (`GitHubAppUpdateRepository.isRebuiltRelease`)
+- Per-app prerelease channel and APK asset-pattern filter
+
+Added from this re-audit (genuinely missing, necessary, and tested):
+
+- **HTML `<table>` block parsing in `MarkdownRenderer`** (inspired by `#1201`):
+  multi-line and single-line README HTML tables (`<thead>`/`<tbody>`/`<tr>`/
+  `<th>`/`<td>`, links, image alt text, `<br>`, inline formatting, HTML
+  entities) now render as structured `MarkdownBlockKind.Table` blocks instead
+  of flattened paragraphs. Unclosed tables fall through without hiding content,
+  and uneven rows are padded to match `ResponsiveMarkdownTable`.
+- **Safe installed-signer baseline sync in `PackageInstallTracker` and
+  `SigningDriftPolicy`** (inspired by `#1199`): reconciling an installed or
+  externally updated tracked app now adopts its live signing certificate when
+  no baseline is stored yet (`installed_app`) and advances it on Android
+  signing-lineage rotation (`lineage_rotation`), while never erasing a known
+  baseline or silently overwriting an unverified signer change.
+
+Still not added, and why:
+
+- Ratings/reviews/announcements and desktop builds (backend / platform).
+- AI options (excluded by user preference).
+- Silently overwriting a stored trusted certificate on an unverified external
+  signer change (preserves GitHub Rock's signing-drift review gate).
+- SQLite oversized-row fallback (Room table here does not cache large README
+  blobs).

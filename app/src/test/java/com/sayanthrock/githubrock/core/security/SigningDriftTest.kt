@@ -93,4 +93,27 @@ class SigningDriftTest {
         assertEquals(SigningDriftStatus.UNAVAILABLE, result.status)
         assertEquals(InstallDecision.REQUIRE_REVIEW, result.decision)
     }
+
+    @Test fun installedTrustBaselineAdoptsFirstSignerAndNeverErases() {
+        assertEquals(
+            null,
+            SigningDriftPolicy.resolveInstalledTrustUpdate(trusted, null)
+        )
+        assertEquals(
+            trusted to "installed_app",
+            SigningDriftPolicy.resolveInstalledTrustUpdate(null, trusted)
+        )
+        assertEquals(
+            null,
+            SigningDriftPolicy.resolveInstalledTrustUpdate(trusted, trusted)
+        )
+        assertEquals(
+            rotated to "lineage_rotation",
+            SigningDriftPolicy.resolveInstalledTrustUpdate(trusted, rotated, setOf(trusted))
+        )
+        assertEquals(
+            null,
+            SigningDriftPolicy.resolveInstalledTrustUpdate(trusted, stranger, emptySet())
+        )
+    }
 }
