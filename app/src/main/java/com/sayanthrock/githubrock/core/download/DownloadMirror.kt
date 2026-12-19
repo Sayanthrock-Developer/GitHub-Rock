@@ -3,12 +3,41 @@ package com.sayanthrock.githubrock.core.download
 import java.net.InetAddress
 import java.net.URI
 
-/** User-configured download mirror. Disabled by default; never a silent default. */
+/**
+ * Persisted Download Mirror selection. Direct GitHub is the default; a mirror is
+ * only ever used after the user picks one on the Download Mirror screen.
+ * [enabled]/[prefix] are the pre-screen legacy fields, kept so existing installs
+ * migrate: a legacy enabled prefix becomes that preset (or Custom) selection.
+ */
 data class DownloadMirrorSettings(
     val enabled: Boolean = false,
-    val prefix: String = ""
+    val prefix: String = "",
+    /** One of [DownloadMirror] selection ids; blank = derive from legacy fields. */
+    val selectionId: String = "",
+    val customPrefix: String = "",
+    /** Fastest mirror id found by the last real Pick-fastest probe, if any. */
+    val fastestId: String? = null
 ) {
-    val isUsable: Boolean get() = enabled && DownloadMirror.validatePrefix(prefix) == null
+    val effectiveSelectionId: String
+        get() = when {
+            selectionId.isNotBlank() -> selectionId
+            !enabled || prefix.isBlank() -> DownloadMirror.DIRECT_ID
+            else -> DownloadMirror.presetForPrefix(prefix)?.id ?: DownloadMirror.CUSTOM_ID
+        }
+    val effectiveCustomPrefix: String get() = customPrefix.ifBlank { prefix }
+    /** Prefix downloads should use now, or null for Direct GitHub. */
+    val resolvedPrefix: String?
+        get() = when (val id = effectiveSelectionId) {
+            DownloadMirror.DIRECT_ID -> null
+            DownloadMirror.PICK_FASTEST_ID -> when (fastestId) {
+                null, DownloadMirror.DIRECT_ID -> null
+                DownloadMirror.CUSTOM_ID -> effectiveCustomPrefix.takeIf { DownloadMirror.validatePrefix(it) == null }
+                else -> DownloadMirror.presetById(fastestId)?.prefix
+            }
+            DownloadMirror.CUSTOM_ID -> effectiveCustomPrefix.takeIf { DownloadMirror.validatePrefix(it) == null }
+            else -> DownloadMirror.presetById(id)?.prefix
+        }
+    val isUsable: Boolean get() = resolvedPrefix != null
 }
 
 object DownloadMirror {
@@ -24,6 +53,34 @@ object DownloadMirror {
      */
     const val GH_PROXY_PRESET_PREFIX = "https://gh.api.99988866.xyz/"
     const val GH_PROXY_PROJECT_URL = "https://github.com/hunshcn/gh-proxy"
+
+    const val DIRECT_ID = "direct"
+    const val PICK_FASTEST_ID = "pick_fastest"
+    const val CUSTOM_ID = "custom"
+
+    /**
+     * Community mirrors shown on the Download Mirror screen. All except jsDelivr
+     * are gh-proxy-style prefix proxies: `<prefix>` + full original GitHub URL
+     * (ghfast.top, github.moeyy.xyz, gh-proxy.com and gh.api.99988866.xyz are
+     * documented/observed in that form; ghps.cc is listed by the user and probed
+     * honestly — if it does not answer in that form it shows as down).
+     * fastly.jsdelivr.net is a CDN for repository files
+     * (`/gh/<owner>/<repo>@<version>/<file>`), not a release-asset prefix proxy,
+     * so it is probed for reachability but never used to rewrite release assets.
+     */
+    data class MirrorPreset(val id: String, val label: String, val prefix: String?, val releaseAssets: Boolean = true)
+    val communityPresets: List<MirrorPreset> = listOf(
+        MirrorPreset("ghfast_top", "ghfast.top", "https://ghfast.top/"),
+        MirrorPreset("github_moeyy_xyz", "github.moeyy.xyz", "https://github.moeyy.xyz/"),
+        MirrorPreset("gh_proxy_com", "gh-proxy.com", "https://gh-proxy.com/"),
+        MirrorPreset("ghps_cc", "ghps.cc", "https://ghps.cc/"),
+        MirrorPreset("gh_api_99988866_xyz", "gh.api.99988866.xyz", GH_PROXY_PRESET_PREFIX),
+        MirrorPreset("fastly_jsdelivr_net", "fastly.jsdelivr.net", null, releaseAssets = false)
+    )
+    fun presetById(id: String?): MirrorPreset? = communityPresets.firstOrNull { it.id == id }
+    fun presetForPrefix(prefix: String): MirrorPreset? = communityPresets.firstOrNull {
+        it.prefix != null && prefix.trim().trimEnd('/').equals(it.prefix.trimEnd('/'), ignoreCase = true)
+    }
 
     /** Hosts gh-proxy can accelerate (release/archive/raw/gist files). */
     private val ghProxyOriginHosts = setOf(
@@ -62,17 +119,21 @@ object DownloadMirror {
      * original file name stays the last path segment, so the saved name is preserved.
      */
     fun buildMirrorUrl(originalUrl: String, settings: DownloadMirrorSettings): String? {
-        if (!settings.isUsable) return null
+        val prefix = settings.resolvedPrefix?.trim() ?: return null
         val original = originalUrl.trim()
         val uri = runCatching { URI(original) }.getOrNull() ?: return null
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
         if (uri.userInfo != null || uri.fragment != null) return null
-        val fileName = uri.path?.substringAfterLast('/')?.takeIf(String::isNotBlank) ?: return null
-        val prefix = settings.prefix.trim()
-        // gh-proxy only accelerates GitHub files; never route forge/other hosts
-        // through the public demo preset (a custom self-hosted prefix is the
-        // user's own choice and keeps the generic behaviour).
-        if (isGhProxyPreset(prefix) && uri.host.lowercase() !in ghProxyOriginHosts) return null
+        // Signed URLs (query string) are never sent to a mirror: the signature
+        // would leak to a third party and proxies may strip it anyway.
+        if (uri.rawQuery != null) return null
+        // Raw path: percent-encoded file names must stay encoded end to end.
+        val fileName = uri.rawPath?.substringAfterLast('/')?.takeIf(String::isNotBlank) ?: return null
+        // Preset mirrors are gh-proxy-style and only accelerate GitHub files;
+        // never route forge/other hosts through them (a custom self-hosted
+        // prefix is the user's own choice and keeps the generic behaviour).
+        val isPreset = presetForPrefix(prefix) != null
+        if (isPreset && uri.host.lowercase() !in ghProxyOriginHosts) return null
         val built = if (URL_PLACEHOLDER in prefix) {
             prefix.replace(URL_PLACEHOLDER, original)
         } else {
@@ -83,13 +144,17 @@ object DownloadMirror {
         // Host-confusion guard: the mirror must actually be a different host than the
         // origin, otherwise the "fallback" is just the same failing/confused endpoint.
         if (builtUri.host.equals(uri.host, ignoreCase = true)) return null
-        if (!builtUri.path.orEmpty().endsWith("/$fileName")) return null
+        if (!builtUri.rawPath.orEmpty().endsWith("/$fileName")) return null
         return built
     }
 
-    /** Candidate order: original first, mirror only as fallback after primary failure. */
+    /**
+     * Candidate order: the selected mirror first (that is what selecting it
+     * means), original GitHub URL as fallback when the mirror fails.
+     * Direct selection = original only.
+     */
     fun candidateUrls(originalUrl: String, settings: DownloadMirrorSettings): List<String> =
-        listOfNotNull(originalUrl.trim().takeIf(String::isNotBlank), buildMirrorUrl(originalUrl, settings)).distinct()
+        listOfNotNull(buildMirrorUrl(originalUrl, settings), originalUrl.trim().takeIf(String::isNotBlank)).distinct()
 
     /**
      * Label shown with the download so the source is never hidden. Mirror content is
@@ -105,7 +170,7 @@ object DownloadMirror {
         } else {
             "unverified mirror content — no SHA-256 available; review before installing"
         }
-        return "Source: $originHost · Mirror fallback: $mirrorHost ($verification)"
+        return "Mirror: $mirrorHost · Original: $originHost fallback ($verification)"
     }
 
     fun isPrivateOrLoopback(host: String): Boolean {

@@ -99,24 +99,30 @@ class DownloadRepository @Inject constructor(
         val initialVerificationStatus = if (resolvedExpectedSha256 != null ||
             resolvedChecksumSource == ChecksumSource.RELEASE_CHECKSUM_FILE
         ) ChecksumVerificationStatus.PENDING else ChecksumVerificationStatus.UNAVAILABLE
-        // Opt-in mirror fallback (Tweaks > Network, off by default, settings
-        // only — no picker): the original URL stays primary; DownloadWorker
-        // only tries the fallback after the primary fails. An explicit caller
-        // fallback still wins over the mirror. Tokens never go to mirrors:
-        // AuthInterceptor is host-scoped and MirrorSafeDownloadInterceptor
-        // strips credentials per redirect hop (see AppModule).
-        val mirrorUrl = DownloadMirror.buildMirrorUrl(resolvedUrl, preferences.downloadMirror.first())
+        // Download Mirror (Tweaks > Network, Direct GitHub by default): a
+        // selected mirror is tried first for GitHub release assets, with the
+        // original URL as fallback when the mirror fails. The mirror is built
+        // from the public browser download URL when available — never from an
+        // api.github.com URL, which needs auth and stays direct. Private
+        // assets therefore fail over to the authenticated original. Tokens
+        // never go to mirrors: MirrorSafeDownloadInterceptor strips
+        // credentials per redirect hop. Checksum URL stays original/direct.
+        val mirrorSettings = preferences.downloadMirror.first()
+        val mirrorOriginUrl = resolvedAsset?.browserDownloadUrl?.trim()?.takeIf(String::isNotBlank)
+            ?: resolvedUrl
+        val mirrorUrl = DownloadMirror.buildMirrorUrl(mirrorOriginUrl, mirrorSettings)
+        val primaryUrl = mirrorUrl ?: resolvedUrl
         val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank)
-            ?: mirrorUrl
-            ?: resolvedAsset?.browserDownloadUrl?.trim()?.takeIf { it.isNotBlank() && it != resolvedUrl }
+            ?: if (mirrorUrl != null) resolvedUrl
+            else resolvedAsset?.browserDownloadUrl?.trim()?.takeIf { it.isNotBlank() && it != resolvedUrl }
         val downloadSource = DownloadMirror.sourceLabel(
             resolvedUrl,
-            mirrorUrl?.takeIf { resolvedFallbackUrl == it },
+            mirrorUrl,
             resolvedExpectedSha256,
             resolvedChecksumUrl
         )
 
-        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl)
+        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl)
         if (existing != null) {
             if (existing.status in ACTIVE_STATES) return@withLock
             val existingFile = existing.localPath?.let(::File)
@@ -125,7 +131,7 @@ class DownloadRepository @Inject constructor(
             }
             val resumed = existing.copy(
                 fileName = fileName,
-                sourceUrl = resolvedUrl,
+                sourceUrl = primaryUrl,
                 fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
                 downloadSource = downloadSource,
                 checksumUrl = resolvedChecksumUrl,
@@ -154,7 +160,7 @@ class DownloadRepository @Inject constructor(
 
         val queued = DownloadEntity(
             fileName = fileName,
-            sourceUrl = resolvedUrl,
+            sourceUrl = primaryUrl,
             fallbackUrl = resolvedFallbackUrl,
             checksumUrl = resolvedChecksumUrl,
             downloadSource = downloadSource,
@@ -543,7 +549,11 @@ internal fun parseGitHubReleaseLookup(
     return null
 }
 
-internal suspend fun findExistingDownload(dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) } ?: dao.findBySourceUrl(resolvedUrl)
+internal suspend fun findExistingDownload(
+    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null
+): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) }
+    ?: dao.findBySourceUrl(resolvedUrl)
+    ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
 
 
 /** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */

@@ -286,9 +286,15 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             wifiOnly = it[UPDATE_CHECKS_WIFI_ONLY] ?: false
         )
     }
-    /** Opt-in download mirror fallback (Tweaks > Network). Disabled by default. */
+    /** Download Mirror selection (Tweaks > Network). Direct GitHub by default. */
     val downloadMirror: Flow<DownloadMirrorSettings> = context.dataStore.data.map {
-        DownloadMirrorSettings(enabled = it[DOWNLOAD_MIRROR_ENABLED] ?: false, prefix = it[DOWNLOAD_MIRROR_PREFIX].orEmpty())
+        DownloadMirrorSettings(
+            enabled = it[DOWNLOAD_MIRROR_ENABLED] ?: false,
+            prefix = it[DOWNLOAD_MIRROR_PREFIX].orEmpty(),
+            selectionId = it[DOWNLOAD_MIRROR_SELECTION].orEmpty(),
+            customPrefix = it[DOWNLOAD_MIRROR_CUSTOM_PREFIX].orEmpty(),
+            fastestId = it[DOWNLOAD_MIRROR_FASTEST]
+        )
     }
     /** Update health: hide tracked apps that are not installed on this phone. */
     val hideNonInstalledApps: Flow<Boolean> = context.dataStore.data.map { it[HIDE_NON_INSTALLED_APPS] ?: false }
@@ -379,18 +385,29 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         it[UPDATE_CHECKS_INTERVAL_HOURS] = settings.normalizedIntervalHours
         it[UPDATE_CHECKS_WIFI_ONLY] = settings.wifiOnly
     }
-    /** Stores the mirror only when the prefix validates; returns false otherwise. */
+    /** Stores the selection; a Custom selection needs a valid https prefix. */
     suspend fun setDownloadMirror(settings: DownloadMirrorSettings): Boolean {
-        if (settings.prefix.isNotBlank() && DownloadMirror.validatePrefix(settings.prefix) != null) return false
+        val selection = settings.effectiveSelectionId
+        if (selection == DownloadMirror.CUSTOM_ID &&
+            DownloadMirror.validatePrefix(settings.effectiveCustomPrefix) != null) return false
+        if (settings.customPrefix.isNotBlank() &&
+            DownloadMirror.validatePrefix(settings.customPrefix) != null) return false
         context.dataStore.edit {
-            it[DOWNLOAD_MIRROR_ENABLED] = settings.enabled && settings.prefix.isNotBlank()
-            it[DOWNLOAD_MIRROR_PREFIX] = settings.prefix.trim()
+            it[DOWNLOAD_MIRROR_SELECTION] = selection
+            it[DOWNLOAD_MIRROR_CUSTOM_PREFIX] = settings.effectiveCustomPrefix.trim()
+            settings.fastestId?.let { fastest -> it[DOWNLOAD_MIRROR_FASTEST] = fastest }
+                ?: it.remove(DOWNLOAD_MIRROR_FASTEST)
+            // Legacy fields kept in sync for any older reader.
+            it[DOWNLOAD_MIRROR_ENABLED] = settings.resolvedPrefix != null
+            it[DOWNLOAD_MIRROR_PREFIX] = settings.resolvedPrefix.orEmpty()
         }
         return true
     }
-    /** Restore defaults: mirror off, prefix cleared (original URL only). */
+    /** Restore defaults: Direct GitHub, custom prefix and probe result cleared. */
     suspend fun resetDownloadMirror() = context.dataStore.edit {
         it.remove(DOWNLOAD_MIRROR_ENABLED); it.remove(DOWNLOAD_MIRROR_PREFIX)
+        it.remove(DOWNLOAD_MIRROR_SELECTION); it.remove(DOWNLOAD_MIRROR_CUSTOM_PREFIX)
+        it.remove(DOWNLOAD_MIRROR_FASTEST)
     }
     suspend fun setNotifiedUpdateKeys(keys: Set<String>) = context.dataStore.edit { it[NOTIFIED_UPDATE_KEYS] = keys }
     suspend fun setHideNonInstalledApps(hide: Boolean) = context.dataStore.edit { it[HIDE_NON_INSTALLED_APPS] = hide }
@@ -459,6 +476,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val UPDATE_CHECKS_WIFI_ONLY = booleanPreferencesKey("scheduled_update_checks_wifi_only")
         val DOWNLOAD_MIRROR_ENABLED = booleanPreferencesKey("download_mirror_enabled")
         val DOWNLOAD_MIRROR_PREFIX = stringPreferencesKey("download_mirror_prefix")
+        val DOWNLOAD_MIRROR_SELECTION = stringPreferencesKey("download_mirror_selection")
+        val DOWNLOAD_MIRROR_CUSTOM_PREFIX = stringPreferencesKey("download_mirror_custom_prefix")
+        val DOWNLOAD_MIRROR_FASTEST = stringPreferencesKey("download_mirror_fastest")
         val NOTIFIED_UPDATE_KEYS = stringSetPreferencesKey("notified_update_keys")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
