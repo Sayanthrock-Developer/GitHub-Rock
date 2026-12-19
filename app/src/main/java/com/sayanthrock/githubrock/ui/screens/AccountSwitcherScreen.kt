@@ -184,8 +184,18 @@ class AccountSwitcherViewModel @Inject constructor(
             _state.update { it.copy(error = "Unable to switch to that account.") }
             return
         }
-        _state.update { it.copy(activeAccountId = accountId, activeOrganization = null, accounts = authRepository.accounts) }
+        // Organizations belong to the previous account; clear and reload
+        // for the newly active account instead of showing stale orgs.
+        _state.update {
+            it.copy(
+                activeAccountId = accountId,
+                activeOrganization = null,
+                organizations = emptyList(),
+                accounts = authRepository.accounts
+            )
+        }
         onChanged()
+        load(connected = true)
     }
 
     fun removeAccount(accountId: String, onChanged: () -> Unit) {
