@@ -46,7 +46,7 @@ class GitHubPagesTest {
         )
         assertEquals("errored", build.status)
         assertEquals("Page build failed.", build.errorMessage)
-        assertEquals("19 Dec 2026 · 7:01 pm IST", formatPagesTimeIst(build.updatedAt))
+        assertEquals("19 Dec 2026 · 7:01 PM IST", formatPagesTimeIst(build.updatedAt))
     }
 
     @Test
