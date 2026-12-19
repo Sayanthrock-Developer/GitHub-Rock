@@ -247,6 +247,7 @@ fun RepositoryHubContent(
             }
             item(key = "stats") { RepositoryStats(repo, releases) }
             item(key = "actions") { RepositoryActionButtons(repo, onOpenUrl) }
+            item(key = "community") { RepositoryCommunitySection(onOpenUrl) }
             releases.firstOrNull { !it.draft }?.let { release ->
                 item(key = "whats_new_${release.id}") {
                     WhatsNewCard(
