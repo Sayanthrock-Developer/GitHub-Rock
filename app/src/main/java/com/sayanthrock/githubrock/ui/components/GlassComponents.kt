@@ -10,8 +10,10 @@ import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -72,10 +74,22 @@ fun GlassCard(
             rockSurfaceBorder()
         },
         tonalElevation = rockSurfaceTokens(RockSurfaceRole.Card).elevation,
-        shadowElevation = 0.dp
+        shadowElevation = 3.dp
     ) {
         Box(
             modifier = Modifier
+                .background(
+                    // Rock 2.0 card wash: a soft accent-to-tertiary diagonal
+                    // tint on every card, in every theme. Gradient only,
+                    // never per-item blur, so lists stay smooth.
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.05f)
+                        )
+                    )
+                )
                 .then(
                     if (LocalLiquidGlass.current) {
                         // Diagonal sheen: bright top-left highlight fading to a soft
@@ -92,9 +106,27 @@ fun GlassCard(
                         )
                     } else Modifier
                 )
-                .padding(contentPadding),
-            content = content
-        )
+                .padding(contentPadding)
+        ) {
+            // Accent keyline along the top edge of every card.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth(0.42f)
+                    .height(3.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f),
+                                Color.Transparent
+                            )
+                        ),
+                        androidx.compose.foundation.shape.RoundedCornerShape(50)
+                    )
+            )
+            content()
+        }
     }
 }
 

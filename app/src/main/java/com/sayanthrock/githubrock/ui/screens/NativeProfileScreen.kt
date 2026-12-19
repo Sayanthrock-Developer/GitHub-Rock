@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -361,7 +362,10 @@ fun NativeProfileScreen(
                             selectedFilter = filter,
                             onFilterChange = { filter = it },
                             shown = filteredRepositories.size,
-                            total = state.repositories.size
+                            total = state.repositories.size,
+                            filterCounts = ProfileRepositoryFilter.entries.associateWith { option ->
+                                filterProfileRepositories(state.repositories, query, option).size
+                            }
                         )
                     }
                 }
@@ -394,13 +398,29 @@ fun NativeProfileScreen(
                 }
                 state.section == NativeProfileSection.Repositories && filteredRepositories.isEmpty() -> item {
                     RockReveal(4) {
-                        ProfileEmpty(
-                            if (query.isBlank() && filter == ProfileRepositoryFilter.All) {
-                                "No public repositories to show."
-                            } else {
-                                "No repositories match this search and filter."
+                        if (query.isBlank() && filter == ProfileRepositoryFilter.All) {
+                            ProfileEmpty("No public repositories to show.")
+                        } else {
+                            GlassCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        tr("No repositories match this search and filter."),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            query = ""
+                                            filter = ProfileRepositoryFilter.All
+                                        }
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(tr("Clear search and filter"))
+                                    }
+                                }
                             }
-                        )
+                        }
                     }
                 }
                 state.section != NativeProfileSection.Repositories && state.people.isEmpty() -> item {

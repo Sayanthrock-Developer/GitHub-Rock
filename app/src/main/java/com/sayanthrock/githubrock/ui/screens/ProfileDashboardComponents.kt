@@ -5,7 +5,6 @@ import com.sayanthrock.githubrock.core.translation.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,11 +18,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ForkRight
 import androidx.compose.material.icons.filled.InstallMobile
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -526,46 +528,129 @@ internal fun ProfileRepositoryToolbar(
     selectedFilter: ProfileRepositoryFilter,
     onFilterChange: (ProfileRepositoryFilter) -> Unit,
     shown: Int,
-    total: Int
+    total: Int,
+    filterCounts: Map<ProfileRepositoryFilter, Int> = emptyMap()
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Icon(
+                    Icons.Default.Code,
+                    contentDescription = null,
+                    modifier = Modifier.padding(9.dp).size(20.dp)
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr("Repositories"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Showing $shown of $total repositories",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            ) {
+                Text(
+                    total.toString(),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.fillMaxWidth(),
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Close, contentDescription = tr("Clear search"))
+                    }
+                }
+            } else {
+                null
+            },
             placeholder = { Text(tr("Search repositories…")) },
             singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge
+            shape = RoundedCornerShape(20.dp)
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // FlowRow wraps every filter onto the screen instead of cutting the
+        // last chip off at the edge, at any font scale.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ProfileRepositoryFilter.entries.forEach { filter ->
+                val selected = selectedFilter == filter
                 Surface(
                     onClick = { onFilterChange(filter) },
-                    shape = MaterialTheme.shapes.large,
-                    color = if (selectedFilter == filter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = if (selectedFilter == filter) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(1.dp, if (selectedFilter == filter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(filter.icon(), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(filter.title, fontWeight = FontWeight.Bold)
+                        Icon(
+                            if (selected) Icons.Default.Check else filter.icon(),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(tr(filter.title), fontWeight = FontWeight.Bold)
+                        filterCounts[filter]?.let { count ->
+                            Text(
+                                count.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary.copy(alpha = .85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
-        Text(
-            "Showing $shown of $total repositories",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
-        )
     }
 }
 
@@ -579,63 +664,153 @@ private fun ProfileRepositoryFilter.icon(): ImageVector = when (this) {
 @Composable
 internal fun ProfileRepositoryCard(repository: GitHubRepositoryModel, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    repository.name,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (repository.isInstallableProfileRepository()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (repository.owner.avatarUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = repository.owner.avatarUrl,
+                        contentDescription = "${repository.owner.login} profile picture",
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+                    )
+                } else {
                     Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = .10f)
+                        modifier = Modifier.size(46.dp),
+                        shape = RoundedCornerShape(15.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ) {
-                        Text(
-                            tr("APP"),
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        repository.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        repository.fullName,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = "Open ${repository.name}",
+                        modifier = Modifier.padding(6.dp).size(18.dp)
+                    )
+                }
+            }
+
+            val badges = buildList {
+                if (repository.isInstallableProfileRepository()) add(tr("APP"))
+                if (repository.private) add(tr("Private"))
+                if (repository.fork) add(tr("Fork"))
+                if (repository.isTemplate) add(tr("Template"))
+                if (repository.archived) add(tr("Archived"))
+            }
+            if (badges.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    badges.forEach { badge ->
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = .10f),
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                badge,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
+
             Text(
-                repository.description ?: "No repository description.",
+                repository.description?.takeIf(String::isNotBlank)
+                    ?: tr("No repository description."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+            if (repository.topics.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    repository.topics.take(3).forEach { topic -> RepositoryTag("#$topic") }
+                    if (repository.topics.size > 3) {
+                        RepositoryTag("+${repository.topics.size - 3}")
+                    }
+                }
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                repository.language?.takeIf(String::isNotBlank)?.let { RepositoryTag(it) }
+                repository.language?.takeIf(String::isNotBlank)?.let { language ->
+                    RepositoryTag(language)
+                }
                 RepositoryTag("★ ${repository.stars}")
                 RepositoryTag("Forks ${repository.forks}")
-                if (repository.fork) RepositoryTag("Fork")
-                if (repository.isTemplate) RepositoryTag("Template")
+                if (repository.openIssues > 0) {
+                    RepositoryTag("Issues ${repository.openIssues}")
+                }
+                profileRepositoryUpdatedLabel(repository.updatedAt)?.let { updated ->
+                    RepositoryTag(updated)
+                }
             }
         }
     }
 }
 
+/** Real last-updated date from the API timestamp, in Indian time; null when absent/unparseable. */
+internal fun profileRepositoryUpdatedLabel(updatedAt: String): String? {
+    if (updatedAt.isBlank()) return null
+    return runCatching {
+        val parsed = ZonedDateTime.parse(updatedAt)
+            .withZoneSameInstant(java.time.ZoneId.of("Asia/Kolkata"))
+        "Updated " + parsed.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+    }.getOrNull()
+}
+
 @Composable
 private fun RepositoryTag(label: String) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
         )
     }
 }
