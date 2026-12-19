@@ -1,7 +1,9 @@
 package com.sayanthrock.githubrock.updates
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -34,7 +36,13 @@ class UpdateCheckWorker @AssistedInject constructor(
         val settings = preferences.scheduledUpdateChecks.first()
         // Periodic work is cancelled on disable; this guards an already-queued run.
         // A manual one-off check (KEY_MANUAL) always runs.
-        if (!settings.enabled && !inputData.getBoolean(KEY_MANUAL, false)) return Result.success()
+        val manual = inputData.getBoolean(KEY_MANUAL, false)
+        if (!settings.enabled && !manual) return Result.success()
+        // Do not compete with the user: hold periodic checks while GitHub
+        // Rock is in the foreground and let WorkManager retry later.
+        if (ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual, isAppInForeground())) {
+            return Result.retry()
+        }
         val apps = dao.observeAll().first().filter { it.enabled }
         if (apps.isEmpty()) return Result.success()
 
@@ -89,6 +97,16 @@ class UpdateCheckWorker @AssistedInject constructor(
                 packageInfo.versionName to code
             }.getOrNull()
             updates.setInstalledVersion(app.id, pkg, info?.first, info?.second)
+        }
+    }
+
+    private fun isAppInForeground(): Boolean {
+        val manager = applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return false
+        val pid = Process.myPid()
+        return manager.runningAppProcesses.orEmpty().any {
+            it.pid == pid &&
+                it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
         }
     }
 

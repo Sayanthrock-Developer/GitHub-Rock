@@ -52,6 +52,14 @@ object ScheduledUpdateCheckPolicy {
                     GitHubAppUpdateRepository.assetIdentity(app) != app.skippedAssetIdentity)) &&
             notificationKey(app) !in alreadyNotified
 
+    /**
+     * Hold a periodic background check while the user is actively using
+     * GitHub Rock; WorkManager retries it later. A manual check the user
+     * asked for always runs.
+     */
+    fun shouldHoldBackgroundCheck(manual: Boolean, appInForeground: Boolean): Boolean =
+        !manual && appInForeground
+
     fun isRateLimit(error: Throwable): Boolean {
         val message = generateSequence(error) { it.cause }.joinToString(" ") { it.message.orEmpty() }
         return "429" in message || "rate limit" in message.lowercase() ||
