@@ -3,7 +3,12 @@ package com.sayanthrock.githubrock.ui.screens
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,7 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +35,9 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,13 +50,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -57,6 +74,14 @@ import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.updates.ExodusPrivacy
+import androidx.core.content.FileProvider
+import java.io.File
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,6 +89,7 @@ import kotlinx.coroutines.withContext
  * Device-installed launcher apps browser inspired by AppMarket's InstalledAppsScreen.
  * Uses PackageManager launcher visibility only (no QUERY_ALL_PACKAGES required).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InstalledAppsScreen(
     onBack: () -> Unit,
@@ -73,6 +99,7 @@ fun InstalledAppsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    var selectedApp by remember { mutableStateOf<InstalledDeviceApp?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -108,6 +135,51 @@ fun InstalledAppsScreen(
             onQueryChange = viewModel::setQuery,
             placeholder = tr("Search by name or package…")
         )
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            InstalledAppFilter.entries.forEach { option ->
+                FilterChip(
+                    selected = state.filter == option,
+                    onClick = { viewModel.setFilter(option) },
+                    label = { Text(tr(option.label())) }
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(tr("Sort"), fontWeight = FontWeight.SemiBold)
+            InstalledAppSort.entries.forEach { option ->
+                FilterChip(
+                    selected = state.sort == option,
+                    onClick = { viewModel.setSort(option) },
+                    label = { Text(tr(option.label())) }
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Export list"), fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically))
+            listOf("Markdown", "CSV", "JSON").forEach { format ->
+                TextButton(onClick = {
+                    val text = when (format) {
+                        "CSV" -> exportInstalledAppsCsv(state.visibleApps)
+                        "JSON" -> exportInstalledAppsJson(state.visibleApps)
+                        else -> exportInstalledAppsMarkdown(state.visibleApps)
+                    }
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Installed apps")
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, "Export installed apps")) }
+                }) { Text(format) }
+            }
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -182,11 +254,18 @@ fun InstalledAppsScreen(
                                     runCatching { context.startActivity(intent) }
                                 }
                             },
-                            onTrack = { onTrackApp(app.packageName, app.versionName) }
+                            onTrack = { onTrackApp(app.packageName, app.versionName) },
+                            onDetails = { selectedApp = app }
                         )
                     }
                 }
             }
+        }
+    }
+
+    selectedApp?.let { app ->
+        ModalBottomSheet(onDismissRequest = { selectedApp = null }) {
+            InstalledAppDetailsSheet(app = app, onClose = { selectedApp = null })
         }
     }
 }
@@ -197,7 +276,8 @@ private fun InstalledAppRowCard(
     isTracked: Boolean,
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
-    onTrack: () -> Unit
+    onTrack: () -> Unit,
+    onDetails: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val iconBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, app.packageName) {
@@ -298,6 +378,9 @@ private fun InstalledAppRowCard(
                     Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(if (isTracked) tr("Tracked") else tr("Link updates"), modifier = Modifier.padding(start = 4.dp))
                 }
+                TextButton(onClick = onDetails) {
+                    Text(tr("Details"))
+                }
                 TextButton(onClick = onOpen) {
                     Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(tr("Open"), modifier = Modifier.padding(start = 4.dp))
@@ -310,5 +393,221 @@ private fun InstalledAppRowCard(
                 }
             }
         }
+    }
+}
+
+private fun InstalledAppFilter.label(): String = when (this) {
+    InstalledAppFilter.ALL -> "All"
+    InstalledAppFilter.USER -> "User"
+    InstalledAppFilter.SYSTEM -> "System"
+    InstalledAppFilter.DEBUGGABLE -> "Debuggable"
+    InstalledAppFilter.SPLITS -> "With splits"
+}
+
+private fun InstalledAppSort.label(): String = when (this) {
+    InstalledAppSort.NAME -> "Name"
+    InstalledAppSort.PACKAGE -> "Package"
+    InstalledAppSort.LAST_UPDATED -> "Last updated"
+    InstalledAppSort.TARGET_SDK -> "Target SDK"
+    InstalledAppSort.APK_SIZE -> "APK size"
+}
+
+private data class InstalledAppDetails(
+    val permissions: List<Pair<String, Boolean>>,
+    val activities: Int,
+    val services: Int,
+    val receivers: Int,
+    val providers: Int,
+    val certificateSha256: String?,
+    val sourceDir: String?
+)
+
+@Suppress("DEPRECATION")
+private fun loadInstalledAppDetails(context: Context, packageName: String): InstalledAppDetails? =
+    runCatching {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_PERMISSIONS or PackageManager.GET_ACTIVITIES or
+            PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or
+            PackageManager.GET_PROVIDERS or
+            if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val info: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            pm.getPackageInfo(packageName, flags)
+        }
+        val requested = info.requestedPermissions?.toList().orEmpty()
+        val grantedFlags = info.requestedPermissionsFlags
+        val permissions = requested.mapIndexed { index, permission ->
+            val granted = grantedFlags != null && index < grantedFlags.size &&
+                (grantedFlags[index] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+            permission to granted
+        }.sortedWith(compareByDescending<Pair<String, Boolean>> { it.second }.thenBy { it.first })
+        val certBytes = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        } else {
+            info.signatures?.firstOrNull()?.toByteArray()
+        }
+        val cert = certBytes?.let { bytes ->
+            MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString(":") { byte -> "%02X".format(byte) }
+        }
+        InstalledAppDetails(
+            permissions = permissions,
+            activities = info.activities?.size ?: 0,
+            services = info.services?.size ?: 0,
+            receivers = info.receivers?.size ?: 0,
+            providers = info.providers?.size ?: 0,
+            certificateSha256 = cert,
+            sourceDir = info.applicationInfo?.sourceDir
+        )
+    }.getOrNull()
+
+private fun formatIst(epochMillis: Long): String =
+    if (epochMillis <= 0L) "Not reported" else DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")
+        .withZone(ZoneId.of("Asia/Kolkata")).format(Instant.ofEpochMilli(epochMillis)) + " IST"
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes <= 0L -> "Not reported"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> "%.1f KB".format(bytes / 1024.0)
+    else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+}
+
+@Composable
+private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val details by produceState<InstalledAppDetails?>(initialValue = null, app.packageName) {
+        value = withContext(Dispatchers.IO) { loadInstalledAppDetails(context, app.packageName) }
+    }
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(app.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text(app.packageName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "${app.versionName ?: ""} (${app.versionCode}) · ${if (app.isSystemApp) "System" else "User"} app" +
+                if (app.debuggable) " · Debuggable" else ""
+        )
+        DetailRow("Target / minimum SDK", "API ${app.targetSdk} / API ${app.minSdk}")
+        DetailRow("Installer", app.installerPackage ?: "Not reported")
+        DetailRow("First installed", formatIst(app.firstInstallTime))
+        DetailRow("Last updated", formatIst(app.lastUpdateTime))
+        DetailRow("APK size (base + splits)", formatBytes(app.apkSizeBytes))
+        DetailRow("Split APKs", app.splitCount.toString())
+        val loaded = details
+        if (loaded == null) {
+            CircularProgressIndicator()
+        } else {
+            DetailRow(
+                "Components",
+                "Activities ${loaded.activities} · Services ${loaded.services} · " +
+                    "Receivers ${loaded.receivers} · Providers ${loaded.providers}"
+            )
+            DetailRow("Signing certificate SHA-256", loaded.certificateSha256 ?: "Not reported")
+            Text(
+                tr("Permissions") + " (${loaded.permissions.count { it.second }}/${loaded.permissions.size} granted)",
+                fontWeight = FontWeight.Bold
+            )
+            if (loaded.permissions.isEmpty()) {
+                Text(tr("No permissions requested"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                loaded.permissions.take(30).forEach { (permission, granted) ->
+                    Text(
+                        (if (granted) "✓ " else "○ ") + permission.removePrefix("android.permission."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (granted) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (loaded.permissions.size > 30) {
+                    Text("+${loaded.permissions.size - 30} more in Android app settings", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text(
+            tr("Clear cache/data and force-stop are only available in Android app settings."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { intent ->
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                }
+            }) { Text(tr("Open")) }
+            OutlinedButton(onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }) { Text(tr("App settings")) }
+            OutlinedButton(onClick = {
+                clipboard.setText(AnnotatedString("${app.label} ${app.versionName ?: ""} (${app.versionCode})\n${app.packageName}"))
+            }) { Text(tr("Copy package")) }
+            ExodusPrivacy.reportUrl(app.packageName)?.let { url ->
+                OutlinedButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                }) { Text(tr("Tracker check (Exodus)")) }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val source = details?.sourceDir ?: return@OutlinedButton
+                scope.launch {
+                    val uri = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val dir = File(context.cacheDir, "shared-apks").apply { mkdirs() }
+                            val target = File(dir, "${app.packageName}-${app.versionName ?: app.versionCode}.apk")
+                            File(source).inputStream().use { input ->
+                                target.outputStream().use { output -> input.copyTo(output) }
+                            }
+                            FileProvider.getUriForFile(context, "${context.packageName}.files", target)
+                        }.getOrNull()
+                    }
+                    if (uri != null) {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/vnd.android.package-archive"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                if (app.splitCount > 0) {
+                                    "Base APK only — this app also has ${app.splitCount} split APK(s), so it may not install alone."
+                                } else {
+                                    "${app.label} ${app.versionName ?: ""}"
+                                }
+                            )
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, "Share APK")) }
+                    }
+                }
+            }) { Text(tr("Share APK")) }
+            if (app.packageName != context.packageName) {
+                OutlinedButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }) { Text(tr("Uninstall")) }
+            }
+            TextButton(onClick = onClose) { Text(tr("Close")) }
+        }
+        Spacer(Modifier.size(12.dp))
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Column {
+        Text(tr(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontWeight = FontWeight.SemiBold)
     }
 }

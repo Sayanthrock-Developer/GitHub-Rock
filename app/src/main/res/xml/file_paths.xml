@@ -4,5 +4,6 @@
     <external-files-path name="external_downloads" path="Download/" />
     <!-- DiagnosticExporter temp TXT/ZIP exports (cacheDir/diagnostics). -->
     <cache-path name="diagnostics" path="diagnostics/" />
+    <cache-path name="shared_apks" path="shared-apks/" />
 </paths>
 
