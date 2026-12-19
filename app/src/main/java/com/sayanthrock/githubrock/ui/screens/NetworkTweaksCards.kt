@@ -102,6 +102,7 @@ fun DownloadMirrorCard(
     var error by remember { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<Map<String, MirrorProbeResult>>(emptyMap()) }
     var probing by remember { mutableStateOf(false) }
+    var showCustom by remember { mutableStateOf(false) }
     val selection = settings.effectiveSelectionId
     val fastestId = MirrorProbe.fastestId(results.values.toList()) ?: settings.fastestId
 
@@ -145,6 +146,7 @@ fun DownloadMirrorCard(
                 when (id) {
                     DownloadMirror.PICK_FASTEST_ID -> probeAll(selectPickFastest = true)
                     DownloadMirror.CUSTOM_ID -> {
+                        showCustom = true
                         error = DownloadMirror.validatePrefix(customInput)
                         if (error == null) onSettingsChange(settings.copy(
                             selectionId = id, customPrefix = customInput.trim()))
@@ -163,7 +165,7 @@ fun DownloadMirrorCard(
                 )
                 Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
-                if (subtitle != status && id != DownloadMirror.PICK_FASTEST_ID) {
+                if (result == null && subtitle != status && id != DownloadMirror.PICK_FASTEST_ID) {
                     Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                 }
@@ -194,7 +196,7 @@ fun DownloadMirrorCard(
                 HorizontalDivider()
             }
             MirrorRow(DownloadMirror.CUSTOM_ID, tr("Custom mirror…"), tr("Your own https prefix"))
-            if (selection == DownloadMirror.CUSTOM_ID || customInput.isNotBlank()) {
+            if (showCustom || selection == DownloadMirror.CUSTOM_ID || customInput.isNotBlank()) {
                 TextField(
                     value = customInput,
                     onValueChange = { customInput = it; error = null },
