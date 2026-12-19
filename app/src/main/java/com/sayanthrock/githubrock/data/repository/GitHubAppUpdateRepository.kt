@@ -188,7 +188,7 @@ class GitHubAppUpdateRepository @Inject constructor(
             latestAssetDigest = apkAsset?.digest,
             rebuiltUpdateAvailable = rebuilt
         )
-        AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName) || rebuilt)
+        return AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName) || rebuilt)
     }
 
 
