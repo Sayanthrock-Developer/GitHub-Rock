@@ -264,22 +264,6 @@ private fun AndroidCapabilityCenterContent(
                 )
             }
 
-            item { StandardSectionHeader("Protected by Android") }
-            item {
-                GlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ProtectedAction("Silent APK installation or deletion")
-                        ProtectedAction("Reading another app's private files or tokens")
-                        ProtectedAction("Granting permissions without user approval")
-                        ProtectedAction("Root, device-owner, or system-signed operations")
-                        Text(
-                            tr("These limits cannot be removed by adding manifest permissions. Shizuku or root would require a separate, explicit feature with its own consent and safety design."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
             item {
                 OutlinedButton(
                     onClick = onOpenAppSettings,
@@ -347,19 +331,6 @@ private fun CapabilityCard(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ProtectedAction(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            RockIcon.Security.vector(),
-            contentDescription = null,
-            modifier = Modifier.size(19.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(text, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
     }
 }
 
