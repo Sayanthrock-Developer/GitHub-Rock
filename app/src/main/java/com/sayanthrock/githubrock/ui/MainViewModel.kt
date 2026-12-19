@@ -9,7 +9,7 @@ import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
-import GITHUB_OAUTH_SCOPES
+import com.sayanthrock.githubrock.data.auth.GITHUB_OAUTH_SCOPES
 import com.sayanthrock.githubrock.data.auth.GitHubOAuthCallbackParser
 import com.sayanthrock.githubrock.data.auth.GitHubPkce
 import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
