@@ -8,6 +8,63 @@ object MarkdownRenderer {
     private fun cleanImageUrl(url: String): String = url.trim().removePrefix("<").removeSuffix(">")
         .substringBefore(" \"").substringBefore(" '").trim()
     private val htmlAttrRegex = Regex("\\b([A-Za-z_:][A-Za-z0-9_.:-]*)\\s*=\\s*[\\\"']([^\\\"']*)[\\\"']", RegexOption.IGNORE_CASE)
+    private val htmlTableOpenRegex = Regex("<table\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val htmlTableCloseRegex = Regex("</table\\s*>", RegexOption.IGNORE_CASE)
+    private val htmlRowRegex = Regex("<tr\\b[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val htmlCellRegex = Regex("<(th|td)\\b[^>]*>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val htmlBrRegex = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+    private val htmlAnchorRegex = Regex("<a\\b[^>]*href\\s*=\\s*[\"']([^\"']*)[\"'][^>]*>(.*?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val htmlStrongRegex = Regex("<(strong|b)\\b[^>]*>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val htmlEmRegex = Regex("<(em|i)\\b[^>]*>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val htmlCodeRegex = Regex("<code\\b[^>]*>(.*?)</code>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val htmlWhitespaceRegex = Regex("\\s+")
+
+    private fun parseHtmlTable(html: String): MarkdownTable? {
+        val parsedRows = htmlRowRegex.findAll(html).mapNotNull { rowMatch ->
+            val cells = htmlCellRegex.findAll(rowMatch.groupValues[1])
+                .map { cellMatch -> cleanHtmlTableCell(cellMatch.groupValues[2]) }
+                .toList()
+            cells.takeIf { it.isNotEmpty() }
+        }.toList()
+        if (parsedRows.isEmpty()) return null
+        val rawHeaders = parsedRows.first()
+        val rawBody = parsedRows.drop(1)
+        val columnCount = maxOf(rawHeaders.size, rawBody.maxOfOrNull { it.size } ?: 0)
+        if (columnCount == 0) return null
+        val headers = rawHeaders + List((columnCount - rawHeaders.size).coerceAtLeast(0)) { "" }
+        val rows = rawBody.map { row -> row + List((columnCount - row.size).coerceAtLeast(0)) { "" } }
+        return MarkdownTable(headers, rows)
+    }
+
+    private fun cleanHtmlTableCell(raw: String): String {
+        val withLinks = htmlAnchorRegex.replace(raw) { match ->
+            val href = match.groupValues[1].trim()
+            val inner = match.groupValues[2]
+            val imgAlt = htmlImageRegex.find(inner)?.value?.let { tag ->
+                htmlAttrRegex.findAll(tag).associate { it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2] }["alt"]
+            }?.trim().orEmpty()
+            val label = imgAlt.ifBlank {
+                inner.replace(htmlBrRegex, " ").replace(Regex("<[^>]+>"), "").trim()
+            }
+            when {
+                label.isBlank() -> href
+                href.isBlank() -> label
+                else -> "[$label]($href)"
+            }
+        }
+        val withImages = htmlImageRegex.replace(withLinks) { match ->
+            htmlAttrRegex.findAll(match.value)
+                .associate { it.groupValues[1].lowercase(Locale.ROOT) to it.groupValues[2] }["alt"]
+                ?.trim().orEmpty()
+        }
+        val formatted = withImages
+            .replace(htmlBrRegex, " ")
+            .replace(htmlCodeRegex) { "`${it.groupValues[1].trim()}`" }
+            .replace(htmlStrongRegex) { "**${it.groupValues[2].trim()}**" }
+            .replace(htmlEmRegex) { "*${it.groupValues[2].trim()}*" }
+            .replace(Regex("<[^>]+>"), "")
+        return decodeHtmlEntities(formatted).replace(htmlWhitespaceRegex, " ").trim()
+    }
 
     fun render(markdown: String): List<MarkdownBlock> {
         val source = markdown.replace("\r\n", "\n").replace('\r', '\n')
@@ -89,6 +146,33 @@ object MarkdownRenderer {
                     blocks += MarkdownBlock(MarkdownBlockKind.Image, alt, ImageMetadata(fallback, light, dark, alt))
                 index = if (end < lines.size) end + 1 else lines.size
                 continue
+            }
+
+            if (line.trim().startsWith("<table", true)) {
+                flushTable(); flushParagraph()
+                var end = index
+                var closed = false
+                val tableLines = mutableListOf<String>()
+                var depth = 0
+                while (end < lines.size) {
+                    val current = lines[end]
+                    tableLines += current
+                    depth += htmlTableOpenRegex.findAll(current).count()
+                    depth -= htmlTableCloseRegex.findAll(current).count()
+                    if (depth <= 0 && htmlTableCloseRegex.containsMatchIn(current)) {
+                        closed = true
+                        break
+                    }
+                    end++
+                }
+                if (closed) {
+                    val parsedTable = parseHtmlTable(tableLines.joinToString("\n"))
+                    if (parsedTable != null) {
+                        blocks += MarkdownBlock(MarkdownBlockKind.Table, "", parsedTable)
+                    }
+                    index = end + 1
+                    continue
+                }
             }
 
             if (isBlockHtmlWrapper(line)) { index++; continue }

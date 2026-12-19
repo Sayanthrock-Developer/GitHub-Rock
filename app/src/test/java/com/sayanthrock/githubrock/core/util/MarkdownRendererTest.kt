@@ -214,4 +214,44 @@ class MarkdownRendererTest {
         assertEquals("release.png", result[0].image?.fallbackUrl)
         assertEquals("https://example.com/release", result[0].image?.linkUrl)
     }
+
+    @Test fun `render html table as structured table block`() {
+        val markdown = """
+            <table>
+              <thead>
+                <tr><th>App</th><th>Platform</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><a href="https://example.com/rock"><strong>GitHub Rock</strong></a></td><td>Android &amp; Wear<br/>14+</td></tr>
+                <tr><td><a href="https://example.com/cli"><img src="cli.png" alt="CLI"></a></td><td><code>Linux</code></td></tr>
+              </tbody>
+            </table>
+        """.trimIndent()
+        val result = MarkdownRenderer.render(markdown)
+        assertEquals(1, result.size)
+        assertEquals(MarkdownBlockKind.Table, result[0].kind)
+        assertEquals(listOf("App", "Platform"), result[0].table?.headers)
+        assertEquals(
+            listOf(
+                listOf("[GitHub Rock](https://example.com/rock)", "Android & Wear 14+"),
+                listOf("[CLI](https://example.com/cli)", "`Linux`")
+            ),
+            result[0].table?.rows
+        )
+    }
+
+    @Test fun `unequal html table rows are padded to widest column count`() {
+        val markdown = "<table><tr><td>One</td></tr><tr><td>A</td><td>B</td></tr></table>"
+        val result = MarkdownRenderer.render(markdown)
+        assertEquals(1, result.size)
+        assertEquals(MarkdownBlockKind.Table, result[0].kind)
+        assertEquals(listOf("One", ""), result[0].table?.headers)
+        assertEquals(listOf(listOf("A", "B")), result[0].table?.rows)
+    }
+
+    @Test fun `unclosed html table does not swallow following content`() {
+        val markdown = "<table><tr><td>Broken\n\n# Next Section"
+        val result = MarkdownRenderer.render(markdown)
+        assertTrue(result.any { it.kind == MarkdownBlockKind.Heading && it.text == "Next Section" })
+    }
 }

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import com.sayanthrock.githubrock.core.security.ApkSigningInspector
+import com.sayanthrock.githubrock.core.security.SigningDriftPolicy
 import com.sayanthrock.githubrock.data.local.DownloadDao
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
@@ -91,6 +93,7 @@ class PackageInstallTracker @Inject constructor(
                         installedCode
                     )
                 }
+                syncInstalledTrustBaseline(pkg, trackedList)
 
                 val latestHistory = updateHistoryDao.latestForPackage(pkg)
                 val alreadyLoggedSameVersion = latestHistory != null &&
@@ -140,9 +143,33 @@ class PackageInstallTracker @Inject constructor(
                             versionCode
                         )
                     }
+                    if (info != null) {
+                        syncInstalledTrustBaseline(targetPackageName, trackedList)
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Records the installed app's live signing certificate when a tracked app
+     * has no baseline yet, or advances it when Android signing lineage proves
+     * rotation. Never erases a known baseline or silently trusts an unverified
+     * signer change.
+     */
+    private suspend fun syncInstalledTrustBaseline(
+        packageName: String,
+        trackedList: List<TrackedAppEntity>
+    ) {
+        if (trackedList.isEmpty()) return
+        val identity = ApkSigningInspector.inspectInstalled(context, packageName) ?: return
+        val currentTrusted = trackedList.firstOrNull()?.trustedCertificateSha256
+        val update = SigningDriftPolicy.resolveInstalledTrustUpdate(
+            trustedCertificateSha256 = currentTrusted,
+            installedCertificateSha256 = identity.certificateSha256,
+            installedLineageCertificateSha256 = identity.lineageCertificateSha256
+        ) ?: return
+        downloadRepository.establishTrust(packageName, update.first, update.second)
     }
 
     @Suppress("DEPRECATION")
