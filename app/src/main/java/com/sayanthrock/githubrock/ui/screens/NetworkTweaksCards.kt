@@ -9,22 +9,31 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.core.download.DownloadMirror
 import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
+import com.sayanthrock.githubrock.core.download.MirrorProbe
+import com.sayanthrock.githubrock.core.download.MirrorProbeResult
+import kotlinx.coroutines.launch
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 
@@ -76,86 +85,161 @@ fun ScheduledUpdateChecksCard(
     }
 }
 
-/** Settings > Tweaks > Network: opt-in download mirror fallback (off by default). */
+/**
+ * Settings > Tweaks > Network: full Download Mirror screen.
+ * Direct GitHub is the default; Pick fastest / Test selected run real probes
+ * (measured ms, honest "(down)"), and the selection is persisted.
+ */
 @Composable
 fun DownloadMirrorCard(
     settings: DownloadMirrorSettings,
     onSettingsChange: (DownloadMirrorSettings) -> Unit,
     onRestoreDefaults: () -> Unit
 ) {
-    var prefixInput by remember(settings.prefix) { mutableStateOf(settings.prefix) }
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var customInput by remember(settings.effectiveCustomPrefix) { mutableStateOf(settings.effectiveCustomPrefix) }
     var error by remember { mutableStateOf<String?>(null) }
+    var results by remember { mutableStateOf<Map<String, MirrorProbeResult>>(emptyMap()) }
+    var probing by remember { mutableStateOf(false) }
+    val selection = settings.effectiveSelectionId
+    val fastestId = MirrorProbe.fastestId(results.values.toList()) ?: settings.fastestId
+
+    fun applyResults(list: List<MirrorProbeResult>, selectPickFastest: Boolean) {
+        results = results + list.associateBy { it.id }
+        val fastest = MirrorProbe.fastestId(results.values.toList() + list)
+        if (selectPickFastest || selection == DownloadMirror.PICK_FASTEST_ID) {
+            onSettingsChange(settings.copy(
+                selectionId = DownloadMirror.PICK_FASTEST_ID,
+                customPrefix = customInput.trim(),
+                fastestId = fastest
+            ))
+        }
+    }
+    fun probeAll(selectPickFastest: Boolean) {
+        if (probing) return
+        probing = true
+        scope.launch {
+            val list = MirrorProbe.probeAll(customInput.trim())
+            probing = false
+            applyResults(list, selectPickFastest)
+        }
+    }
+    // Real timings on open, like the reference screen; nothing is faked.
+    LaunchedEffect(Unit) { probeAll(selectPickFastest = false) }
+
+    @Composable
+    fun MirrorRow(id: String, title: String, subtitle: String) {
+        val result = results[id]
+        val status = when {
+            probing && result == null -> tr("Testing…")
+            result != null -> result.label(id == fastestId)
+            id == DownloadMirror.PICK_FASTEST_ID && fastestId != null ->
+                tr("Fastest now: ") + (DownloadMirror.presetById(fastestId)?.label
+                    ?: if (fastestId == DownloadMirror.DIRECT_ID) tr("Direct GitHub") else tr("Custom mirror"))
+            else -> subtitle
+        }
+        Row(
+            Modifier.fillMaxWidth().clickable {
+                error = null
+                when (id) {
+                    DownloadMirror.PICK_FASTEST_ID -> probeAll(selectPickFastest = true)
+                    DownloadMirror.CUSTOM_ID -> {
+                        error = DownloadMirror.validatePrefix(customInput)
+                        if (error == null) onSettingsChange(settings.copy(
+                            selectionId = id, customPrefix = customInput.trim()))
+                    }
+                    else -> onSettingsChange(settings.copy(
+                        selectionId = id, customPrefix = customInput.trim()))
+                }
+            }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (id == fastestId && id != DownloadMirror.PICK_FASTEST_ID && selection != id)
+                        "$title · " + tr("fastest") else title,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+                if (subtitle != status && id != DownloadMirror.PICK_FASTEST_ID) {
+                    Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            RadioButton(selected = selection == id, onClick = null)
+        }
+    }
+
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Download mirror fallback"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        tr("Off by default. When on, a download that fails from the original URL is retried through your mirror. The source is shown on the download, your GitHub token is never sent to the mirror, and nothing installs automatically."),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(
-                    checked = settings.enabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            error = DownloadMirror.validatePrefix(prefixInput)
-                            if (error == null) onSettingsChange(DownloadMirrorSettings(true, prefixInput.trim()))
-                        } else {
-                            onSettingsChange(settings.copy(enabled = false))
-                        }
-                    }
-                )
-            }
-            Text(tr("Mirror preset"), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = DownloadMirror.isGhProxyPreset(prefixInput),
-                    onClick = { prefixInput = DownloadMirror.GH_PROXY_PRESET_PREFIX; error = null },
-                    label = { Text(tr("gh-proxy (public demo)")) }
-                )
-                FilterChip(
-                    selected = prefixInput.isNotBlank() && !DownloadMirror.isGhProxyPreset(prefixInput),
-                    onClick = { if (DownloadMirror.isGhProxyPreset(prefixInput)) prefixInput = ""; error = null },
-                    label = { Text(tr("Custom")) }
-                )
-            }
+            Text(tr("Download Mirror"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                tr("gh-proxy puts its prefix before the full GitHub URL and only works for GitHub files. The public demo can be slow or overloaded; for heavy use, self-host gh-proxy and enter it as a custom prefix. Selecting a preset does not turn the mirror on."),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
+                tr("Used for downloading release assets. GitHub API calls always go direct. Most users should leave this on Direct GitHub."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
             )
-            TextField(
-                value = prefixInput,
-                onValueChange = { prefixInput = it; error = null },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(tr("Mirror prefix (https)")) },
-                placeholder = { Text("https://mirror.example.com/") },
-                supportingText = {
-                    Text(error ?: tr("The original URL is appended to the prefix, or use {url} where the original URL should go. Mirror content is unverified unless a SHA-256 from the original release matches."))
-                },
-                isError = error != null,
-                singleLine = true
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Official"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            MirrorRow(DownloadMirror.PICK_FASTEST_ID, tr("Pick fastest"),
+                tr("Time every mirror, pick the fastest"))
+            HorizontalDivider()
+            MirrorRow(DownloadMirror.DIRECT_ID, tr("Direct GitHub"), tr("No mirror"))
+            Text(tr("Community"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            DownloadMirror.communityPresets.forEach { preset ->
+                MirrorRow(
+                    preset.id, preset.label,
+                    if (preset.releaseAssets) tr("Community mirror")
+                    else tr("Repository files only — release assets stay direct")
+                )
+                HorizontalDivider()
+            }
+            MirrorRow(DownloadMirror.CUSTOM_ID, tr("Custom mirror…"), tr("Your own https prefix"))
+            if (selection == DownloadMirror.CUSTOM_ID || customInput.isNotBlank()) {
+                TextField(
+                    value = customInput,
+                    onValueChange = { customInput = it; error = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Mirror prefix (https)")) },
+                    placeholder = { Text("https://mirror.example.com/") },
+                    supportingText = {
+                        Text(error ?: tr("The original URL is appended to the prefix, or use {url} where the original URL should go."))
+                    },
+                    isError = error != null,
+                    singleLine = true
+                )
                 Button(
                     onClick = {
-                        error = DownloadMirror.validatePrefix(prefixInput)
-                        if (error == null) onSettingsChange(settings.copy(prefix = prefixInput.trim()))
+                        error = DownloadMirror.validatePrefix(customInput)
+                        if (error == null) onSettingsChange(settings.copy(
+                            selectionId = DownloadMirror.CUSTOM_ID, customPrefix = customInput.trim()))
                     },
-                    enabled = prefixInput.isNotBlank()
-                ) { Text(tr("Save mirror")) }
-                TextButton(onClick = { prefixInput = ""; error = null; onRestoreDefaults() }) {
-                    Text(tr("Restore defaults"))
-                }
+                    enabled = customInput.isNotBlank()
+                ) { Text(tr("Save custom mirror")) }
             }
-            if (settings.isUsable) {
-                Text(
-                    tr("Mirror fallback is on: ") + settings.prefix,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            Button(
+                onClick = {
+                    if (selection == DownloadMirror.PICK_FASTEST_ID) probeAll(selectPickFastest = true)
+                    else if (!probing) {
+                        probing = true
+                        scope.launch {
+                            val result = MirrorProbe.probe(selection, customInput.trim())
+                            probing = false
+                            applyResults(listOf(result), selectPickFastest = false)
+                        }
+                    }
+                },
+                enabled = !probing,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (probing) tr("Testing…") else tr("Test selected")) }
+            Text(
+                tr("Mirrors are third-party services and only see the public file URL — your GitHub token is never sent to them. Private assets cannot use a mirror and fall back to Direct GitHub. Mirror content is unverified unless a SHA-256 from the original release matches."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
+            )
+            TextButton(onClick = { uriHandler.openUri(DownloadMirror.GH_PROXY_PROJECT_URL) }) {
+                Text(tr("All mirrors broken? You can host your own in 5 minutes — see docs."))
+            }
+            TextButton(onClick = { customInput = ""; error = null; onRestoreDefaults() }) {
+                Text(tr("Restore defaults"))
             }
         }
     }

@@ -21,8 +21,8 @@ class DownloadMirrorTest {
         val built = DownloadMirror.buildMirrorUrl(original, enabled)
         assertEquals("https://mirror.example.com/$original", built)
         assertTrue(built!!.endsWith("/app-v1.2.3.apk"))
-        // Original is always tried first; mirror is only the fallback.
-        assertEquals(listOf(original, built), DownloadMirror.candidateUrls(original, enabled))
+        // Selected mirror first; original is the fallback.
+        assertEquals(listOf(built, original), DownloadMirror.candidateUrls(original, enabled))
     }
 
     @Test fun placeholderForm() {
@@ -83,11 +83,11 @@ class DownloadMirrorTest {
         val settings = DownloadMirrorSettings(true, DownloadMirror.GH_PROXY_PRESET_PREFIX)
         val built = DownloadMirror.buildMirrorUrl(original, settings)
         assertEquals("https://gh.api.99988866.xyz/$original", built)
-        // Original first; gh-proxy only after primary failure.
-        assertEquals(listOf(original, built), DownloadMirror.candidateUrls(original, settings))
+        assertEquals(listOf(built, original), DownloadMirror.candidateUrls(original, settings))
         // Token is never sent to the proxy host, and source stays honest.
         assertTrue(DownloadTokenPolicy.shouldStripCredentials("gh.api.99988866.xyz"))
         assertTrue(DownloadMirror.sourceLabel(original, built, null, null).contains("unverified"))
+        assertTrue(DownloadMirror.sourceLabel(original, built, null, null).contains("fallback"))
         assertTrue(DownloadMirror.sourceLabel(original, built, "abc123", null).contains("SHA-256 verified"))
     }
 
@@ -106,5 +106,69 @@ class DownloadMirrorTest {
         assertFalse(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "https://user@mirror.example.com/app.apk"))
         assertFalse(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "https://127.0.0.1/app.apk"))
         assertFalse(MirrorSafeDownloadInterceptor.isSafeRedirect(original, "//192.168.0.1/app.apk"))
+    }
+
+    @Test fun selectionPresetsAndLegacyMigration() {
+        assertEquals(DownloadMirror.DIRECT_ID, DownloadMirrorSettings().effectiveSelectionId)
+        assertNull(DownloadMirrorSettings().resolvedPrefix)
+        // Legacy enabled gh-proxy prefix migrates to its preset selection.
+        val legacy = DownloadMirrorSettings(true, DownloadMirror.GH_PROXY_PRESET_PREFIX)
+        assertEquals("gh_api_99988866_xyz", legacy.effectiveSelectionId)
+        assertEquals(DownloadMirror.GH_PROXY_PRESET_PREFIX, legacy.resolvedPrefix)
+        val legacyCustom = DownloadMirrorSettings(true, "https://mirror.example.com/")
+        assertEquals(DownloadMirror.CUSTOM_ID, legacyCustom.effectiveSelectionId)
+        assertEquals("https://mirror.example.com/", legacyCustom.resolvedPrefix)
+        // Every listed community mirror is present, in screenshot order.
+        assertEquals(
+            listOf("ghfast.top", "github.moeyy.xyz", "gh-proxy.com", "ghps.cc",
+                "gh.api.99988866.xyz", "fastly.jsdelivr.net"),
+            DownloadMirror.communityPresets.map { it.label }
+        )
+        val ghfast = DownloadMirrorSettings(selectionId = "ghfast_top")
+        assertEquals("https://ghfast.top/$original", DownloadMirror.buildMirrorUrl(original, ghfast))
+        // Presets never route non-GitHub hosts; jsDelivr never rewrites assets.
+        assertNull(DownloadMirror.buildMirrorUrl(
+            "https://codeberg.org/owner/repo/releases/download/v1/app.apk", ghfast))
+        assertNull(DownloadMirrorSettings(selectionId = "fastly_jsdelivr_net").resolvedPrefix)
+    }
+
+    @Test fun pickFastestUsesPersistedFastest() {
+        val pick = DownloadMirrorSettings(
+            selectionId = DownloadMirror.PICK_FASTEST_ID, fastestId = "gh_proxy_com")
+        assertEquals("https://gh-proxy.com/", pick.resolvedPrefix)
+        assertNull(DownloadMirrorSettings(
+            selectionId = DownloadMirror.PICK_FASTEST_ID,
+            fastestId = DownloadMirror.DIRECT_ID).resolvedPrefix)
+        assertNull(DownloadMirrorSettings(
+            selectionId = DownloadMirror.PICK_FASTEST_ID).resolvedPrefix)
+    }
+
+    @Test fun signedQueryAndEncodedNames() {
+        // Signed URLs are never leaked to a mirror.
+        assertNull(DownloadMirror.buildMirrorUrl("$original?sig=secret", enabled))
+        // Percent-encoded names stay encoded and still mirror.
+        val encoded = "https://github.com/owner/repo/releases/download/v1/my%20app.apk"
+        assertEquals("https://mirror.example.com/$encoded",
+            DownloadMirror.buildMirrorUrl(encoded, enabled))
+    }
+
+    @Test fun probeUrlsAndFastestParsing() {
+        assertEquals(MirrorProbe.PROBE_ORIGINAL_URL,
+            MirrorProbe.probeUrl(DownloadMirror.DIRECT_ID, ""))
+        assertEquals("https://ghfast.top/" + MirrorProbe.PROBE_ORIGINAL_URL,
+            MirrorProbe.probeUrl("ghfast_top", ""))
+        assertEquals("https://mirror.example.com/" + MirrorProbe.PROBE_ORIGINAL_URL,
+            MirrorProbe.probeUrl(DownloadMirror.CUSTOM_ID, "https://mirror.example.com/"))
+        assertNull(MirrorProbe.probeUrl(DownloadMirror.CUSTOM_ID, "http://mirror.example.com/"))
+        val results = listOf(
+            MirrorProbeResult(DownloadMirror.DIRECT_ID, 57),
+            MirrorProbeResult("ghfast_top", null),
+            MirrorProbeResult("gh_proxy_com", 70),
+            MirrorProbeResult("fastly_jsdelivr_net", 40)
+        )
+        // jsDelivr is fastest but cannot serve release assets, so Direct wins.
+        assertEquals(DownloadMirror.DIRECT_ID, MirrorProbe.fastestId(results))
+        assertEquals("(down)", MirrorProbeResult("ghfast_top", null).label(false))
+        assertTrue(MirrorProbeResult("gh_proxy_com", 70).label(true).contains("fastest"))
     }
 }
