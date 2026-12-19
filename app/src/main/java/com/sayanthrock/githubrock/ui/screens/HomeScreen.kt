@@ -64,10 +64,7 @@ import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
-import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
-import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
-import com.sayanthrock.githubrock.ui.components.RockStatTile
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.motion.RockReveal
@@ -211,58 +208,6 @@ fun HomeScreen(
             contentPadding = StandardScreenPadding,
             verticalArrangement = Arrangement.spacedBy(RockSpacing.lg),
         ) {
-            item {
-                RockReveal(0) {
-                    RockExpressiveHeroCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-                            ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                                    RockEyebrowLabel(tr("DISCOVER"))
-                                    Text(tr("GitHub Rock"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        tr("Discover public repositories, releases and tools."),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (onOpenExplore != null) {
-                                    Surface(
-                                        onClick = onOpenExplore,
-                                        modifier = Modifier.rockPressScale(),
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(RockIcon.Explore.vector(selected = true), contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Text(tr("Explore"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                                RockStatTile(tr("Public"), publicRepositoryCount.toString(), Modifier.weight(1f))
-                                RockStatTile(tr("Showing"), visibleRepositories.size.toString(), Modifier.weight(1f))
-                                RockStatTile(
-                                    tr("Sort"),
-                                    selectedSort.label,
-                                    Modifier.weight(1f),
-                                    accent = MaterialTheme.colorScheme.tertiary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             if (onOpenActivity != null) {
                 item {
                     RockReveal(1) {

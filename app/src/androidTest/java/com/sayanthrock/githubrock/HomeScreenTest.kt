@@ -27,7 +27,9 @@ class HomeScreenTest {
             }
         }
 
-        compose.onNodeWithText("GitHub Rock").assertIsDisplayed()
+        // Discover hero card removed completely.
+        compose.onNodeWithText("DISCOVER").assertDoesNotExist()
+        compose.onNodeWithText("Discover public repositories, releases and tools.").assertDoesNotExist()
         compose.onNodeWithText("Browsing").assertIsDisplayed()
         compose.onNodeWithText("All Platforms").assertIsDisplayed()
         compose.onAllNodesWithText("All")[0].assertIsDisplayed()
