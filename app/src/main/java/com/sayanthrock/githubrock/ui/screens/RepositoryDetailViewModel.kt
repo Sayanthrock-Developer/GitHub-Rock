@@ -47,7 +47,9 @@ data class RepositoryDetailState(
     val forkBusy: Boolean = false,
     val forkError: String? = null,
     val createdFork: GitHubRepositoryModel? = null,
-    val jobLog: String? = null
+    val jobLog: String? = null,
+    val hashAlgorithm: RepositoryHashAlgorithm? = null,
+    val hashAlgorithmLoaded: Boolean = false
 )
 
 data class FileEditorState(
@@ -71,7 +73,20 @@ class RepositoryDetailViewModel @Inject constructor(
     private val _state = MutableStateFlow(RepositoryDetailState())
     val state: StateFlow<RepositoryDetailState> = _state.asStateFlow()
 
+    private var hashAlgorithmRequested = false
+
+    fun loadHashAlgorithm() {
+        if (hashAlgorithmRequested) return
+        hashAlgorithmRequested = true
+        viewModelScope.launch {
+            val algorithm = runCatching { repository.repositoryHashAlgorithm(owner, repo) }
+                .getOrNull()
+            _state.update { it.copy(hashAlgorithm = algorithm, hashAlgorithmLoaded = true) }
+        }
+    }
+
     fun setRepositoryDefaults(defaultBranch: String) {
+        loadHashAlgorithm()
         if (defaultBranch.isNotBlank()) {
             baseBranch = defaultBranch
             if (_state.value.currentBranch.isBlank()) {

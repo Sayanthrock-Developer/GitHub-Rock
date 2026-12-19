@@ -5,6 +5,26 @@ import kotlinx.serialization.Serializable
 
 enum class RepositoryOwnerType { User, Organization }
 
+/** Hash algorithm chosen at creation; cannot be changed afterwards. */
+enum class RepositoryHashAlgorithm(val apiValue: String, val label: String, val description: String) {
+    Sha1("sha1", "SHA-1", "Default and most compatible. 40-character object IDs."),
+    Sha256(
+        "sha256", "SHA-256 (public preview)",
+        "More secure, 64-character object IDs. Needs Git 2.30+ tooling " +
+            "(2.41+ to clone an empty repository). Preview, subject to change."
+    );
+
+    companion object {
+        fun fromApi(value: String?): RepositoryHashAlgorithm? =
+            entries.firstOrNull { it.apiValue == value }
+    }
+}
+
+@Serializable
+data class RepositoryHashAlgorithmResponse(
+    @SerialName("hash_algorithm") val hashAlgorithm: String? = null
+)
+
 data class RepositoryOwnerOption(
     val login: String,
     val avatarUrl: String,
@@ -31,7 +51,8 @@ data class CreateRepositoryRequest(
     @SerialName("private") val privateRepository: Boolean = false,
     @SerialName("auto_init") val initializeReadme: Boolean = false,
     @SerialName("gitignore_template") val gitignoreTemplate: String? = null,
-    @SerialName("license_template") val licenseTemplate: String? = null
+    @SerialName("license_template") val licenseTemplate: String? = null,
+    @SerialName("hash_algorithm") val hashAlgorithm: String? = null
 )
 
 @Serializable
@@ -47,7 +68,8 @@ data class RepositoryCreationForm(
     val initializeReadme: Boolean = true,
     val gitignoreTemplate: String? = null,
     val licenseTemplate: String? = null,
-    val defaultBranch: String = "main"
+    val defaultBranch: String = "main",
+    val hashAlgorithm: RepositoryHashAlgorithm = RepositoryHashAlgorithm.Sha1
 ) {
     fun validationError(): String? {
         val normalizedName = name.trim()
@@ -74,7 +96,8 @@ data class RepositoryCreationForm(
         privateRepository = privateRepository,
         initializeReadme = initializeReadme,
         gitignoreTemplate = gitignoreTemplate?.takeIf { initializeReadme },
-        licenseTemplate = licenseTemplate?.takeIf { initializeReadme }
+        licenseTemplate = licenseTemplate?.takeIf { initializeReadme },
+        hashAlgorithm = hashAlgorithm.takeIf { it == RepositoryHashAlgorithm.Sha256 }?.apiValue
     )
 }
 

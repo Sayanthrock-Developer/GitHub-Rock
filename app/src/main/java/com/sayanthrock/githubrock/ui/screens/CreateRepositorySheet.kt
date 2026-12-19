@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.RepositoryCreationForm
+import com.sayanthrock.githubrock.core.model.RepositoryHashAlgorithm
 import com.sayanthrock.githubrock.core.model.RepositoryLicenseTemplate
 import com.sayanthrock.githubrock.core.model.RepositoryOwnerOption
 import com.sayanthrock.githubrock.ui.icons.RockIcon
@@ -95,6 +97,7 @@ fun CreateRepositorySheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreateRepositoryFormContent(
     state: CreateRepositoryState,
@@ -194,6 +197,26 @@ internal fun CreateRepositoryFormContent(
             icon = if (form.privateRepository) RockIcon.Lock.vector() else RockIcon.Public.vector(),
             onCheckedChange = { onFormChange(form.copy(privateRepository = it)) }
         )
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tr("Hash algorithm"), fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RepositoryHashAlgorithm.entries.forEach { algorithm ->
+                    FilterChip(
+                        selected = form.hashAlgorithm == algorithm,
+                        onClick = { onFormChange(form.copy(hashAlgorithm = algorithm)) },
+                        enabled = !state.submitting,
+                        label = { Text(algorithm.label) }
+                    )
+                }
+            }
+            Text(
+                form.hashAlgorithm.description + " " +
+                    tr("This cannot be changed after the repository is created."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         HorizontalDivider()
 

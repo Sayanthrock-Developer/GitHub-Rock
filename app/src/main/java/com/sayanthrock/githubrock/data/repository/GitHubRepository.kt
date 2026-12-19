@@ -280,6 +280,17 @@ class GitHubRepository @Inject constructor(
     suspend fun runsForWorkflow(owner: String, repo: String, workflowId: Long) =
         api.workflowRunsForWorkflow(owner, repo, workflowId).runs
     suspend fun run(owner: String, repo: String, runId: Long) = api.workflowRun(owner, repo, runId)
+    /** Real hash algorithm from the API; null = unknown, never guessed. */
+    suspend fun repositoryHashAlgorithm(
+        owner: String, repo: String
+    ): com.sayanthrock.githubrock.core.model.RepositoryHashAlgorithm? =
+        withContext(Dispatchers.IO) {
+            val response = api.repositoryHashAlgorithm(owner, repo)
+            if (!response.isSuccessful) return@withContext null
+            com.sayanthrock.githubrock.core.model.RepositoryHashAlgorithm
+                .fromApi(response.body()?.hashAlgorithm)
+        }
+
     suspend fun securityAdvisories(owner: String, repo: String): List<SecurityAdvisory> = withContext(Dispatchers.IO) {
         val response = api.securityAdvisories(owner, repo)
         if (response.code() == 404) return@withContext emptyList()

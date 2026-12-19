@@ -34,6 +34,7 @@ interface GitHubRestApi {
     @PUT("notifications/threads/{threadId}") suspend fun markNotificationRead(@Path("threadId") threadId: String): Response<Unit>
     @PUT("notifications") suspend fun markNotificationsRead(): Response<Unit>
     @DELETE("notifications/threads/{threadId}/subscription") suspend fun unsubscribeNotificationThread(@Path("threadId") threadId: String): Response<Unit>
+    @GET("repos/{owner}/{repo}/hash-algorithm") suspend fun repositoryHashAlgorithm(@Path("owner") owner: String, @Path("repo") repo: String): Response<RepositoryHashAlgorithmResponse>
     @GET("repos/{owner}/{repo}") suspend fun repository(@Path("owner") owner: String, @Path("repo") repo: String): GitHubRepositoryModel
     @GET("user/starred/{owner}/{repo}") suspend fun isRepositoryStarred(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
     @PUT("user/starred/{owner}/{repo}") suspend fun starRepository(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
