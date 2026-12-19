@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -27,32 +28,106 @@ data class InstalledDeviceApp(
     val packageName: String,
     val versionName: String?,
     val versionCode: Long,
-    val isSystemApp: Boolean
+    val isSystemApp: Boolean,
+    val targetSdk: Int = 0,
+    val minSdk: Int = 0,
+    val debuggable: Boolean = false,
+    val splitCount: Int = 0,
+    val apkSizeBytes: Long = 0L,
+    val firstInstallTime: Long = 0L,
+    val lastUpdateTime: Long = 0L,
+    val installerPackage: String? = null
 )
+
+enum class InstalledAppSort { NAME, PACKAGE, LAST_UPDATED, TARGET_SDK, APK_SIZE }
+enum class InstalledAppFilter { ALL, USER, SYSTEM, DEBUGGABLE, SPLITS }
 
 data class InstalledAppsUiState(
     val loading: Boolean = true,
     val query: String = "",
     val showSystem: Boolean = false,
     val allApps: List<InstalledDeviceApp> = emptyList(),
-    val trackedPackages: Set<String> = emptySet()
+    val trackedPackages: Set<String> = emptySet(),
+    val sort: InstalledAppSort = InstalledAppSort.NAME,
+    val filter: InstalledAppFilter = InstalledAppFilter.ALL
 ) {
     val visibleApps: List<InstalledDeviceApp>
-        get() = filterInstalledApps(allApps, query, showSystem)
+        get() = sortInstalledApps(filterInstalledApps(allApps, query, showSystem, filter), sort)
 }
 
 internal fun filterInstalledApps(
     apps: List<InstalledDeviceApp>,
     query: String,
-    showSystem: Boolean
+    showSystem: Boolean,
+    filter: InstalledAppFilter = InstalledAppFilter.ALL
 ): List<InstalledDeviceApp> {
     val normalized = query.trim()
     return apps.filter { app ->
-        (showSystem || !app.isSystemApp) &&
+        val typeMatches = when (filter) {
+            InstalledAppFilter.ALL -> showSystem || !app.isSystemApp
+            InstalledAppFilter.USER -> !app.isSystemApp
+            InstalledAppFilter.SYSTEM -> app.isSystemApp
+            InstalledAppFilter.DEBUGGABLE -> app.debuggable && (showSystem || !app.isSystemApp)
+            InstalledAppFilter.SPLITS -> app.splitCount > 0 && (showSystem || !app.isSystemApp)
+        }
+        typeMatches &&
             (normalized.isBlank() ||
                 app.label.contains(normalized, ignoreCase = true) ||
                 app.packageName.contains(normalized, ignoreCase = true))
     }
+}
+
+internal fun sortInstalledApps(
+    apps: List<InstalledDeviceApp>,
+    sort: InstalledAppSort
+): List<InstalledDeviceApp> = when (sort) {
+    InstalledAppSort.NAME -> apps.sortedBy { it.label.lowercase(Locale.ROOT) }
+    InstalledAppSort.PACKAGE -> apps.sortedBy { it.packageName.lowercase(Locale.ROOT) }
+    InstalledAppSort.LAST_UPDATED -> apps.sortedByDescending { it.lastUpdateTime }
+    InstalledAppSort.TARGET_SDK -> apps.sortedByDescending { it.targetSdk }
+    InstalledAppSort.APK_SIZE -> apps.sortedByDescending { it.apkSizeBytes }
+}
+
+internal fun exportInstalledAppsMarkdown(apps: List<InstalledDeviceApp>): String = buildString {
+    appendLine("| App | Package | Version | Type | Target SDK | Splits |")
+    appendLine("|---|---|---|---|---|---|")
+    apps.forEach { app ->
+        appendLine(
+            "| ${app.label.replace("|", "\\|")} | ${app.packageName} | ${app.versionName ?: ""} (${app.versionCode}) | " +
+                "${if (app.isSystemApp) "System" else "User"} | ${app.targetSdk} | ${app.splitCount} |"
+        )
+    }
+}
+
+internal fun exportInstalledAppsCsv(apps: List<InstalledDeviceApp>): String = buildString {
+    appendLine("app,package,version_name,version_code,type,target_sdk,min_sdk,debuggable,splits,apk_size_bytes,installer")
+    apps.forEach { app ->
+        fun csv(value: String) = "\"" + value.replace("\"", "\"\"") + "\""
+        appendLine(
+            listOf(
+                csv(app.label), csv(app.packageName), csv(app.versionName ?: ""), app.versionCode.toString(),
+                if (app.isSystemApp) "system" else "user", app.targetSdk.toString(), app.minSdk.toString(),
+                app.debuggable.toString(), app.splitCount.toString(), app.apkSizeBytes.toString(),
+                csv(app.installerPackage ?: "")
+            ).joinToString(",")
+        )
+    }
+}
+
+internal fun exportInstalledAppsJson(apps: List<InstalledDeviceApp>): String = buildString {
+    fun esc(value: String) = value.replace("\\", "\\\\").replace("\"", "\\\"")
+    appendLine("[")
+    apps.forEachIndexed { index, app ->
+        append(
+            "  {\"app\": \"${esc(app.label)}\", \"package\": \"${esc(app.packageName)}\", " +
+                "\"versionName\": \"${esc(app.versionName ?: "")}\", \"versionCode\": ${app.versionCode}, " +
+                "\"system\": ${app.isSystemApp}, \"targetSdk\": ${app.targetSdk}, \"minSdk\": ${app.minSdk}, " +
+                "\"debuggable\": ${app.debuggable}, \"splits\": ${app.splitCount}, " +
+                "\"apkSizeBytes\": ${app.apkSizeBytes}, \"installer\": \"${esc(app.installerPackage ?: "")}\"}"
+        )
+        appendLine(if (index < apps.lastIndex) "," else "")
+    }
+    appendLine("]")
 }
 
 @HiltViewModel
@@ -64,6 +139,8 @@ class InstalledAppsViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val showSystem = MutableStateFlow(false)
     private val allApps = MutableStateFlow<List<InstalledDeviceApp>>(emptyList())
+    private val sort = MutableStateFlow(InstalledAppSort.NAME)
+    private val filter = MutableStateFlow(InstalledAppFilter.ALL)
 
     private val trackedPackages: StateFlow<Set<String>> = trackedAppDao.observeAll()
         .let { flow ->
@@ -74,19 +151,13 @@ class InstalledAppsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     val uiState: StateFlow<InstalledAppsUiState> = combine(
-        loading,
-        query,
-        showSystem,
-        allApps,
-        trackedPackages
-    ) { isLoading, currentQuery, includeSystem, apps, tracked ->
-        InstalledAppsUiState(
-            loading = isLoading,
-            query = currentQuery,
-            showSystem = includeSystem,
-            allApps = apps,
-            trackedPackages = tracked
-        )
+        combine(loading, query, showSystem, allApps, trackedPackages) { isLoading, currentQuery, includeSystem, apps, tracked ->
+            InstalledAppsUiState(isLoading, currentQuery, includeSystem, apps, tracked)
+        },
+        sort,
+        filter
+    ) { base, currentSort, currentFilter ->
+        base.copy(sort = currentSort, filter = currentFilter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InstalledAppsUiState())
 
     private var refreshJob: Job? = null
@@ -101,6 +172,15 @@ class InstalledAppsViewModel @Inject constructor(
 
     fun setShowSystem(enabled: Boolean) {
         showSystem.value = enabled
+    }
+
+    fun setSort(value: InstalledAppSort) {
+        sort.value = value
+    }
+
+    fun setFilter(value: InstalledAppFilter) {
+        filter.value = value
+        if (value == InstalledAppFilter.SYSTEM) showSystem.value = true
     }
 
     fun refresh() {
@@ -136,12 +216,30 @@ class InstalledAppsViewModel @Inject constructor(
                 val versionCode = info?.let {
                     if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
                 } ?: 0L
+                val splitDirs = appInfo?.splitSourceDirs?.toList().orEmpty()
+                val apkSize = listOfNotNull(appInfo?.sourceDir).plus(splitDirs)
+                    .sumOf { path -> runCatching { File(path).length() }.getOrDefault(0L) }
+                val installer = runCatching {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        pm.getInstallSourceInfo(pkg).installingPackageName
+                    } else {
+                        @Suppress("DEPRECATION") pm.getInstallerPackageName(pkg)
+                    }
+                }.getOrNull()
                 InstalledDeviceApp(
                     label = label,
                     packageName = pkg,
                     versionName = info?.versionName,
                     versionCode = versionCode,
-                    isSystemApp = isSystem
+                    isSystemApp = isSystem,
+                    targetSdk = appInfo?.targetSdkVersion ?: 0,
+                    minSdk = if (Build.VERSION.SDK_INT >= 24) appInfo?.minSdkVersion ?: 0 else 0,
+                    debuggable = appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+                    splitCount = splitDirs.size,
+                    apkSizeBytes = apkSize,
+                    firstInstallTime = info?.firstInstallTime ?: 0L,
+                    lastUpdateTime = info?.lastUpdateTime ?: 0L,
+                    installerPackage = installer
                 )
             }
             .distinctBy { it.packageName }
