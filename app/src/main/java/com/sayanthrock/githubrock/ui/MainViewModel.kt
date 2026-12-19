@@ -9,6 +9,7 @@ import com.sayanthrock.githubrock.core.model.*
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
+import com.sayanthrock.githubrock.data.auth.GITHUB_OAUTH_SCOPES
 import com.sayanthrock.githubrock.data.auth.GitHubOAuthCallbackParser
 import com.sayanthrock.githubrock.data.auth.GitHubPkce
 import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
@@ -16,6 +17,7 @@ import com.sayanthrock.githubrock.data.auth.GitLabOAuth
 import com.sayanthrock.githubrock.data.auth.OAuthCallbackGate
 import com.sayanthrock.githubrock.data.auth.OAuthCallbackSecurity
 import com.sayanthrock.githubrock.data.auth.OAuthProvider
+import com.sayanthrock.githubrock.data.auth.OAuthScopes
 import com.sayanthrock.githubrock.data.auth.classifyGitHubAuthError
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
@@ -221,7 +223,11 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
             try {
                 val validation = validate()
                 authRepository.setGuestMode(false)
-                _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = "Signed in as @${validation.login}.") }
+                val reducedNote = OAuthScopes.reducedGrantNote(
+                    validation.scopes,
+                    GITHUB_OAUTH_SCOPES.split(' ')
+                )
+                _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = "Signed in as @${validation.login}." + (reducedNote?.let { note -> " $note" } ?: "")) }
                 loadConnectedDashboard()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -353,7 +359,8 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                         auth = DeviceAuthState(),
                         isLoading = true,
                         isRefreshing = false,
-                        message = "GitHub account connected."
+                        message = "GitHub account connected." +
+                            (authRepository.lastReducedGrantNote?.let { " $it" } ?: "")
                     )
                 }
                 loadConnectedDashboard()
@@ -558,7 +565,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     }
 
     private suspend fun startDeviceCodeLoginInternal() { _state.update { it.copy(isLoading = true, auth = DeviceAuthState(status = "Requesting a device code…")) }; val code = authRepository.begin(); _state.update { it.copy(isLoading = false, auth = DeviceAuthState(code = code, status = "Waiting for approval on GitHub…")) }; completeLogin(code) }
-    private suspend fun completeLogin(code: DeviceCodeResponse) { authRepository.poll(code) { status -> _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) } }; authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = null) }; loadConnectedDashboard() }
+    private suspend fun completeLogin(code: DeviceCodeResponse) { authRepository.poll(code) { status -> _state.update { current -> current.copy(isLoading = false, auth = current.auth.copy(status = status, error = null)) } }; authRepository.setGuestMode(false); _state.update { it.copy(mode = AppMode.Connected, auth = DeviceAuthState(), isLoading = true, isRefreshing = false, message = authRepository.lastReducedGrantNote) }; loadConnectedDashboard() }
     private fun reportAuthFailure(error: Exception, retryWithBrowser: Boolean = false) = _state.update {
         it.copy(
             isLoading = false,

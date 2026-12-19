@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.data.auth
 
+import java.util.Locale
+
 /**
  * Honest classification of GitHub auth failures for a GitHub App
  * user-to-server token. Access is the overlap of three limits — what the
@@ -20,8 +22,49 @@ data class GitHubAuthErrorInfo(
     val failure: GitHubAuthFailure,
     val message: String,
     /** One-hour SAML authorization URL from X-GitHub-SSO, when present. */
-    val ssoUrl: String? = null
+    val ssoUrl: String? = null,
+    /**
+     * Permission sets from X-Accepted-GitHub-Permissions, when present.
+     * Each inner list is one accepted set (all required together);
+     * multiple inner lists are alternatives. Entries are "name: level".
+     */
+    val requiredPermissions: List<List<String>> = emptyList()
 )
+
+/**
+ * Parse GitHub's `X-Accepted-GitHub-Permissions` header, which names the
+ * fine-grained permission an endpoint accepts, e.g.
+ * `pull_requests=write,contents=read; issues=read,contents=read`
+ * (comma = all required together, semicolon = alternative sets).
+ * Malformed entries are dropped rather than shown to the user.
+ */
+fun parseAcceptedGitHubPermissions(header: String?): List<List<String>> {
+    if (header.isNullOrBlank()) return emptyList()
+    val namePattern = Regex("^[a-z][a-z0-9_]*$")
+    val levels = setOf("read", "write", "admin")
+    return header.split(';').mapNotNull { set ->
+        val entries = set.split(',').mapNotNull { entry ->
+            val parts = entry.trim().split('=', limit = 2)
+            if (parts.size != 2) return@mapNotNull null
+            val name = parts[0].trim().lowercase(Locale.ROOT)
+            val level = parts[1].trim().lowercase(Locale.ROOT)
+            if (!namePattern.matches(name) || level !in levels) null
+            else "$name: $level"
+        }.distinct()
+        entries.takeIf { it.isNotEmpty() }
+    }.distinct()
+}
+
+private fun acceptedPermissionsNote(sets: List<List<String>>): String {
+    if (sets.isEmpty()) return ""
+    val rendered = sets.joinToString(" — or — ") { it.joinToString(" + ") }
+    val metadataNote = if (sets == listOf(listOf("metadata: read"))) {
+        " Metadata is the mandatory basic repository read every GitHub App" +
+            " gets; if this still fails, the app is probably not installed" +
+            " on that account/repository."
+    } else ""
+    return " GitHub says this needs: $rendered.$metadataNote"
+}
 
 /** GitHub App user access tokens start with `ghu_`. */
 fun isGitHubAppUserToken(accessToken: String?): Boolean =
@@ -44,9 +87,12 @@ fun classifyGitHubAuthError(
     responseBody: String? = null,
     ssoHeader: String? = null,
     accessToken: String? = null,
-    notificationsEndpoint: Boolean = false
+    notificationsEndpoint: Boolean = false,
+    acceptedPermissionsHeader: String? = null
 ): GitHubAuthErrorInfo {
     val body = responseBody.orEmpty()
+    val requiredPermissions = parseAcceptedGitHubPermissions(acceptedPermissionsHeader)
+    val permissionNote = acceptedPermissionsNote(requiredPermissions)
     val ssoUrl = parseSsoAuthorizationUrl(ssoHeader)
     val ssoMentioned = ssoUrl != null ||
         body.contains("SAML", ignoreCase = true) ||
@@ -76,7 +122,9 @@ fun classifyGitHubAuthError(
                 GitHubAuthFailure.AppPermissionOrInstallation,
                 "GitHub refused this for the app token. The app may not be installed on " +
                     "that account/repository, or it may lack the permission for this action. " +
-                    "Install Sayanth Rock Mobile there or review its access on GitHub."
+                    "Install Sayanth Rock Mobile there or review its access on GitHub." +
+                    permissionNote,
+                requiredPermissions = requiredPermissions
             )
         httpCode == 429 || (httpCode == 403 &&
             (body.contains("rate limit", ignoreCase = true) ||
@@ -89,12 +137,15 @@ fun classifyGitHubAuthError(
             GitHubAuthFailure.AppPermissionOrInstallation,
             "GitHub denied this request (403). With an app token this can mean the app " +
                 "is not installed on that account, a permission is missing, or your own " +
-                "account does not have access."
+                "account does not have access." + permissionNote,
+            requiredPermissions = requiredPermissions
         )
         httpCode == 404 -> GitHubAuthErrorInfo(
             GitHubAuthFailure.NotFoundOrNoAccess,
             "Not found, or your account/app cannot access it. GitHub hides resources " +
-                "outside the user's access, the app's permissions, or its installation."
+                "outside the user's access, the app's permissions, or its installation." +
+                permissionNote,
+            requiredPermissions = requiredPermissions
         )
         else -> GitHubAuthErrorInfo(
             GitHubAuthFailure.Other,
@@ -116,6 +167,8 @@ fun classifyGitHubAuthError(
         responseBody = body,
         ssoHeader = response?.headers()?.get("X-GitHub-SSO"),
         accessToken = accessToken,
-        notificationsEndpoint = notificationsEndpoint
+        notificationsEndpoint = notificationsEndpoint,
+        acceptedPermissionsHeader = response?.headers()
+            ?.get("X-Accepted-GitHub-Permissions")
     )
 }

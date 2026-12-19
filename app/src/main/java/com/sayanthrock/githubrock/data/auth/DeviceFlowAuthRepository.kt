@@ -46,6 +46,14 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
     private var lastTokenRequestAtMillis = 0L
     private var requiredIntervalSeconds = MINIMUM_POLL_INTERVAL_SECONDS
     @Volatile private var activeTransport = DeviceFlowTransport.DirectGitHub
+    /**
+     * Reduced-grant note from the most recent token response, when GitHub
+     * granted fewer classic OAuth scopes than requested. Null for GitHub
+     * App tokens (no OAuth scopes) and full grants. UI reads this after
+     * sign-in so reduced functionality is explained, not silent.
+     */
+    @Volatile var lastReducedGrantNote: String? = null
+        private set
 
     suspend fun begin(): DeviceCodeResponse {
         check(isConfigured) { "Connect GitHub Rock Backend or add GITHUB_CLIENT_ID before using GitHub login." }
@@ -182,7 +190,7 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
         return api.refreshToken(BuildConfig.GITHUB_CLIENT_ID, refreshToken = refreshToken)
     }
     private suspend fun requestTokenAtAllowedInterval(device: DeviceCodeResponse): DeviceTokenResponse = pollMutex.withLock { val now = elapsedRealtimeMillis(); val remaining = remainingPollDelayMillis(lastTokenRequestAtMillis, now, requiredIntervalSeconds); if (remaining > 0L) delay(remaining); lastTokenRequestAtMillis = elapsedRealtimeMillis(); val response = when (activeTransport) { DeviceFlowTransport.Backend -> backendGateway.pollDeviceFlow(device.deviceCode); DeviceFlowTransport.DirectGitHub -> api.requestToken(BuildConfig.GITHUB_CLIENT_ID, device.deviceCode) }; requiredIntervalSeconds = nextPollIntervalSeconds(requiredIntervalSeconds, response.error, SLOW_DOWN_INCREMENT_SECONDS, response.interval); response }
-    private fun DeviceTokenResponse.toStoredTokens(token: String, previous: StoredTokens? = null): StoredTokens { val now = Instant.now().epochSecond; return StoredTokens(token, refreshToken ?: previous?.refreshToken, expiresIn?.let { now + it }, refreshTokenExpiresIn?.let { now + it } ?: if (refreshToken == null) previous?.refreshExpiresAtEpochSeconds else null) }
+    private fun DeviceTokenResponse.toStoredTokens(token: String, previous: StoredTokens? = null): StoredTokens { val now = Instant.now().epochSecond; lastReducedGrantNote = OAuthScopes.reducedGrantNote(OAuthScopes.parseGrantedScopes(scope), GITHUB_OAUTH_SCOPES.split(' ')); return StoredTokens(token, refreshToken ?: previous?.refreshToken, expiresIn?.let { now + it }, refreshTokenExpiresIn?.let { now + it } ?: if (refreshToken == null) previous?.refreshExpiresAtEpochSeconds else null) }
     private companion object { const val MINIMUM_POLL_INTERVAL_SECONDS = 5; const val SLOW_DOWN_INCREMENT_SECONDS = 5; const val SESSION_EXPIRY_SKEW_SECONDS = 60L; const val MAX_TRANSIENT_POLL_RETRIES = 10 }
 }
 internal fun remainingPollDelayMillis(lastRequestAtMillis: Long, nowMillis: Long, intervalSeconds: Int): Long { val intervalMillis = intervalSeconds.coerceAtLeast(0) * 1_000L; if (lastRequestAtMillis <= 0L) return intervalMillis; return (intervalMillis - (nowMillis - lastRequestAtMillis)).coerceAtLeast(0L) }

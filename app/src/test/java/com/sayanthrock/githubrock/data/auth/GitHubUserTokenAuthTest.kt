@@ -116,4 +116,41 @@ class GitHubUserTokenAuthTest {
             GitHubAppConfig.organizationSsoUrl("../../settings")
         )
     }
+
+    @Test fun acceptedPermissionsHeaderParsesSetsAndAlternatives() {
+        assertEquals(
+            listOf(listOf("pull_requests: write", "contents: read")),
+            parseAcceptedGitHubPermissions("pull_requests=write,contents=read")
+        )
+        assertEquals(
+            listOf(
+                listOf("contents: write"),
+                listOf("contents: write", "workflows: write")
+            ),
+            parseAcceptedGitHubPermissions("contents=write; contents=write,workflows=write")
+        )
+        assertEquals(emptyList<List<String>>(), parseAcceptedGitHubPermissions(null))
+        assertEquals(emptyList<List<String>>(), parseAcceptedGitHubPermissions("garbage"))
+        assertEquals(
+            listOf(listOf("metadata: read")),
+            parseAcceptedGitHubPermissions("metadata=read,evil=<script>")
+        )
+    }
+
+    @Test fun permissionErrorNamesAcceptedPermission() {
+        val info = classifyGitHubAuthError(
+            403,
+            """{"message":"Resource not accessible by integration"}""",
+            acceptedPermissionsHeader = "issues=write"
+        )
+        assertEquals(listOf(listOf("issues: write")), info.requiredPermissions)
+        assertTrue(info.message.contains("GitHub says this needs: issues: write"))
+        val metadataOnly = classifyGitHubAuthError(
+            404,
+            """{"message":"Not Found"}""",
+            acceptedPermissionsHeader = "metadata=read"
+        )
+        assertTrue(metadataOnly.message.contains("metadata: read"))
+        assertTrue(metadataOnly.message.contains("not installed"))
+    }
 }

@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock
 
 import com.sayanthrock.githubrock.ui.screens.enterpriseErrorMessage
+import com.sayanthrock.githubrock.ui.screens.isMetadataOnlyInstallation
 import com.sayanthrock.githubrock.ui.screens.isValidEnterpriseSlug
 import com.sayanthrock.githubrock.ui.screens.parseInstallation
 import com.sayanthrock.githubrock.ui.screens.parseInstallationRepositories
@@ -91,5 +92,12 @@ class EnterpriseInstallationsTest {
         assertTrue(enterpriseErrorMessage(403, enterprise = true).contains("Enterprise organization installations"))
         assertTrue(enterpriseErrorMessage(404, enterprise = true).contains("not installed on that enterprise"))
         assertTrue(enterpriseErrorMessage(429).contains("rate limit"))
+    }
+
+    @Test
+    fun metadataOnlyInstallationIsDetected() {
+        assertTrue(isMetadataOnlyInstallation(listOf("metadata: read")))
+        assertFalse(isMetadataOnlyInstallation(emptyList()))
+        assertFalse(isMetadataOnlyInstallation(listOf("metadata: read", "contents: read")))
     }
 }
