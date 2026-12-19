@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.data.auth
 
+import java.util.Locale
+
 /**
  * Honest classification of GitHub auth failures for a GitHub App
  * user-to-server token. Access is the overlap of three limits — what the
@@ -44,8 +46,8 @@ fun parseAcceptedGitHubPermissions(header: String?): List<List<String>> {
         val entries = set.split(',').mapNotNull { entry ->
             val parts = entry.trim().split('=', limit = 2)
             if (parts.size != 2) return@mapNotNull null
-            val name = parts[0].trim().lowercase()
-            val level = parts[1].trim().lowercase()
+            val name = parts[0].trim().lowercase(Locale.ROOT)
+            val level = parts[1].trim().lowercase(Locale.ROOT)
             if (!namePattern.matches(name) || level !in levels) null
             else "$name: $level"
         }.distinct()
