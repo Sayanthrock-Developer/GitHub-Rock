@@ -182,7 +182,7 @@ fun RepositoryPagesSection(
                     Text(tr("Loading GitHub Pages…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 state.error != null -> {
-                    Text(state.error, color = MaterialTheme.colorScheme.error)
+                    Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = viewModel::load) { Text(tr("Retry")) }
                 }
                 state.site == null -> {
@@ -224,7 +224,7 @@ fun RepositoryPagesSection(
                     }
                 }
                 else -> {
-                    val site = state.site
+                    val site = checkNotNull(state.site)
                     Text(
                         tr("Status") + ": " + (site.status ?: "unknown") +
                             (site.buildType?.let { " · $it" } ?: "") +
