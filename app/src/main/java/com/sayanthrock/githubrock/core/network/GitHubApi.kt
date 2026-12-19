@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.core.network
 
 import com.sayanthrock.githubrock.core.model.*
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -170,6 +171,12 @@ interface GitHubRestApi {
     @GET("user/codespaces") suspend fun userCodespaces(@Query("per_page") perPage: Int = 30): Response<JsonObject>
     @GET("users/{username}/packages") suspend fun userPackages(@Path("username") username: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 30): Response<List<JsonObject>>
     @GET("orgs/{org}/packages") suspend fun orgPackages(@Path("org") org: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 30): Response<List<JsonObject>>
+    @POST("repos/{owner}/{repo}/pages") suspend fun createPages(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): Response<JsonObject>
+    @PUT("repos/{owner}/{repo}/pages") suspend fun updatePages(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): Response<JsonObject>
+    @DELETE("repos/{owner}/{repo}/pages") suspend fun deletePages(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
+    @GET("repos/{owner}/{repo}/pages/builds") suspend fun pagesBuilds(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 10): Response<JsonArray>
+    @POST("repos/{owner}/{repo}/pages/builds") suspend fun requestPagesBuild(@Path("owner") owner: String, @Path("repo") repo: String): Response<JsonObject>
+    @GET("repos/{owner}/{repo}/pages/builds/latest") suspend fun latestPagesBuild(@Path("owner") owner: String, @Path("repo") repo: String): Response<JsonObject>
     @GET("repos/{owner}/{repo}/dependabot/alerts") suspend fun dependabotAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/code-scanning/alerts") suspend fun codeScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/secret-scanning/alerts") suspend fun secretScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>

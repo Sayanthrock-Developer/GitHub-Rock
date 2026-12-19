@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 
 data class CommunityItem(
@@ -32,7 +33,7 @@ data class CommunityData(
 )
 
 private fun JsonObject.strOrNull(key: String): String? =
-    this[key]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
+    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
 
 internal fun parseDiscussionNodes(data: JsonObject?): Pair<Boolean?, List<CommunityItem>> {
     val repo = (data?.get("repository") as? JsonObject) ?: return Pair<Boolean?, List<CommunityItem>>(null, emptyList())
