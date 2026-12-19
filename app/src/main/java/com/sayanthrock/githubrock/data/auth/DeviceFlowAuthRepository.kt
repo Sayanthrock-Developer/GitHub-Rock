@@ -42,6 +42,7 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
     val guestMode: Boolean get() = tokenStore.guestMode()
     fun setGuestMode(guest: Boolean) = tokenStore.setGuestMode(guest)
     private val pollMutex = Mutex()
+    private val refreshMutex = Mutex()
     private var lastTokenRequestAtMillis = 0L
     private var requiredIntervalSeconds = MINIMUM_POLL_INTERVAL_SECONDS
     @Volatile private var activeTransport = DeviceFlowTransport.DirectGitHub
@@ -122,12 +123,66 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
     fun switchAccount(accountId: String): Boolean = tokenStore.switchAccount(accountId).also { switched -> if (switched) tokenStore.setGuestMode(false) }
     fun removeAccount(accountId: String): Boolean = tokenStore.removeAccount(accountId)
     fun setOrganization(login: String?) { tokenStore.setActiveOrganization(login); if (hasSession) tokenStore.setGuestMode(false) }
-    suspend fun refreshIfNeeded(): Boolean { val stored = tokenStore.read() ?: return false; val now = Instant.now().epochSecond; if (stored.accessExpiresAtEpochSeconds == null || stored.accessExpiresAtEpochSeconds > now + SESSION_EXPIRY_SKEW_SECONDS) return true; if (!isRefreshTokenUsable(stored.refreshToken, stored.refreshExpiresAtEpochSeconds, now)) return false; val response = refreshThroughBackendOrGitHub(requireNotNull(stored.refreshToken)); val token = response.accessToken?.takeUnless { it.isBlank() } ?: return false; tokenStore.save(response.toStoredTokens(token, stored)); return true }
+    /**
+     * Refresh the active account's expiring user token if needed.
+     *
+     * Refresh tokens are single-use and rotate: concurrent callers must
+     * share one refresh (mutex + re-read inside the lock), and the rotated
+     * pair is saved back to the same account it came from, even if the
+     * user switches accounts while the request is in flight.
+     *
+     * Returns false only for a definitive dead session (no usable refresh
+     * token, or GitHub answered bad_refresh_token). Transient failures
+     * throw, so callers keep the saved session instead of signing out.
+     */
+    suspend fun refreshIfNeeded(): Boolean = refreshMutex.withLock {
+        val accountId = tokenStore.activeAccountId() ?: return@withLock false
+        val stored = tokenStore.accounts().firstOrNull { it.id == accountId }?.tokens
+            ?: return@withLock false
+        val now = Instant.now().epochSecond
+        if (stored.accessExpiresAtEpochSeconds == null ||
+            stored.accessExpiresAtEpochSeconds > now + SESSION_EXPIRY_SKEW_SECONDS
+        ) return@withLock true
+        if (!isRefreshTokenUsable(stored.refreshToken, stored.refreshExpiresAtEpochSeconds, now)) {
+            return@withLock false
+        }
+        val response = refreshThroughBackendOrGitHub(requireNotNull(stored.refreshToken))
+        val token = response.accessToken?.takeUnless { it.isBlank() }
+        if (token == null) {
+            if (response.error == "bad_refresh_token") return@withLock false
+            throw IOException(
+                "GitHub token refresh failed (${response.error ?: "no token returned"}). " +
+                    "Your saved session was kept; try again."
+            )
+        }
+        // If the account was removed during refresh, do not resurrect it.
+        tokenStore.saveForAccount(accountId, response.toStoredTokens(token, stored))
+        true
+    }
     fun logout(): Boolean = activeAccountId?.let(tokenStore::removeAccount) ?: false
     private suspend fun requestDirectDeviceCode(): DeviceCodeResponse { check(BuildConfig.GITHUB_CLIENT_ID.isNotBlank()) { "Add GITHUB_CLIENT_ID to local.properties before using direct GitHub login." }; return api.requestDeviceCode(BuildConfig.GITHUB_CLIENT_ID, GitHubAppConfig.deviceFlowScope(BuildConfig.GITHUB_CLIENT_ID, GITHUB_OAUTH_SCOPES)) }
-    private suspend fun refreshThroughBackendOrGitHub(refreshToken: String): DeviceTokenResponse { if (GitHubAppConfig.isGitHubAppClientId(BuildConfig.GITHUB_CLIENT_ID) && BuildConfig.GITHUB_CLIENT_ID.isNotBlank()) { val direct = try { api.refreshToken(BuildConfig.GITHUB_CLIENT_ID, refreshToken = refreshToken) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }; if (!direct?.accessToken.isNullOrBlank()) return direct; if (direct?.error == "bad_refresh_token") return direct }; if (backendGateway.isConfigured) try { val response = backendGateway.refreshToken(refreshToken); if (!response.accessToken.isNullOrBlank() || response.error == "bad_refresh_token") return response } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }; if (BuildConfig.GITHUB_CLIENT_ID.isBlank()) return DeviceTokenResponse(error = "refresh_unavailable"); return api.refreshToken(BuildConfig.GITHUB_CLIENT_ID, refreshToken = refreshToken) }
+    private suspend fun refreshThroughBackendOrGitHub(refreshToken: String): DeviceTokenResponse {
+        // A refresh token is single-use. Once a request may have reached
+        // GitHub, never present the same refresh token to a second path:
+        // the first call may already have rotated it. Backend fallback is
+        // only for a definitive error response, not a lost connection.
+        if (GitHubAppConfig.isGitHubAppClientId(BuildConfig.GITHUB_CLIENT_ID) &&
+            BuildConfig.GITHUB_CLIENT_ID.isNotBlank()
+        ) {
+            val direct = api.refreshToken(BuildConfig.GITHUB_CLIENT_ID, refreshToken = refreshToken)
+            if (!direct.accessToken.isNullOrBlank() || direct.error == "bad_refresh_token") return direct
+            if (!backendGateway.isConfigured) return direct
+        }
+        if (backendGateway.isConfigured) {
+            return backendGateway.refreshToken(refreshToken)
+        }
+        if (BuildConfig.GITHUB_CLIENT_ID.isBlank()) {
+            return DeviceTokenResponse(error = "refresh_unavailable")
+        }
+        return api.refreshToken(BuildConfig.GITHUB_CLIENT_ID, refreshToken = refreshToken)
+    }
     private suspend fun requestTokenAtAllowedInterval(device: DeviceCodeResponse): DeviceTokenResponse = pollMutex.withLock { val now = elapsedRealtimeMillis(); val remaining = remainingPollDelayMillis(lastTokenRequestAtMillis, now, requiredIntervalSeconds); if (remaining > 0L) delay(remaining); lastTokenRequestAtMillis = elapsedRealtimeMillis(); val response = when (activeTransport) { DeviceFlowTransport.Backend -> backendGateway.pollDeviceFlow(device.deviceCode); DeviceFlowTransport.DirectGitHub -> api.requestToken(BuildConfig.GITHUB_CLIENT_ID, device.deviceCode) }; requiredIntervalSeconds = nextPollIntervalSeconds(requiredIntervalSeconds, response.error, SLOW_DOWN_INCREMENT_SECONDS, response.interval); response }
-    private fun DeviceTokenResponse.toStoredTokens(token: String, previous: StoredTokens? = null): StoredTokens { val now = Instant.now().epochSecond; return StoredTokens(token, refreshToken ?: previous?.refreshToken, expiresIn?.let { now + it }, refreshTokenExpiresIn?.let { now + it } ?: previous?.refreshExpiresAtEpochSeconds) }
+    private fun DeviceTokenResponse.toStoredTokens(token: String, previous: StoredTokens? = null): StoredTokens { val now = Instant.now().epochSecond; return StoredTokens(token, refreshToken ?: previous?.refreshToken, expiresIn?.let { now + it }, refreshTokenExpiresIn?.let { now + it } ?: if (refreshToken == null) previous?.refreshExpiresAtEpochSeconds else null) }
     private companion object { const val MINIMUM_POLL_INTERVAL_SECONDS = 5; const val SLOW_DOWN_INCREMENT_SECONDS = 5; const val SESSION_EXPIRY_SKEW_SECONDS = 60L; const val MAX_TRANSIENT_POLL_RETRIES = 10 }
 }
 internal fun remainingPollDelayMillis(lastRequestAtMillis: Long, nowMillis: Long, intervalSeconds: Int): Long { val intervalMillis = intervalSeconds.coerceAtLeast(0) * 1_000L; if (lastRequestAtMillis <= 0L) return intervalMillis; return (intervalMillis - (nowMillis - lastRequestAtMillis)).coerceAtLeast(0L) }

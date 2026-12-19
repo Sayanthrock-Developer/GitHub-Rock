@@ -68,7 +68,9 @@ class DownloadMirrorTest {
 
     @Test fun tokenOnlyForGitHubHosts() {
         assertTrue(DownloadTokenPolicy.maySendGitHubToken("api.github.com"))
-        assertTrue(DownloadTokenPolicy.maySendGitHubToken("objects.githubusercontent.com"))
+        assertTrue(DownloadTokenPolicy.maySendGitHubToken("raw.githubusercontent.com"))
+        assertFalse(DownloadTokenPolicy.maySendGitHubToken("objects.githubusercontent.com"))
+        assertFalse(DownloadTokenPolicy.maySendGitHubToken("release-assets.githubusercontent.com"))
         // Mirrors, forges and look-alike hosts never receive the token.
         listOf("mirror.example.com", "codeberg.org", "github.com.evil.example", "evilgithub.com", null)
             .forEach { assertTrue(it.toString(), DownloadTokenPolicy.shouldStripCredentials(it)) }

@@ -16,6 +16,7 @@ import com.sayanthrock.githubrock.data.auth.GitLabOAuth
 import com.sayanthrock.githubrock.data.auth.OAuthCallbackGate
 import com.sayanthrock.githubrock.data.auth.OAuthCallbackSecurity
 import com.sayanthrock.githubrock.data.auth.OAuthProvider
+import com.sayanthrock.githubrock.data.auth.classifyGitHubAuthError
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -632,4 +633,14 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     private fun cancelAllJobs() { authJob?.cancel(); authJob = null; cancelDataJobs() }
 }
 
-private fun Throwable.userMessage(): String = when (this) { is retrofit2.HttpException -> when (code()) { 401 -> "GitHub rejected this session. Please sign in again."; 403 -> "GitHub denied this request or the API rate limit was reached."; 404 -> "The requested GitHub resource was not found."; 429 -> "GitHub is receiving too many requests. Wait briefly and retry."; in 500..599 -> "GitHub is temporarily unavailable. Please retry."; else -> "GitHub request failed (HTTP ${code()})." }; is java.io.IOException -> "Network unavailable. Check your connection and retry."; else -> message ?: "Something went wrong. Please retry." }
+private fun Throwable.userMessage(): String = when (this) {
+    // Distinguish revoked/expired, SAML SSO, app permission/installation,
+    // rate limit, and hidden-resource 404 instead of one generic denial.
+    is retrofit2.HttpException -> if (code() in 500..599) {
+        "GitHub is temporarily unavailable. Please retry."
+    } else {
+        classifyGitHubAuthError(this).message
+    }
+    is java.io.IOException -> "Network unavailable. Check your connection and retry."
+    else -> message ?: "Something went wrong. Please retry."
+}
