@@ -44,30 +44,30 @@ internal fun cloneCommands(owner: String, repo: String): List<Pair<String, Strin
     "GitHub CLI" to "gh repo clone $owner/$repo"
 )
 
-private fun JsonObject.str(key: String): String? =
+private fun JsonObject.strOrNull(key: String): String? =
     this[key]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
 
 internal fun parseDesktopCommits(items: List<JsonObject>): List<DesktopCommit> =
     items.mapNotNull { obj ->
-        val sha = obj.str("sha") ?: return@mapNotNull null
+        val sha = obj.strOrNull("sha") ?: return@mapNotNull null
         val commit = obj["commit"] as? JsonObject
         val author = commit?.get("author") as? JsonObject
         DesktopCommit(
             sha = sha,
-            message = commit?.str("message")?.lineSequence()?.firstOrNull().orEmpty(),
-            author = (obj["author"] as? JsonObject)?.str("login") ?: author?.str("name"),
-            date = author?.str("date"),
-            url = obj.str("html_url")
+            message = commit?.strOrNull("message")?.lineSequence()?.firstOrNull().orEmpty(),
+            author = (obj["author"] as? JsonObject)?.strOrNull("login") ?: author?.strOrNull("name"),
+            date = author?.strOrNull("date"),
+            url = obj.strOrNull("html_url")
         )
     }
 
 internal fun parseDesktopCompare(body: JsonObject): DesktopCompare = DesktopCompare(
-    status = body.str("status"),
+    status = body.strOrNull("status"),
     aheadBy = body["ahead_by"]?.jsonPrimitive?.intOrNull,
     behindBy = body["behind_by"]?.jsonPrimitive?.intOrNull,
     totalCommits = body["total_commits"]?.jsonPrimitive?.intOrNull,
     filesChanged = (body["files"] as? JsonArray)?.size,
-    url = body.str("html_url")
+    url = body.strOrNull("html_url")
 )
 
 @Singleton

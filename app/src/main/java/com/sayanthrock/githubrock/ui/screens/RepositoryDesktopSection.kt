@@ -80,7 +80,8 @@ class RepositoryDesktopViewModel @Inject constructor(
         load(defaultBranch)
     }
 
-    fun load(defaultBranch: String? = _state.value.selectedBranch) {
+    fun load(defaultBranch: String? = null) {
+        val requestedBranch = defaultBranch ?: _state.value.selectedBranch
         _state.update {
             it.copy(
                 loading = true,
@@ -91,7 +92,7 @@ class RepositoryDesktopViewModel @Inject constructor(
         viewModelScope.launch {
             runCatchingPreservingCancellation {
                 val branches = desktopRepository.branches(owner, repoName)
-                val selected = defaultBranch?.takeIf { name ->
+                val selected = requestedBranch?.takeIf { name ->
                     branches.any { it.name == name }
                 } ?: branches.firstOrNull()?.name
                 val commits = selected?.let {
