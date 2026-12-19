@@ -178,7 +178,7 @@ class GitHubCommunityRepository @Inject constructor(
                     }
                     all += body
                 }
-                parsePackages(all).distinctBy { it.title.lowercase() + it.subtitle.orEmpty() }
+                parsePackages(all).distinctBy { it.title.lowercase(java.util.Locale.ROOT) + it.subtitle.orEmpty() }
             }.getOrElse {
                 notes += "Packages could not be loaded: ${it.message ?: "unknown error"}"
                 emptyList()
