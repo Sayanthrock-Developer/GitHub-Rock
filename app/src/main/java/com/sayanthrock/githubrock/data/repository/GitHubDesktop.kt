@@ -11,9 +11,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 
-data class DesktopBranch(val name: String, val protected: Boolean, val sha: String?)
+data class DesktopBranch(val name: String, val isProtected: Boolean, val sha: String?)
 data class DesktopCommit(
     val sha: String,
     val message: String,
@@ -45,7 +46,7 @@ internal fun cloneCommands(owner: String, repo: String): List<Pair<String, Strin
 )
 
 private fun JsonObject.strOrNull(key: String): String? =
-    this[key]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
+    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
 
 internal fun parseDesktopCommits(items: List<JsonObject>): List<DesktopCommit> =
     items.mapNotNull { obj ->

@@ -232,7 +232,7 @@ fun RepositoryDesktopSection(
                                 Text(
                                     (if (state.selectedBranch == branch.name) "✓ " else "") +
                                         branch.name +
-                                        if (branch.protected) " 🔒" else ""
+                                        if (branch.isProtected) " 🔒" else ""
                                 )
                             }
                         }
