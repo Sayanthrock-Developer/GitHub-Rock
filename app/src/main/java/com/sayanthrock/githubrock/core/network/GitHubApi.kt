@@ -168,9 +168,6 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/deployments") suspend fun deployments(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("repos/{owner}/{repo}/environments") suspend fun environments(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @GET("repos/{owner}/{repo}/pages") suspend fun pages(@Path("owner") owner: String, @Path("repo") repo: String): Response<JsonObject>
-    @GET("user/codespaces") suspend fun userCodespaces(@Query("per_page") perPage: Int = 30): Response<JsonObject>
-    @GET("users/{username}/packages") suspend fun userPackages(@Path("username") username: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 30): Response<List<JsonObject>>
-    @GET("orgs/{org}/packages") suspend fun orgPackages(@Path("org") org: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 30): Response<List<JsonObject>>
     @POST("repos/{owner}/{repo}/pages") suspend fun createPages(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): Response<JsonObject>
     @PUT("repos/{owner}/{repo}/pages") suspend fun updatePages(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): Response<JsonObject>
     @DELETE("repos/{owner}/{repo}/pages") suspend fun deletePages(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
