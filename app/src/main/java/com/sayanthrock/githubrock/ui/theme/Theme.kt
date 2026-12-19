@@ -285,9 +285,9 @@ private fun codeColors(style: CodeColorStyle, dark: Boolean) = when (style) {
     CodeColorStyle.GitHub -> CodeColors(if (dark) Color(0xFFFF7B72) else Color(0xFFCF222E), if (dark) Color(0xFFA5D6FF) else Color(0xFF0A3069), if (dark) Color(0xFF8B949E) else Color(0xFF6E778E), if (dark) Color(0xFF79C0FF) else Color(0xFF0550AE), if (dark) Color(0xFFD2A8FF) else Color(0xFF8250DF), if (dark) Color(0xFFFFA657) else Color(0xFF953800))
 }
 
-private fun DisplaySize.scale() = when (this) { DisplaySize.Small -> .90f; DisplaySize.Standard -> 1f; DisplaySize.Large -> 1.12f }
+private fun DisplaySize.scale() = when (this) { DisplaySize.Small -> .88f; DisplaySize.Standard -> .96f; DisplaySize.Large -> 1.06f }
 private fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if (isFinite()) coerceIn(min, max) else default
-private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.16f }
+private fun FontSize.scale() = when (this) { FontSize.Small -> .88f; FontSize.Default -> .95f; FontSize.Large -> 1.08f }
 
 @Composable
 fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Auto, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {
