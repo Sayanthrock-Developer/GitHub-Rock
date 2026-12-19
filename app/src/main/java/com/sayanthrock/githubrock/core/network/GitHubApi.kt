@@ -122,6 +122,11 @@ interface GitHubRestApi {
     @GET("apps/{slug}") suspend fun githubApp(@Path("slug") slug: String): JsonObject
     @GET("user/installations") suspend fun userInstallations(@Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): JsonObject
     @GET("user/installations/{installationId}/repositories") suspend fun installationRepositories(@Path("installationId") installationId: Long, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): JsonObject
+    // Enterprise organization installations (read-only). These only return data for a
+    // GitHub App installed on that enterprise with the "Enterprise organization
+    // installations" enterprise permission; see docs/ENTERPRISE_INSTALLATIONS.md.
+    @GET("enterprises/{enterprise}/apps/installable_organizations") suspend fun enterpriseInstallableOrganizations(@Path("enterprise") enterprise: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): Response<List<JsonObject>>
+    @GET("enterprises/{enterprise}/apps/organizations/{org}/installations") suspend fun enterpriseOrganizationInstallations(@Path("enterprise") enterprise: String, @Path("org") org: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): Response<List<JsonObject>>
     @GET("user/emails") suspend fun userEmails(): List<JsonObject>
     @GET("user/teams") suspend fun userTeams(@Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("user/subscriptions") suspend fun watchedRepositories(@Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<GitHubRepositoryModel>

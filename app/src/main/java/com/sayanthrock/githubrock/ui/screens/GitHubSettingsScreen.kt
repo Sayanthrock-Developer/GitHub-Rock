@@ -142,6 +142,7 @@ fun GitHubSettingsScreen(
         if (granted) notificationSettingsViewModel.setEnabled(true)
     }
     var showBuildSettings by remember { mutableStateOf(false) }
+    var showEnterpriseInstallations by remember { mutableStateOf(false) }
     var showCacheDialog by remember { mutableStateOf(false) }
     var cacheSizeBytes by remember { mutableStateOf(0L) }
     var cacheFeedback by remember { mutableStateOf<String?>(null) }
@@ -152,6 +153,14 @@ fun GitHubSettingsScreen(
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = withContext(Dispatchers.IO) { AppCacheManager.measure(context).totalBytes }
+    }
+
+    if (showEnterpriseInstallations) {
+        EnterpriseInstallationsScreen(
+            onBack = { showEnterpriseInstallations = false },
+            onOpenGitHubUrl = onOpenGitHubUrl
+        )
+        return
     }
 
     Scaffold(
@@ -287,6 +296,10 @@ fun GitHubSettingsScreen(
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Security, "Install app on organizations", "Install or manage Sayanth Rock Mobile on your account and organizations") {
                         onOpenGitHubUrl(GitHubAppConfig.installUrl)
+                    }
+                    StandardSettingsDivider()
+                    SettingsRow(RockIcon.Security, "Enterprise & app installations", "Your installations and repositories, plus a read-only enterprise check") {
+                        showEnterpriseInstallations = true
                     }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Lock, "Re-authentication", "Sensitive actions continue to use the app's secure authentication flow") { }
