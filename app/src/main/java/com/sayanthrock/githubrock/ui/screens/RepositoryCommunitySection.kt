@@ -130,7 +130,7 @@ fun RepositoryCommunitySection(
                     )
                 }
                 state.error != null -> {
-                    Text(state.error, color = MaterialTheme.colorScheme.error)
+                    Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = viewModel::load) { Text(tr("Retry")) }
                 }
                 else -> {
