@@ -167,6 +167,9 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/deployments") suspend fun deployments(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("repos/{owner}/{repo}/environments") suspend fun environments(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @GET("repos/{owner}/{repo}/pages") suspend fun pages(@Path("owner") owner: String, @Path("repo") repo: String): Response<JsonObject>
+    @GET("user/codespaces") suspend fun userCodespaces(@Query("per_page") perPage: Int = 30): Response<JsonObject>
+    @GET("users/{username}/packages") suspend fun userPackages(@Path("username") username: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 30): Response<List<JsonObject>>
+    @GET("orgs/{org}/packages") suspend fun orgPackages(@Path("org") org: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 30): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/dependabot/alerts") suspend fun dependabotAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/code-scanning/alerts") suspend fun codeScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/secret-scanning/alerts") suspend fun secretScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
