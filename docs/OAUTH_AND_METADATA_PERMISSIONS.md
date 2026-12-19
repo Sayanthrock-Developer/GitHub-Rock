@@ -1,0 +1,80 @@
+# OAuth app auth + Metadata permission audit
+
+Checked 2026-12-20 against GitHub's "Authenticating to the REST API with
+an OAuth app" and "Permissions required for GitHub Apps" (repository
+permissions for Metadata).
+
+The pasted OAuth example is partly retired: tokens in URL query
+parameters no longer work, and the client secret must never ship in a
+native app. GitHub-Rock follows the current rules — Device Flow with
+`offline_access` for the Sayanth Rock Mobile GitHub App, browser
+authorization code + PKCE (S256) + `state` + `prompt=select_account`
+with code exchange on the trusted backend, and codes/refresh tokens in
+POST bodies (fixed in the user-to-server audit).
+
+## Already correct
+
+- Authorize URL is encoded (`client_id`, `redirect_uri`, `state`,
+  `scope=offline_access`, PKCE challenge, `prompt=select_account`);
+  callback parsing is strict, state is constant-time checked, pending
+  callbacks expire after 10 minutes, duplicates are ignored.
+- Classic OAuth fallback requests least-privilege scopes (`repo`,
+  `workflow`, `gist`, `read:user`, `user:email`, `read:org`,
+  `notifications`, `user:follow`); `delete_repo`/`admin:*` are never
+  requested. Private email needs `user:email` (or broader `user`).
+- Expiring tokens refresh single-flight with rotation; a refresh is
+  never retried on a second path, so there is no refresh loop.
+  Sessions persist per account in Keystore-backed storage.
+- PAT validation reads granted scopes from the `X-OAuth-Scopes` header
+  on `GET /user`. Token validity checking
+  (`POST /applications/{client_id}/token`) needs client authentication,
+  so it belongs on the backend only; the app does not call it.
+- Metadata (read) is the mandatory basic repository permission every
+  GitHub App receives; it is listed in
+  `GitHubAppConfig.requiredPermissions` and shown on the Enterprise &
+  app installations screen from the installation's real permissions.
+
+## Fixed in this audit
+
+- `X-Accepted-GitHub-Permissions` was dropped. Permission/installation
+  and hidden-resource errors now name the exact permission GitHub says
+  the endpoint needs (comma = all required, semicolon = alternatives),
+  e.g. "GitHub says this needs: issues: write". A metadata-only
+  accepted set explains that Metadata is the mandatory basic read, so
+  the likely cause is the app not being installed there.
+- Granted scopes from token responses were parsed by the model but
+  discarded, and `OAuthScopes.missingScopes` was never called, so a
+  reduced grant was silent. Granted scopes (space-separated token
+  response or comma-separated header) are now compared with the
+  requested classic scopes, honouring normalized scopes (`user`
+  covers `user:email`/`user:follow`, `repo` covers `public_repo`/
+  `security_events`), and sign-in shows an honest note naming the
+  missing scopes. GitHub App (`offline_access`-only) and fine-grained
+  tokens report no classic scopes and are never flagged as reduced.
+- An installation holding only `metadata: read` is now labelled on the
+  installations screen: basic repository metadata only, other features
+  need more permissions approved on that installation.
+
+## Required vs optional permissions (Sayanth Rock Mobile)
+
+Required for GitHub-Rock features: metadata read (mandatory);
+contents, issues, pull requests, Actions, workflows, checks, commit
+statuses, deployments, discussions, packages, Pages, administration,
+secrets, environments, repository/organization projects write; members
+read; profile, email addresses, followers, starring, watching, gists,
+blocking write. Everything else on the current registration
+(enterprise, SCIM, billing, Codespaces admin, etc.) is optional for
+GitHub-Rock and should be trimmed in the app settings; installation
+owners must re-approve permission changes. Never add "Enterprise
+organization installations", `admin:*`, or `delete_repo`.
+
+## User-only steps
+
+- Trim the app registration permissions as above and re-approve on
+  installations; keep Device Flow, callback, and expiring tokens on.
+- If sign-in shows a reduced-grant note, sign in again and approve the
+  full access, or review access at
+  https://github.com/settings/connections/applications/<client_id>.
+- Phone-test: classic OAuth/PAT sign-in with reduced scopes, a
+  permission error naming the needed permission, and the
+  metadata-only installation label.

@@ -120,6 +120,14 @@ internal fun parseInstallationRepositories(body: JsonObject): Pair<Int?, List<St
     return total to names
 }
 
+/**
+ * True when an installation holds only the mandatory Metadata read
+ * permission every GitHub App gets. Such an installation can see basic
+ * repository metadata only; feature endpoints will honestly refuse.
+ */
+internal fun isMetadataOnlyInstallation(permissions: List<String>): Boolean =
+    permissions == listOf("metadata: read")
+
 internal fun isValidEnterpriseSlug(value: String): Boolean =
     value.trim().matches(Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"))
 
@@ -360,6 +368,15 @@ fun EnterpriseInstallationsScreen(
                         if (installation.permissions.isNotEmpty()) {
                             Text(
                                 "Permissions: " + installation.permissions.joinToString(", "),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (isMetadataOnlyInstallation(installation.permissions)) {
+                            Text(
+                                "Only Metadata (read) — the basic repository read every " +
+                                    "GitHub App gets. Other GitHub-Rock features need more " +
+                                    "permissions approved on this installation.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall
                             )
