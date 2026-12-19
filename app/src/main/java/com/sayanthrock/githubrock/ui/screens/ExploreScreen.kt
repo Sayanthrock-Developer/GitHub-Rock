@@ -93,10 +93,12 @@ fun ExploreScreen(
     onOpenProfile: (String) -> Unit,
     onBack: () -> Unit,
     viewModel: ExploreViewModel = hiltViewModel(),
+    installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel(),
     onOpenInstallableApps: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
     var query by remember(state.query) { mutableStateOf(state.query) }
     var selectedCategory by remember { mutableStateOf(ExploreCategory.All) }
     var showActivitySheet by remember { mutableStateOf(false) }
@@ -485,6 +487,7 @@ fun ExploreScreen(
                     starred = repository.id in state.starredIds,
                     starring = repository.id in state.starringIds,
                     contributorCount = state.contributorCounts[repository.id],
+                    installedStatus = normalizeRepoFullName(repository.fullName)?.let(installedByRepo::get),
                     onOpenRepo = onOpenRepo,
                     onOpenProfile = onOpenProfile,
                     onToggleStar = { viewModel.toggleStar(repository) },
@@ -628,6 +631,7 @@ private fun ExploreRepositoryCard(
     starred: Boolean,
     starring: Boolean,
     contributorCount: Int?,
+    installedStatus: InstalledRepoAppStatus? = null,
     onOpenRepo: (GitHubRepositoryModel) -> Unit,
     onOpenProfile: (String) -> Unit,
     onToggleStar: () -> Unit,
@@ -709,11 +713,26 @@ private fun ExploreRepositoryCard(
                 style = MaterialTheme.typography.bodyLarge,
             )
 
-            if (repository.topics.isNotEmpty()) {
+            if (repository.topics.isNotEmpty() || installedStatus != null) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
+                    installedStatus?.let { installed ->
+                        val ver = installed.versionName?.let { " · v$it" }.orEmpty()
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                "Installed$ver",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                     repository.topics.take(4).forEach { topic ->
                         Surface(
                             shape = MaterialTheme.shapes.large,

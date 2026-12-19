@@ -56,6 +56,7 @@ private enum class DownloadsSubPage {
 @Composable
 fun DownloadsHubScreen(
     onOpenProfile: (String) -> Unit,
+    onOpenRepository: (String, String) -> Unit = { _, _ -> },
     openTrackedApps: Boolean = false,
     viewModel: DownloadsViewModel = hiltViewModel(),
     badgeViewModel: PendingUpdatesBadgeViewModel = hiltViewModel(),
@@ -125,6 +126,7 @@ fun DownloadsHubScreen(
             DownloadsRedesignScreen(
                 viewModel = viewModel,
                 onOpenProfile = onOpenProfile,
+                onOpenRepository = onOpenRepository,
                 quickToolsHeader = {
                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                         GlassCard(

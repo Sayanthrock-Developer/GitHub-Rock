@@ -31,6 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -129,14 +130,25 @@ class AccountSwitcherViewModel @Inject constructor(
                     gitLabAccounts = gitLabAuthRepository.accounts,
                     activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                     activeAccountId = authRepository.activeAccountId,
-                    activeOrganization = authRepository.activeOrganization
+                    activeOrganization = authRepository.activeOrganization,
+                    loading = false
                 )
             }
             return
         }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            _state.update {
+                it.copy(
+                    accounts = authRepository.accounts,
+                    gitLabAccounts = gitLabAuthRepository.accounts,
+                    activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
+                    activeAccountId = authRepository.activeAccountId,
+                    activeOrganization = authRepository.activeOrganization,
+                    loading = true,
+                    error = null
+                )
+            }
             runCatchingPreservingCancellation { nativeProfileRepository.organizations() }
                 .onSuccess { organizations ->
                     _state.update {
@@ -385,8 +397,10 @@ fun AccountSwitcherScreen(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
                 actions = {
-                    if (connected) IconButton(onClick = { viewModel.load(true) }) {
-                        Icon(Icons.Default.Refresh, "Refresh accounts")
+                    if (connected || state.accounts.isNotEmpty() || state.gitLabAccounts.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.load(true) }) {
+                            Icon(Icons.Default.Refresh, "Refresh accounts")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -398,15 +412,68 @@ fun AccountSwitcherScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            connectedProfile?.let { profile ->
+            if (connectedProfile != null) {
                 item {
                     AccountContextCard(
-                        avatarUrl = profile.avatarUrl,
-                        title = profile.name ?: profile.login,
-                        subtitle = "@${profile.login} · Personal account",
+                        avatarUrl = connectedProfile.avatarUrl,
+                        title = connectedProfile.name ?: connectedProfile.login,
+                        subtitle = "@${connectedProfile.login} · Personal account",
                         badge = "ACTIVE",
-                        onClick = { onOpenProfile(profile.login) }
+                        onClick = { onOpenProfile(connectedProfile.login) }
                     )
+                }
+            } else if (mode == AppMode.Guest) {
+                val preferred = state.accounts.firstOrNull { it.id == state.activeAccountId } ?: state.accounts.firstOrNull()
+                item {
+                    GlassCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Avatar(preferred?.avatarUrl, preferred?.login ?: "Guest")
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(tr("Guest browsing"), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (preferred != null) {
+                                            "Saved account @${preferred.login ?: "GitHub"} is ready for instant sign-in."
+                                        } else {
+                                            "Browsing public repositories without a signed-in GitHub account."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        tr("GUEST"),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                            if (preferred != null) {
+                                Button(
+                                    onClick = {
+                                        viewModel.switchAccount(preferred.id) {
+                                            onContextChanged()
+                                            onBack()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Login, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Switch to @${preferred.login ?: preferred.name ?: "saved account"}")
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -440,8 +507,13 @@ fun AccountSwitcherScreen(
                 items(state.accounts, key = { it.id }) { account ->
                     AccountRow(
                         account = account,
-                        active = account.id == state.activeAccountId,
-                        onSwitch = { viewModel.switchAccount(account.id, onContextChanged) },
+                        active = connected && account.id == state.activeAccountId,
+                        onSwitch = {
+                            viewModel.switchAccount(account.id) {
+                                onContextChanged()
+                                if (!connected) onBack()
+                            }
+                        },
                         onRemove = { accountToRemove = account }
                     )
                 }
@@ -636,7 +708,7 @@ private fun AccountRow(account: StoredAccount, active: Boolean, onSwitch: () -> 
                 Text("@${account.login ?: "unknown"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (active) Icon(Icons.Default.CheckCircle, "Active", tint = MaterialTheme.colorScheme.primary)
-            else TextButton(onClick = onSwitch) { Text(tr("Switch")) }
+            else FilledTonalButton(onClick = onSwitch) { Text(tr("Switch")) }
             IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, "Remove account") }
         }
     }

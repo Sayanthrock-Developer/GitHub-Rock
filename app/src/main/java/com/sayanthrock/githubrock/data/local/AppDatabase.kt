@@ -78,6 +78,7 @@ interface RepositoryDao {
     @Query("SELECT * FROM recent_repositories ORDER BY openedAt DESC LIMIT :limit")
     suspend fun recent(limit: Int = 100): List<RepositoryEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(repository: RepositoryEntity)
+    @Query("DELETE FROM recent_repositories WHERE fullName = :fullName") suspend fun deleteByFullName(fullName: String)
     @Query("DELETE FROM recent_repositories") suspend fun clear()
 }
 

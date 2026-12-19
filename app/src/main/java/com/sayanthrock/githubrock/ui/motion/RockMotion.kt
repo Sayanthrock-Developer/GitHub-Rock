@@ -110,22 +110,22 @@ fun ProvideRockMotion(config: RockMotionConfig, content: @Composable () -> Unit)
     CompositionLocalProvider(LocalRockMotion provides config, content = content)
 }
 
-/** Central motion tokens for GitHub Rock. Keep transitions fast and interruptible. */
+/** Central motion tokens for GitHub Rock. Keep launches and transitions fast and interruptible. */
 object RockMotion {
-    const val Fast = 100
-    const val Quick = 140
-    const val Standard = 180
-    const val Smooth = 240
+    const val Fast = 75
+    const val Quick = 100
+    const val Standard = 130
+    const val Smooth = 175
 
-    const val ScreenOpen = 160
-    const val ScreenClose = 120
-    const val DialogOpen = 140
-    const val DialogClose = 100
-    const val SheetOpen = 170
-    const val SheetClose = 140
-    const val Menu = 120
-    const val Navigation = 150
-    const val Press = 90
+    const val ScreenOpen = 110
+    const val ScreenClose = 85
+    const val DialogOpen = 110
+    const val DialogClose = 80
+    const val SheetOpen = 130
+    const val SheetClose = 105
+    const val Menu = 95
+    const val Navigation = 115
+    const val Press = 75
 
     fun <T> open(durationMillis: Int = Standard): AnimationSpec<T> =
         tween(durationMillis = durationMillis, easing = FastOutSlowInEasing)

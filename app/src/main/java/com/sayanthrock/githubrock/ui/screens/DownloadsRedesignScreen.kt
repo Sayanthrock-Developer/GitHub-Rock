@@ -14,6 +14,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,12 +93,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.util.ApkInspection
@@ -173,6 +177,7 @@ internal fun downloadRepositoryOwner(repositoryFullName: String): String? =
 fun DownloadsRedesignScreen(
     viewModel: DownloadsViewModel = hiltViewModel(),
     onOpenProfile: (String) -> Unit,
+    onOpenRepository: (String, String) -> Unit = { _, _ -> },
     quickToolsHeader: (@Composable () -> Unit)? = null
 ) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -242,6 +247,7 @@ fun DownloadsRedesignScreen(
         },
         onOpenActions = { actionTargetId = it.id },
         onOpenProfile = onOpenProfile,
+        onOpenRepository = onOpenRepository,
         onPauseAll = { viewModel.pauseAll(downloads) },
         onResumeAll = { viewModel.resumeAll(downloads) },
         onRetryFailed = { viewModel.retryFailed(downloads) },
@@ -341,6 +347,7 @@ fun DownloadsRedesignScreen(
 internal fun DownloadsRedesignContent(
     downloads: List<DownloadEntity>, selectedFilter: DownloadListFilter, onSelectFilter: (DownloadListFilter) -> Unit,
     onPrimaryAction: (DownloadEntity) -> Unit, onOpenActions: (DownloadEntity) -> Unit, onOpenProfile: (String) -> Unit,
+    onOpenRepository: (String, String) -> Unit = { _, _ -> },
     onPauseAll: () -> Unit = {}, onResumeAll: () -> Unit = {},
     onRetryFailed: () -> Unit = {}, onClearCompleted: () -> Unit = {},
     quickToolsHeader: (@Composable () -> Unit)? = null,
@@ -396,7 +403,7 @@ internal fun DownloadsRedesignContent(
             }
         }
         if (visibleDownloads.isEmpty()) item { RockReveal(3) { EmptyDownloadsCard(selectedFilter) } }
-        itemsIndexed(visibleDownloads, key = { _, item -> item.id }) { index, item -> RockReveal(index + 3) { DownloadListCard(item, { onPrimaryAction(item) }, { onOpenActions(item) }, onOpenProfile, appStates[item.id]) } }
+        itemsIndexed(visibleDownloads, key = { _, item -> item.id }) { index, item -> RockReveal(index + 3) { DownloadListCard(item, { onPrimaryAction(item) }, { onOpenActions(item) }, onOpenProfile, onOpenRepository, appStates[item.id]) } }
         item { Spacer(Modifier.height(RockSpacing.xs)) }
     }
 }
@@ -500,6 +507,7 @@ private fun DownloadListCard(
     onPrimaryAction: () -> Unit,
     onOpenActions: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenRepository: (String, String) -> Unit,
     apkState: InstalledApkState? = null
 ) {
     val state = item.state
@@ -509,6 +517,15 @@ private fun DownloadListCard(
     val isTransferActive = state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING || state == DownloadState.VERIFYING
     val localFileExists = item.localPath?.let(::File)?.isFile == true
     val reduceMotion = LocalRockMotion.current.reduceMotion
+    val appIconBitmap = remember(apkState?.icon) {
+        apkState?.icon?.let { drawable ->
+            runCatching { drawable.toBitmap().asImageBitmap() }.getOrNull()
+        }
+    }
+    val repoFullName = item.repositoryFullName?.trim().orEmpty()
+    val repoOwner = repoFullName.substringBefore('/', "").trim()
+    val repoName = repoFullName.substringAfter('/', "").trim()
+    val canOpenRepo = repoOwner.isNotBlank() && repoName.isNotBlank()
     val infiniteTransition = rememberInfiniteTransition(label = "downloadCardMotion")
     val iconFloatOffset by infiniteTransition.animateFloat(
         initialValue = -2.5f,
@@ -524,31 +541,48 @@ private fun DownloadListCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (isTransferActive) Icons.Default.Download else if (item.isApkDownload()) Icons.Default.Android else Icons.Default.InsertDriveFile,
-                            null,
-                            Modifier.size(24.dp).graphicsLayer {
-                                if (isTransferActive && !reduceMotion) translationY = iconFloatOffset
-                            },
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        if (appIconBitmap != null && !isTransferActive) {
+                            Image(
+                                bitmap = appIconBitmap,
+                                contentDescription = preferredApplicationName(item.fileName, apkState?.label),
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                if (isTransferActive) Icons.Default.Download else if (item.isApkDownload()) Icons.Default.Android else Icons.Default.InsertDriveFile,
+                                null,
+                                Modifier.size(24.dp).graphicsLayer {
+                                    if (isTransferActive && !reduceMotion) translationY = iconFloatOffset
+                                },
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                     Text(
                         preferredApplicationName(item.fileName, apkState?.label),
+                        modifier = if (canOpenRepo) Modifier.clickable { onOpenRepository(repoOwner, repoName) } else Modifier,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    item.repositoryFullName?.takeIf { it.isNotBlank() }?.let { fullName ->
-                        val owner = downloadRepositoryOwner(fullName)
+                    if (repoFullName.isNotBlank()) {
+                        val owner = downloadRepositoryOwner(repoFullName)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (owner != null) {
                                 Text(owner, modifier = Modifier.clickable { onOpenProfile(owner) }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(fullName.removePrefix(owner), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            } else Text(fullName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    repoFullName.removePrefix(owner),
+                                    modifier = if (canOpenRepo) Modifier.clickable { onOpenRepository(repoOwner, repoName) } else Modifier,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            } else Text(repoFullName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     val release = item.releaseName?.takeIf { it.isNotBlank() }

@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
@@ -93,7 +97,8 @@ fun ProfileScreen(
     onOpenRepositories: () -> Unit = {},
     onOpenFollowers: () -> Unit = {},
     onOpenFollowing: () -> Unit = {},
-    dashboardStateOverride: ConnectedProfileDashboardUiState? = null
+    dashboardStateOverride: ConnectedProfileDashboardUiState? = null,
+    onOpenRepositoryByName: (String, String) -> Unit = { _, _ -> }
 ) {
     var activeLibraryRoute by rememberSaveable { mutableStateOf<String?>(null) }
     var activeUpdateRoute by rememberSaveable { mutableStateOf<String?>(null) }
@@ -111,7 +116,8 @@ fun ProfileScreen(
     activeUpdateRoute?.let { route ->
         ProfileUpdatesScreen(
             section = ProfileUpdateSection.fromRoute(route),
-            onBack = { activeUpdateRoute = null }
+            onBack = { activeUpdateRoute = null },
+            onOpenRepository = onOpenRepositoryByName
         )
         return
     }
@@ -154,12 +160,53 @@ fun ProfileScreen(
         )
     )
 
+    val quickActions = listOf(
+        Triple(RockIcon.Settings.vector(), "Settings", onOpenSettings),
+        Triple(RockIcon.AccountCircle.vector(), if (mode == AppMode.Guest) "Switch account" else "Accounts", onOpenAccounts),
+        Triple(RockIcon.Favorite.vector(), "Favourites") { activeLibraryRoute = ProfileLibrarySection.Favourites.route },
+        Triple(RockIcon.Downloads.vector(), "Downloads", onOpenDownloads),
+        Triple(RockIcon.Info.vector(), "App info", onOpenAppInfo)
+    )
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = StandardScreenPadding,
         verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
     ) {
-        item { RockReveal(0) { ProfileHeader() } }
+        item { RockReveal(0) { ProfileHeader(onOpenSettings = onOpenSettings) } }
+        item {
+            RockReveal(1) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(quickActions) { (icon, label, action) ->
+                        Surface(
+                            onClick = action,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    tr(label),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item { RockReveal(1) { ProfileHeroCard(displayedProfile, mode, openFullProfile, onOpenRepositories, onOpenFollowers, onOpenFollowing) } }
         if (explorerState.loading) {
             item { RockReveal(2) { AppLoadingIndicator(compact = true) } }
@@ -189,30 +236,39 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileHeader() {
-    Column(
+private fun ProfileHeader(onOpenSettings: () -> Unit) {
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+        ) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Text(
+                    tr("GITHUB ROCK"),
+                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
             Text(
-                tr("GITHUB ROCK"),
-                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                tr("Profile"),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                tr("Your account, libraries and app preferences."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge
             )
         }
-        Text(
-            tr("Profile"),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Text(
-            tr("Your account, libraries and app preferences."),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyLarge
-        )
+        FilledTonalIconButton(onClick = onOpenSettings) {
+            Icon(RockIcon.Settings.vector(), contentDescription = tr("Open settings"))
+        }
     }
 }
 

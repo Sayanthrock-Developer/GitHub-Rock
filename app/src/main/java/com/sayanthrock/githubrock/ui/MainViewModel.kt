@@ -527,6 +527,10 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     fun refresh() {
         if (_state.value.mode == null) return
+        if (_state.value.mode == AppMode.Guest && !authRepository.guestMode && authRepository.hasSession) {
+            activateSavedAccount()
+            return
+        }
         if (_state.value.isLoading || _state.value.isRefreshing) { pendingRefresh = true; return }
         pendingRefresh = false; searchJob?.cancel(); refreshJob?.cancel()
         refreshJob = viewModelScope.launch { _state.update { it.copy(isRefreshing = true, message = null) }; if (_state.value.mode == AppMode.Connected) loadConnectedDashboard() else { val options = (lastSearchOptions ?: RepositorySearchOptions()).copy(page = 1, perPage = RepositoryPaging.PAGE_SIZE); lastSearchOptions = options; repositoryPage = 1; loadMoreRetryAfterMillis = 0L; runCatchingPreservingCancellation { githubRepository.publicRepositoriesPage(options) }.onSuccess { page -> _state.update { it.copy(repositories = page.repositories, isRefreshing = false, repositoriesEndReached = !page.hasMore) } }.onFailure { error -> _state.update { it.copy(isRefreshing = false, message = error.userMessage()) } } } }

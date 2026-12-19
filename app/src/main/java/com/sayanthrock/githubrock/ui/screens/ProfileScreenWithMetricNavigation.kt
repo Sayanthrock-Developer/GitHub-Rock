@@ -26,7 +26,8 @@ fun ProfileScreenWithMetricNavigation(
     onLogout: () -> Unit,
     onOpenRepositories: () -> Unit,
     onOpenFollowers: () -> Unit,
-    onOpenFollowing: () -> Unit
+    onOpenFollowing: () -> Unit,
+    onOpenRepositoryByName: (String, String) -> Unit = { _, _ -> }
 ) {
     Box(Modifier.fillMaxSize()) {
         ProfileScreen(
@@ -44,7 +45,8 @@ fun ProfileScreenWithMetricNavigation(
             onLogout = onLogout,
             onOpenRepositories = onOpenRepositories,
             onOpenFollowers = onOpenFollowers,
-            onOpenFollowing = onOpenFollowing
+            onOpenFollowing = onOpenFollowing,
+            onOpenRepositoryByName = onOpenRepositoryByName
         )
     }
 }

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
+import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,8 +70,16 @@ import kotlinx.coroutines.launch
 /** Native repository workspace. GitHub browsing stays inside GitHub Rock; only the explicit external action opens GitHub. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, initialTag: String? = null, viewModel: RepositoryHubViewModel = hiltViewModel(), downloadsViewModel: DownloadsViewModel = hiltViewModel()) {
+fun RepositoryHubScreen(
+    repository: GitHubRepositoryModel?,
+    onBack: () -> Unit,
+    initialTag: String? = null,
+    viewModel: RepositoryHubViewModel = hiltViewModel(),
+    downloadsViewModel: DownloadsViewModel = hiltViewModel(),
+    installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -131,17 +140,11 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
 
     val openGitHub: () -> Unit = {
         val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
+            ?: displayedRepository?.fullName?.takeIf(String::isNotBlank)?.let { "https://github.com/$it" }
         if (repoUrl == null) {
             scope.launch { snackbar.showSnackbar("Repository link is not available yet") }
-        }
-        repoUrl?.let { url ->
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (_: ActivityNotFoundException) {
-                scope.launch { snackbar.showSnackbar("Unable to open GitHub") }
-            } catch (_: IllegalArgumentException) {
-                scope.launch { snackbar.showSnackbar("This GitHub link is not valid") }
-            }
+        } else if (!GitHubExternalLinkLauncher.open(context, repoUrl)) {
+            scope.launch { snackbar.showSnackbar("Unable to open GitHub") }
         }
     }
 
@@ -203,6 +206,7 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
                 contributorsLoading = state.contributorsLoading,
                 contributorsError = state.contributorsError,
                 contentListState = repositoryContentListState,
+                installedStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get),
                 onDownload = { asset ->
                     val downloadUrl = asset.downloadUrl
                     val release = state.releases.firstOrNull { candidate -> candidate.assets.any { it.id == asset.id } }
@@ -265,8 +269,9 @@ fun RepositoryHubScreen(repository: GitHubRepositoryModel?, onBack: () -> Unit, 
                 onCreateFork = viewModel::createFork,
                 onSyncFork = viewModel::syncFork,
                 onOpenFork = { url ->
-                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                    catch (_: Exception) { scope.launch { snackbar.showSnackbar("Unable to open fork") } }
+                    if (!GitHubExternalLinkLauncher.open(context, url)) {
+                        scope.launch { snackbar.showSnackbar("Unable to open fork") }
+                    }
                 },
                 onDismiss = { showForkSheet = false }
             )
@@ -351,7 +356,7 @@ private fun RepositoryOptionsSheet(
             RepositoryOptionRow(RockIcon.Refresh, tr("Refresh"), onRefresh)
             HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onUnlink).padding(horizontal = 24.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = isLinked, role = Role.Button, onClick = onUnlink).padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
