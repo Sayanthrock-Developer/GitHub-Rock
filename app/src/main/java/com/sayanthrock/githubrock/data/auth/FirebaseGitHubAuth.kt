@@ -3,14 +3,18 @@ package com.sayanthrock.githubrock.data.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.OAuthCredential
 import com.google.firebase.auth.OAuthProvider
 import com.sayanthrock.githubrock.BuildConfig
+import java.security.MessageDigest
 
 /**
  * Firebase Authentication configuration derived at build time from
@@ -95,7 +99,7 @@ object FirebaseGitHubAuthClient {
         val pending = auth.pendingAuthResult ?: return false
         pending
             .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
-            .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error)) }
+            .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error, activity)) }
         return true
     }
 
@@ -113,12 +117,12 @@ object FirebaseGitHubAuthClient {
         if (pending != null) {
             pending
                 .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
-                .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error)) }
+                .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error, activity)) }
             return
         }
         auth.startActivityForSignInWithProvider(activity, buildGitHubProvider(auth))
             .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
-            .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error)) }
+            .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error, activity)) }
     }
 
     private fun deliverAuthResult(
@@ -139,15 +143,21 @@ object FirebaseGitHubAuthClient {
         }
     }
 
-    internal fun formatErrorMessage(error: Exception): String {
+    internal fun formatErrorMessage(error: Exception, context: Context? = null): String {
         val raw = error.message.orEmpty()
+        val errorCode = (error as? FirebaseAuthException)?.errorCode.orEmpty()
+        val installedDetails = context?.let(::describeInstalledSigningIdentity)
+        val detailSuffix = if (installedDetails != null) " ($installedDetails)" else ""
         return when {
             error is FirebaseAuthUserCollisionException ->
                 "This email is already linked to another sign-in method in Firebase."
-            raw.contains("INVALID_APP_ID", ignoreCase = true) ->
-                "Firebase rejected this APK's package ID (debug builds use .debug). Install the release APK (com.sayanthrock.githubrock) with its SHA-1 registered in Firebase Console, or go back and sign in with Continue with GitHub (One-time code)."
-            raw.contains("INVALID_CERT_HASH", ignoreCase = true) ->
-                "Firebase rejected this APK's signing certificate. Add the release SHA-1 fingerprint in Firebase Console -> Project Settings -> Your apps, or go back and sign in with Continue with GitHub (One-time code)."
+            errorCode.equals("ERROR_INVALID_APP_ID", ignoreCase = true) ||
+                raw.contains("INVALID_APP_ID", ignoreCase = true) ->
+                "Firebase rejected this APK's package ID$detailSuffix. Install the release APK (com.sayanthrock.githubrock) with its SHA-1 registered in Firebase Console, or go back and sign in with Continue with GitHub (One-time code)."
+            errorCode.equals("ERROR_INVALID_CERT_HASH", ignoreCase = true) ||
+                raw.contains("INVALID_CERT_HASH", ignoreCase = true) ||
+                raw.contains("package certificate hash", ignoreCase = true) ->
+                "Firebase rejected this APK's signing certificate$detailSuffix. Ensure this exact Package and SHA-1 are saved in Firebase Console -> Project Settings -> Your apps, or tap Back to login options and use Continue with GitHub (One-time code)."
             raw.contains("canceled", ignoreCase = true) || raw.contains("cancelled", ignoreCase = true) ->
                 "GitHub sign-in was cancelled."
             raw.contains("network", ignoreCase = true) ->
@@ -156,6 +166,31 @@ object FirebaseGitHubAuthClient {
             else -> "Firebase GitHub sign-in failed."
         }
     }
+
+    private fun describeInstalledSigningIdentity(context: Context): String? = runCatching {
+        val pkg = context.packageName
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+        }
+        val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo
+            val signers = if (signingInfo?.hasMultipleSigners() == true) {
+                signingInfo.apkContentsSigners
+            } else {
+                signingInfo?.signingCertificateHistory
+            }
+            signers?.firstOrNull()?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.firstOrNull()?.toByteArray()
+        } ?: return@runCatching "Package: $pkg"
+        val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+        val sha1 = digest.joinToString(":") { byte -> "%02X".format(byte) }
+        "Package: $pkg | SHA-1: $sha1"
+    }.getOrNull()
 }
 
 tailrec fun Context.findActivity(): Activity? = when (this) {
