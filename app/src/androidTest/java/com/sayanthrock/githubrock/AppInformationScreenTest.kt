@@ -40,11 +40,13 @@ class AppInformationScreenTest {
                     ),
                     onBack = {},
                     onOpenCapabilities = {},
-                    onOpenSystemSettings = {}
+                    onOpenSystemSettings = {},
+                    onFollowDeveloper = {}
                 )
             }
         }
 
+        compose.onNodeWithText("Follow @SayanthRock on GitHub").assertIsDisplayed()
         compose.onNodeWithText("SDK information").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Target Android").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("API 36", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
