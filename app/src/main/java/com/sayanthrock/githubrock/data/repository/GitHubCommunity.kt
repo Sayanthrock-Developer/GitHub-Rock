@@ -53,7 +53,7 @@ internal fun parseDiscussionNodes(data: JsonObject?): Pair<Boolean?, List<Commun
                 author?.let { "@$it" },
                 comments?.let { "$it comments" },
                 obj.str("updatedAt")?.take(10)
-            ).joinToString(" · ").ifBlank { null },
+            ).joinToString(" · ").takeIf { it.isNotBlank() },
             url = obj.str("url")
         )
     }
@@ -73,7 +73,7 @@ internal fun parseProjectNodes(data: JsonObject?): List<CommunityItem> {
                 obj.str("shortDescription"),
                 if (obj["closed"]?.jsonPrimitive?.booleanOrNull == true) "closed" else "open",
                 obj.str("updatedAt")?.take(10)
-            ).joinToString(" · ").ifBlank { null },
+            ).joinToString(" · ").takeIf { it.isNotBlank() },
             url = obj.str("url")
         )
     }
@@ -88,7 +88,7 @@ internal fun parsePackages(items: List<JsonObject>): List<CommunityItem> =
                 obj.str("package_type"),
                 obj.str("visibility"),
                 obj.str("updated_at")?.take(10)
-            ).joinToString(" · ").ifBlank { null },
+            ).joinToString(" · ").takeIf { it.isNotBlank() },
             url = obj.str("html_url")
         )
     }
@@ -105,7 +105,7 @@ internal fun parseCodespaces(body: JsonObject?): List<CommunityItem> {
                 obj.str("state"),
                 (obj["repository"] as? JsonObject)?.str("full_name"),
                 obj.str("last_used_at")?.take(10)
-            ).joinToString(" · ").ifBlank { null },
+            ).joinToString(" · ").takeIf { it.isNotBlank() },
             url = obj.str("web_url")
         )
     }
