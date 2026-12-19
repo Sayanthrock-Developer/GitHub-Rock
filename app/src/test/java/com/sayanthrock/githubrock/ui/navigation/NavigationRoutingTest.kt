@@ -24,6 +24,7 @@ class NavigationRoutingTest {
         assertEquals(TopDestinationV2.Repositories.route, topLevelNavigationRoute("repo/{owner}/{repo}"))
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("native-profile/{login}/{section}"))
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("notifications"))
+        assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("more-options"))
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("advanced-installer"))
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("diagnostics"))
         assertEquals(TopDestinationV2.Downloads.route, topLevelNavigationRoute("auto-match"))

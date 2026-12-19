@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -29,11 +30,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sayanthrock.githubrock.core.model.GitHubNotification
 import com.sayanthrock.githubrock.core.model.htmlUrl
+import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.icons.RockIcon
@@ -73,10 +80,11 @@ enum class ProfileUpdateSection(val route: String, val title: String, val subtit
 fun ProfileUpdatesScreen(
     section: ProfileUpdateSection,
     onBack: () -> Unit,
+    onOpenRepository: (String, String) -> Unit = { _, _ -> },
     translationViewModel: ProfileUpdatesTranslationViewModel = hiltViewModel()
 ) {
     if (section == ProfileUpdateSection.Announcements) {
-        GitHubNotificationsScreen(onBack)
+        GitHubNotificationsScreen(onBack = onBack, onOpenRepository = onOpenRepository)
         return
     }
 
@@ -290,11 +298,17 @@ private fun WhatsNewTranslationCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotificationsViewModel = hiltViewModel(), manageViewModel: ManageNotificationsViewModel = hiltViewModel()) {
+private fun GitHubNotificationsScreen(
+    onBack: () -> Unit,
+    onOpenRepository: (String, String) -> Unit = { _, _ -> },
+    viewModel: GitHubNotificationsViewModel = hiltViewModel(),
+    manageViewModel: ManageNotificationsViewModel = hiltViewModel()
+) {
     var manageTab by rememberSaveable { mutableStateOf(0) } // 0 inbox, 1 subscriptions, 2 watched
+    var selectedNotification by remember { mutableStateOf<GitHubNotification?>(null) }
     val state by viewModel.state.collectAsState()
-    val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -336,7 +350,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                 FilterChip(selected = manageTab == 2, onClick = { manageTab = 2; manageViewModel.load() }, label = { Text(tr("Watched repositories")) })
             }
             if (manageTab != 0) {
-                ManageNotificationsPanel(manageTab, manageViewModel)
+                ManageNotificationsPanel(manageTab, manageViewModel, onOpenRepository)
             } else {
             if (!notificationPermissionGranted) {
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -366,7 +380,7 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
                     items(state.visibleItems, key = { it.id }) { notification ->
                         NotificationCard(notification, onRead = { viewModel.markRead(notification.id) }, onOpen = {
                             viewModel.markRead(notification.id)
-                            uriHandler.openUri(notification.htmlUrl())
+                            selectedNotification = notification
                         })
                     }
                     if (state.hasMore) item { LoadMoreRow(state.loadingMore, viewModel::loadMore) }
@@ -374,6 +388,74 @@ private fun GitHubNotificationsScreen(onBack: () -> Unit, viewModel: GitHubNotif
             }
             }
         }
+    }
+
+    selectedNotification?.let { notification ->
+        val fullName = notification.repository.fullName
+        val owner = fullName.substringBefore('/', "").trim()
+        val repoName = fullName.substringAfter('/', "").trim()
+        val detailText = buildString {
+            appendLine(notification.subject.title)
+            appendLine("Repository: $fullName")
+            appendLine("Type: ${notification.subject.type.replace('_', ' ')}")
+            appendLine("Reason: ${notification.reason.replace('_', ' ')}")
+            appendLine("Updated: ${notification.updatedAt.take(19).replace('T', ' ')}")
+            append("Status: ${if (notification.unread) "Unread" else "Read"}")
+        }
+        AlertDialog(
+            onDismissRequest = { selectedNotification = null },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        notification.subject.type.replace('_', ' '),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(notification.subject.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Reason: ${notification.reason.replace('_', ' ')}\n" +
+                                "Updated: ${notification.updatedAt.take(19).replace('T', ' ')}\n" +
+                                "State: ${if (notification.unread) "Unread" else "Read"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedNotification = null
+                        if (owner.isNotBlank() && repoName.isNotBlank()) {
+                            onOpenRepository(owner, repoName)
+                        } else {
+                            GitHubExternalLinkLauncher.open(context, notification.htmlUrl())
+                        }
+                    }
+                ) { Text(tr("Open repository")) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(
+                        onClick = { clipboardManager.setText(AnnotatedString(detailText)) }
+                    ) { Text(tr("Copy")) }
+                    TextButton(
+                        onClick = {
+                            selectedNotification = null
+                            GitHubExternalLinkLauncher.open(context, notification.htmlUrl())
+                        }
+                    ) { Text(tr("Browser")) }
+                    TextButton(onClick = { selectedNotification = null }) { Text(tr("Close")) }
+                }
+            }
+        )
     }
 }
 
@@ -385,9 +467,13 @@ private fun ManageDropdown(label: String, options: List<Pair<String?, String>>, 
 }
 
 @Composable
-private fun ManageNotificationsPanel(tab: Int, viewModel: ManageNotificationsViewModel) {
+private fun ManageNotificationsPanel(
+    tab: Int,
+    viewModel: ManageNotificationsViewModel,
+    onOpenRepository: (String, String) -> Unit = { _, _ -> }
+) {
     val state by viewModel.state.collectAsState()
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     if (state.loading && !state.loaded) { AppLoadingIndicator(Modifier.padding(32.dp)); return }
     LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.error?.let { message -> item { Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) } } }
@@ -408,7 +494,12 @@ private fun ManageNotificationsPanel(tab: Int, viewModel: ManageNotificationsVie
                     Text(item.repository.fullName + " · " + if (item.reason == "manual") "Manual" else "Watching repository", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(item.updatedAt.take(10), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(onClick = { uriHandler.openUri(item.htmlUrl()) }, label = { Text(tr("Open")) })
+                        AssistChip(onClick = {
+                            val owner = item.repository.fullName.substringBefore('/', "").trim()
+                            val repoName = item.repository.fullName.substringAfter('/', "").trim()
+                            if (owner.isNotBlank() && repoName.isNotBlank()) onOpenRepository(owner, repoName)
+                            else GitHubExternalLinkLauncher.open(context, item.htmlUrl())
+                        }, label = { Text(tr("Open")) })
                         AssistChip(onClick = { viewModel.unsubscribe(item) }, label = { Text(if (item.reason == "manual") tr("Unsubscribe") else tr("Unwatch repository")) })
                     }
                 } }
@@ -417,7 +508,7 @@ private fun ManageNotificationsPanel(tab: Int, viewModel: ManageNotificationsVie
             item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Watched repositories"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(tr("All activity and Ignore work here. Custom event types (issues, pull requests, releases, security alerts, discussions) are not available in GitHub's public API, so set those on GitHub."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AssistChip(onClick = { uriHandler.openUri("https://github.com/watching") }, label = { Text(tr("Custom watch options on GitHub")) })
+                AssistChip(onClick = { GitHubExternalLinkLauncher.open(context, "https://github.com/watching") }, label = { Text(tr("Custom watch options on GitHub")) })
             } }
             if (state.watched.isEmpty() && state.error == null) item { Text(tr("You are not watching any repositories."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(state.watched, key = { it.id }) { repo ->
@@ -425,7 +516,12 @@ private fun ManageNotificationsPanel(tab: Int, viewModel: ManageNotificationsVie
                     Text(repo.fullName, fontWeight = FontWeight.SemiBold)
                     repo.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(onClick = { uriHandler.openUri(repo.htmlUrl.ifBlank { "https://github.com/" + repo.fullName }) }, label = { Text(tr("Open")) })
+                        AssistChip(onClick = {
+                            val owner = repo.fullName.substringBefore('/', "").trim()
+                            val repoName = repo.fullName.substringAfter('/', "").trim()
+                            if (owner.isNotBlank() && repoName.isNotBlank()) onOpenRepository(owner, repoName)
+                            else GitHubExternalLinkLauncher.open(context, repo.htmlUrl.ifBlank { "https://github.com/" + repo.fullName })
+                        }, label = { Text(tr("Open")) })
                         AssistChip(onClick = { viewModel.setWatchMode(repo, false) }, label = { Text(tr("All activity")) })
                         AssistChip(onClick = { viewModel.setWatchMode(repo, true) }, label = { Text(tr("Ignore")) })
                         AssistChip(onClick = { viewModel.unwatch(repo) }, label = { Text(tr("Unwatch")) })

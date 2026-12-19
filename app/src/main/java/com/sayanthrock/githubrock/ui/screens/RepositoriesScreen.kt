@@ -175,10 +175,12 @@ fun RepositoriesScreen(
     loadingMore: Boolean = false,
     endReached: Boolean = false,
     historyViewModel: RepositorySearchHistoryViewModel = hiltViewModel(),
-    visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel()
+    visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel(),
+    installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel()
 ) {
     val history by historyViewModel.history.collectAsStateWithLifecycle()
     val hiddenRepositories by visibilityViewModel.hiddenRepositories.collectAsStateWithLifecycle()
+    val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
     var showHiddenRepositories by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
@@ -430,6 +432,7 @@ fun RepositoriesScreen(
                     repository = repository,
                     badge = badge,
                     currentLogin = connectedLogin,
+                    installedStatus = normalizeRepoFullName(repository.fullName)?.let(installedByRepo::get),
                     onClick = { onOpen(repository) }
                 )
             }
@@ -727,6 +730,7 @@ private fun RepositoryChartCard(
     repository: GitHubRepositoryModel,
     badge: String?,
     currentLogin: String?,
+    installedStatus: InstalledRepoAppStatus? = null,
     onClick: () -> Unit
 ) {
     val platforms = remember(repository) { repositoryPlatforms(repository) }
@@ -828,6 +832,13 @@ private fun RepositoryChartCard(
                     icon = if (repository.private) Icons.Default.Lock else Icons.Default.Check,
                     label = if (repository.private) "Private" else "Public"
                 )
+                installedStatus?.let { installed ->
+                    val ver = installed.versionName?.let { " · v$it" }.orEmpty()
+                    RepositoryChartPlatformChip(
+                        icon = Icons.Default.Check,
+                        label = "Installed$ver"
+                    )
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))

@@ -226,14 +226,11 @@ private fun navigationContentInset(
     @Suppress("UNUSED_PARAMETER") style: NavigationBarStyle,
     systemBottomInset: androidx.compose.ui.unit.Dp
 ): androidx.compose.ui.unit.Dp {
-    // Keep content clear of the selected dock height plus its outer spacing.
+    // Transparent floating tabs sit cleanly over content with a compact foot-guard.
     val chromeFootprint = when (style) {
-        NavigationBarStyle.Premium, NavigationBarStyle.GlassDock,
-        NavigationBarStyle.NeonGlow, NavigationBarStyle.PillLabel -> 88.dp
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 84.dp
-        NavigationBarStyle.DotIndicator -> 76.dp
-        NavigationBarStyle.Signature -> 92.dp
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 72.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 66.dp
+        NavigationBarStyle.DotIndicator -> 68.dp
+        else -> 76.dp
     }
     return chromeFootprint + systemBottomInset
 }

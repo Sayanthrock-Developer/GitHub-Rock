@@ -27,6 +27,19 @@ class ProfileLibraryRepository @Inject constructor(
     suspend fun recentlyViewed(limit: Int = 100): List<GitHubRepositoryModel> =
         withContext(Dispatchers.IO) { repositoryDao.recent(limit).map(RepositoryEntityMapper::toModel) }
 
+    suspend fun removeRecentlyViewed(fullName: String) =
+        withContext(Dispatchers.IO) { repositoryDao.deleteByFullName(fullName) }
+
+    suspend fun clearRecentlyViewed() =
+        withContext(Dispatchers.IO) { repositoryDao.clear() }
+
+    suspend fun searchRepositories(query: String): List<GitHubRepositoryModel> =
+        withContext(Dispatchers.IO) {
+            val trimmed = query.trim()
+            if (trimmed.isBlank()) emptyList()
+            else api.searchRepositories(query = trimmed, perPage = 25).items
+        }
+
     val favouriteKeys: Flow<Set<String>> = preferences.favoriteRepositories
 
     suspend fun toggleFavourite(fullName: String) {

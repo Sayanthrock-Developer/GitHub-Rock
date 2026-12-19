@@ -29,16 +29,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.ui.unit.dp
@@ -54,15 +59,21 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -164,10 +175,12 @@ fun RepositoryHubContent(
     contributorsLoading: Boolean = false,
     contributorsError: String? = null,
     contentListState: androidx.compose.foundation.lazy.LazyListState,
+    installedStatus: InstalledRepoAppStatus? = null,
     modifier: Modifier = Modifier
 ) {
     var showTranslationPicker by rememberSaveable { mutableStateOf(false) }
     var showWhatsNewTranslationPicker by rememberSaveable { mutableStateOf(false) }
+    var showFullScreenReadme by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // README / release-notes links: relative links resolve against this
     // repository and open natively; external links open in the browser
@@ -221,7 +234,7 @@ fun RepositoryHubContent(
         }
 
         repository?.let { repo ->
-            item(key = "hero") { RepositoryHubHero(repo) }
+            item(key = "hero") { RepositoryHubHero(repo, installedStatus) }
             item(key = "tools") { RepositoryQuickTools(repo, onOpenUrl) }
             item(key = "releases") {
                 RepositoryReleasePanel(
@@ -256,7 +269,15 @@ fun RepositoryHubContent(
                 translationTarget = translationTarget,
                 translationLoading = translationLoading,
                 readmeAvailable = readme != null,
-                onTranslateClick = { showTranslationPicker = true }
+                onTranslateClick = { showTranslationPicker = true },
+                onCopyReadme = {
+                    readme?.let { text ->
+                        val cm = context.getSystemService(ClipboardManager::class.java)
+                        cm?.setPrimaryClip(ClipData.newPlainText("README", text))
+                        Toast.makeText(context, "README copied", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onFullScreenClick = { showFullScreenReadme = true }
             )
             if (translationLoading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -325,6 +346,22 @@ fun RepositoryHubContent(
             }
         )
     }
+
+    if (showFullScreenReadme && readme != null) {
+        FullScreenReadmeDialog(
+            title = repository?.fullName ?: "README.md",
+            markdown = readme,
+            translatedBlocks = translatedBlocks,
+            repository = repository,
+            onCopy = {
+                val cm = context.getSystemService(ClipboardManager::class.java)
+                cm?.setPrimaryClip(ClipData.newPlainText("README", readme))
+                Toast.makeText(context, "README copied", Toast.LENGTH_SHORT).show()
+            },
+            onOpenUrl = openReadmeLink,
+            onDismiss = { showFullScreenReadme = false }
+        )
+    }
 }
 
 @Composable
@@ -376,7 +413,7 @@ private fun RepositorySectionHeader(title: String) {
 }
 
 @Composable
-private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
+private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus: InstalledRepoAppStatus? = null) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -386,7 +423,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
         Column {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
                 RepositoryArtwork(repository = repository, compact = false)
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .88f)))))
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .68f)))))
             }
             Column(
                 modifier = Modifier.padding(start = RockSpacing.md, end = RockSpacing.md, bottom = RockSpacing.md),
@@ -414,6 +451,10 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    installedStatus?.let { installed ->
+                        val ver = installed.versionName?.let { " · v$it" }.orEmpty()
+                        MiniPill("Installed$ver")
+                    }
                     MiniPill(if (repository.private) "Private" else "Public")
                     repository.language?.let { MiniPill(it) }
                     if (repository.topics.any { it.equals("android", true) }) MiniPill("Android")
@@ -1342,13 +1383,14 @@ private fun WhatsNewCard(
                     val blocks = remember(body) {
                         MarkdownRenderer.render(body)
                     }
-                    RockScrollArea(
-                        modifier = Modifier.fillMaxWidth(),
-                        maxHeight = 420.dp,
-                        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-                    ) {
-                        blocks.forEachIndexed { index, block ->
-                            MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                    SelectionContainer {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                        ) {
+                            blocks.forEachIndexed { index, block ->
+                                MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                            }
                         }
                     }
                     ReleaseNotesActions(
@@ -1436,19 +1478,22 @@ private fun WhatsNewTranslationPickerDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReadmeTitle(
     translationTarget: String?,
     translationLoading: Boolean,
     readmeAvailable: Boolean,
-    onTranslateClick: () -> Unit
+    onTranslateClick: () -> Unit,
+    onCopyReadme: () -> Unit = {},
+    onFullScreenClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -1462,15 +1507,25 @@ private fun ReadmeTitle(
                 Text(tr("Project documentation"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
-        ) {
-            TextButton(
-                onClick = onTranslateClick,
-                enabled = readmeAvailable && !translationLoading
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (readmeAvailable) {
+                IconButton(onClick = onCopyReadme) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = tr("Copy README"))
+                }
+                IconButton(onClick = onFullScreenClick) {
+                    Icon(Icons.Default.Fullscreen, contentDescription = tr("Full screen README"))
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
             ) {
-                Text(if (translationTarget == null) "Translate" else "Change")
+                TextButton(
+                    onClick = onTranslateClick,
+                    enabled = readmeAvailable && !translationLoading
+                ) {
+                    Text(if (translationTarget == null) "Translate" else "Change")
+                }
             }
         }
     }
@@ -1485,12 +1540,65 @@ private fun RepositoryMarkdownCard(
 ) {
     val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
     GlassCard {
-        RockScrollArea(
-            modifier = Modifier.fillMaxWidth(),
-            maxHeight = 560.dp,
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-        ) {
-            blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
+        SelectionContainer {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+            ) {
+                blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FullScreenReadmeDialog(
+    title: String,
+    markdown: String,
+    translatedBlocks: Map<Int, String>,
+    repository: GitHubRepositoryModel?,
+    onCopy: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = tr("Close"))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onCopy) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = tr("Copy README"))
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            SelectionContainer {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = RockSpacing.screen, vertical = RockSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                ) {
+                    blocks.forEachIndexed { index, block ->
+                        MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                    }
+                }
+            }
         }
     }
 }

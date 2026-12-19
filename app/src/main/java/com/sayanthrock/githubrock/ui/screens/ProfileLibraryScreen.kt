@@ -6,6 +6,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,7 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -46,6 +53,10 @@ data class ProfileLibraryUiState(
     val section: ProfileLibrarySection = ProfileLibrarySection.Stars,
     val repositories: List<GitHubRepositoryModel> = emptyList(),
     val favouriteKeys: Set<String> = emptySet(),
+    val searchResults: List<GitHubRepositoryModel> = emptyList(),
+    val searching: Boolean = false,
+    val searchError: String? = null,
+    val hasSearched: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null
 )
@@ -75,10 +86,66 @@ class ProfileLibraryViewModel @Inject constructor(private val repository: Profil
     }
 
     fun toggleFavourite(repositoryModel: GitHubRepositoryModel) {
+        val key = repositoryModel.profileLibraryKey()
+        val currentlyFavourite = key in _state.value.favouriteKeys
         viewModelScope.launch { repository.toggleFavourite(repositoryModel.fullName) }
-        if (_state.value.section == ProfileLibrarySection.Favourites) {
-            _state.update { it.copy(repositories = it.repositories.filterNot { repo -> repo.profileLibraryKey() == repositoryModel.profileLibraryKey() }) }
+        _state.update { current ->
+            val updatedKeys = if (currentlyFavourite) current.favouriteKeys - key else current.favouriteKeys + key
+            val updatedRepos = if (current.section == ProfileLibrarySection.Favourites) {
+                if (currentlyFavourite) {
+                    current.repositories.filterNot { repo -> repo.profileLibraryKey() == key }
+                } else if (current.repositories.none { repo -> repo.profileLibraryKey() == key }) {
+                    listOf(repositoryModel) + current.repositories
+                } else {
+                    current.repositories
+                }
+            } else {
+                current.repositories
+            }
+            current.copy(favouriteKeys = updatedKeys, repositories = updatedRepos)
         }
+    }
+
+    fun removeRecentlyViewed(repositoryModel: GitHubRepositoryModel) {
+        viewModelScope.launch {
+            runCatchingPreservingCancellation { repository.removeRecentlyViewed(repositoryModel.fullName) }
+                .onSuccess {
+                    _state.update { current ->
+                        current.copy(repositories = current.repositories.filterNot { it.profileLibraryKey() == repositoryModel.profileLibraryKey() })
+                    }
+                }
+        }
+    }
+
+    fun clearRecentlyViewed() {
+        viewModelScope.launch {
+            runCatchingPreservingCancellation { repository.clearRecentlyViewed() }
+                .onSuccess {
+                    _state.update { it.copy(repositories = emptyList()) }
+                }
+        }
+    }
+
+    fun searchForFavourites(rawQuery: String) {
+        val trimmed = rawQuery.trim()
+        if (trimmed.isBlank()) {
+            clearFavouriteSearch()
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(searching = true, searchError = null, hasSearched = true) }
+            runCatchingPreservingCancellation { repository.searchRepositories(trimmed) }
+                .onSuccess { results ->
+                    _state.update { it.copy(searchResults = results, searching = false, searchError = null) }
+                }
+                .onFailure { problem ->
+                    _state.update { it.copy(searching = false, searchError = problem.libraryMessage()) }
+                }
+        }
+    }
+
+    fun clearFavouriteSearch() {
+        _state.update { it.copy(searchResults = emptyList(), searching = false, searchError = null, hasSearched = false) }
     }
 
     private suspend fun loadRepositories(section: ProfileLibrarySection): List<GitHubRepositoryModel> = when (section) {
@@ -97,22 +164,113 @@ class ProfileLibraryViewModel @Inject constructor(private val repository: Profil
 fun ProfileLibraryScreen(section: ProfileLibrarySection, onBack: () -> Unit, onOpenRepository: (GitHubRepositoryModel) -> Unit, viewModel: ProfileLibraryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var query by rememberSaveable(section.route) { mutableStateOf("") }
+    var gitHubSearchQuery by rememberSaveable(section.route) { mutableStateOf("") }
     LaunchedEffect(section) { viewModel.open(section) }
     val visibleRepositories = remember(state.repositories, query) {
         val normalized = query.trim()
         if (normalized.isBlank()) state.repositories else state.repositories.filter { it.name.contains(normalized, true) || it.owner.login.contains(normalized, true) || it.fullName.contains(normalized, true) || it.description.orEmpty().contains(normalized, true) || it.language.orEmpty().contains(normalized, true) }
     }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-        TopAppBar(title = { Column { Text(section.title, fontWeight = FontWeight.Bold); Text(section.subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } }, actions = { IconButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), "Refresh ${section.title}") } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
+        TopAppBar(
+            title = { Column { Text(section.title, fontWeight = FontWeight.Bold); Text(section.subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } },
+            actions = {
+                if (section == ProfileLibrarySection.RecentlyViewed && state.repositories.isNotEmpty()) {
+                    TextButton(onClick = viewModel::clearRecentlyViewed) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(tr("Clear all"))
+                    }
+                }
+                IconButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), "Refresh ${section.title}") }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+        )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ProfileLibrarySummary(section.icon, section.title, section.subtitle, state.repositories.size) }
-            item { OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search ${section.title.lowercase()}") }, placeholder = { Text(tr("Name, owner, description, or language")) }) }
+            if (section == ProfileLibrarySection.Favourites) {
+                item {
+                    GlassCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(tr("Search & add repositories"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = gitHubSearchQuery,
+                                    onValueChange = {
+                                        gitHubSearchQuery = it
+                                        if (it.isBlank()) viewModel.clearFavouriteSearch()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    label = { Text(tr("Search GitHub to add")) },
+                                    placeholder = { Text("owner/repo or keyword") },
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(onSearch = { viewModel.searchForFavourites(gitHubSearchQuery) }),
+                                    trailingIcon = {
+                                        if (gitHubSearchQuery.isNotBlank()) {
+                                            IconButton(onClick = {
+                                                gitHubSearchQuery = ""
+                                                viewModel.clearFavouriteSearch()
+                                            }) {
+                                                Icon(Icons.Default.Close, contentDescription = tr("Clear"))
+                                            }
+                                        }
+                                    }
+                                )
+                                Button(
+                                    onClick = { viewModel.searchForFavourites(gitHubSearchQuery) },
+                                    enabled = !state.searching && gitHubSearchQuery.isNotBlank()
+                                ) {
+                                    Icon(Icons.Default.Search, contentDescription = tr("Search"), modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            if (state.searching) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                            }
+                            state.searchError?.let { err ->
+                                Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (state.hasSearched && !state.searching && state.searchResults.isEmpty() && state.searchError == null) {
+                                Text(tr("No matching repositories found on GitHub."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                if (state.searchResults.isNotEmpty()) {
+                    item {
+                        Text(tr("Search results"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                    items(state.searchResults, key = { "search-${it.id}" }) { repo ->
+                        ProfileLibraryRepositoryCard(
+                            repository = repo,
+                            isFavourite = repo.profileLibraryKey() in state.favouriteKeys,
+                            onToggleFavourite = { viewModel.toggleFavourite(repo) },
+                            onClick = { onOpenRepository(repo) }
+                        )
+                    }
+                }
+            }
+            item { OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Filter ${section.title.lowercase()}") }, placeholder = { Text(tr("Name, owner, description, or language")) }) }
             when {
                 state.loading -> item { Box(Modifier.fillMaxWidth().padding(vertical = 56.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 state.error != null -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(state.error!!, color = MaterialTheme.colorScheme.error); OutlinedButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(8.dp)); Text(tr("Retry")) } } } }
                 visibleRepositories.isEmpty() -> item { ProfileLibraryEmpty(section, query.isNotBlank()) }
-                else -> items(visibleRepositories, key = GitHubRepositoryModel::id) { repo -> ProfileLibraryRepositoryCard(repo, repo.profileLibraryKey() in state.favouriteKeys, { viewModel.toggleFavourite(repo) }) { onOpenRepository(repo) } }
+                else -> items(visibleRepositories, key = GitHubRepositoryModel::id) { repo ->
+                    ProfileLibraryRepositoryCard(
+                        repository = repo,
+                        isFavourite = repo.profileLibraryKey() in state.favouriteKeys,
+                        onToggleFavourite = { viewModel.toggleFavourite(repo) },
+                        onRemoveRecent = if (section == ProfileLibrarySection.RecentlyViewed) {
+                            { viewModel.removeRecentlyViewed(repo) }
+                        } else null,
+                        onClick = { onOpenRepository(repo) }
+                    )
+                }
             }
         }
     }
@@ -130,7 +288,13 @@ private fun ProfileLibrarySummary(icon: ImageVector, title: String, subtitle: St
 }
 
 @Composable
-private fun ProfileLibraryRepositoryCard(repository: GitHubRepositoryModel, isFavourite: Boolean, onToggleFavourite: () -> Unit, onClick: () -> Unit) {
+private fun ProfileLibraryRepositoryCard(
+    repository: GitHubRepositoryModel,
+    isFavourite: Boolean,
+    onToggleFavourite: () -> Unit,
+    onRemoveRecent: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
     GlassCard(onClick = onClick) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(repository.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -138,7 +302,14 @@ private fun ProfileLibraryRepositoryCard(repository: GitHubRepositoryModel, isFa
             Text(repository.description ?: "No repository description.", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { Text("★ ${repository.stars}", style = MaterialTheme.typography.labelMedium); Text("Forks ${repository.forks}", style = MaterialTheme.typography.labelMedium); Text(repository.language ?: "Repository", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        IconButton(onClick = onToggleFavourite) { Icon(if (isFavourite) RockIcon.Favorite.vector(selected = true) else RockIcon.FavoriteBorder.vector(), if (isFavourite) "Remove from favourites" else "Add to favourites", tint = if (isFavourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onToggleFavourite) { Icon(if (isFavourite) RockIcon.Favorite.vector(selected = true) else RockIcon.FavoriteBorder.vector(), if (isFavourite) "Remove from favourites" else "Add to favourites", tint = if (isFavourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+            onRemoveRecent?.let { remove ->
+                IconButton(onClick = remove) {
+                    Icon(Icons.Default.Close, contentDescription = tr("Remove from recently viewed"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     } }
 }
 

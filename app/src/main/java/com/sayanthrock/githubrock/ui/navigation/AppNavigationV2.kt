@@ -331,7 +331,11 @@ fun MainNavigationV2(
                     if (requested) activity?.intent?.removeExtra("open_tracked_apps")
                     requested
                 }
-                DownloadsHubScreen(onOpenProfile = openAccountProfile, openTrackedApps = openTrackedApps)
+                DownloadsHubScreen(
+                    onOpenProfile = openAccountProfile,
+                    onOpenRepository = { owner, repo -> navController.navigate("repo/$owner/$repo") { launchSingleTop = true } },
+                    openTrackedApps = openTrackedApps
+                )
             }
             composable(TopDestinationV2.Profile.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile" })) {
                 ProfileScreenWithMetricNavigation(mode, state.profile, state.profileExplorer, onInspectProfile,
@@ -340,7 +344,8 @@ fun MainNavigationV2(
                     { url -> nativeProfileDestination(url)?.let { openNativeProfile(it.login, it.section) } ?: onOpenGitHubUrl(url) }, openRepo, onLogout,
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Repositories) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Followers) } },
-                    { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } })
+                    { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } },
+                    onOpenRepositoryByName = { owner, repo -> navController.navigate("repo/$owner/$repo") { launchSingleTop = true } })
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
@@ -359,7 +364,11 @@ fun MainNavigationV2(
                 }
             }
             composable(NOTIFICATIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://notifications" })) {
-                ProfileUpdatesScreen(ProfileUpdateSection.Announcements, navController::navigateUp)
+                ProfileUpdatesScreen(
+                    section = ProfileUpdateSection.Announcements,
+                    onBack = navController::navigateUp,
+                    onOpenRepository = { owner, repo -> navController.navigate("repo/$owner/$repo") { launchSingleTop = true } }
+                )
             }
             composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::navigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
             composable(NATIVE_PROFILE_ROUTE, arguments = listOf(navArgument("login") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile/{login}/{section}" })) {
@@ -373,7 +382,14 @@ fun MainNavigationV2(
             }
             composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::navigateUp) }
             composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::navigateUp) }
-            composable(APP_INFORMATION_ROUTE) { AppInformationScreen(navController::navigateUp) }
+            composable(APP_INFORMATION_ROUTE) {
+                AppInformationScreen(
+                    onBack = navController::navigateUp,
+                    profile = state.profile,
+                    onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
+                    onOpenGitHubUrl = onOpenGitHubUrl
+                )
+            }
             composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::navigateUp) }
             composable("repo/{owner}/{repo}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}" }, navDeepLink { uriPattern = "https://github.com/{owner}/{repo}" })) { e ->
                 RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp)
