@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.core.network
 import com.sayanthrock.githubrock.core.model.GitHubOrganizationAccount
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubUser
+import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -39,6 +40,19 @@ interface GitHubProfileApi {
         @Query("per_page") perPage: Int = 100,
         @Query("page") page: Int = 1
     ): List<GitHubOrganizationAccount>
+
+    /**
+     * Installations of the GitHub App for the signed-in user. An
+     * organization where Sayanth Rock Mobile is installed can be missing
+     * from `GET /user/orgs` when the organization has not granted the
+     * app/OAuth access or the token lacks the Members permission, so the
+     * organizations list unions both sources.
+     */
+    @GET("user/installations")
+    suspend fun userInstallations(
+        @Query("per_page") perPage: Int = 100,
+        @Query("page") page: Int = 1
+    ): JsonObject
 
     @GET("users/{username}/followers")
     suspend fun followers(

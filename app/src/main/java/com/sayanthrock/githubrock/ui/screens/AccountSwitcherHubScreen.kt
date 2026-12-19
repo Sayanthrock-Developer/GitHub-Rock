@@ -57,6 +57,7 @@ import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
+import com.sayanthrock.githubrock.data.auth.GitHubAppConfig
 
 private enum class AccountHubAction {
     Switch,
@@ -366,7 +367,7 @@ private fun ActionPanel(
         AccountHubAction.Switch -> AccountSwitchPanel(state, searchQuery, connected, onSwitch, onSwitchToGuest)
         AccountHubAction.Add -> AddAccountPanel(onAdd, state)
         AccountHubAction.SignUp -> SignUpPanel(onOpenGitHubUrl, onAdd)
-        AccountHubAction.Organizations -> OrganizationPanel(state, searchQuery, connected, onSelectOrganization, onOpenProfile, onRetry)
+        AccountHubAction.Organizations -> OrganizationPanel(state, searchQuery, connected, onSelectOrganization, onOpenProfile, onOpenGitHubUrl, onRetry)
         AccountHubAction.Access -> AccessPanel(onOpenGitHubUrl)
         AccountHubAction.Remove -> RemoveAccountPanel(state, searchQuery, connected, onRemove, onLogout)
         null -> Unit
@@ -467,6 +468,7 @@ private fun OrganizationPanel(
     connected: Boolean,
     onSelect: (String?) -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenGitHubUrl: (String) -> Unit,
     onRetry: () -> Unit
 ) {
     GlassCard {
@@ -489,7 +491,17 @@ private fun OrganizationPanel(
                 Text(state.error, color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = onRetry) { Text(tr("Retry")) }
             } else if (state.organizations.isEmpty()) {
-                Text(tr("No organization memberships were returned for this account."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    tr("No organization memberships were returned for this account. If an existing organization is missing, GitHub may be hiding it until organization access is granted or Sayanth Rock Mobile is installed there. Grant access or install the app on GitHub, then retry."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(onClick = { onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl) }) {
+                    Text(tr("Grant organization access on GitHub"))
+                }
+                OutlinedButton(onClick = { onOpenGitHubUrl(GitHubAppConfig.installUrl) }) {
+                    Text(tr("Install app on organizations"))
+                }
+                OutlinedButton(onClick = onRetry) { Text(tr("Retry")) }
             } else if (state.organizations.none { organization -> listOfNotNull(organization.login, organization.description).any { it.contains(searchQuery, ignoreCase = true) } }) {
                 Text("No organizations match ‘$searchQuery’. Try another name.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
