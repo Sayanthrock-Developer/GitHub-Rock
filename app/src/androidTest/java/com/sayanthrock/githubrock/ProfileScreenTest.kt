@@ -73,6 +73,11 @@ class ProfileScreenTest {
         compose.onNodeWithText("Recently viewed").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("What's new").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Announcements").performScrollTo().assertIsDisplayed()
+        // Full descriptions wrap instead of truncating in the new grouped rows.
+        compose.onNodeWithText("Your starred repositories from GitHub").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Repositories you have opened on this device").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Native, connected, and roadmap capabilities").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Version, Android capabilities, community, and legal").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("GitHub settings").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(openedSettings) }
