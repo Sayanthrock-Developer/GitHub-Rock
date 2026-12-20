@@ -46,6 +46,12 @@ class DownloadControlsTest {
     }
 
     @Test
+    fun completedApkWithUnknownInstallStatePrimaryActionIsInstall() {
+        val item = DownloadEntity(fileName = "app.apk", sourceUrl = "https://example.com/app.apk", status = "completed")
+        assertEquals("Install", primaryActionLabel(item))
+    }
+
+    @Test
     fun gitHubTokenHostScopeExcludesForgesAndMirrors() {
         assertTrue(isGitHubHost("api.github.com"))
         assertTrue(isGitHubHost("github.com"))

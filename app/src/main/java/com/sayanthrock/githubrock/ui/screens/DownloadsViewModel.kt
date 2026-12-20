@@ -133,9 +133,13 @@ class DownloadsViewModel @Inject constructor(
                 val currentVersion = installedVersionName?.takeIf(String::isNotBlank)
                     ?: download.versionName?.takeIf(String::isNotBlank)
                     ?: download.releaseName?.takeIf(String::isNotBlank)
+                // A different asset id alone is not an update: it only counts
+                // as a rebuilt file when the version is the same. Otherwise an
+                // older latest release would be queued as a downgrade "update".
                 val isNewer = currentVersion == null ||
                     GitHubAppUpdateRepository.isNewerVersion(latestVersion, currentVersion) ||
-                    (asset.id != 0L && download.assetId != null && asset.id != download.assetId)
+                    (GitHubAppUpdateRepository.sameVersion(latestVersion, currentVersion) &&
+                        asset.id != 0L && download.assetId != null && asset.id != download.assetId)
                 if (!isNewer) {
                     onResult("$repo is already up to date ($currentVersion).")
                     return@launch

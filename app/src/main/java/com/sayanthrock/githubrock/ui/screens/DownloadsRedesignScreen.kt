@@ -805,7 +805,7 @@ internal fun primaryActionLabel(item: DownloadEntity, apkState: InstalledApkStat
     DownloadState.COMPLETED -> when {
         !item.isApkDownload() -> "Share"
         apkState?.isUpdateAvailable == true -> "Update"
-        apkState != null && !apkState.installed -> "Install"
+        apkState == null || !apkState.installed -> "Install"
         else -> "Open"
     }
     DownloadState.VERIFYING -> "Verifying"
@@ -818,7 +818,7 @@ private fun primaryActionIcon(item: DownloadEntity, apkState: InstalledApkState?
     DownloadState.COMPLETED -> when {
         !item.isApkDownload() -> Icons.Default.Share
         apkState?.isUpdateAvailable == true -> Icons.Default.SystemUpdate
-        apkState != null && !apkState.installed -> Icons.Default.InstallMobile
+        apkState == null || !apkState.installed -> Icons.Default.InstallMobile
         else -> Icons.Default.OpenInNew
     }
     DownloadState.VERIFYING -> Icons.Default.Security
