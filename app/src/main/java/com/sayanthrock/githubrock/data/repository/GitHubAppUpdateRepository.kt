@@ -49,27 +49,55 @@ class GitHubAppUpdateRepository @Inject constructor(
 ) {
     private val checkMutex = Mutex()
     suspend fun addRepository(sourceUrl: String): TrackedAppEntity {
+        val sourceKind = AppSourceProviders.detect(sourceUrl)
+        val storePackage = if (sourceKind == AppSourceKind.FDROID ||
+            sourceKind == AppSourceKind.IZZYONDROID
+        ) AppSourceProviders.packageName(sourceUrl) else null
+        val directApk = if (sourceKind == AppSourceKind.DIRECT_APK) {
+            runCatching {
+                val uri = URI(sourceUrl.trim().let { if ("://" in it) it else "https://$it" })
+                val fileName = uri.path.substringAfterLast('/').ifBlank { "app.apk" }
+                (uri.host ?: "direct-apk") to
+                    fileName.removeSuffix(".apk").removeSuffix(".APK")
+            }.getOrNull()
+        } else null
         val selfHostedHosts = preferences.forgeHosts.first()
         val forge = ForgeUrlParser.parse(sourceUrl, selfHostedHosts)
         val gitLab = if (forge == null && AppSourceProviders.detect(sourceUrl) == AppSourceKind.GITLAB_RELEASES) {
             parseGitLabRepository(sourceUrl)
         } else null
-        val parsed = forge?.let { it.owner to it.repository }
-            ?: gitLab
-            ?: parseGitHubRepository(sourceUrl)
-            ?: throw IllegalArgumentException(
-                "Enter a valid HTTPS GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL. " +
-                    "For a self-hosted forge, add its host under Tweaks > Network first."
-            )
-        val canonicalUrl = forge?.sourceUrl
-            ?: gitLab?.let { AppSourceProviders.normalize(sourceUrl) }
-            ?: "https://github.com/${parsed.first}/${parsed.second}"
+        val parsed = when {
+            storePackage != null ->
+                (if (sourceKind == AppSourceKind.FDROID) "F-Droid" else "IzzyOnDroid") to storePackage
+            directApk != null -> directApk
+            else -> forge?.let { it.owner to it.repository }
+                ?: gitLab
+                ?: parseGitHubRepository(sourceUrl)
+        } ?: throw IllegalArgumentException(
+            "Enter a valid HTTPS GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL, " +
+                "an F-Droid or IzzyOnDroid package page, or a direct HTTPS APK link. " +
+                "For a self-hosted forge, add its host under Tweaks > Network first."
+        )
+        val canonicalUrl = when {
+            storePackage != null || directApk != null ->
+                AppSourceProviders.normalize(sourceUrl) ?: sourceUrl.trim()
+            else -> forge?.sourceUrl
+                ?: gitLab?.let { AppSourceProviders.normalize(sourceUrl) }
+                ?: "https://github.com/${parsed.first}/${parsed.second}"
+        }
         val existing = trackedApps.findBySource(parsed.first, parsed.second)
-        if (existing != null && existing.sourceUrl.equals(canonicalUrl, ignoreCase = true)) return existing
+        if (existing != null && existing.sourceUrl.equals(canonicalUrl, ignoreCase = true)) {
+            if (storePackage != null && existing.packageName.isNullOrBlank()) {
+                trackedApps.updateInstalledVersion(existing.id, storePackage, null, null)
+                return existing.copy(packageName = storePackage)
+            }
+            return existing
+        }
         val created = TrackedAppEntity(
             sourceUrl = canonicalUrl,
             owner = parsed.first,
-            repository = parsed.second
+            repository = parsed.second,
+            packageName = storePackage
         )
         val id = trackedApps.upsert(created)
         return created.copy(id = id)
@@ -124,17 +152,28 @@ class GitHubAppUpdateRepository @Inject constructor(
                     if (app.includePrereleases) "No release found on ${forge.host}."
                     else "No stable release found on ${forge.host}."
                 )
-            AppSourceProviders.detect(app.sourceUrl) == AppSourceKind.GITLAB_RELEASES -> {
+            AppSourceProviders.detect(app.sourceUrl) in setOf(
+                AppSourceKind.GITLAB_RELEASES,
+                AppSourceKind.FDROID,
+                AppSourceKind.IZZYONDROID,
+                AppSourceKind.DIRECT_APK
+            ) -> {
+                // Plain client with no auth interceptor: no GitHub token is
+                // ever sent to GitLab, F-Droid, IzzyOnDroid or direct hosts.
                 val provider = AppSourceProviders.provider(app.sourceUrl)
-                    ?: throw IllegalStateException("GitLab release provider is unavailable.")
+                    ?: throw IllegalStateException("Update provider is unavailable for this source.")
                 val metadata = provider.latestRelease(app.sourceUrl, publicSourceClient)
                 val apkAsset = metadata.apkUrl?.let { url ->
                     ReleaseAsset(
                         id = 0L,
-                        name = url.substringBefore('?').substringAfterLast('/').ifBlank { "release.apk" },
-                        size = 0L,
+                        name = metadata.apkName
+                            ?: url.substringBefore('?').substringAfterLast('/')
+                                .ifBlank { "release.apk" },
+                        size = metadata.apkSize ?: 0L,
                         downloadUrl = url,
-                        browserDownloadUrl = url
+                        browserDownloadUrl = url,
+                        digest = metadata.digest,
+                        updatedAt = metadata.publishedAt
                     )
                 }
                 Release(
@@ -142,6 +181,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                     tagName = metadata.version.orEmpty(),
                     name = metadata.version,
                     body = metadata.notes,
+                    publishedAt = metadata.publishedAt,
                     htmlUrl = metadata.releaseUrl,
                     assets = listOfNotNull(apkAsset)
                 )
