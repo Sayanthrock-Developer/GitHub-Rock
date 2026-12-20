@@ -936,12 +936,12 @@ private fun TrackedAppCard(
                         if (app.rebuiltUpdateAvailable && hasUpdate) {
                             DropdownMenuItem(text = { Text("Skip this rebuilt file") }, onClick = { showCardMenu = false; onSkipRebuilt() })
                         }
-                        if (hasUpdate) {
-                            DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text(if (app.enabled) "Pause update checks" else "Resume update checks") },
                             onClick = { showCardMenu = false; onSetChecksEnabled(!app.enabled) }
                         )
-                        DropdownMenuItem(text = { Text("Skip this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
+                        if (hasUpdate) {
+                            DropdownMenuItem(text = { Text("Skip this version") }, onClick = { showCardMenu = false; onIgnoreUpdate() })
                         }
                         if (app.permanentlyIgnored) {
                             DropdownMenuItem(text = { Text("Restore updates") }, onClick = { showCardMenu = false; onUnignorePermanently() })
