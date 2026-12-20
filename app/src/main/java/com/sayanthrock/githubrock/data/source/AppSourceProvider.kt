@@ -10,6 +10,12 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Native source adapters inspired by Obtainium's provider model.
@@ -22,6 +28,8 @@ enum class AppSourceKind {
     GITHUB_RELEASES,
     GITLAB_RELEASES,
     FORGEJO_RELEASES,
+    FDROID,
+    IZZYONDROID,
     DIRECT_APK,
     UNSUPPORTED
 }
@@ -30,7 +38,12 @@ data class SourceRelease(
     val version: String?,
     val releaseUrl: String,
     val apkUrl: String?,
-    val notes: String? = null
+    val notes: String? = null,
+    val apkName: String? = null,
+    val apkSize: Long? = null,
+    /** e.g. "sha256:<hex>" when the source publishes a file hash. */
+    val digest: String? = null,
+    val publishedAt: String? = null
 )
 
 interface AppSourceProvider {
@@ -48,6 +61,8 @@ object AppSourceProviders {
         GitHubReleaseSource,
         GitLabReleaseSource,
         CodebergReleaseSource,
+        FdroidSource,
+        IzzyOnDroidSource,
         DirectApkSource
     )
 
@@ -65,6 +80,12 @@ object AppSourceProviders {
     fun provider(rawUrl: String): AppSourceProvider? {
         val url = parseHttpsUrl(rawUrl) ?: return null
         return providers.firstOrNull { it.supports(url) }
+    }
+
+    /** Package name for F-Droid / IzzyOnDroid package-page URLs, else null. */
+    fun packageName(rawUrl: String): String? {
+        val url = parseHttpsUrl(rawUrl) ?: return null
+        return fdroidPackageName(url) ?: izzyPackageName(url)
     }
 
     private fun parseHttpsUrl(raw: String): HttpUrl? {
@@ -173,6 +194,165 @@ private object CodebergReleaseSource : AppSourceProvider {
     }
 }
 
+
+private val packageNamePattern =
+    Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+
+private fun validPackageName(candidate: String?): String? =
+    candidate?.takeIf { packageNamePattern.matches(it) }
+
+/** https://f-droid.org/packages/<pkg>/ or https://f-droid.org/<lang>/packages/<pkg>/ */
+private fun fdroidPackageName(url: HttpUrl): String? {
+    if (!url.host.equals("f-droid.org", true)) return null
+    val segments = url.pathSegments.filter(String::isNotBlank)
+    val index = segments.indexOf("packages")
+    if (index < 0 || index + 1 >= segments.size) return null
+    return validPackageName(segments[index + 1])
+}
+
+/** https://apt.izzysoft.de/fdroid/index/apk/<pkg> */
+private fun izzyPackageName(url: HttpUrl): String? {
+    if (!url.host.equals("apt.izzysoft.de", true)) return null
+    val segments = url.pathSegments.filter(String::isNotBlank)
+    if (segments.size < 4 || segments[0] != "fdroid" ||
+        segments[1] != "index" || segments[2] != "apk"
+    ) return null
+    return validPackageName(segments[3])
+}
+
+/**
+ * Parses one package out of an F-Droid-format repo index (index-v1.json).
+ * The suggested version wins when listed; otherwise the highest versionCode.
+ * The index file hash is carried through so the existing download pipeline
+ * can verify the APK bytes, and the APK signer is still checked against the
+ * installed/trusted certificate before install. Pure and unit-testable.
+ */
+fun parseFdroidRepoIndex(
+    jsonText: String,
+    packageName: String,
+    repoBaseUrl: String,
+    releaseUrl: String,
+    sourceLabel: String
+): SourceRelease? = runCatching {
+    val root = Json.parseToJsonElement(jsonText) as? JsonObject ?: return null
+    fun JsonObject?.str(key: String): String? =
+        (this?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    fun JsonObject?.long(key: String): Long? =
+        (this?.get(key) as? JsonPrimitive)?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() }
+    val suggested = (root["apps"] as? JsonArray)
+        ?.mapNotNull { it as? JsonObject }
+        ?.firstOrNull { it.str("packageName") == packageName }
+        .long("suggestedVersionCode")
+    val entries = ((root["packages"] as? JsonObject)?.get(packageName) as? JsonArray)
+        ?.mapNotNull { it as? JsonObject }
+        ?.filter { entry ->
+            val apk = entry.str("apkName")
+            apk != null && apk.endsWith(".apk", true) && "/" !in apk && ".." !in apk
+        }
+        .orEmpty()
+    if (entries.isEmpty()) return null
+    val chosen = entries.firstOrNull { it.long("versionCode") == suggested }
+        ?: entries.maxByOrNull { it.long("versionCode") ?: Long.MIN_VALUE }
+        ?: return null
+    val apkName = chosen.str("apkName") ?: return null
+    val hash = chosen.str("hash")?.lowercase()
+    val digest = if (chosen.str("hashType").equals("sha256", true) &&
+        hash != null && hash.length == 64 && hash.all { it in '0'..'9' || it in 'a'..'f' }
+    ) "sha256:$hash" else null
+    SourceRelease(
+        version = chosen.str("versionName"),
+        releaseUrl = releaseUrl,
+        apkUrl = repoBaseUrl.trimEnd('/') + "/" + apkName,
+        notes = "Latest $sourceLabel build for $packageName. " +
+            "The APK hash from the repository index is verified during download, " +
+            "and its signing certificate is checked before install.",
+        apkName = apkName,
+        apkSize = chosen.long("size")?.takeIf { it > 0 },
+        digest = digest,
+        publishedAt = chosen.long("added")?.takeIf { it > 0 }
+            ?.let { java.time.Instant.ofEpochMilli(it).toString() }
+    )
+}.getOrNull()
+
+/** In-memory repo-index cache so checking several apps from one repo
+ *  downloads the (large) index once, not once per app. */
+private object FdroidIndexCache {
+    private data class Entry(val fetchedAt: Long, val text: String)
+    private val cache = mutableMapOf<String, Entry>()
+    private const val TTL_MS = 6 * 60 * 60 * 1000L
+
+    suspend fun fetch(client: OkHttpClient, indexUrl: String): String =
+        withContext(Dispatchers.IO) {
+            synchronized(cache) {
+                cache[indexUrl]?.takeIf {
+                    System.currentTimeMillis() - it.fetchedAt < TTL_MS
+                }?.let { return@withContext it.text }
+            }
+            val request = Request.Builder()
+                .url(indexUrl)
+                .header("Accept", "application/json")
+                .header("User-Agent", "GitHub-Rock-Android")
+                .build()
+            val text = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IllegalStateException(
+                        "Repository index request failed (HTTP ${response.code})."
+                    )
+                }
+                response.body?.string().orEmpty()
+            }
+            require(text.isNotBlank()) { "The repository index was empty." }
+            synchronized(cache) { cache[indexUrl] = Entry(System.currentTimeMillis(), text) }
+            text
+        }
+}
+
+private abstract class FdroidRepoSource(
+    private val indexUrl: String,
+    private val repoBaseUrl: String,
+    private val sourceLabel: String
+) : AppSourceProvider {
+    protected abstract fun packageName(url: HttpUrl): String?
+    protected abstract fun pageUrl(packageName: String): String
+
+    override fun supports(url: HttpUrl) = packageName(url) != null
+    override fun normalize(url: HttpUrl): String =
+        pageUrl(requireNotNull(packageName(url)))
+
+    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
+        val pkg = packageName(sourceUrl.toHttpUrl())
+            ?: throw IllegalArgumentException("Not a $sourceLabel package page URL.")
+        val index = FdroidIndexCache.fetch(client, indexUrl)
+        return parseFdroidRepoIndex(index, pkg, repoBaseUrl, pageUrl(pkg), sourceLabel)
+            ?: throw IllegalStateException(
+                "$pkg was not found in the $sourceLabel repository index. " +
+                    "It may have been removed or archived."
+            )
+    }
+}
+
+private object FdroidSource : FdroidRepoSource(
+    indexUrl = "https://f-droid.org/repo/index-v1.json",
+    repoBaseUrl = "https://f-droid.org/repo",
+    sourceLabel = "F-Droid"
+) {
+    override val kind = AppSourceKind.FDROID
+    override fun packageName(url: HttpUrl) = fdroidPackageName(url)
+    override fun pageUrl(packageName: String) =
+        "https://f-droid.org/packages/$packageName/"
+}
+
+private object IzzyOnDroidSource : FdroidRepoSource(
+    indexUrl = "https://apt.izzysoft.de/fdroid/repo/index-v1.json",
+    repoBaseUrl = "https://apt.izzysoft.de/fdroid/repo",
+    sourceLabel = "IzzyOnDroid"
+) {
+    override val kind = AppSourceKind.IZZYONDROID
+    override fun packageName(url: HttpUrl) = izzyPackageName(url)
+    override fun pageUrl(packageName: String) =
+        "https://apt.izzysoft.de/fdroid/index/apk/$packageName"
+}
+
 private object DirectApkSource : AppSourceProvider {
     override val kind = AppSourceKind.DIRECT_APK
     override fun supports(url: HttpUrl) = url.encodedPath.endsWith(".apk", true)
@@ -181,6 +361,21 @@ private object DirectApkSource : AppSourceProvider {
     override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
         val url = sourceUrl.toHttpUrl()
         require(url.isHttps) { "APK links must use HTTPS." }
-        return SourceRelease(null, sourceUrl, sourceUrl)
+        val fileName = url.pathSegments.lastOrNull { it.isNotBlank() } ?: "app.apk"
+        val stem = fileName.removeSuffix(".apk").removeSuffix(".APK")
+        // A version-looking part of the file name (app-1.2.3.apk) is used as
+        // the version label; otherwise the file name itself is shown and no
+        // update is claimed from it. The APK is still signature-checked
+        // against the installed/trusted certificate before install.
+        val version = Regex("\\d+(?:\\.\\d+){1,3}").find(stem)?.value ?: stem
+        return SourceRelease(
+            version = version,
+            releaseUrl = sourceUrl,
+            apkUrl = sourceUrl,
+            notes = "Direct APK link. No release notes or published hash are " +
+                "available from this source; the signing certificate is " +
+                "checked before install.",
+            apkName = fileName
+        )
     }
 }
