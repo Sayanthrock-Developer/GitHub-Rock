@@ -244,6 +244,9 @@ fun TrackedAppsScreen(
 
     val health = remember(apps) { UpdateHealth.summarize(apps) }
     val updateCount = apps.count(::hasPendingAppUpdate)
+    // Hoisted out of the LazyColumn item below so the filter row keeps its
+    // horizontal scroll position when the item leaves composition.
+    val filterScrollState = rememberScrollState()
     // Single scrolling list for the whole App updates screen: header, link
     // form, actions, search/filters, health/update cards and the app cards
     // all scroll together. Previously a fixed Column held every control and
@@ -484,7 +487,7 @@ fun TrackedAppsScreen(
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
         ) {
             Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                Modifier.weight(1f).horizontalScroll(filterScrollState),
                 horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
