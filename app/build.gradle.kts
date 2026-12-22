@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.kapt)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.google.services)
 }
 
 val localProperties = Properties().apply {
@@ -161,6 +162,7 @@ dependencies {
     implementation(libs.mlkit.language.id)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    implementation(libs.firebase.analytics)
     implementation("androidx.documentfile:documentfile:1.1.0")
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
@@ -168,3 +170,11 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation(libs.compose.ui.test.junit4)
 }
+
+// The debug build uses applicationIdSuffix ".debug", which is not a
+// registered Firebase Android app, so the google-services plugin has no
+// matching client for debug variants. Skip its resource generation there;
+// Firebase Auth still initializes from BuildConfig (parsed above from
+// google-services.json). Release variants get the generated resources.
+tasks.matching { it.name.contains("Debug") && it.name.contains("GoogleServices") }
+    .configureEach { enabled = false }
