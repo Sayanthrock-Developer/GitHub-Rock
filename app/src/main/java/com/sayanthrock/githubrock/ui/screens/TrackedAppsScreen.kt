@@ -622,101 +622,101 @@ fun TrackedAppsScreen(
         } else {
             val updateApps = visibleApps.filter(::hasPendingAppUpdate)
             val otherApps = visibleApps - updateApps.toSet()
-                if (updateApps.isNotEmpty() && !hideUpdateList) {
-                    item(key = "updates-header") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Updates available", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .15f)) {
-                                Text(
-                                    "${updateApps.size}",
-                                    Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+            if (updateApps.isNotEmpty() && !hideUpdateList) {
+                item(key = "updates-header") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Updates available", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .15f)) {
+                            Text(
+                                "${updateApps.size}",
+                                Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
-                if (!hideUpdateList) {
-                    items(updateApps, key = { "update-" + it.id }) { app ->
-                        TrackedAppCard(
-                            app = app,
-                            busy = app.id in busyIds,
-                            onCheck = { viewModel.check(app) },
-                            onDownload = { viewModel.download(app) },
-                            onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
-                            onSkipRebuilt = { viewModel.skipRebuilt(app) },
-                            onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
-                            onIgnorePermanently = { viewModel.ignorePermanently(app) },
-                            onUnignorePermanently = { viewModel.unignorePermanently(app) },
-                            onRemove = { viewModel.remove(app) },
-                            onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
-                            onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
-                            onOlderVersions = { viewModel.loadOlderVersions(app) },
-                            onOpen = {
-                                app.packageName?.let { pkg ->
-                                    packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
-                                }
-                            },
-                            onUninstall = {
-                                app.packageName?.let { pkg ->
-                                    context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
-                                }
+            }
+            if (!hideUpdateList) {
+                items(updateApps, key = { "update-" + it.id }) { app ->
+                    TrackedAppCard(
+                        app = app,
+                        busy = app.id in busyIds,
+                        onCheck = { viewModel.check(app) },
+                        onDownload = { viewModel.download(app) },
+                        onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                        onSkipRebuilt = { viewModel.skipRebuilt(app) },
+                        onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                        onIgnorePermanently = { viewModel.ignorePermanently(app) },
+                        onUnignorePermanently = { viewModel.unignorePermanently(app) },
+                        onRemove = { viewModel.remove(app) },
+                        onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                        onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
+                        onOlderVersions = { viewModel.loadOlderVersions(app) },
+                        onOpen = {
+                            app.packageName?.let { pkg ->
+                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
                             }
-                        )
-                    }
-                }
-                if (otherApps.isNotEmpty()) {
-                    item(key = "up-to-date-header") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Up to date", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .7f)) {
-                                Text(
-                                    "${otherApps.size}",
-                                    Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        },
+                        onUninstall = {
+                            app.packageName?.let { pkg ->
+                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
                             }
                         }
+                    )
+                }
+            }
+            if (otherApps.isNotEmpty()) {
+                item(key = "up-to-date-header") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Up to date", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .7f)) {
+                            Text(
+                                "${otherApps.size}",
+                                Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    items(otherApps, key = { "other-" + it.id }) { app ->
-                        TrackedAppCard(
-                            app = app,
-                            busy = app.id in busyIds,
-                            onCheck = { viewModel.check(app) },
-                            onDownload = { viewModel.download(app) },
-                            onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
-                            onSkipRebuilt = { viewModel.skipRebuilt(app) },
-                            onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
-                            onIgnorePermanently = { viewModel.ignorePermanently(app) },
-                            onUnignorePermanently = { viewModel.unignorePermanently(app) },
-                            onRemove = { viewModel.remove(app) },
-                            onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
-                            onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
-                            onOlderVersions = { viewModel.loadOlderVersions(app) },
-                            onOpen = {
-                                app.packageName?.let { pkg ->
-                                    packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
-                                }
-                            },
-                            onUninstall = {
-                                app.packageName?.let { pkg ->
-                                    context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
-                                }
+                }
+                items(otherApps, key = { "other-" + it.id }) { app ->
+                    TrackedAppCard(
+                        app = app,
+                        busy = app.id in busyIds,
+                        onCheck = { viewModel.check(app) },
+                        onDownload = { viewModel.download(app) },
+                        onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
+                        onSkipRebuilt = { viewModel.skipRebuilt(app) },
+                        onUnignoreUpdate = { viewModel.unignoreUpdate(app) },
+                        onIgnorePermanently = { viewModel.ignorePermanently(app) },
+                        onUnignorePermanently = { viewModel.unignorePermanently(app) },
+                        onRemove = { viewModel.remove(app) },
+                        onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                        onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
+                        onOlderVersions = { viewModel.loadOlderVersions(app) },
+                        onOpen = {
+                            app.packageName?.let { pkg ->
+                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
                             }
-                        )
-                    }
+                        },
+                        onUninstall = {
+                            app.packageName?.let { pkg ->
+                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                            }
+                        }
+                    )
+                }
                 }
         }
     }
