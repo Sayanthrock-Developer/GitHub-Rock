@@ -63,15 +63,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
 import com.sayanthrock.githubrock.core.model.GitHubOrganizationAccount
 import com.sayanthrock.githubrock.core.model.GitHubUser
-import com.sayanthrock.githubrock.core.security.GitLabStoredAccount
 import com.sayanthrock.githubrock.core.security.StoredAccount
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.data.auth.DeviceFlowAuthRepository
 import com.sayanthrock.githubrock.data.auth.GitHubAppConfig
-import com.sayanthrock.githubrock.data.auth.GitLabAuthRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.data.repository.NativeProfileRepository
-import com.sayanthrock.githubrock.ui.AccountContextRefreshBus
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
@@ -87,8 +84,6 @@ import kotlinx.coroutines.launch
 
 data class AccountSwitcherUiState(
     val accounts: List<StoredAccount> = emptyList(),
-    val gitLabAccounts: List<GitLabStoredAccount> = emptyList(),
-    val activeGitLabAccountId: String? = null,
     val organizations: List<GitHubOrganizationAccount> = emptyList(),
     val activeAccountId: String? = null,
     val activeOrganization: String? = null,
@@ -107,7 +102,6 @@ data class AccountAuthUiState(
 @HiltViewModel
 class AccountSwitcherViewModel @Inject constructor(
     private val authRepository: DeviceFlowAuthRepository,
-    private val gitLabAuthRepository: GitLabAuthRepository,
     private val githubRepository: GitHubRepository,
     private val nativeProfileRepository: NativeProfileRepository
 ) : ViewModel() {
@@ -127,8 +121,6 @@ class AccountSwitcherViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     accounts = authRepository.accounts,
-                    gitLabAccounts = gitLabAuthRepository.accounts,
-                    activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                     activeAccountId = authRepository.activeAccountId,
                     activeOrganization = authRepository.activeOrganization,
                     loading = false
@@ -141,8 +133,6 @@ class AccountSwitcherViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     accounts = authRepository.accounts,
-                    gitLabAccounts = gitLabAuthRepository.accounts,
-                    activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                     activeAccountId = authRepository.activeAccountId,
                     activeOrganization = authRepository.activeOrganization,
                     loading = true,
@@ -154,8 +144,6 @@ class AccountSwitcherViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             accounts = authRepository.accounts,
-                            gitLabAccounts = gitLabAuthRepository.accounts,
-                            activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                             organizations = organizations,
                             activeAccountId = authRepository.activeAccountId,
                             activeOrganization = authRepository.activeOrganization,
@@ -167,8 +155,6 @@ class AccountSwitcherViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             accounts = authRepository.accounts,
-                            gitLabAccounts = gitLabAuthRepository.accounts,
-                            activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                             activeAccountId = authRepository.activeAccountId,
                             activeOrganization = authRepository.activeOrganization,
                             loading = false,
@@ -210,8 +196,6 @@ class AccountSwitcherViewModel @Inject constructor(
         _state.update {
             it.copy(
                 accounts = authRepository.accounts,
-                        gitLabAccounts = gitLabAuthRepository.accounts,
-                        activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                 activeAccountId = authRepository.activeAccountId,
                 activeOrganization = authRepository.activeOrganization
             )
@@ -309,8 +293,6 @@ class AccountSwitcherViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     accounts = authRepository.accounts,
-                    gitLabAccounts = gitLabAuthRepository.accounts,
-                    activeGitLabAccountId = gitLabAuthRepository.activeAccountId,
                     activeAccountId = authRepository.activeAccountId,
                     activeOrganization = null,
                     auth = AccountAuthUiState()
@@ -322,38 +304,6 @@ class AccountSwitcherViewModel @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             _state.update { it.copy(auth = it.auth.copy(error = error.accountMessage(), checking = false)) }
-        }
-    }
-
-    fun switchGitLabAccount(accountId: String) {
-        if (!gitLabAuthRepository.switchAccount(accountId)) {
-            _state.update { it.copy(error = "Unable to switch to that GitLab account.") }
-            return
-        }
-        _state.update {
-            it.copy(
-                gitLabAccounts = gitLabAuthRepository.accounts,
-                activeGitLabAccountId = gitLabAuthRepository.activeAccountId
-            )
-        }
-    }
-
-    fun removeGitLabAccount(accountId: String) {
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            try {
-                gitLabAuthRepository.removeAccount(accountId)
-                _state.update {
-                    it.copy(
-                        gitLabAccounts = gitLabAuthRepository.accounts,
-                        activeGitLabAccountId = gitLabAuthRepository.activeAccountId
-                    )
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                _state.update { it.copy(error = error.message ?: "Unable to remove that GitLab account.") }
-            }
         }
     }
 
@@ -378,7 +328,6 @@ fun AccountSwitcherScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var accountToRemove by remember { mutableStateOf<StoredAccount?>(null) }
-    var gitLabAccountToRemove by remember { mutableStateOf<GitLabStoredAccount?>(null) }
     val connected = mode == AppMode.Connected
 
     LaunchedEffect(connected) { viewModel.load(connected) }
@@ -407,7 +356,7 @@ fun AccountSwitcherScreen(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
                 actions = {
-                    if (connected || state.accounts.isNotEmpty() || state.gitLabAccounts.isNotEmpty()) {
+                    if (connected || state.accounts.isNotEmpty()) {
                         IconButton(onClick = { viewModel.load(true) }) {
                             Icon(Icons.Default.Refresh, "Refresh accounts")
                         }
@@ -525,46 +474,6 @@ fun AccountSwitcherScreen(
                             }
                         },
                         onRemove = { accountToRemove = account }
-                    )
-                }
-            }
-
-            item {
-                GlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Login, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(tr("GitLab accounts"), fontWeight = FontWeight.Bold)
-                                Text(
-                                    tr("Connect GitLab with browser authorization and manage saved accounts."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(state.gitLabAccounts.size.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = AccountContextRefreshBus::requestGitLabLogin,
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            Icon(Icons.Default.Add, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(tr("Add GitLab account"))
-                        }
-                    }
-                }
-            }
-
-            if (state.gitLabAccounts.isNotEmpty()) {
-                item { Text(tr("Saved GitLab accounts"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-                items(state.gitLabAccounts, key = { "gitlab-" + it.id }) { account ->
-                    GitLabAccountRow(
-                        account = account,
-                        active = account.id == state.activeGitLabAccountId,
-                        onSwitch = { viewModel.switchGitLabAccount(account.id) },
-                        onRemove = { gitLabAccountToRemove = account }
                     )
                 }
             }
@@ -691,20 +600,6 @@ fun AccountSwitcherScreen(
         )
     }
 
-    gitLabAccountToRemove?.let { account ->
-        AlertDialog(
-            onDismissRequest = { gitLabAccountToRemove = null },
-            title = { Text("Remove @${account.username}?") },
-            text = { Text(tr("This revokes the GitLab authorization when possible and removes the encrypted session from GitHub Rock.")) },
-            confirmButton = {
-                Button(onClick = {
-                    gitLabAccountToRemove = null
-                    viewModel.removeGitLabAccount(account.id)
-                }) { Text(tr("Remove")) }
-            },
-            dismissButton = { TextButton(onClick = { gitLabAccountToRemove = null }) { Text(tr("Cancel")) } }
-        )
-    }
 }
 
 @Composable
@@ -720,23 +615,6 @@ private fun AccountRow(account: StoredAccount, active: Boolean, onSwitch: () -> 
             if (active) Icon(Icons.Default.CheckCircle, "Active", tint = MaterialTheme.colorScheme.primary)
             else FilledTonalButton(onClick = onSwitch) { Text(tr("Switch")) }
             IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, "Remove account") }
-        }
-    }
-}
-
-@Composable
-private fun GitLabAccountRow(account: GitLabStoredAccount, active: Boolean, onSwitch: () -> Unit, onRemove: () -> Unit) {
-    GlassCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(account.avatarUrl, account.username)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(account.name ?: account.username, fontWeight = FontWeight.Bold)
-                Text("@${account.username} · GitLab", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (active) Icon(Icons.Default.CheckCircle, "Active GitLab account", tint = MaterialTheme.colorScheme.primary)
-            else TextButton(onClick = onSwitch) { Text(tr("Switch")) }
-            IconButton(onClick = onRemove) { Icon(Icons.Default.DeleteOutline, "Remove GitLab account") }
         }
     }
 }

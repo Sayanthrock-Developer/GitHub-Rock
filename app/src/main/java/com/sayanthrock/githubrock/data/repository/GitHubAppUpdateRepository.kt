@@ -103,6 +103,26 @@ class GitHubAppUpdateRepository @Inject constructor(
         return created.copy(id = id)
     }
 
+    /**
+     * GitHub Rock tracks itself for updates: without this, the app's own
+     * new GitHub Release was never checked (only user-added apps were),
+     * so no update badge/popup could ever appear for GitHub Rock itself.
+     * Idempotent; an existing row (including a user-paused/ignored one)
+     * is kept as-is apart from refreshing the installed version.
+     */
+    suspend fun ensureSelfTracked(
+        packageName: String,
+        versionName: String?,
+        versionCode: Long?
+    ): TrackedAppEntity {
+        val existing = trackedApps.findBySource(SELF_OWNER, SELF_REPOSITORY)
+        val app = existing ?: addRepository("https://github.com/$SELF_OWNER/$SELF_REPOSITORY")
+        if (packageName.isNotBlank()) {
+            setInstalledVersion(app.id, packageName, versionName, versionCode)
+        }
+        return app
+    }
+
     suspend fun checkForUpdate(id: Long): AppReleaseCheck = checkMutex.withLock {
         checkForUpdateLocked(id, mutableMapOf())
     }
@@ -572,3 +592,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         }
     }
 }
+
+/** GitHub Rock's own release source for automatic self-update checks. */
+const val SELF_OWNER = "Sayanthrock-Developer"
+const val SELF_REPOSITORY = "GitHub-Rock"

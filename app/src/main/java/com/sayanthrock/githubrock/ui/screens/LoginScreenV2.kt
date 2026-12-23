@@ -88,17 +88,13 @@ fun LoginScreenV2(
     onGuest: () -> Unit,
     onBrowserLogin: () -> Unit = onLogin,
     browserLoginConfigured: Boolean = false,
-    onGitLabLogin: () -> Unit = {},
-    onCancelGitLabLogin: () -> Unit = {},
     onCancelBrowserLogin: () -> Unit = {},
     onTokenLogin: (String) -> Unit = {},
-    onOpenGitLabUrl: (String) -> Unit = onOpenGitHubUrl,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val code = auth.code
     val authorizationUrl = auth.authorizationUrl
-    val gitLabAuthorizationUrl = auth.gitLabAuthorizationUrl
     var copiedDeviceCode by remember { mutableStateOf<String?>(null) }
     var remainingSeconds by remember { mutableStateOf(0L) }
 
@@ -150,18 +146,6 @@ fun LoginScreenV2(
                     cancelText = "Cancel browser sign-in"
                 )
             }
-            AnimatedVisibility(visible = gitLabAuthorizationUrl != null, enter = fadeIn(), exit = fadeOut()) {
-                BrowserAuthorizationCard(
-                    authorizationUrl = gitLabAuthorizationUrl,
-                    status = auth.status,
-                    onOpen = onOpenGitLabUrl,
-                    onRestart = onGitLabLogin,
-                    title = "Waiting for GitLab",
-                    openText = "Open GitLab authorization",
-                    waitingText = "Authorization is waiting for your GitLab approval.",
-                    onCancel = onCancelGitLabLogin
-                )
-            }
             AnimatedVisibility(visible = code != null, enter = fadeIn(), exit = fadeOut()) {
                 if (code != null) {
                     AuthorizationCard(
@@ -178,14 +162,14 @@ fun LoginScreenV2(
                     )
                 }
             }
-            AnimatedVisibility(visible = authorizationUrl == null && gitLabAuthorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = authorizationUrl == null && code == null, enter = fadeIn(), exit = fadeOut()) {
                 when {
                     auth.error != null -> ErrorCard(
                         message = auth.error,
-                        onRetry = when { auth.retryWithGitLab -> onGitLabLogin; auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin },
+                        onRetry = when { auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin },
                         onBackToOptions = onCancelBrowserLogin
                     )
-                    else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onGitLabLogin, onTokenLogin, onOpenGitHubUrl)
+                    else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onTokenLogin, onOpenGitHubUrl)
                 }
             }
             Text(
@@ -218,7 +202,7 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onGitLabLogin: () -> Unit = {}, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
+private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     var tokenExpanded by remember { mutableStateOf(false) }
     var token by remember { mutableStateOf("") }
@@ -359,20 +343,6 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                     }
                 }
             }
-            Button(
-                onClick = onGitLabLogin,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Continue with GitLab" },
-                shape = RoundedCornerShape(19.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.surfaceContainerHigh,
-                    contentColor = colors.onSurface
-                )
-            ) {
-                Icon(RockIcon.Security.vector(), contentDescription = null)
-                Spacer(Modifier.width(9.dp))
-                Text(tr("Continue with GitLab"), fontWeight = FontWeight.Bold)
-            }
             Surface(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .clickable(onClick = onGuest)
@@ -458,7 +428,7 @@ private fun BrowserAuthorizationCard(
     openText: String = "Open GitHub authorization",
     waitingText: String = "Authorization is waiting for your GitHub approval.",
     onCancel: (() -> Unit)? = null,
-    cancelText: String = "Cancel GitLab login"
+    cancelText: String = "Cancel sign-in"
 ) {
     val colors = MaterialTheme.colorScheme
     val url = authorizationUrl ?: return

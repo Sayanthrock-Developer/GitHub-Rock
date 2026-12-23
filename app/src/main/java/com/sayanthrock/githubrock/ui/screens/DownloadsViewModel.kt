@@ -39,9 +39,21 @@ class DownloadsViewModel @Inject constructor(
     val downloads: StateFlow<List<DownloadEntity>> = repository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // Completed downloads already recovery-checked in this session, by
+    // identity + file signature. Without this, every downloads emission
+    // (for example each progress tick of another download) re-inspected
+    // every completed APK on disk.
+    private val recoveryCheckedKeys = mutableSetOf<String>()
+
     init {
         viewModelScope.launch {
-            repository.observeAll().collect { items -> repository.recoverInvalidCompletedDownloads(items) }
+            repository.observeAll().collect { items ->
+                val unchecked = items.filter { downloadRecoveryKey(it) !in recoveryCheckedKeys }
+                if (unchecked.isNotEmpty()) {
+                    recoveryCheckedKeys += unchecked.map(::downloadRecoveryKey)
+                    repository.recoverInvalidCompletedDownloads(unchecked)
+                }
+            }
         }
     }
 
@@ -230,3 +242,17 @@ class DownloadsViewModel @Inject constructor(
         viewModelScope.launch { callback(repository.inspectApk(file)) }
     }
 }
+
+/**
+ * Identity of a completed download for one-time recovery checking. A
+ * re-download that changes the file (path, size or hash) gets a new key
+ * and is checked again; unrelated list updates keep the same key.
+ */
+internal fun downloadRecoveryKey(download: DownloadEntity): String =
+    listOf(
+        download.id.toString(),
+        download.status,
+        download.localPath.orEmpty(),
+        download.downloadedBytes.toString(),
+        download.sha256.orEmpty()
+    ).joinToString("|")

@@ -11,7 +11,11 @@ class AuthInterceptor @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
-        val organization = tokenStore.activeOrganization()
+        // Guest browsing must be truly unauthenticated: a saved account
+        // stays stored for one-tap return, but its token and organization
+        // context must not ride along on Guest requests.
+        val guestMode = tokenStore.guestMode()
+        val organization = if (guestMode) null else tokenStore.activeOrganization()
             ?.trim()
             ?.removePrefix("@")
             ?.takeIf { it.matches(Regex("^[A-Za-z0-9_.-]+$")) }
@@ -47,7 +51,7 @@ class AuthInterceptor @Inject constructor(
                 // can never ride along on a forge/mirror request (forge PATs are
                 // attached separately, per exact host, by ForgeApiClient).
                 // HTTPS only: a plaintext GitHub URL must not carry the token.
-                if (isGitHubTokenHost(original.url.host) && original.url.isHttps) {
+                if (shouldAttachGitHubToken(original.url.host, original.url.isHttps, guestMode)) {
                     tokenStore.read()?.accessToken?.takeIf(String::isNotBlank)?.let {
                         header("Authorization", "Bearer $it")
                     }
@@ -81,3 +85,7 @@ internal fun isGitHubTokenHost(host: String): Boolean =
         "codeload.github.com", "raw.githubusercontent.com",
         "gist.githubusercontent.com", "media.githubusercontent.com"
     )
+
+/** Token attaches only to token hosts, over HTTPS, and never in Guest mode. */
+internal fun shouldAttachGitHubToken(host: String, isHttps: Boolean, guestMode: Boolean): Boolean =
+    !guestMode && isHttps && isGitHubTokenHost(host)

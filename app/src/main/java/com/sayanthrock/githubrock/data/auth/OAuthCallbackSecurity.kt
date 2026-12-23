@@ -4,7 +4,7 @@ import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.Base64
 
-enum class OAuthProvider { GitHub, GitLab }
+enum class OAuthProvider { GitHub }
 
 /**
  * Shared, pure security helpers for browser OAuth callbacks.
@@ -58,20 +58,15 @@ object OAuthCallbackSecurity {
             nowMillis - createdAtMillis <= CALLBACK_TTL_MS
 
     /**
-     * Routes the shared `githubrock://oauth/callback` URI by matching the
-     * returned state against the independently stored pending states. The
-     * state is the CSRF token, so an unmatched callback is not routed to
-     * either provider.
+     * Routes the `githubrock://oauth/callback` URI by matching the
+     * returned state against the stored pending GitHub state. The state
+     * is the CSRF token, so an unmatched callback is not routed.
      */
     fun providerForSharedCallback(
         state: String?,
-        pendingGitHubState: String?,
-        pendingGitLabState: String?
-    ): OAuthProvider? = when {
-        constantTimeEquals(pendingGitLabState, state) -> OAuthProvider.GitLab
-        constantTimeEquals(pendingGitHubState, state) -> OAuthProvider.GitHub
-        else -> null
-    }
+        pendingGitHubState: String?
+    ): OAuthProvider? =
+        if (constantTimeEquals(pendingGitHubState, state)) OAuthProvider.GitHub else null
 
     fun fingerprint(
         provider: OAuthProvider,
@@ -93,15 +88,6 @@ object OAuthCallbackSecurity {
         null -> "GitHub authorization did not return a code."
         else -> errorDescription?.takeIf(String::isNotBlank)
             ?: "GitHub authorization failed ($error)."
-    }
-
-    fun gitLabCallbackError(error: String?, errorDescription: String?): String = when (error) {
-        "access_denied" -> "GitLab login was cancelled."
-        "invalid_grant" ->
-            "This GitLab authorization code has expired or is no longer valid. Start GitLab login again."
-        null -> "GitLab authorization did not return a code."
-        else -> errorDescription?.takeIf(String::isNotBlank)
-            ?: "GitLab authorization failed ($error)."
     }
 
     private fun decode(value: String): String? =

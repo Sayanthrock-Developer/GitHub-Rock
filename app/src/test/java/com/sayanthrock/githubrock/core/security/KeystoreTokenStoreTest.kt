@@ -166,4 +166,18 @@ class KeystoreTokenStoreTest {
         assertNull(store.read())
         assertFalse(prefs.contains("oauth_client_id"))
     }
+
+    @Test
+    fun `signing in clears guest mode so reopen auto-logs in`() {
+        val prefs = FakeSharedPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        store.setGuestMode(true)
+        store.addAccount(tokens(), login = "alice")
+        assertFalse(store.guestMode())
+        assertEquals(tokens(), store.read())
+        // A fresh store over the same preferences restores the session.
+        val reopened = KeystoreTokenStore(prefs, "configured_client")
+        assertEquals(tokens(), reopened.read())
+        assertFalse(reopened.guestMode())
+    }
 }
