@@ -79,3 +79,4 @@ class FirebaseGitHubAuthTest {
         assertTrue(localizedCertMsg.contains("One-time code"))
     }
 }
+// Auth domain is required for the Firebase GitHub OAuth redirect flow.
