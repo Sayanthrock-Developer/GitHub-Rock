@@ -45,9 +45,19 @@ val googleServicesJson = file("google-services.json").takeIf { it.exists() }?.le
     runCatching { JsonSlurper().parse(gsFile) as? Map<String, Any?> }.getOrNull()
 }
 val gsProjectInfo = (googleServicesJson?.get("project_info") as? Map<*, *>)
-val gsFirstClient = (googleServicesJson?.get("client") as? List<*>)?.firstOrNull() as? Map<*, *>
-val gsClientInfo = gsFirstClient?.get("client_info") as? Map<*, *>
-val gsFirstApiKey = ((gsFirstClient?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String
+val gsClients = (googleServicesJson?.get("client") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+fun gsClientFor(packageName: String): Map<*, *>? = gsClients.firstOrNull { client ->
+    ((client["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
+} ?: gsClients.firstOrNull()
+fun gsAppId(client: Map<*, *>?): String? = (client?.get("client_info") as? Map<*, *>)?.get("mobilesdk_app_id") as? String
+fun gsApiKey(client: Map<*, *>?): String? =
+    ((client?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String
+val gsReleaseClient = gsClientFor("com.sayanthrock.githubrock")
+val gsDebugClient = gsClientFor("com.sayanthrock.githubrock.debug")
+val gsClientInfo = gsReleaseClient?.get("client_info") as? Map<*, *>
+val gsFirstApiKey = gsApiKey(gsReleaseClient)
+val firebaseDebugAppId = gsAppId(gsDebugClient).orEmpty()
+val firebaseDebugApiKey = gsApiKey(gsDebugClient).orEmpty()
 // google-services.json is the registered app config and must win over
 // stale CI/local overrides, which otherwise cause "API key not valid".
 val firebaseProjectId = sequenceOf(gsProjectInfo?.get("project_id") as? String, localProperties.getProperty("FIREBASE_PROJECT_ID"), System.getenv("FIREBASE_PROJECT_ID"), providers.gradleProperty("FIREBASE_PROJECT_ID").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
@@ -89,7 +99,13 @@ android {
         buildConfigField("int", "ANDROID_TARGET_SDK", "36")
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug {
+            applicationIdSuffix = ".debug"; versionNameSuffix = "-debug"
+            // Debug package is registered separately in Firebase; use its own
+            // app ID/API key, not the release client's (INVALID_APP_ID otherwise).
+            if (firebaseDebugAppId.isNotBlank()) buildConfigField("String", "FIREBASE_APP_ID", quotedBuildConfig(firebaseDebugAppId))
+            if (firebaseDebugApiKey.isNotBlank()) buildConfigField("String", "FIREBASE_API_KEY", quotedBuildConfig(firebaseDebugApiKey))
+        }
         release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
     }
     val keystorePath = System.getenv("GITHUB_ROCK_KEYSTORE_PATH")
@@ -173,10 +189,6 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
 }
 
-// The debug build uses applicationIdSuffix ".debug", which is not a
-// registered Firebase Android app, so the google-services plugin has no
-// matching client for debug variants. Skip its resource generation there;
-// Firebase Auth still initializes from BuildConfig (parsed above from
-// google-services.json). Release variants get the generated resources.
-tasks.matching { it.name.contains("Debug") && it.name.contains("GoogleServices") }
-    .configureEach { enabled = false }
+// Both release and .debug packages are registered Firebase Android apps
+// in google-services.json, so google-services resource generation runs
+// for every variant.
