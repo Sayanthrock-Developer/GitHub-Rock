@@ -836,7 +836,7 @@ private fun RepositoryChartCard(
                     val ver = installed.versionName?.let { " · v$it" }.orEmpty()
                     RepositoryChartPlatformChip(
                         icon = Icons.Default.Check,
-                        label = "Installed$ver"
+                        label = if (installed.installed) "Installed$ver" else "Not installed"
                     )
                 }
             }

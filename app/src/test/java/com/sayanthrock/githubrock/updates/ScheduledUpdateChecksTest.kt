@@ -23,7 +23,7 @@ class ScheduledUpdateChecksTest {
 
     @Test fun defaultsAndIntervalNormalization() {
         val defaults = ScheduledUpdateCheckSettings()
-        assertFalse(defaults.enabled)
+        assertTrue(defaults.enabled)
         assertEquals(24, defaults.normalizedIntervalHours)
         assertEquals(12, ScheduledUpdateCheckSettings(true, 12).normalizedIntervalHours)
         assertEquals(48, ScheduledUpdateCheckSettings(true, 48).normalizedIntervalHours)
