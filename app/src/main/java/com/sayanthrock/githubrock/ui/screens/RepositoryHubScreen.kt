@@ -65,6 +65,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
+import com.sayanthrock.githubrock.core.util.ExternalActionResult
+import com.sayanthrock.githubrock.core.util.ExternalAppActions
+import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -88,6 +91,7 @@ fun RepositoryHubScreen(
     var workspacePage by rememberSaveable { mutableStateOf("overview") }
     var nativeSection by rememberSaveable { mutableStateOf<RepoSection?>(null) }
     var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
+    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
     var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
     var showForkSheet by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.actionMessage) {
@@ -249,6 +253,17 @@ fun RepositoryHubScreen(
             onToggleStar = { showOptionsSheet = false; viewModel.toggleStar() },
             onToggleFavourite = { showOptionsSheet = false; viewModel.toggleFavourite() },
             onShare = { showOptionsSheet = false; shareRepository() },
+            onOpenInObtainium = {
+                showOptionsSheet = false
+                val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
+                    ?: displayedRepository?.fullName?.takeIf(String::isNotBlank)?.let { "https://github.com/$it" }
+                if (repoUrl == null) {
+                    scope.launch { snackbar.showSnackbar("Repository link is not available yet") }
+                } else {
+                    val result = ExternalAppActions.openInObtainium(context, repoUrl)
+                    if (result !is ExternalActionResult.Started) externalPrompt = result
+                }
+            },
             onCopyLink = {
                 showOptionsSheet = false
                 val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
@@ -268,6 +283,8 @@ fun RepositoryHubScreen(
             onUnlink = { showOptionsSheet = false; if (state.linkedTrackedAppId != null) showUnlinkConfirm = true else viewModel.unlinkFromRepo() }
         )
     }
+
+    ExternalActionPrompt(externalPrompt) { externalPrompt = null }
 
     if (showForkSheet) {
         displayedRepository?.let { repo ->
@@ -319,6 +336,7 @@ private fun RepositoryOptionsSheet(
     onToggleStar: () -> Unit,
     onToggleFavourite: () -> Unit,
     onShare: () -> Unit,
+    onOpenInObtainium: () -> Unit = {},
     onCopyLink: () -> Unit,
     onFork: () -> Unit,
     forkCount: Int,
@@ -366,6 +384,17 @@ private fun RepositoryOptionsSheet(
                 Text(tr("Share repository"), style = MaterialTheme.typography.bodyLarge)
             }
             RepositoryOptionRow(RockIcon.Copy, tr("Copy repository link"), onCopyLink)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onOpenInObtainium).padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(20.dp))
+                Column {
+                    Text(tr("Open in Obtainium"), style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Manage updates automatically"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             RepositoryOptionRow(RockIcon.Sync, tr("Fork") + " $forkCount", onFork)
             if (isFork) RepositoryOptionRow(RockIcon.Refresh, tr("Sync fork with upstream"), onSyncFork)
             RepositoryOptionRow(RockIcon.Refresh, tr("Refresh"), onRefresh)

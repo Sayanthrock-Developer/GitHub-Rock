@@ -107,6 +107,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.util.ApkInspection
 import com.sayanthrock.githubrock.core.util.ExternalActionResult
 import com.sayanthrock.githubrock.core.util.ExternalAppActions
+import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.core.util.InstalledApkState
 import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
 import com.sayanthrock.githubrock.data.local.DownloadEntity
@@ -359,44 +360,7 @@ fun DownloadsRedesignScreen(
     deleteTarget?.let { item ->
         AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text(tr("Delete download?")) }, text = { Text(tr("This removes the local file and its download history. This cannot be undone.")) }, confirmButton = { TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) { Text(tr("Delete")) } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text(tr("Keep")) } })
     }
-    externalPrompt?.let { prompt ->
-        AlertDialog(
-            onDismissRequest = { externalPrompt = null },
-            title = {
-                Text(
-                    when (prompt) {
-                        is ExternalActionResult.NotInstalled -> prompt.appName + " is not installed"
-                        else -> "Action unavailable"
-                    }
-                )
-            },
-            text = {
-                Text(
-                    when (prompt) {
-                        is ExternalActionResult.NotInstalled ->
-                            prompt.appName + " is not installed on this phone. Install it, then try again."
-                        is ExternalActionResult.Failed -> prompt.message
-                        ExternalActionResult.Started -> ""
-                    }
-                )
-            },
-            confirmButton = {
-                if (prompt is ExternalActionResult.NotInstalled) {
-                    TextButton(onClick = {
-                        externalPrompt = null
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prompt.installUrl)))
-                    }) { Text("Install " + prompt.appName) }
-                } else {
-                    TextButton(onClick = { externalPrompt = null }) { Text(tr("Close")) }
-                }
-            },
-            dismissButton = {
-                if (prompt is ExternalActionResult.NotInstalled) {
-                    TextButton(onClick = { externalPrompt = null }) { Text(tr("Close")) }
-                }
-            }
-        )
-    }
+    ExternalActionPrompt(externalPrompt) { externalPrompt = null }
     errorMessage?.takeIf(String::isNotBlank)?.let { message ->
         AlertDialog(onDismissRequest = { errorMessage = null }, icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) }, title = { Text(tr("Action unavailable")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } })
     }
