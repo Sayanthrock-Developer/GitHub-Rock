@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,7 +111,10 @@ fun GlassCard(
         targetValue = when {
             onClick != null && focused.value -> scheme.primary
             selected -> scheme.primary.copy(alpha = 0.85f)
-            else -> rockSurfaceBorder().color
+            // BorderStroke exposes a Brush, not a Color; rockSurfaceBorder
+            // always builds it from a solid colour.
+            else -> (rockSurfaceBorder().brush as? SolidColor)?.value
+                ?: scheme.outlineVariant
         },
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else RockMotion.Fast),
         label = "glass card border",
