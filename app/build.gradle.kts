@@ -29,16 +29,7 @@ val githubAppSlug = sequenceOf(localProperties.getProperty("GITHUB_APP_SLUG"), S
 val githubAppId = sequenceOf(localProperties.getProperty("GITHUB_APP_ID"), System.getenv("GITHUB_APP_ID"), providers.gradleProperty("GITHUB_APP_ID").orNull, bundledGitHubAppId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val bundledGitHubClientId = bundledGitHubAppClientId
 // OAuth client IDs are public identifiers (not secrets) and may be bundled in a native PKCE client.
-// Registered gitlab.com application "GitHub Rock" (callback githubrock://oauth/gitlab/callback,
-// scopes read_api + read_user, confidential: No). Build-time overrides remain available for forks
-// and self-hosted configurations.
-val bundledGitLabClientId = "878e3842a166ae161bb5d288a6d54076424f5e64f8e10a524944d6cf700ffda0"
 val githubClientId = sequenceOf(localProperties.getProperty("GITHUB_CLIENT_ID"), System.getenv("GITHUB_CLIENT_ID"), bundledGitHubClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val gitlabClientId = sequenceOf(localProperties.getProperty("GITLAB_CLIENT_ID"), System.getenv("GITLAB_CLIENT_ID"), providers.gradleProperty("GITLAB_CLIENT_ID").orNull, bundledGitLabClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-// Default keeps the registered legacy GitLab callback. Set GITLAB_REDIRECT_URI to
-// githubrock://oauth/callback only after adding that exact URI to the GitLab
-// application registration; unsupported values fall back to the legacy callback.
-val gitlabRedirectUri = sequenceOf(localProperties.getProperty("GITLAB_REDIRECT_URI"), System.getenv("GITLAB_REDIRECT_URI"), providers.gradleProperty("GITLAB_REDIRECT_URI").orNull, "githubrock://oauth/gitlab/callback").firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val backendBaseUrl = sequenceOf(localProperties.getProperty("GITHUB_ROCK_BACKEND_URL"), System.getenv("GITHUB_ROCK_BACKEND_URL"), providers.gradleProperty("GITHUB_ROCK_BACKEND_URL").orNull, "").firstOrNull { !it.isNullOrBlank() }.orEmpty()
 @Suppress("UNCHECKED_CAST")
 val googleServicesJson = file("google-services.json").takeIf { it.exists() }?.let { gsFile ->
@@ -88,8 +79,6 @@ android {
         buildConfigField("String", "FIREBASE_PROJECT_ID", quotedBuildConfig(firebaseProjectId))
         buildConfigField("String", "FIREBASE_APP_ID", quotedBuildConfig(firebaseAppId))
         buildConfigField("String", "FIREBASE_API_KEY", quotedBuildConfig(firebaseApiKey))
-        buildConfigField("String", "GITLAB_CLIENT_ID", quotedBuildConfig(gitlabClientId))
-        buildConfigField("String", "GITLAB_REDIRECT_URI", quotedBuildConfig(gitlabRedirectUri))
         buildConfigField("String", "GITHUB_API_VERSION", "\"2022-11-28\"")
         buildConfigField("String", "GIT_COMMIT", quotedBuildConfig(gitCommit))
         buildConfigField("String", "GIT_REF", quotedBuildConfig(gitRef))

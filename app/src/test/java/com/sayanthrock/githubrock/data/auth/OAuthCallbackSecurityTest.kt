@@ -9,35 +9,24 @@ import org.junit.Test
 class OAuthCallbackSecurityTest {
 
     @Test
-    fun `shared callback routes by independently matching state`() {
+    fun `callback routes only by matching GitHub state`() {
         assertEquals(
             OAuthProvider.GitHub,
             OAuthCallbackSecurity.providerForSharedCallback(
                 state = "github-state",
-                pendingGitHubState = "github-state",
-                pendingGitLabState = "gitlab-state"
-            )
-        )
-        assertEquals(
-            OAuthProvider.GitLab,
-            OAuthCallbackSecurity.providerForSharedCallback(
-                state = "gitlab-state",
-                pendingGitHubState = "github-state",
-                pendingGitLabState = "gitlab-state"
+                pendingGitHubState = "github-state"
             )
         )
         assertNull(
             OAuthCallbackSecurity.providerForSharedCallback(
                 state = "unexpected-state",
-                pendingGitHubState = "github-state",
-                pendingGitLabState = "gitlab-state"
+                pendingGitHubState = "github-state"
             )
         )
         assertNull(
             OAuthCallbackSecurity.providerForSharedCallback(
                 state = null,
-                pendingGitHubState = "github-state",
-                pendingGitLabState = "gitlab-state"
+                pendingGitHubState = "github-state"
             )
         )
     }
@@ -131,33 +120,6 @@ class OAuthCallbackSecurityTest {
             OAuthCallbackSecurity.gitHubCallbackError("bad_verification_code", null)
                 .contains("expired")
         )
-        assertEquals(
-            "GitLab login was cancelled.",
-            OAuthCallbackSecurity.gitLabCallbackError("access_denied", "ignored")
-        )
-        assertTrue(
-            OAuthCallbackSecurity.gitLabCallbackError("invalid_grant", null)
-                .contains("expired")
-        )
     }
 
-    @Test
-    fun `gitlab shared redirect is supported only when explicitly configured`() {
-        assertEquals(GitLabOAuth.REDIRECT_URI, GitLabOAuth.supportedRedirectUri(null))
-        assertEquals(
-            GitLabOAuth.SHARED_REDIRECT_URI,
-            GitLabOAuth.supportedRedirectUri("githubrock://oauth/callback")
-        )
-        assertEquals(
-            GitLabOAuth.REDIRECT_URI,
-            GitLabOAuth.supportedRedirectUri("https://example.com/callback")
-        )
-        val url = GitLabOAuth.authorizeUrl(
-            clientId = "client-123",
-            state = "state-abc",
-            codeChallenge = "challenge-xyz",
-            redirectUri = GitLabOAuth.SHARED_REDIRECT_URI
-        )
-        assertTrue(url.contains("redirect_uri=githubrock%3A%2F%2Foauth%2Fcallback"))
-    }
 }

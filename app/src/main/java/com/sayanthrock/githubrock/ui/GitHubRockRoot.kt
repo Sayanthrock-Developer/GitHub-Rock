@@ -102,7 +102,6 @@ fun GitHubRockRoot(
     LaunchedEffect(Unit) { AccountContextRefreshBus.events.collect { viewModel.refresh() } }
     LaunchedEffect(Unit) { AccountContextRefreshBus.guestEvents.collect { viewModel.switchToGuest() } }
     LaunchedEffect(Unit) { AccountContextRefreshBus.connectedEvents.collect { viewModel.activateSavedAccount() } }
-    LaunchedEffect(Unit) { AccountContextRefreshBus.gitLabLoginEvents.collect { viewModel.startGitLabLogin() } }
     LaunchedEffect(Unit) {
         val activity = context.findActivity() ?: return@LaunchedEffect
         FirebaseGitHubAuthClient.consumePendingResult(
@@ -110,18 +109,6 @@ fun GitHubRockRoot(
             onSuccess = viewModel::completeFirebaseGitHubSignIn,
             onError = viewModel::failFirebaseGitHubSignIn
         )
-    }
-    val gitLabAuthorizationUrl = state.auth.gitLabAuthorizationUrl
-    LaunchedEffect(gitLabAuthorizationUrl) {
-        // GitLab login opens the browser authorization page directly.
-        if (gitLabAuthorizationUrl != null) {
-            val opened = GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, gitLabAuthorizationUrl)
-            if (!opened) snackbar.showSnackbar("Unable to open GitLab authorization in a browser.", actionLabel = "Retry").let { result ->
-                if (result == SnackbarResult.ActionPerformed) {
-                    GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, gitLabAuthorizationUrl)
-                }
-            }
-        }
     }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri, viewModel.configuredBackendEndpoint) { { url: String ->
         val backendEndpoint = viewModel.configuredBackendEndpoint
@@ -194,11 +181,8 @@ fun GitHubRockRoot(
                     }
                 },
                 browserLoginConfigured = viewModel.browserLoginConfigured,
-                onGitLabLogin = viewModel::startGitLabLogin,
-                onCancelGitLabLogin = viewModel::cancelGitLabLogin,
                 onCancelBrowserLogin = viewModel::cancelBrowserLogin,
-                onTokenLogin = viewModel::loginWithPersonalAccessToken,
-                onOpenGitLabUrl = { url -> GitHubExternalLinkLauncher.openGitLabOAuthUrl(context, url) }
+                onTokenLogin = viewModel::loginWithPersonalAccessToken
             )
             }
         } else {
