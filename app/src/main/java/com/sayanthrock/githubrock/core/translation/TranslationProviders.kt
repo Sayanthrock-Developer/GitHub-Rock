@@ -1,3 +1,4 @@
+// Selectable free translator providers; only providers verified working are listed.
 package com.sayanthrock.githubrock.core.translation
 
 import java.io.IOException
