@@ -105,6 +105,8 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.util.ApkInspection
+import com.sayanthrock.githubrock.core.util.ExternalActionResult
+import com.sayanthrock.githubrock.core.util.ExternalAppActions
 import com.sayanthrock.githubrock.core.util.InstalledApkState
 import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
 import com.sayanthrock.githubrock.data.local.DownloadEntity
@@ -197,6 +199,10 @@ fun DownloadsRedesignScreen(
     var inspection by remember { mutableStateOf<ApkInspection?>(null) }
     var inspectionLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
+    fun handleExternal(result: ExternalActionResult) {
+        if (result !is ExternalActionResult.Started) externalPrompt = result
+    }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var confirmClearCompleted by rememberSaveable { mutableStateOf(false) }
 
@@ -322,6 +328,24 @@ fun DownloadsRedesignScreen(
                         }
                     }
                 },
+                onOpenInObtainium = {
+                    actionTargetId = null
+                    val repo = item.repositoryFullName?.trim().orEmpty()
+                    if (repo.isBlank()) errorMessage = "This download has no repository link to give Obtainium."
+                    else handleExternal(ExternalAppActions.openInObtainium(context, "https://github.com/" + repo))
+                },
+                onInspectWithAppManager = {
+                    actionTargetId = null
+                    handleExternal(ExternalAppActions.inspectWithAppManager(context, apkState?.packageName))
+                },
+                onOpenExternalInstaller = {
+                    actionTargetId = null
+                    handleExternal(
+                        ExternalAppActions.openWithExternalInstaller(
+                            context, item.localPath?.let(::File)
+                        )
+                    )
+                },
                 onViewRelease = { viewRelease(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
                 onDelete = { actionTargetId = null; deleteTargetId = item.id }
             )
@@ -334,6 +358,44 @@ fun DownloadsRedesignScreen(
     }
     deleteTarget?.let { item ->
         AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text(tr("Delete download?")) }, text = { Text(tr("This removes the local file and its download history. This cannot be undone.")) }, confirmButton = { TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) { Text(tr("Delete")) } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text(tr("Keep")) } })
+    }
+    externalPrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { externalPrompt = null },
+            title = {
+                Text(
+                    when (prompt) {
+                        is ExternalActionResult.NotInstalled -> prompt.appName + " is not installed"
+                        else -> "Action unavailable"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    when (prompt) {
+                        is ExternalActionResult.NotInstalled ->
+                            prompt.appName + " is not installed on this phone. Install it, then try again."
+                        is ExternalActionResult.Failed -> prompt.message
+                        ExternalActionResult.Started -> ""
+                    }
+                )
+            },
+            confirmButton = {
+                if (prompt is ExternalActionResult.NotInstalled) {
+                    TextButton(onClick = {
+                        externalPrompt = null
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prompt.installUrl)))
+                    }) { Text("Install " + prompt.appName) }
+                } else {
+                    TextButton(onClick = { externalPrompt = null }) { Text(tr("Close")) }
+                }
+            },
+            dismissButton = {
+                if (prompt is ExternalActionResult.NotInstalled) {
+                    TextButton(onClick = { externalPrompt = null }) { Text(tr("Close")) }
+                }
+            }
+        )
     }
     errorMessage?.takeIf(String::isNotBlank)?.let { message ->
         AlertDialog(onDismissRequest = { errorMessage = null }, icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) }, title = { Text(tr("Action unavailable")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } })
@@ -751,6 +813,9 @@ private fun DownloadActionsSheet(
     onShare: () -> Unit,
     onSaveToDownloads: () -> Unit,
     onViewRelease: () -> Unit,
+    onOpenInObtainium: () -> Unit = {},
+    onInspectWithAppManager: () -> Unit = {},
+    onOpenExternalInstaller: () -> Unit = {},
     onDelete: () -> Unit,
     onApproveSigningChange: () -> Unit = {}
 ) {
@@ -774,6 +839,28 @@ private fun DownloadActionsSheet(
                 ActionRow(Icons.Default.OpenInNew, "Open installed application", onOpen)
             }
             ActionRow(Icons.Default.Security, "Inspect APK", onInspect)
+            ActionRow(
+                Icons.Default.InstallMobile,
+                "Open with external installer",
+                onOpenExternalInstaller,
+                subtitle = "Use a third-party app to install the APK"
+            )
+        }
+        if (!item.repositoryFullName.isNullOrBlank()) {
+            ActionRow(
+                Icons.Default.SystemUpdate,
+                "Open in Obtainium",
+                onOpenInObtainium,
+                subtitle = "Manage updates automatically"
+            )
+        }
+        if (item.isApkDownload()) {
+            ActionRow(
+                Icons.Default.Security,
+                "Inspect with App Manager",
+                onInspectWithAppManager,
+                subtitle = "Check permissions, trackers & security"
+            )
         }
         if (!item.repositoryFullName.isNullOrBlank() && state != DownloadState.DOWNLOADING && state != DownloadState.QUEUED) {
             ActionRow(Icons.Default.SystemUpdate, "Check for GitHub update", onCheckUpdate)
@@ -790,7 +877,7 @@ private fun DownloadActionsSheet(
     }
 }
 
-@Composable private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit, destructive: Boolean = false) { val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary; Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraLarge, color = tint.copy(alpha = .08f), border = BorderStroke(1.dp, tint.copy(alpha = .20f))) { Row(Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = tint); Text(title, color = tint, fontWeight = FontWeight.Bold) } } }
+@Composable private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit, destructive: Boolean = false, subtitle: String? = null) { val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary; Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraLarge, color = tint.copy(alpha = .08f), border = BorderStroke(1.dp, tint.copy(alpha = .20f))) { Row(Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = tint); Column(Modifier.weight(1f)) { Text(title, color = tint, fontWeight = FontWeight.Bold); subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } } } }
 @Composable private fun ApkSummaryDialog(apk: ApkInspection, onDismiss: () -> Unit) { AlertDialog(onDismissRequest = onDismiss, title = { Text(apk.appName) }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { SummaryRow("Package", apk.packageName); SummaryRow("Version", "${apk.versionName} (${apk.versionCode})"); SummaryRow("SDK", "API ${apk.minSdk}–${apk.targetSdk}"); SummaryRow("Size", formatDownloadBytes(apk.fileSize)); SummaryRow("Permissions", apk.permissions.size.toString()) } }, confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }) }
 @Composable private fun SummaryRow(label: String, value: String) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)); Text(value, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.2f), maxLines = 2, overflow = TextOverflow.Ellipsis) } }
 

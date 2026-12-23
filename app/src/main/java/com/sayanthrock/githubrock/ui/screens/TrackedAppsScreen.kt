@@ -76,6 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sayanthrock.githubrock.core.util.ExternalActionResult
+import com.sayanthrock.githubrock.core.util.ExternalAppActions
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
@@ -844,6 +846,10 @@ private fun TrackedAppCard(
     val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
     var showCardMenu by remember { mutableStateOf(false) }
+    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
+    fun handleExternal(result: ExternalActionResult) {
+        if (result !is ExternalActionResult.Started) externalPrompt = result
+    }
     var showAssetFilter by remember { mutableStateOf(false) }
     var assetFilterText by remember(app.id, app.assetPattern) { mutableStateOf(app.assetPattern.orEmpty()) }
     val appLabel = remember(app.packageName, app.repository) {
@@ -895,6 +901,44 @@ private fun TrackedAppCard(
             },
             dismissButton = {
                 TextButton(onClick = { showAssetFilter = false }) { Text("Cancel") }
+            }
+        )
+    }
+    externalPrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { externalPrompt = null },
+            title = {
+                Text(
+                    when (prompt) {
+                        is ExternalActionResult.NotInstalled -> prompt.appName + " is not installed"
+                        else -> "Action unavailable"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    when (prompt) {
+                        is ExternalActionResult.NotInstalled ->
+                            prompt.appName + " is not installed on this phone. Install it, then try again."
+                        is ExternalActionResult.Failed -> prompt.message
+                        ExternalActionResult.Started -> ""
+                    }
+                )
+            },
+            confirmButton = {
+                if (prompt is ExternalActionResult.NotInstalled) {
+                    TextButton(onClick = {
+                        externalPrompt = null
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prompt.installUrl)))
+                    }) { Text("Install " + prompt.appName) }
+                } else {
+                    TextButton(onClick = { externalPrompt = null }) { Text("Close") }
+                }
+            },
+            dismissButton = {
+                if (prompt is ExternalActionResult.NotInstalled) {
+                    TextButton(onClick = { externalPrompt = null }) { Text("Close") }
+                }
             }
         )
     }
@@ -954,6 +998,32 @@ private fun TrackedAppCard(
                     }
                     DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
                         DropdownMenuItem(text = { Text("Check for updates") }, onClick = { showCardMenu = false; onCheck() })
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Open in Obtainium")
+                                    Text("Manage updates automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            onClick = {
+                                showCardMenu = false
+                                handleExternal(ExternalAppActions.openInObtainium(context, app.sourceUrl))
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Inspect with App Manager")
+                                    Text("Check permissions, trackers & security", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            onClick = {
+                                showCardMenu = false
+                                handleExternal(ExternalAppActions.inspectWithAppManager(context, app.packageName))
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
                         if (app.packageName != null) {
                             DropdownMenuItem(text = { Text("Open app") }, onClick = { showCardMenu = false; onOpen() })
                             DropdownMenuItem(text = { Text("Uninstall") }, onClick = { showCardMenu = false; onUninstall() })
