@@ -45,7 +45,6 @@ import com.sayanthrock.githubrock.ui.motion.RockMotionConfig
 import com.sayanthrock.githubrock.ui.screens.*
 import com.sayanthrock.githubrock.feature.automatch.AutoMatchScreen
 import com.sayanthrock.githubrock.feature.installer.AdvancedInstallerSettings
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.activity.compose.LocalActivity
 import com.sayanthrock.githubrock.data.settings.LoadingLocation

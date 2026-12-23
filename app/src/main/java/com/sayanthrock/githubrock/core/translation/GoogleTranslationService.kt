@@ -59,8 +59,8 @@ class GoogleTranslationService @Inject constructor() {
             val code = withTimeoutOrNull(DETECT_TIMEOUT_MS) {
                 awaitTask<String> { success, failure ->
                     languageIdentifier.identifyLanguage(text.take(2_000))
-                        .addOnSuccessListener(success)
-                        .addOnFailureListener(failure)
+                        .addOnSuccessListener { value -> success(value) }
+                        .addOnFailureListener { error -> failure(error) }
                 }
             }
             code?.takeUnless { it == "und" }?.let { normalizeLanguageCode(it) }
@@ -165,14 +165,14 @@ class GoogleTranslationService @Inject constructor() {
             awaitTask<Unit> { success, failure ->
                 translator.downloadModelIfNeeded()
                     .addOnSuccessListener { success(Unit) }
-                    .addOnFailureListener(failure)
+                    .addOnFailureListener { error -> failure(error) }
             }
         } ?: throw TranslationException(NETWORK_MESSAGE, retryable = true)
         return withTimeoutOrNull(TRANSLATE_TIMEOUT_MS) {
             awaitTask<String> { success, failure ->
                 translator.translate(text)
-                    .addOnSuccessListener(success)
-                    .addOnFailureListener(failure)
+                    .addOnSuccessListener { value -> success(value) }
+                    .addOnFailureListener { error -> failure(error) }
             }
         } ?: throw TranslationException(NETWORK_MESSAGE, retryable = true)
     }
