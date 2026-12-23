@@ -19,6 +19,16 @@ class FirebaseGitHubAuthTest {
         assertEquals("github-rock.firebaseapp.com", FirebaseGitHubAuthConfig.authDomainFor(" github-rock "))
     }
 
+    @Test
+    fun `firebase options include auth domain for github oauth`() {
+        val options = FirebaseGitHubAuthConfig.buildOptions(
+            "github-rock-5c804",
+            "1:123:android:abc",
+            "AIzaTestKey"
+        )
+        assertEquals("github-rock-5c804.firebaseapp.com", options.authDomain)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `firebase options require complete configuration`() {
         FirebaseGitHubAuthConfig.buildOptions("", "1:123:android:abc", "AIzaTestKey")
