@@ -10,6 +10,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sayanthrock.githubrock.core.copilot.CopilotModelChoice
 import com.sayanthrock.githubrock.core.download.DownloadMirror
 import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
+import com.sayanthrock.githubrock.core.translation.TranslatorProvider
+import com.sayanthrock.githubrock.core.translation.TranslatorSettings
 import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -302,6 +304,20 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val notifiedUpdateKeys: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
+    /**
+     * Translator feature choices (provider/model, target language and the
+     * auto-translate toggle). Editable at any time from Translator settings;
+     * this does not change the app UI language.
+     */
+    val translatorSettings: Flow<TranslatorSettings> = context.dataStore.data.map { preferences ->
+        TranslatorSettings(
+            provider = TranslatorProvider.fromStored(preferences[TRANSLATOR_PROVIDER]),
+            targetLanguage = preferences[TRANSLATOR_TARGET_LANGUAGE]
+                ?.takeIf { TranslatorSettings.isOfferedTarget(it) }
+                ?: TranslatorSettings().targetLanguage,
+            autoTranslate = preferences[TRANSLATOR_AUTO_TRANSLATE] ?: false,
+        )
+    }
     /** Preferred Copilot Fusion effort/model-picker choice. */
     val copilotModelChoice: Flow<CopilotModelChoice> = context.dataStore.data.map {
         CopilotModelChoice.fromStored(it[COPILOT_MODEL_CHOICE])
@@ -415,6 +431,24 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
     }
+    suspend fun setTranslatorSettings(settings: TranslatorSettings) = context.dataStore.edit {
+        it[TRANSLATOR_PROVIDER] = settings.provider.id
+        it[TRANSLATOR_TARGET_LANGUAGE] = settings.normalizedTargetLanguage
+        it[TRANSLATOR_AUTO_TRANSLATE] = settings.autoTranslate
+    }
+    suspend fun setTranslatorProvider(provider: TranslatorProvider) = context.dataStore.edit {
+        it[TRANSLATOR_PROVIDER] = provider.id
+    }
+    suspend fun setTranslatorTargetLanguage(language: String) = context.dataStore.edit {
+        if (TranslatorSettings.isOfferedTarget(language)) {
+            it[TRANSLATOR_TARGET_LANGUAGE] =
+                com.sayanthrock.githubrock.core.translation.GoogleTranslationService
+                    .normalizeLanguageCode(language)
+        }
+    }
+    suspend fun setTranslatorAutoTranslate(enabled: Boolean) = context.dataStore.edit {
+        it[TRANSLATOR_AUTO_TRANSLATE] = enabled
+    }
     suspend fun addForgeHost(host: String) {
         val normalized = com.sayanthrock.githubrock.core.forge.ForgeHosts.normalizeHost(host) ?: return
         context.dataStore.edit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() + normalized }
@@ -482,6 +516,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val NOTIFIED_UPDATE_KEYS = stringSetPreferencesKey("notified_update_keys")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
+        val TRANSLATOR_PROVIDER = stringPreferencesKey("translator_provider")
+        val TRANSLATOR_TARGET_LANGUAGE = stringPreferencesKey("translator_target_language")
+        val TRANSLATOR_AUTO_TRANSLATE = booleanPreferencesKey("translator_auto_translate")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")
         fun normalizeHex(value: String): String? { val raw = value.trim().removePrefix("#"); if (raw.length != 6 && raw.length != 8) return null; if (!raw.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null; return "#${raw.uppercase()}" }
         fun parseRecentAccentColors(value: String?): List<String> = value.orEmpty().split(HISTORY_SEPARATOR).mapNotNull(::normalizeHex).distinct().take(MAX_ACCENT_HISTORY)

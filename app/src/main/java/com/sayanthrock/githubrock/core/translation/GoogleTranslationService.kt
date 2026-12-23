@@ -59,8 +59,8 @@ class GoogleTranslationService @Inject constructor() {
             val code = withTimeoutOrNull(DETECT_TIMEOUT_MS) {
                 awaitTask<String> { success, failure ->
                     languageIdentifier.identifyLanguage(text.take(2_000))
-                        .addOnSuccessListener(success)
-                        .addOnFailureListener(failure)
+                        .addOnSuccessListener { value -> success(value) }
+                        .addOnFailureListener { error -> failure(error) }
                 }
             }
             code?.takeUnless { it == "und" }?.let { normalizeLanguageCode(it) }
@@ -93,6 +93,40 @@ class GoogleTranslationService @Inject constructor() {
         if (cache.size > MAX_CACHE_ENTRIES) cache.clear()
         cache[cacheKey] = translated
         return translated
+    }
+
+    /**
+     * On-device ML Kit translation only, with no network fallback.
+     *
+     * Returns null when ML Kit does not cover this language pair (for
+     * example Malayalam), so callers such as [TranslatorService] can fall
+     * back to another provider. Throws [TranslationException] when ML Kit
+     * covers the pair but the model download or translation fails.
+     */
+    suspend fun translateOnDevice(
+        text: String,
+        targetLanguage: String,
+        sourceLanguage: String,
+    ): String? {
+        if (text.isBlank()) return text
+        val mlSource = resolveMlKitLanguage(sourceLanguage) ?: return null
+        val mlTarget = resolveMlKitLanguage(targetLanguage) ?: return null
+        if (mlSource == mlTarget) return text
+        return buildString {
+            for (chunk in chunkText(text)) {
+                append(
+                    if (chunk.isBlank()) chunk
+                    else translateWithMlKit(chunk, mlSource, mlTarget),
+                )
+            }
+        }
+    }
+
+    /** True when ML Kit on-device translation covers both languages. */
+    fun isOnDeviceSupported(sourceLanguage: String, targetLanguage: String): Boolean {
+        val mlSource = resolveMlKitLanguage(sourceLanguage) ?: return false
+        val mlTarget = resolveMlKitLanguage(targetLanguage) ?: return false
+        return mlSource != mlTarget
     }
 
     private suspend fun translateChunk(text: String, target: String, source: String?): String {
@@ -131,14 +165,14 @@ class GoogleTranslationService @Inject constructor() {
             awaitTask<Unit> { success, failure ->
                 translator.downloadModelIfNeeded()
                     .addOnSuccessListener { success(Unit) }
-                    .addOnFailureListener(failure)
+                    .addOnFailureListener { error -> failure(error) }
             }
         } ?: throw TranslationException(NETWORK_MESSAGE, retryable = true)
         return withTimeoutOrNull(TRANSLATE_TIMEOUT_MS) {
             awaitTask<String> { success, failure ->
                 translator.translate(text)
-                    .addOnSuccessListener(success)
-                    .addOnFailureListener(failure)
+                    .addOnSuccessListener { value -> success(value) }
+                    .addOnFailureListener { error -> failure(error) }
             }
         } ?: throw TranslationException(NETWORK_MESSAGE, retryable = true)
     }
