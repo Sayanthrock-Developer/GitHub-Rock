@@ -33,6 +33,15 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- Obtainium / App Manager deep-link visibility. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="obtainium" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="app-manager" />
+        </intent>
         <!-- Shizuku/Sui visibility for the optional advanced installer. -->
         <package android:name="moe.shizuku.privileged.api" />
     </queries>

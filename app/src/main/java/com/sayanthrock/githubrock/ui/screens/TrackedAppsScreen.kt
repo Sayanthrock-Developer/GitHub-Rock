@@ -76,6 +76,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sayanthrock.githubrock.core.util.ExternalActionResult
+import com.sayanthrock.githubrock.core.util.ExternalAppActions
+import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
@@ -124,6 +127,7 @@ fun TrackedAppsScreen(
     var hideUpdateList by rememberSaveable { mutableStateOf(false) }
     var showLinkForm by rememberSaveable(initialPackageName) { mutableStateOf(!initialPackageName.isNullOrBlank()) }
     var showLibraryMenu by remember { mutableStateOf(false) }
+    var externalActionMessage by remember { mutableStateOf<String?>(null) }
     var obtainiumExport by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
@@ -199,6 +203,15 @@ fun TrackedAppsScreen(
             confirmButton = {
                 TextButton(onClick = viewModel::dismissOlderVersions) { Text("Close") }
             }
+        )
+    }
+
+    externalActionMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { externalActionMessage = null },
+            title = { Text("Action unavailable") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { externalActionMessage = null }) { Text("Close") } }
         )
     }
 
@@ -659,13 +672,25 @@ fun TrackedAppsScreen(
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
                         onOpen = {
-                            app.packageName?.let { pkg ->
-                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                            val pkg = app.packageName
+                            val launchIntent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
+                            if (launchIntent == null) {
+                                externalActionMessage = "This app cannot be opened from here. It may not be installed, or it has no launcher screen."
+                            } else {
+                                runCatching { context.startActivity(launchIntent) }
+                                    .onFailure { externalActionMessage = "Could not open this app: " + (it.message ?: it.javaClass.simpleName) }
                             }
                         },
                         onUninstall = {
-                            app.packageName?.let { pkg ->
-                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                            val pkg = app.packageName
+                            if (pkg.isNullOrBlank()) {
+                                externalActionMessage = "Link the installed app first, then uninstall can open."
+                            } else {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                                }.onFailure {
+                                    externalActionMessage = "Uninstall could not open: " + (it.message ?: it.javaClass.simpleName)
+                                }
                             }
                         }
                     )
@@ -706,13 +731,25 @@ fun TrackedAppsScreen(
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
                         onOpen = {
-                            app.packageName?.let { pkg ->
-                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                            val pkg = app.packageName
+                            val launchIntent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
+                            if (launchIntent == null) {
+                                externalActionMessage = "This app cannot be opened from here. It may not be installed, or it has no launcher screen."
+                            } else {
+                                runCatching { context.startActivity(launchIntent) }
+                                    .onFailure { externalActionMessage = "Could not open this app: " + (it.message ?: it.javaClass.simpleName) }
                             }
                         },
                         onUninstall = {
-                            app.packageName?.let { pkg ->
-                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                            val pkg = app.packageName
+                            if (pkg.isNullOrBlank()) {
+                                externalActionMessage = "Link the installed app first, then uninstall can open."
+                            } else {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                                }.onFailure {
+                                    externalActionMessage = "Uninstall could not open: " + (it.message ?: it.javaClass.simpleName)
+                                }
                             }
                         }
                     )
@@ -844,6 +881,10 @@ private fun TrackedAppCard(
     val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
     var showCardMenu by remember { mutableStateOf(false) }
+    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
+    fun handleExternal(result: ExternalActionResult) {
+        if (result !is ExternalActionResult.Started) externalPrompt = result
+    }
     var showAssetFilter by remember { mutableStateOf(false) }
     var assetFilterText by remember(app.id, app.assetPattern) { mutableStateOf(app.assetPattern.orEmpty()) }
     val appLabel = remember(app.packageName, app.repository) {
@@ -898,6 +939,7 @@ private fun TrackedAppCard(
             }
         )
     }
+    ExternalActionPrompt(externalPrompt) { externalPrompt = null }
     val clipboard = LocalClipboardManager.current
     // MIUI/HyperOS app-row style: one soft translucent card per app, a large
     // rounded-square icon, bold name over muted package / version / signature
@@ -954,6 +996,32 @@ private fun TrackedAppCard(
                     }
                     DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
                         DropdownMenuItem(text = { Text("Check for updates") }, onClick = { showCardMenu = false; onCheck() })
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Open in Obtainium")
+                                    Text("Manage updates automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            onClick = {
+                                showCardMenu = false
+                                handleExternal(ExternalAppActions.openInObtainium(context, app.sourceUrl))
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Inspect with App Manager")
+                                    Text("Check permissions, trackers & security", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            onClick = {
+                                showCardMenu = false
+                                handleExternal(ExternalAppActions.inspectWithAppManager(context, app.packageName))
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
                         if (app.packageName != null) {
                             DropdownMenuItem(text = { Text("Open app") }, onClick = { showCardMenu = false; onOpen() })
                             DropdownMenuItem(text = { Text("Uninstall") }, onClick = { showCardMenu = false; onUninstall() })
@@ -1119,13 +1187,19 @@ private fun TrackedAppCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
-                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            .onFailure { handleExternal(ExternalActionResult.Failed("No browser could open the release notes.")) }
+                    }) {
                         Text("Release notes")
                     }
                 }
                 TextButton(onClick = onOlderVersions) { Text("Older versions") }
                 ExodusPrivacy.reportUrl(app.packageName)?.let { url ->
-                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            .onFailure { handleExternal(ExternalActionResult.Failed("No browser could open the tracker check.")) }
+                    }) {
                         Text("Tracker check (Exodus)")
                     }
                 }
