@@ -725,7 +725,7 @@ private fun ExploreRepositoryCard(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
                             Text(
-                                "Installed$ver",
+                                if (installed.installed) "Installed$ver" else "Not installed",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,

@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.stateIn
 /** Live on-device install status associated with a GitHub repository. */
 data class InstalledRepoAppStatus(
     val packageName: String,
-    val versionName: String?
+    val versionName: String?,
+    val installed: Boolean = true
 )
 
 internal fun normalizeRepoKey(owner: String, repository: String): String? {
@@ -72,14 +73,24 @@ class RepositoryInstalledAppsViewModel @Inject constructor(
 
         val resolved = LinkedHashMap<String, InstalledRepoAppStatus>()
         candidatesByRepo.forEach { (key, packageNames) ->
+            var foundInstalled = false
             for (pkg in packageNames) {
                 val versionName = installedVersionNameOrNull(pm, pkg)
                 if (versionName != null) {
                     resolved[key] = InstalledRepoAppStatus(
                         packageName = pkg,
-                        versionName = versionName.takeIf(String::isNotBlank)
+                        versionName = versionName.takeIf(String::isNotBlank),
+                        installed = true
                     )
+                    foundInstalled = true
                     break
+                }
+            }
+            // Known package for this repo but not on the phone: show
+            // "Not installed" clearly instead of showing nothing.
+            if (!foundInstalled) {
+                packageNames.firstOrNull()?.let { pkg ->
+                    resolved[key] = InstalledRepoAppStatus(pkg, null, installed = false)
                 }
             }
         }

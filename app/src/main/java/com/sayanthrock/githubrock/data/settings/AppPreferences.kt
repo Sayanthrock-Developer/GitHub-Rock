@@ -281,7 +281,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     /** Scheduled background tracked-app update checks (Tweaks > Network). Off by default. */
     val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = context.dataStore.data.map {
         ScheduledUpdateCheckSettings.fromStored(
-            enabled = it[UPDATE_CHECKS_ENABLED] ?: false,
+            enabled = it[UPDATE_CHECKS_ENABLED] ?: true,
             intervalHours = it[UPDATE_CHECKS_INTERVAL_HOURS],
             wifiOnly = it[UPDATE_CHECKS_WIFI_ONLY] ?: false
         )

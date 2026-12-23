@@ -8,7 +8,7 @@ import java.io.IOException
 
 /** Scheduled background update checks. Discovery only: never downloads or installs. */
 data class ScheduledUpdateCheckSettings(
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     val intervalHours: Int = DEFAULT_INTERVAL_HOURS,
     val wifiOnly: Boolean = false
 ) {
