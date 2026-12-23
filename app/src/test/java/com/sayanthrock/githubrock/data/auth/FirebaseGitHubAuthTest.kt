@@ -17,6 +17,10 @@ class FirebaseGitHubAuthTest {
     @Test
     fun `firebase auth domain uses trimmed project id`() {
         assertEquals("github-rock.firebaseapp.com", FirebaseGitHubAuthConfig.authDomainFor(" github-rock "))
+        assertEquals(
+            "github-rock-5c804.firebaseapp.com",
+            FirebaseGitHubAuthConfig.authDomainFor("github-rock-5c804")
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)

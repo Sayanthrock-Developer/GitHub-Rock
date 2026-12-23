@@ -41,6 +41,9 @@ object FirebaseGitHubAuthConfig {
         require(isConfiguredValues(cleanProjectId, appId, apiKey)) {
             "Firebase configuration is incomplete."
         }
+        // Android FirebaseOptions has no setAuthDomain(); Firebase Auth
+        // derives the OAuth redirect domain from the project ID
+        // (see authDomainFor), so setting the project ID is sufficient.
         return FirebaseOptions.Builder()
             .setProjectId(cleanProjectId)
             .setApplicationId(appId.trim())
