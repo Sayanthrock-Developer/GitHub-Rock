@@ -227,10 +227,13 @@ private fun navigationContentInset(
     systemBottomInset: androidx.compose.ui.unit.Dp
 ): androidx.compose.ui.unit.Dp {
     // Transparent floating tabs sit cleanly over content with a compact foot-guard.
+    // Bar height + its top/bottom insets in RockNavigationChrome, plus a
+    // small guard so scrolling content (e.g. Settings cards) never slides
+    // underneath the floating bar.
     val chromeFootprint = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 66.dp
-        NavigationBarStyle.DotIndicator -> 68.dp
-        else -> 76.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 80.dp
+        NavigationBarStyle.DotIndicator -> 82.dp
+        else -> 96.dp
     }
     return chromeFootprint + systemBottomInset
 }

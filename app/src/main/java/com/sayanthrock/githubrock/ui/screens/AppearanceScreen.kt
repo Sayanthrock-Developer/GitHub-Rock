@@ -282,7 +282,7 @@ fun AppearanceContent(
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(RockSpacing.md, RockSpacing.sm, RockSpacing.md, RockSpacing.xxl + RockSpacing.md),
+            contentPadding = PaddingValues(RockSpacing.md, RockSpacing.sm, RockSpacing.md, RockSpacing.xxl + RockSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md),
         ) {
             item {
