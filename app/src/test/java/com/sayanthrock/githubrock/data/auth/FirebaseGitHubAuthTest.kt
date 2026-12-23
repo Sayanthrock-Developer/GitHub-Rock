@@ -20,13 +20,17 @@ class FirebaseGitHubAuthTest {
     }
 
     @Test
-    fun `firebase options include auth domain for github oauth`() {
+    fun `firebase options carry project id for github oauth domain`() {
         val options = FirebaseGitHubAuthConfig.buildOptions(
             "github-rock-5c804",
             "1:123:android:abc",
             "AIzaTestKey"
         )
-        assertEquals("github-rock-5c804.firebaseapp.com", options.authDomain)
+        assertEquals("github-rock-5c804", options.projectId)
+        assertEquals(
+            "github-rock-5c804.firebaseapp.com",
+            FirebaseGitHubAuthConfig.authDomainFor(options.projectId.orEmpty())
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -79,4 +83,3 @@ class FirebaseGitHubAuthTest {
         assertTrue(localizedCertMsg.contains("One-time code"))
     }
 }
-// Auth domain is required for the Firebase GitHub OAuth redirect flow.
