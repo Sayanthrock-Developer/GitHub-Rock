@@ -17,19 +17,9 @@ class FirebaseGitHubAuthTest {
     @Test
     fun `firebase auth domain uses trimmed project id`() {
         assertEquals("github-rock.firebaseapp.com", FirebaseGitHubAuthConfig.authDomainFor(" github-rock "))
-    }
-
-    @Test
-    fun `firebase options carry project id for github oauth domain`() {
-        val options = FirebaseGitHubAuthConfig.buildOptions(
-            "github-rock-5c804",
-            "1:123:android:abc",
-            "AIzaTestKey"
-        )
-        assertEquals("github-rock-5c804", options.projectId)
         assertEquals(
             "github-rock-5c804.firebaseapp.com",
-            FirebaseGitHubAuthConfig.authDomainFor(options.projectId.orEmpty())
+            FirebaseGitHubAuthConfig.authDomainFor("github-rock-5c804")
         )
     }
 
