@@ -53,6 +53,15 @@ class FirebaseGitHubAuthTest {
     }
 
     @Test
+    fun `invalid api key message explains latest build and one-time code fallback`() {
+        val msg = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("An internal error has occurred. [ API key not valid. Please pass a valid API key. ]")
+        )
+        assertTrue(msg.contains("latest build"))
+        assertTrue(msg.contains("One-time code"))
+    }
+
+    @Test
     fun `invalid app id and cert hash messages explain firebase setup and one-time code fallback`() {
         val appIdMsg = FirebaseGitHubAuthClient.formatErrorMessage(
             IllegalStateException("An internal error has occurred. [ INVALID_APP_ID ]")
