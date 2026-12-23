@@ -88,6 +88,7 @@ private const val FORGE_CONNECTIONS_ROUTE = "forge-connections"
 private const val DIAGNOSTICS_ROUTE = "diagnostics"
 private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
 private const val CUSTOM_PROPERTIES_ROUTE = "custom-properties"
+private const val TRANSLATOR_ROUTE = "translator-settings"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -354,7 +355,8 @@ fun MainNavigationV2(
                 onOpenForgeConnections = { navController.navigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
                 onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
                 onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
-                onOpenCustomProperties = { navController.navigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } }) }
+                onOpenCustomProperties = { navController.navigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } },
+                onOpenTranslator = { navController.navigate(TRANSLATOR_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 LaunchedEffect(Unit) {
                     navController.navigate(TopDestinationV2.Options.route) {
@@ -381,6 +383,7 @@ fun MainNavigationV2(
                 )
             }
             composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::navigateUp) }
+            composable(TRANSLATOR_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://translator" })) { TranslatorSettingsScreen(onBack = navController::navigateUp) }
             composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::navigateUp) }
             composable(APP_INFORMATION_ROUTE) {
                 AppInformationScreen(

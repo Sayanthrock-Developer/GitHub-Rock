@@ -35,8 +35,24 @@ class GitHubNotificationsRepository @Inject constructor(
     suspend fun load(page: Int, perPage: Int = 50): List<GitHubNotification> =
         withContext(Dispatchers.IO) { requireSession(); githubApi.notifications(page = page, perPage = perPage) }
 
+    /**
+     * Unread threads, paged instead of silently capped at the first page,
+     * so the unread badge and the background summary count stay truthful
+     * past 50 unread. Capped at [MAX_UNREAD_PAGES] pages (300 threads at
+     * the default page size, matching the sync worker's seen-id cap);
+     * beyond that the count is a floor, not an exact total.
+     */
     suspend fun loadUnread(perPage: Int = 50): List<GitHubNotification> =
-        withContext(Dispatchers.IO) { requireSession(); githubApi.notifications(all = false, page = 1, perPage = perPage) }
+        withContext(Dispatchers.IO) {
+            requireSession()
+            val all = mutableListOf<GitHubNotification>()
+            for (page in 1..MAX_UNREAD_PAGES) {
+                val batch = githubApi.notifications(all = false, page = page, perPage = perPage)
+                all += batch
+                if (batch.size < perPage) break
+            }
+            all.distinctBy { it.id }
+        }
 
     suspend fun unreadCount(): Int = loadUnread().count { it.unread }
 
@@ -97,5 +113,9 @@ class GitHubNotificationsRepository @Inject constructor(
         githubApi.markNotificationsRead().isSuccessful.also { ok ->
             if (ok) systemNotifications.cancelAllGitHub()
         }
+    }
+
+    private companion object {
+        const val MAX_UNREAD_PAGES = 6
     }
 }

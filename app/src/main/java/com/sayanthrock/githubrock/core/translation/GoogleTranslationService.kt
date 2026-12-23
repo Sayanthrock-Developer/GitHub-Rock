@@ -95,6 +95,40 @@ class GoogleTranslationService @Inject constructor() {
         return translated
     }
 
+    /**
+     * On-device ML Kit translation only, with no network fallback.
+     *
+     * Returns null when ML Kit does not cover this language pair (for
+     * example Malayalam), so callers such as [TranslatorService] can fall
+     * back to another provider. Throws [TranslationException] when ML Kit
+     * covers the pair but the model download or translation fails.
+     */
+    suspend fun translateOnDevice(
+        text: String,
+        targetLanguage: String,
+        sourceLanguage: String,
+    ): String? {
+        if (text.isBlank()) return text
+        val mlSource = resolveMlKitLanguage(sourceLanguage) ?: return null
+        val mlTarget = resolveMlKitLanguage(targetLanguage) ?: return null
+        if (mlSource == mlTarget) return text
+        return buildString {
+            for (chunk in chunkText(text)) {
+                append(
+                    if (chunk.isBlank()) chunk
+                    else translateWithMlKit(chunk, mlSource, mlTarget),
+                )
+            }
+        }
+    }
+
+    /** True when ML Kit on-device translation covers both languages. */
+    fun isOnDeviceSupported(sourceLanguage: String, targetLanguage: String): Boolean {
+        val mlSource = resolveMlKitLanguage(sourceLanguage) ?: return false
+        val mlTarget = resolveMlKitLanguage(targetLanguage) ?: return false
+        return mlSource != mlTarget
+    }
+
     private suspend fun translateChunk(text: String, target: String, source: String?): String {
         if (text.isBlank()) return text
         // On-device first when ML Kit covers both sides; any failure (model

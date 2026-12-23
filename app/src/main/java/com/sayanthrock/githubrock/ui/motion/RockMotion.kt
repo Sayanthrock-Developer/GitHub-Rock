@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -11,6 +13,12 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -166,11 +174,37 @@ object RockMotion {
         }
 
     /** Press feedback is snappy and low-amplitude so it never feels floaty. */
-    fun <T> press(config: RockMotionConfig): AnimationSpec<T> =
+    fun <T> press(config: RockMotionConfig): AnimationSpec<T> = pressIn(config)
+
+    /**
+     * Finger-down: very stiff, no bounce, so the scale/alpha/highlight lands
+     * in the same frame the touch is seen. Obvious feedback, zero floatiness.
+     */
+    fun <T> pressIn(config: RockMotionConfig): AnimationSpec<T> =
         if (!config.enabled) {
             tween(durationMillis = 0)
         } else {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 640f)
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1150f)
+        }
+
+    /**
+     * Finger-up: a touch of overshoot past rest (scale briefly above 1) so a
+     * tap visibly "pops" back instead of silently returning. Amplitude stays
+     * tiny because the press depth itself is only a few percent.
+     */
+    fun <T> pressOut(config: RockMotionConfig): AnimationSpec<T> =
+        if (!config.enabled) {
+            tween(durationMillis = 0)
+        } else {
+            spring(dampingRatio = 0.62f, stiffness = 460f)
+        }
+
+    /** Card/row entrance: quick spring settle with a barely-there overshoot. */
+    fun <T> reveal(config: RockMotionConfig): AnimationSpec<T> =
+        if (!config.enabled || config.lowPerformance) {
+            tween(durationMillis = 0)
+        } else {
+            spring(dampingRatio = 0.86f, stiffness = 390f)
         }
 
     /** Expressive spatial spring with subtle tactile bounce for M3 Expressive transitions. */
@@ -191,4 +225,51 @@ object RockMotion {
     /** Shared navigation spec so the chrome and screen transitions feel related. */
     fun <T> navigation(config: RockMotionConfig): AnimationSpec<T> =
         tween(durationMillis = config.duration(Navigation), easing = FastOutSlowInEasing)
+
+    // -- Screen enter/exit ---------------------------------------------------
+    // Short, interruptible and direction-aware: forward pushes slide in from
+    // the trailing edge with a small scale-up, pops mirror it. Only alpha,
+    // translation and scale animate (render-layer properties), so a screen
+    // change never triggers layout work. Reduced motion collapses every
+    // duration to 0 ms, i.e. an instant cut with no movement at all.
+
+    /** Forward navigation: the incoming screen. */
+    fun screenEnter(config: RockMotionConfig): EnterTransition {
+        val open = config.duration(ScreenOpen)
+        return fadeIn(tween(open, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(tween(open, easing = FastOutSlowInEasing)) { it / 7 } +
+            scaleIn(tween(open, easing = FastOutSlowInEasing), initialScale = 0.985f)
+    }
+
+    /** Forward navigation: the outgoing screen, faster than the entrance. */
+    fun screenExit(config: RockMotionConfig): ExitTransition {
+        val close = config.duration(ScreenClose)
+        return fadeOut(tween(close, easing = FastOutLinearInEasing)) +
+            slideOutHorizontally(tween(close, easing = FastOutLinearInEasing)) { -it / 10 } +
+            scaleOut(tween(close, easing = FastOutLinearInEasing), targetScale = 0.99f)
+    }
+
+    /** Back/pop navigation: the screen being returned to. */
+    fun screenPopEnter(config: RockMotionConfig): EnterTransition {
+        val open = config.duration(ScreenOpen)
+        return fadeIn(tween(open, easing = FastOutSlowInEasing)) +
+            slideInHorizontally(tween(open, easing = FastOutSlowInEasing)) { -it / 10 } +
+            scaleIn(tween(open, easing = FastOutSlowInEasing), initialScale = 0.99f)
+    }
+
+    /** Back/pop navigation: the screen being dismissed. */
+    fun screenPopExit(config: RockMotionConfig): ExitTransition {
+        val close = config.duration(ScreenClose)
+        return fadeOut(tween(close, easing = FastOutLinearInEasing)) +
+            slideOutHorizontally(tween(close, easing = FastOutLinearInEasing)) { it / 7 } +
+            scaleOut(tween(close, easing = FastOutLinearInEasing), targetScale = 0.985f)
+    }
+
+    /** Same-level swap (tabs, segmented content): fade-through, no travel. */
+    fun fadeThroughEnter(config: RockMotionConfig): EnterTransition =
+        fadeIn(tween(config.duration(Fast), easing = FastOutSlowInEasing)) +
+            scaleIn(tween(config.duration(Fast), easing = FastOutSlowInEasing), initialScale = 0.99f)
+
+    fun fadeThroughExit(config: RockMotionConfig): ExitTransition =
+        fadeOut(tween(config.duration(Fast), easing = FastOutLinearInEasing))
 }
