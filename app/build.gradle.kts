@@ -48,9 +48,11 @@ val gsProjectInfo = (googleServicesJson?.get("project_info") as? Map<*, *>)
 val gsFirstClient = (googleServicesJson?.get("client") as? List<*>)?.firstOrNull() as? Map<*, *>
 val gsClientInfo = gsFirstClient?.get("client_info") as? Map<*, *>
 val gsFirstApiKey = ((gsFirstClient?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String
-val firebaseProjectId = sequenceOf(localProperties.getProperty("FIREBASE_PROJECT_ID"), System.getenv("FIREBASE_PROJECT_ID"), providers.gradleProperty("FIREBASE_PROJECT_ID").orNull, gsProjectInfo?.get("project_id") as? String).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val firebaseAppId = sequenceOf(localProperties.getProperty("FIREBASE_APP_ID"), System.getenv("FIREBASE_APP_ID"), providers.gradleProperty("FIREBASE_APP_ID").orNull, gsClientInfo?.get("mobilesdk_app_id") as? String).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val firebaseApiKey = sequenceOf(localProperties.getProperty("FIREBASE_API_KEY"), System.getenv("FIREBASE_API_KEY"), providers.gradleProperty("FIREBASE_API_KEY").orNull, gsFirstApiKey).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+// google-services.json is the registered app config and must win over
+// stale CI/local overrides, which otherwise cause "API key not valid".
+val firebaseProjectId = sequenceOf(gsProjectInfo?.get("project_id") as? String, localProperties.getProperty("FIREBASE_PROJECT_ID"), System.getenv("FIREBASE_PROJECT_ID"), providers.gradleProperty("FIREBASE_PROJECT_ID").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val firebaseAppId = sequenceOf(gsClientInfo?.get("mobilesdk_app_id") as? String, localProperties.getProperty("FIREBASE_APP_ID"), System.getenv("FIREBASE_APP_ID"), providers.gradleProperty("FIREBASE_APP_ID").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val firebaseApiKey = sequenceOf(gsFirstApiKey, localProperties.getProperty("FIREBASE_API_KEY"), System.getenv("FIREBASE_API_KEY"), providers.gradleProperty("FIREBASE_API_KEY").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val configuredVersionName = providers.gradleProperty("GITHUB_ROCK_VERSION_NAME").orNull?.trim()?.takeIf(String::isNotBlank) ?: "0.1.0"
 val configuredVersionCode = providers.gradleProperty("GITHUB_ROCK_VERSION_CODE").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
 val gitCommit = sequenceOf(System.getenv("GITHUB_SHA"), providers.gradleProperty("GITHUB_SHA").orNull).firstOrNull { !it.isNullOrBlank() } ?: "local"
