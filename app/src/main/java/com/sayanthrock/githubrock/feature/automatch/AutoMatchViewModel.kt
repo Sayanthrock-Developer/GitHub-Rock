@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -20,12 +21,27 @@ class AutoMatchViewModel @Inject constructor(
     val message = _message.asStateFlow()
     private val _scanned = MutableStateFlow(false)
     val scanned = _scanned.asStateFlow()
+    private val _lookedAt = MutableStateFlow(0)
+    val lookedAt = _lookedAt.asStateFlow()
+    private val _phase = MutableStateFlow("Importing matches…")
+    val phase = _phase.asStateFlow()
+    private val _importing = MutableStateFlow(false)
+    val importing = _importing.asStateFlow()
+    private val _importProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+    val importProgress = _importProgress.asStateFlow()
+    private var scanJob: Job? = null
+    private var importJob: Job? = null
+
+    init { scan() }
 
     fun scan() {
         if (_scanning.value) return
         _scanning.value = true
-        viewModelScope.launch {
-            runCatching { repository.scanAndMatch() }
+        _lookedAt.value = 0
+        scanJob = viewModelScope.launch {
+            runCatching { repository.scanAndMatch { count, phase ->
+                _lookedAt.value = count; _phase.value = phase
+            } }
                 .onSuccess { _candidates.value = it; _scanned.value = true
                     _message.value = if (it.isEmpty())
                         "No matches found among launcher-visible apps. Apps without a launcher icon cannot be scanned without broad package access, which GitHub Rock does not request."
@@ -54,4 +70,36 @@ class AutoMatchViewModel @Inject constructor(
     }
 
     fun dismissMessage() { _message.value = null }
+    /** Import every exact-package match, one by one, with real progress. */
+    fun importAllExact() {
+        if (_importing.value) return
+        val exact = _candidates.value
+            .filter { !it.alreadyTracked && it.entry.sourceRepoUrl != null &&
+                it.installed.packageName.equals(it.entry.packageName, true) }
+            .distinctBy { it.installed.packageName }
+        if (exact.isEmpty()) { _message.value = "No exact matches to import. Confirm a possible match below, or link an app manually."; return }
+        _importing.value = true
+        importJob = viewModelScope.launch {
+            var done = 0; var failed = 0
+            exact.forEach { candidate ->
+                _importProgress.value = (done + 1) to exact.size
+                runCatching { repository.confirm(candidate) }
+                    .onSuccess {
+                        _candidates.value = _candidates.value.filterNot {
+                            it.installed.packageName == candidate.installed.packageName }
+                    }
+                    .onFailure { failed++ }
+                done++
+            }
+            _importProgress.value = null
+            _importing.value = false
+            _message.value = "Imported ${done - failed} of ${exact.size} exact matches." +
+                if (failed > 0) " $failed failed — confirm those one by one below." else " Updates for them are checked in App updates."
+        }
+    }
+
+    fun cancelImport() {
+        importJob?.cancel(); _importing.value = false; _importProgress.value = null
+        _message.value = "Import cancelled. Apps already imported stay in App updates."
+    }
 }

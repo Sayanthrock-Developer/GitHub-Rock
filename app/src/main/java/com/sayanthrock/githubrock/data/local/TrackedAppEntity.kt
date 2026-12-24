@@ -49,6 +49,8 @@ data class TrackedAppEntity(
     val trustSource: String? = null,
     /** Per-app update channel: when true, prerelease/beta releases count as updates. */
     val includePrereleases: Boolean = false,
+    /** True when the currently offered latest release is a beta/prerelease. */
+    val latestIsPrerelease: Boolean = false,
     /** Optional APK filename filter (substring or * wildcard), e.g. "arm64" or "*universal*.apk". */
     val assetPattern: String? = null
 )
@@ -73,8 +75,8 @@ interface TrackedAppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: TrackedAppEntity): Long
 
-    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestReleasePublishedAt = :publishedAt, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt, latestAssetId = :assetId, latestAssetName = :assetName, latestAssetSize = :assetSize, latestAssetUpdatedAt = :assetUpdatedAt, latestAssetDigest = :assetDigest, rebuiltUpdateAvailable = :rebuilt WHERE id = :id")
-    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, publishedAt: String?, apkUrl: String?, notes: String?, checkedAt: Long, assetId: Long? = null, assetName: String? = null, assetSize: Long? = null, assetUpdatedAt: String? = null, assetDigest: String? = null, rebuilt: Boolean = false)
+    @Query("UPDATE tracked_apps SET latestVersionName = :version, latestReleaseUrl = :releaseUrl, latestReleasePublishedAt = :publishedAt, latestApkUrl = :apkUrl, releaseNotes = :notes, lastCheckedAt = :checkedAt, latestAssetId = :assetId, latestAssetName = :assetName, latestAssetSize = :assetSize, latestAssetUpdatedAt = :assetUpdatedAt, latestAssetDigest = :assetDigest, rebuiltUpdateAvailable = :rebuilt, latestIsPrerelease = :prerelease WHERE id = :id")
+    suspend fun updateRelease(id: Long, version: String, releaseUrl: String, publishedAt: String?, apkUrl: String?, notes: String?, checkedAt: Long, assetId: Long? = null, assetName: String? = null, assetSize: Long? = null, assetUpdatedAt: String? = null, assetDigest: String? = null, rebuilt: Boolean = false, prerelease: Boolean = false)
 
     @Query("UPDATE tracked_apps SET skippedAssetIdentity = :identity, rebuiltUpdateAvailable = 0 WHERE id = :id")
     suspend fun skipRebuiltAsset(id: Long, identity: String?)

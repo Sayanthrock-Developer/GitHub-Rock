@@ -37,3 +37,28 @@ Doze/battery optimisation can delay background runs. A future instant path
 would need: FCM in the app, a free-tier public endpoint receiving GitHub
 `release` webhooks (signature verified), device-token storage, and webhook
 installation on repositories the user controls.
+
+## Import, App updates and Downloads working flow
+
+- **Import installed apps** starts scanning when opened, shows
+  "Importing matches…" and the real "Looked at N apps" count, then lists
+  exact-package and possible name-only matches. "Import all exact matches"
+  imports exact matches one by one with progress and Cancel; possible
+  matches still need per-app confirmation.
+- **App updates** shows "Checked just now" (or the real elapsed time),
+  the update count, up-to-date count, update detection scope, and
+  **Manage all apps** / **Scan phone apps**.
+- **Update all** checks every linked app, then downloads one update at a
+  time: "Updating 1 of 2 · Currently: X · N%" with a real progress bar and
+  Cancel. The next app starts only after the current download finishes,
+  fails, is paused or is cancelled. Each app card shows the same download
+  percentage and Cancel.
+- The **Downloads page** shows the same inline update summary, progress
+  and Cancel (no separate popup), because both screens read the same
+  download rows.
+- **Stable / Beta**: each app has a visible Stable/Beta channel chooser.
+  Stable ignores prereleases; Beta includes them, and the card labels the
+  latest release Stable or Beta. "All versions" lists every release with
+  All / Stable / Beta filters; tapping one downloads that exact version.
+- Installing still goes through Android's system installer confirmation;
+  nothing installs silently.

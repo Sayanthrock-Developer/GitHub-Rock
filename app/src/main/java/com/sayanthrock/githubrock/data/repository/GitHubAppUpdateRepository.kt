@@ -239,7 +239,7 @@ class GitHubAppUpdateRepository @Inject constructor(
             app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt,
             assetId = apkAsset?.id?.takeIf { it != 0L }, assetName = apkAsset?.name,
             assetSize = apkAsset?.size?.takeIf { it > 0 }, assetUpdatedAt = apkAsset?.updatedAt,
-            assetDigest = apkAsset?.digest, rebuilt = rebuilt
+            assetDigest = apkAsset?.digest, rebuilt = rebuilt, prerelease = release.prerelease
         )
         val refreshed = app.copy(
             latestVersionName = version,
@@ -253,7 +253,8 @@ class GitHubAppUpdateRepository @Inject constructor(
             latestAssetSize = apkAsset?.size?.takeIf { it > 0 },
             latestAssetUpdatedAt = apkAsset?.updatedAt,
             latestAssetDigest = apkAsset?.digest,
-            rebuiltUpdateAvailable = rebuilt
+            rebuiltUpdateAvailable = rebuilt,
+            latestIsPrerelease = release.prerelease
         )
         return AppReleaseCheck(refreshed, release, apk, isNewerVersion(version, app.installedVersionName) || rebuilt)
     }

@@ -15,7 +15,7 @@ import java.security.MessageDigest
  */
 class InstalledAppScanner(private val context: Context) {
 
-    fun scan(): List<InstalledAppInfo> {
+    fun scan(onLookedAt: (Int) -> Unit = {}): List<InstalledAppInfo> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION")
@@ -25,7 +25,9 @@ class InstalledAppScanner(private val context: Context) {
             else pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         }.getOrDefault(emptyList())
 
+        var lookedAt = 0
         return resolved.mapNotNull { resolve ->
+            lookedAt++; onLookedAt(lookedAt)
             val pkg = resolve.activityInfo?.packageName ?: return@mapNotNull null
             if (pkg == context.packageName) return@mapNotNull null
             val info = runCatching {
