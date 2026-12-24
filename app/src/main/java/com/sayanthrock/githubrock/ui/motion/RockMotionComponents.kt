@@ -111,7 +111,7 @@ fun RockReveal(
  */
 fun Modifier.rockPressScale(
     enabled: Boolean = true,
-    pressedScale: Float = 0.965f,
+    pressedScale: Float = 0.945f,
     pressedAlpha: Float = 0.86f,
     shape: Shape? = null,
     highlightColor: Color? = null,

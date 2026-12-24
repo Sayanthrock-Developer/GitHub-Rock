@@ -112,6 +112,14 @@ object LoadingLocationStyles {
         }.toMap()
     }
 }
+/**
+ * One-tap design presets. Each preset writes existing appearance keys in a
+ * single DataStore edit, so the whole app changes together with no flicker.
+ * Accent, language and navigation items are never touched, so the user's own
+ * choices survive a preset.
+ */
+enum class DesignPreset { EasyForEveryone, VividGlass, CalmFocus }
+
 enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, RockFlow; companion object { fun fromStored(value: String?): AnimationStyle = entries.firstOrNull { it.name == value } ?: Spring } }
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
@@ -321,6 +329,48 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     /** Preferred Copilot Fusion effort/model-picker choice. */
     val copilotModelChoice: Flow<CopilotModelChoice> = context.dataStore.data.map {
         CopilotModelChoice.fromStored(it[COPILOT_MODEL_CHOICE])
+    }
+
+    suspend fun applyDesignPreset(preset: DesignPreset) = context.dataStore.edit { preferences ->
+        when (preset) {
+            DesignPreset.EasyForEveryone -> {
+                // Biggest text and buttons, strongest contrast, no transparency
+                // or movement: easiest to read and tap for everyone, one-handed.
+                preferences[THEME_STYLE] = ThemeStyle.HighContrast.name
+                preferences[FONT_SIZE] = FontSize.Large.name
+                preferences[FONT_WEIGHT] = FontWeightStyle.Bold.name
+                preferences[DISPLAY_SIZE] = DisplaySize.Large.name
+                preferences[GLASS_BLUR] = GlassBlur.Off.name
+                preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.Plain.name
+                preferences[SURFACE_OPACITY] = 1f
+                preferences[SURFACE_BORDER] = 1f
+                preferences[SURFACE_CONTRAST] = 1.15f
+                preferences[SHAPE_PRESET] = RockShapePreset.ExtraRounded.name
+                preferences[SHAPE_SCALE] = RockShapePreset.ExtraRounded.scale
+                preferences[REDUCE_MOTION] = true
+                preferences[GLOW_ANIMATED] = false
+                preferences[COMPACT_CARDS] = false
+            }
+            DesignPreset.VividGlass -> {
+                preferences[THEME_STYLE] = ThemeStyle.LiquidGlassBeta.name
+                preferences[GLASS_BLUR] = GlassBlur.High.name
+                preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.GlassCanvas.name
+                preferences[GLOW_ANIMATED] = true
+                preferences[SHAPE_PRESET] = RockShapePreset.Pill.name
+                preferences[SHAPE_SCALE] = RockShapePreset.Pill.scale
+                preferences[NAVIGATION_BAR_STYLE] = NavigationBarStyle.GlassDock.name
+                preferences[REDUCE_MOTION] = false
+            }
+            DesignPreset.CalmFocus -> {
+                preferences[THEME_STYLE] = ThemeStyle.Clean.name
+                preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.Plain.name
+                preferences[GLASS_BLUR] = GlassBlur.Off.name
+                preferences[GLOW_ANIMATED] = false
+                preferences[ANIMATION_STYLE] = AnimationStyle.RockFlow.name
+                preferences[ANIMATION_SPEED] = 0.8f
+                preferences[COMPACT_CARDS] = true
+            }
+        }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[THEME_MODE] = mode.name }

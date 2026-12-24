@@ -91,7 +91,7 @@ fun StandardScreenHeader(
     ) {
         Box(
             Modifier
-                .size(width = 44.dp, height = 5.dp)
+                .size(width = 56.dp, height = 6.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.horizontalGradient(
@@ -233,7 +233,7 @@ fun StandardSettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 68.dp)
             .clip(RockShapes.controlShape())
             .background(rowBackground)
             .then(interactionModifier)
@@ -264,7 +264,7 @@ fun StandardSettingsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(46.dp).graphicsLayer {
+            modifier = Modifier.size(52.dp).graphicsLayer {
                 scaleX = iconScale
                 scaleY = iconScale
             },
@@ -666,7 +666,7 @@ fun <T> RockSegmentedBar(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 52.dp)
                             .graphicsLayer {
                                 scaleX = segmentScale
                                 scaleY = segmentScale

@@ -19,12 +19,12 @@ object RockShapes {
     private fun radius(max: Float): androidx.compose.ui.unit.Dp =
         (max * LocalRockShapeScale.current.coerceIn(0f, 1f)).dp
 
-    val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(18f)
-    val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(22f)
-    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(30f)
-    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(36f)
-    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
-    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(38f)
+    val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(22f)
+    val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(26f)
+    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(36f)
+    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(42f)
+    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(46f)
+    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(44f)
     val Pill: androidx.compose.ui.unit.Dp @Composable get() = radius(999f)
 
     @Composable fun controlShape(): Shape = RoundedCornerShape(Control)
@@ -77,7 +77,7 @@ fun rockSurfaceBorder(role: RockSurfaceRole = RockSurfaceRole.Card): BorderStrok
     val tokens = rockSurfaceTokens(role)
     val liquid = LocalLiquidGlass.current
     return BorderStroke(
-        width = if (liquid) 1.2.dp else 1.dp,
+        width = if (liquid) 1.4.dp else 1.2.dp,
         color = if (liquid) {
             // Bright refractive edge so glass surfaces read clearly over the glow background.
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f * tokens.borderAlpha)

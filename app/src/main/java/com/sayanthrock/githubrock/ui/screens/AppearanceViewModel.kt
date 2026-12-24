@@ -7,6 +7,7 @@ import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.DisplaySize
 import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
@@ -66,6 +67,7 @@ class AppearanceViewModel @Inject constructor(
     fun addForgeHost(host: String) = viewModelScope.launch { preferences.addForgeHost(host) }
     fun removeForgeHost(host: String) = viewModelScope.launch { preferences.removeForgeHost(host) }
 
+    fun applyDesignPreset(preset: DesignPreset) = viewModelScope.launch { preferences.applyDesignPreset(preset) }
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
     fun setSurfaceStyle(style: RockSurfaceStyle) = viewModelScope.launch { preferences.setSurfaceStyle(style) }
     fun setShapePreset(preset: RockShapePreset) = viewModelScope.launch { preferences.setShapePreset(preset) }

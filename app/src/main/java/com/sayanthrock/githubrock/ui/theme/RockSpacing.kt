@@ -20,7 +20,7 @@ object RockSpacing {
     val sm = 12.dp
 
     /** 16 dp — default screen gutter and card content padding. */
-    val md = 16.dp
+    val md = 18.dp
 
     /** 20 dp — breathing room inside generous cards. */
     val lg = 20.dp
@@ -32,5 +32,5 @@ object RockSpacing {
     val xxl = 32.dp
 
     /** The 16 dp gutter used by every top-level screen. */
-    val screen = 18.dp
+    val screen = 20.dp
 }

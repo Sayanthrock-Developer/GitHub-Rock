@@ -6,6 +6,7 @@ import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.CodeColorStyle
 import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
+import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.DisplaySize
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
@@ -35,6 +36,13 @@ class AppearancePreferencesTest {
         assertEquals(ThemeMode.Dark, ThemeMode.fromStored("Dark"))
         assertEquals(ThemeMode.System, ThemeMode.fromStored("unknown"))
         assertEquals(ThemeMode.System, ThemeMode.fromStored(null))
+    }
+
+    @Test fun designPresetsAreTheThreeOneTapLooks() {
+        assertEquals(
+            listOf(DesignPreset.EasyForEveryone, DesignPreset.VividGlass, DesignPreset.CalmFocus),
+            DesignPreset.entries
+        )
     }
 
     @Test fun storedStyleValuesFallBackToClean() {

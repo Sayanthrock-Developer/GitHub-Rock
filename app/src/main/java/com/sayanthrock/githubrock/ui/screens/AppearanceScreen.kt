@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.settings.AccentColor
+import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
@@ -150,6 +151,16 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         state = state,
         onBack = onBack,
         onThemeMode = viewModel::setThemeMode,
+        onDesignPreset = viewModel::applyDesignPreset,
+        onSurfaceStyle = viewModel::setSurfaceStyle,
+        onShapePreset = viewModel::setShapePreset,
+        onShapeScale = viewModel::setShapeScale,
+        onSurfaceOpacity = viewModel::setSurfaceOpacity,
+        onSurfaceBorder = viewModel::setSurfaceBorder,
+        onSurfaceElevation = viewModel::setSurfaceElevation,
+        onSurfaceBlur = viewModel::setSurfaceBlur,
+        onSurfaceContrast = viewModel::setSurfaceContrast,
+        onBackgroundDepth = viewModel::setBackgroundDepth,
         onAccentColor = viewModel::setAccentColor,
         onDynamicColor = viewModel::setDynamicColor,
         onTrueBlack = viewModel::setTrueBlack,
@@ -202,6 +213,7 @@ fun AppearanceContent(
     state: AppearancePreferences,
     onBack: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
+    onDesignPreset: (DesignPreset) -> Unit = {},
     onSurfaceStyle: (RockSurfaceStyle) -> Unit = {},
     onShapePreset: (RockShapePreset) -> Unit = {},
     onShapeScale: (Float) -> Unit = {},
@@ -301,12 +313,15 @@ fun AppearanceContent(
                     }
                 }
             }
+            item { DesignPresetCard(onDesignPreset) }
+            item { FirstTimeHelpCard() }
             item { LanguageSettingCard(state.appLanguageTag) { showLanguagePicker = true } }
             item { AppearanceSectionHeader(tr("Theme")) }
             item { ThemePreview(state) }
             item { ChoiceCard(tr("Design style"), tr("Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass"), Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
             item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages) }
+            item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
             item { AppearanceSectionHeader(tr("Liquid Glass (Beta)")) }
             item { ChoiceCard(tr("Blur"), tr("Glass translucency and sheen intensity"), Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
             item { ChoiceCard(tr("Display background style"), tr("Background shown behind every screen"), Icons.Default.Image, DisplayBackgroundStyle.entries.map { it to it.displayName }, state.displayBackgroundStyle, onDisplayBackgroundStyle) }
@@ -1325,3 +1340,68 @@ private val AccentColor.displayName: String get() = when (this) { AccentColor.De
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }
 
 private val DisplayBackgroundStyle.displayName: String get() = when (this) { DisplayBackgroundStyle.Auto -> "Auto"; DisplayBackgroundStyle.Glow -> "Glow"; DisplayBackgroundStyle.Gradient -> "Gradient"; DisplayBackgroundStyle.Plain -> "Plain"; DisplayBackgroundStyle.GlassCanvas -> "Glass canvas" }
+
+
+/**
+ * One-tap design presets: the whole app changes together. Easy for everyone
+ * is the accessibility preset (biggest text/buttons, high contrast, no
+ * transparency or movement); the others are looks. Every preset writes real
+ * saved settings, and any later tweak simply moves away from the preset.
+ */
+@Composable
+private fun DesignPresetCard(onDesignPreset: (DesignPreset) -> Unit) {
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Text(tr("One-tap design"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                tr("Pick one and the whole app changes at once. Your colour, language and navigation choices stay."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Button(
+                onClick = { onDesignPreset(DesignPreset.EasyForEveryone) },
+                modifier = Modifier.fillMaxWidth().height(60.dp)
+            ) {
+                Text(tr("Easy for everyone"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                tr("Biggest text and buttons, high contrast, calm screen. Best for one-hand use and first-time users."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                OutlinedButton(
+                    onClick = { onDesignPreset(DesignPreset.VividGlass) },
+                    modifier = Modifier.weight(1f).height(56.dp)
+                ) { Text(tr("Vivid glass"), maxLines = 2) }
+                OutlinedButton(
+                    onClick = { onDesignPreset(DesignPreset.CalmFocus) },
+                    modifier = Modifier.weight(1f).height(56.dp)
+                ) { Text(tr("Calm focus"), maxLines = 2) }
+            }
+        }
+    }
+}
+
+/** Clear first-time help, always available here in Settings. */
+@Composable
+private fun FirstTimeHelpCard() {
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Text(tr("New here? Start in 4 steps"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            listOf(
+                tr("1. Home shows your repositories and recent activity."),
+                tr("2. Search finds any repository, user or issue on GitHub."),
+                tr("3. Downloads keeps your apps updated automatically."),
+                tr("4. Tap your profile for notifications, settings and this help again.")
+            ).forEach { step ->
+                Text(step, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                tr("Everything important is in the bottom bar, reachable with one thumb."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
