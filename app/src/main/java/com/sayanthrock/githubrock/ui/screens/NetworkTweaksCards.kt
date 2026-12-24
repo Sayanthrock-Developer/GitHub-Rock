@@ -117,7 +117,7 @@ fun DownloadMirrorCard(
         results = results + list.associateBy { it.id }
         val fastest = MirrorProbe.fastestId(results.values.toList() + list)
         if (selectPickFastest && fastest == null) {
-            error = tr("All mirrors are unreachable right now. Direct GitHub will be used.")
+            error = "All mirrors are unreachable right now. Direct GitHub will be used."
         }
         if (selectPickFastest || (selection == DownloadMirror.PICK_FASTEST_ID && pendingSelection == DownloadMirror.PICK_FASTEST_ID)) {
             onSettingsChange(settings.copy(
