@@ -85,13 +85,17 @@ fun StandardScreenHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    // Curved floating top bar: one glass header card on every screen that
-    // uses the standard header, with room for large text and curved edges.
+    // Curved floating top bar: one Liquid Aurora glass header card on every
+    // screen that uses the standard header, with room for large text and curved edges.
+    val headerShape = RoundedCornerShape(32.dp)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .liquidGlassSpecular(shape = headerShape),
+        shape = headerShape,
         color = rockSurfaceColor(RockSurfaceRole.Card),
-        border = rockSurfaceBorder(RockSurfaceRole.Card)
+        border = rockSurfaceBorder(RockSurfaceRole.Card),
+        shadowElevation = 4.dp
     ) {
     Column(
         modifier = Modifier

@@ -241,25 +241,25 @@ private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorSchem
     )
     ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
-        // Liquid glass: a complete translucent surface system over a vivid
-        // gradient/glow canvas (drawn in GitHubRockTheme), so the blur/glass
-        // effect is clearly visible across the whole app in light and dark.
-        // Alpha stays high enough for readable text; no real-time blur is used.
-        background = if (dark) Color(0xFF0A1226) else Color(0xFFE8F4FF),
-        surface = if (dark) Color(0xFF16233F).copy(alpha = .72f) else Color.White.copy(alpha = .62f),
-        surfaceVariant = if (dark) Color(0xFF1D2F52).copy(alpha = .68f) else Color(0xFFDCEEFF).copy(alpha = .66f),
-        surfaceContainerLowest = if (dark) Color(0xFF0D1830).copy(alpha = .78f) else Color.White.copy(alpha = .72f),
-        surfaceContainerLow = if (dark) Color(0xFF14233F).copy(alpha = .74f) else Color(0xFFF2F9FF).copy(alpha = .68f),
-        surfaceContainer = if (dark) Color(0xFF182A4A).copy(alpha = .76f) else Color(0xFFEAF5FF).copy(alpha = .70f),
-        surfaceContainerHigh = if (dark) Color(0xFF1F3560).copy(alpha = .80f) else Color(0xFFDDF0FF).copy(alpha = .76f),
-        surfaceContainerHighest = if (dark) Color(0xFF284275).copy(alpha = .84f) else Color(0xFFCDE8FF).copy(alpha = .80f),
-        outline = if (dark) Color(0xFF8FB8FF).copy(alpha = .65f) else Color(0xFF5B8DEF).copy(alpha = .55f),
-        outlineVariant = if (dark) Color.White.copy(alpha = .28f) else Color(0xFF7FB2F0).copy(alpha = .45f),
-        onBackground = if (dark) Color(0xFFF2F7FF) else Color(0xFF0B2242),
-        onSurface = if (dark) Color(0xFFF2F7FF) else Color(0xFF0B2242),
-        onSurfaceVariant = if (dark) Color(0xFFBFD4F5) else Color(0xFF33567F),
-        secondary = if (dark) Color(0xFF67E8F9) else Color(0xFF0891B2),
-        tertiary = if (dark) Color(0xFFF0ABFC) else Color(0xFFC026D3)
+        // Liquid Aurora: layered translucent glass surfaces over a luminous
+        // 3-orb radial wash (drawn in RockDisplayBackground), with crisp
+        // refractive outlines and readable contrast floors in light and dark.
+        // No per-item real-time blur is used, keeping lists smooth.
+        background = if (dark) Color(0xFF060C18) else Color(0xFFEEF6FF),
+        surface = if (dark) Color(0xFF0F172A).copy(alpha = .72f) else Color.White.copy(alpha = .76f),
+        surfaceVariant = if (dark) Color(0xFF1A2642).copy(alpha = .70f) else Color(0xFFDFEEFF).copy(alpha = .72f),
+        surfaceContainerLowest = if (dark) Color(0xFF0A1120).copy(alpha = .80f) else Color.White.copy(alpha = .82f),
+        surfaceContainerLow = if (dark) Color(0xFF0F192E).copy(alpha = .74f) else Color(0xFFF3F8FF).copy(alpha = .74f),
+        surfaceContainer = if (dark) Color(0xFF14213B).copy(alpha = .76f) else Color(0xFFEAF3FF).copy(alpha = .76f),
+        surfaceContainerHigh = if (dark) Color(0xFF1C2D4F).copy(alpha = .82f) else Color(0xFFDDEEFF).copy(alpha = .80f),
+        surfaceContainerHighest = if (dark) Color(0xFF253A63).copy(alpha = .86f) else Color(0xFFCCE4FF).copy(alpha = .84f),
+        outline = if (dark) Color(0xFF93C5FD).copy(alpha = .58f) else Color(0xFF60A5FA).copy(alpha = .52f),
+        outlineVariant = if (dark) Color.White.copy(alpha = .22f) else Color.White.copy(alpha = .85f),
+        onBackground = if (dark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
+        onSurface = if (dark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
+        onSurfaceVariant = if (dark) Color(0xFFC4D4EE) else Color(0xFF334B6E),
+        secondary = if (dark) Color(0xFF818CF8) else Color(0xFF4F46E5),
+        tertiary = if (dark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     )
     ThemeStyle.Studio -> copy(background = if (dark) Color(0xFF0B0E12) else Color(0xFFF6F7F9), surface = if (dark) Color(0xFF11161D) else Color.White, surfaceContainer = if (dark) Color(0xFF151B23) else Color(0xFFF0F2F5), surfaceContainerHigh = if (dark) Color(0xFF1B222C) else Color(0xFFE7EBF0))
     ThemeStyle.Midnight -> copy(background = if (dark) Color(0xFF070B14) else Color(0xFFF4F7FC), surface = if (dark) Color(0xFF0D1422) else Color.White, surfaceContainer = if (dark) Color(0xFF121C2D) else Color(0xFFEAF0FA), surfaceContainerHigh = if (dark) Color(0xFF19263A) else Color(0xFFDDE7F5), outlineVariant = primary.copy(alpha = .28f))
@@ -311,7 +311,7 @@ private fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if
 private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.14f }
 
 @Composable
-fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Auto, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {
+fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.ExtraRounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.GlassCanvas, glowAnimated: Boolean = true, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.LiquidGlass, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
