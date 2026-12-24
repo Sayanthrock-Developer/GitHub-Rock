@@ -331,7 +331,7 @@ class TrackedAppsViewModel @Inject constructor(
                 _message.value = when {
                     queued > 0 -> "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
                         "When each download finishes, tap Install there to install the new version." +
-                        if (failures + queueFailures > 0) " ${failures + queueFailures} could not be checked or queued." else ""
+                        (if (failures + queueFailures > 0) " ${failures + queueFailures} could not be checked or queued." else "")
                     failures > 0 -> "Could not check $failures app${if (failures == 1) "" else "s"}. " +
                         "Check your connection and tap Check all apps again."
                     queueFailures > 0 -> "Updates were found but could not be queued. Open Downloads and try again."
