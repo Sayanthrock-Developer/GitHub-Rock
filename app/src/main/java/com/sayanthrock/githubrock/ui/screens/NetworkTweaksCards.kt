@@ -116,6 +116,9 @@ fun DownloadMirrorCard(
     fun applyResults(list: List<MirrorProbeResult>, selectPickFastest: Boolean) {
         results = results + list.associateBy { it.id }
         val fastest = MirrorProbe.fastestId(results.values.toList() + list)
+        if (selectPickFastest && fastest == null) {
+            error = tr("All mirrors are unreachable right now. Direct GitHub will be used.")
+        }
         if (selectPickFastest || (selection == DownloadMirror.PICK_FASTEST_ID && pendingSelection == DownloadMirror.PICK_FASTEST_ID)) {
             onSettingsChange(settings.copy(
                 selectionId = DownloadMirror.PICK_FASTEST_ID,
@@ -259,6 +262,7 @@ fun DownloadMirrorCard(
                     fontWeight = FontWeight.Bold
                 )
             }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             OutlinedButton(
                 onClick = {
                     if (pendingSelection == DownloadMirror.PICK_FASTEST_ID) probeAll(selectPickFastest = false)

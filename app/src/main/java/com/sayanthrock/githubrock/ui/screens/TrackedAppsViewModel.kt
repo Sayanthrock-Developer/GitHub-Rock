@@ -116,35 +116,45 @@ class TrackedAppsViewModel @Inject constructor(
     fun check(app: TrackedAppEntity) {
         viewModelScope.launch {
             _busyIds.value = _busyIds.value + app.id
-            runCatching { refreshInstalledVersions(); updates.checkForUpdate(app.id) }
-                .onSuccess { _message.value = "Checked ${app.owner}/${app.repository}." }
-                .onFailure { _message.value = it.message ?: "Update check failed." }
-            _busyIds.value = _busyIds.value - app.id
+            try {
+                runCatching { refreshInstalledVersions(); updates.checkForUpdate(app.id) }
+                    .onSuccess { _message.value = "Checked ${app.owner}/${app.repository}." }
+                    .onFailure { _message.value = it.message ?: "Update check failed." }
+            } finally {
+                _busyIds.value = _busyIds.value - app.id
+            }
         }
     }
 
     fun checkAll() {
         viewModelScope.launch {
-            // Read from the database, not the UI state: apps.value can still be
-            // empty right after opening the screen.
-            refreshInstalledVersions()
-            val current = dao.observeAll().first().filter { it.enabled }
-            if (current.isEmpty()) {
-                _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
-                    "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
-                return@launch
-            }
-            _busyIds.value = _busyIds.value + current.map { it.id }
-            val failures = updates.checkForUpdates(current.map { it.id }).count { it.isFailure }
-            _busyIds.value = _busyIds.value - current.map { it.id }.toSet()
-            val refreshed = dao.observeAll().first()
-            val updateCount = refreshed.count(::hasPendingAppUpdate)
-            _message.value = when {
-                failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
-                    "$updateCount update${if (updateCount == 1) "" else "s"} available."
-                updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available. " +
-                    "Tap Update on an app, or Update all."
-                else -> "All ${current.size} linked apps are up to date."
+            var ids = emptyList<Long>()
+            try {
+                refreshInstalledVersions()
+                val current = dao.observeAll().first().filter { it.enabled }
+                if (current.isEmpty()) {
+                    _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
+                        "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
+                    return@launch
+                }
+                ids = current.map { it.id }
+                _busyIds.value = _busyIds.value + ids
+                val failures = updates.checkForUpdates(ids).count { it.isFailure }
+                val refreshed = dao.observeAll().first()
+                val updateCount = refreshed.count(::hasPendingAppUpdate)
+                _message.value = when {
+                    failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
+                        "$updateCount update${if (updateCount == 1) "" else "s"} available."
+                    updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available. " +
+                        "Tap Update on an app, or Update all."
+                    else -> "All ${current.size} linked apps are up to date."
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _message.value = error.message ?: "Update check failed. Check your connection and try again."
+            } finally {
+                if (ids.isNotEmpty()) _busyIds.value = _busyIds.value - ids.toSet()
             }
         }
     }
@@ -294,28 +304,41 @@ class TrackedAppsViewModel @Inject constructor(
      */
     fun updateAll() {
         viewModelScope.launch {
+            var ids = emptyList<Long>()
             runCatching {
                 withContext(NonCancellable) {
                     refreshInstalledVersions()
                     val toCheck = dao.observeAll().first().filter { it.enabled }
-                    _busyIds.value = _busyIds.value + toCheck.map { it.id }
-                    updates.checkForUpdates(toCheck.map { it.id })
-                    _busyIds.value = _busyIds.value - toCheck.map { it.id }.toSet()
+                    if (toCheck.isEmpty()) return@withContext Triple(0, 0, 0)
+                    ids = toCheck.map { it.id }
+                    _busyIds.value = _busyIds.value + ids
+                    val failures = try {
+                        updates.checkForUpdates(ids).count { it.isFailure }
+                    } finally {
+                        _busyIds.value = _busyIds.value - ids.toSet()
+                    }
                     val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
                     var queued = 0
+                    var queueFailures = 0
                     pending.forEach { app ->
-                        runCatching { enqueueUpdateDownload(app) }.onSuccess { queued++ }
+                        runCatching { enqueueUpdateDownload(app) }
+                            .onSuccess { queued++ }
+                            .onFailure { queueFailures++ }
                     }
-                    queued
+                    Triple(queued, failures, queueFailures)
                 }
-            }.onSuccess { queued ->
-                _message.value = if (queued == 0) {
-                    "No updates available. All linked apps are up to date."
-                } else {
-                    "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
-                        "When each download finishes, tap Install there to install the new version."
+            }.onSuccess { (queued, failures, queueFailures) ->
+                _message.value = when {
+                    queued > 0 -> "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
+                        "When each download finishes, tap Install there to install the new version." +
+                        if (failures + queueFailures > 0) " ${failures + queueFailures} could not be checked or queued." else ""
+                    failures > 0 -> "Could not check $failures app${if (failures == 1) "" else "s"}. " +
+                        "Check your connection and tap Check all apps again."
+                    queueFailures > 0 -> "Updates were found but could not be queued. Open Downloads and try again."
+                    else -> "No updates available. All linked apps are up to date."
                 }
             }.onFailure { _message.value = it.message ?: "Update all failed." }
+            if (ids.isNotEmpty()) _busyIds.value = _busyIds.value - ids.toSet()
         }
     }
 
