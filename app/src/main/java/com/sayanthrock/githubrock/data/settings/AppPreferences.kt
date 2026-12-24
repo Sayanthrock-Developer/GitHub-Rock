@@ -230,13 +230,10 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     }
 
     // A value stored with an unexpected type by an older build reads as
-    // absent (default) instead of crashing the collector.
-    private fun <T> Preferences.safe(key: Preferences.Key<T>): T? =
-        try {
-            this[key]
-        } catch (error: ClassCastException) {
-            null
-        }
+    // absent (default) instead of crashing the collector. The type check is
+    // reified and inline so it runs here, not at the typed call site.
+    private inline fun <reified T> Preferences.safe(key: Preferences.Key<T>): T? =
+        this[key] as? T
 
     val appearance: Flow<AppearancePreferences> = safeData.map { preferences ->
         AppearancePreferences(
