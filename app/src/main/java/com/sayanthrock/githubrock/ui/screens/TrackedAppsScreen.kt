@@ -746,6 +746,7 @@ fun TrackedAppsScreen(
                                     packageName = item.packageName
                                     installedVersion = item.versionName.orEmpty()
                                     showInstalledPicker = false
+                                    showLinkForm = true
                                     installedSearch = ""
                                 },
                                 modifier = Modifier.fillMaxWidth(),
