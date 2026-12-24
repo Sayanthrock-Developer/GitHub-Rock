@@ -377,7 +377,7 @@ class TrackedAppsViewModel @Inject constructor(
                     }
                 }
             }.onSuccess {
-                _message.value = when {
+                val baseMessage = when {
                     queued > 0 && alreadyReady > 0 ->
                         "Queued $queued update${if (queued == 1) "" else "s"} in Downloads; " +
                             "$alreadyReady already downloaded and ready to install."
@@ -393,6 +393,24 @@ class TrackedAppsViewModel @Inject constructor(
                     queueFailures > 0 -> "Updates were found but could not be queued. Open Downloads and try again."
                     else -> "No updates available. All linked apps are up to date."
                 }
+                // Failures must stay visible even when some updates queued:
+                // the first matching branch above would otherwise hide them.
+                val hasSuccess = queued > 0 || alreadyReady > 0 || alreadyActive > 0
+                val failureNotes = buildList {
+                    if (failures > 0 && hasSuccess) {
+                        add(
+                            "Could not check $failures app${if (failures == 1) "" else "s"}. " +
+                                "Check your connection and tap Check all apps again."
+                        )
+                    }
+                    if (queueFailures > 0 && (hasSuccess || failures > 0)) {
+                        add(
+                            "$queueFailures update${if (queueFailures == 1) "" else "s"} " +
+                                "could not be queued. Open Downloads and try again."
+                        )
+                    }
+                }
+                _message.value = (listOf(baseMessage) + failureNotes).joinToString(" ")
             }.onFailure { _message.value = it.message ?: "Update all failed." }
             if (ids.isNotEmpty()) _busyIds.value = _busyIds.value - ids.toSet()
         }

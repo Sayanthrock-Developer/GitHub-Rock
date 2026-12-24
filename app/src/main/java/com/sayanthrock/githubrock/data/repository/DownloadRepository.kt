@@ -399,12 +399,29 @@ class DownloadRepository @Inject constructor(
      * primary source fails, and retries automatically with backoff.
      */
     private suspend fun schedule(download: DownloadEntity) {
+        // Third candidate for GitHub release assets: when a mirror is primary
+        // and the public browser URL is the fallback, a private repository
+        // still needs the authenticated api.github.com asset URL. Derive it
+        // from the persisted asset id + repository so retries keep it too.
+        // Only for github.com fallbacks, never for forge (Codeberg/Gitea)
+        // assets whose ids belong to another host.
+        val apiFallbackUrl = download.assetId?.takeIf { it > 0L }?.let { assetId ->
+            val repo = download.repositoryFullName?.trim()
+                ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
+            val fallbackHost = download.fallbackUrl?.let {
+                runCatching { java.net.URI(it).host }.getOrNull()
+            }
+            if (repo != null && (fallbackHost == "github.com" || fallbackHost == "api.github.com")) {
+                "https://api.github.com/repos/$repo/releases/assets/$assetId"
+            } else null
+        }?.takeIf { it != download.sourceUrl && it != download.fallbackUrl }
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(
                 workDataOf(
                     DownloadWorker.KEY_ID to download.id,
                     DownloadWorker.KEY_URL to download.sourceUrl,
                     DownloadWorker.KEY_FALLBACK_URL to download.fallbackUrl,
+                    DownloadWorker.KEY_API_FALLBACK_URL to apiFallbackUrl,
                     DownloadWorker.KEY_NAME to download.fileName,
                     DownloadWorker.KEY_SHA256 to download.expectedSha256,
                     DownloadWorker.KEY_CHECKSUM_SOURCE to download.checksumSource,
