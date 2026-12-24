@@ -370,14 +370,7 @@ private fun PremiumBottomBar(
                         )
                         .then(
                             if (style == NavigationBarStyle.GlassDock) {
-                                Modifier.background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary,
-                                            MaterialTheme.colorScheme.secondary
-                                        )
-                                    )
-                                )
+                                Modifier.background(MaterialTheme.colorScheme.primary)
                             } else {
                                 Modifier.background(indicatorColor)
                             }
