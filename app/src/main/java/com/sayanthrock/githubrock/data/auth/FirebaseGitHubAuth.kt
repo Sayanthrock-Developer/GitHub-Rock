@@ -15,6 +15,7 @@ import com.google.firebase.auth.OAuthCredential
 import com.google.firebase.auth.OAuthProvider
 import com.sayanthrock.githubrock.BuildConfig
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Firebase Authentication configuration derived at build time from
@@ -30,8 +31,16 @@ object FirebaseGitHubAuthConfig {
     val isConfigured: Boolean
         get() = isConfiguredValues(projectId, appId, apiKey)
 
+    // Reject placeholders / truncated values instead of showing a
+    // "configured" Firebase login that can only fail at runtime.
+    private val PROJECT_ID_PATTERN = Regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+    private val APP_ID_PATTERN = Regex("^1:[0-9]+:android:[0-9a-fA-F]+$")
+    private val API_KEY_PATTERN = Regex("^AIza[0-9A-Za-z_-]{20,}$")
+
     internal fun isConfiguredValues(projectId: String, appId: String, apiKey: String): Boolean =
-        projectId.isNotBlank() && appId.isNotBlank() && apiKey.isNotBlank()
+        PROJECT_ID_PATTERN.matches(projectId.trim()) &&
+            APP_ID_PATTERN.matches(appId.trim()) &&
+            API_KEY_PATTERN.matches(apiKey.trim())
 
     internal fun authDomainFor(projectId: String): String =
         "${projectId.trim()}.firebaseapp.com"
@@ -65,21 +74,34 @@ object FirebaseGitHubAuthClient {
     internal val GITHUB_SCOPES: List<String> =
         GITHUB_OAUTH_SCOPES.split(' ').filter { it.isNotBlank() }
 
+    private const val AUTH_APP_NAME = "github-rock-auth"
+    private val pendingDeliveryInFlight = AtomicBoolean(false)
+
     fun ensureAuth(context: Context): FirebaseAuth? {
         if (!FirebaseGitHubAuthConfig.isConfigured) return null
         val appContext = context.applicationContext
-        if (FirebaseApp.getApps(appContext).isEmpty()) {
-            FirebaseApp.initializeApp(
-                appContext,
-                FirebaseGitHubAuthConfig.buildOptions(
-                    projectId = FirebaseGitHubAuthConfig.projectId,
-                    appId = FirebaseGitHubAuthConfig.appId,
-                    apiKey = FirebaseGitHubAuthConfig.apiKey
-                )
-            )
+        val options = FirebaseGitHubAuthConfig.buildOptions(
+            projectId = FirebaseGitHubAuthConfig.projectId,
+            appId = FirebaseGitHubAuthConfig.appId,
+            apiKey = FirebaseGitHubAuthConfig.apiKey
+        )
+        val apps = FirebaseApp.getApps(appContext)
+        val defaultApp = apps.firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+        // The google-services plugin auto-initialises the default app. Use it
+        // only when it really is this build's registered app; a stale default
+        // (wrong package/app ID) must not silently hijack sign-in.
+        if (defaultApp != null && optionsMatch(defaultApp.options, options)) {
+            return FirebaseAuth.getInstance(defaultApp)
         }
-        return FirebaseAuth.getInstance()
+        val namedApp = apps.firstOrNull { it.name == AUTH_APP_NAME }
+            ?: FirebaseApp.initializeApp(appContext, options, AUTH_APP_NAME)
+        return FirebaseAuth.getInstance(namedApp)
     }
+
+    internal fun optionsMatch(actual: FirebaseOptions, expected: FirebaseOptions): Boolean =
+        actual.projectId == expected.projectId &&
+            actual.applicationId == expected.applicationId &&
+            actual.apiKey == expected.apiKey
 
     internal fun buildGitHubProvider(auth: FirebaseAuth? = null): OAuthProvider {
         val builder = if (auth != null) {
@@ -100,9 +122,16 @@ object FirebaseGitHubAuthClient {
     ): Boolean {
         val auth = ensureAuth(activity) ?: return false
         val pending = auth.pendingAuthResult ?: return false
+        if (!pendingDeliveryInFlight.compareAndSet(false, true)) return true
         pending
-            .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
-            .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error, activity)) }
+            .addOnSuccessListener(activity) { result ->
+                pendingDeliveryInFlight.set(false)
+                deliverAuthResult(auth, result, onSuccess, onError)
+            }
+            .addOnFailureListener(activity) { error ->
+                pendingDeliveryInFlight.set(false)
+                onError(formatErrorMessage(error, activity))
+            }
         return true
     }
 
@@ -118,9 +147,17 @@ object FirebaseGitHubAuthClient {
         }
         val pending = auth.pendingAuthResult
         if (pending != null) {
-            pending
-                .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
-                .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error, activity)) }
+            if (pendingDeliveryInFlight.compareAndSet(false, true)) {
+                pending
+                    .addOnSuccessListener(activity) { result ->
+                        pendingDeliveryInFlight.set(false)
+                        deliverAuthResult(auth, result, onSuccess, onError)
+                    }
+                    .addOnFailureListener(activity) { error ->
+                        pendingDeliveryInFlight.set(false)
+                        onError(formatErrorMessage(error, activity))
+                    }
+            }
             return
         }
         auth.startActivityForSignInWithProvider(activity, buildGitHubProvider(auth))
@@ -163,7 +200,24 @@ object FirebaseGitHubAuthClient {
                 "Firebase rejected this APK's signing certificate$detailSuffix. Ensure this exact Package and SHA-1 are saved in Firebase Console -> Project Settings -> Your apps, or tap Back to login options and use Continue with GitHub (One-time code)."
             raw.contains("API key not valid", ignoreCase = true) ->
                 "Firebase rejected this build's API key$detailSuffix. Install the latest build, or go back and sign in with Continue with GitHub (One-time code)."
-            raw.contains("canceled", ignoreCase = true) || raw.contains("cancelled", ignoreCase = true) ->
+            errorCode.equals("ERROR_OPERATION_NOT_ALLOWED", ignoreCase = true) ||
+                raw.contains("operation is not allowed", ignoreCase = true) ->
+                "GitHub sign-in is not enabled in Firebase Authentication. Enable the GitHub provider in Firebase Console, or use Continue with GitHub (One-time code)."
+            errorCode.equals("ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL", ignoreCase = true) ->
+                "This email is already linked to another sign-in method in Firebase."
+            errorCode.equals("ERROR_USER_DISABLED", ignoreCase = true) ->
+                "This Firebase account is disabled. Use Continue with GitHub (One-time code)."
+            errorCode.equals("ERROR_TOO_MANY_REQUESTS", ignoreCase = true) ->
+                "Too many sign-in attempts. Wait a few minutes and try again, or use Continue with GitHub (One-time code)."
+            raw.contains("redirect_uri", ignoreCase = true) ||
+                raw.contains("unauthorized domain", ignoreCase = true) ||
+                raw.contains("auth domain", ignoreCase = true) ->
+                "Firebase rejected the sign-in redirect$detailSuffix. Check the GitHub OAuth callback is https://${FirebaseGitHubAuthConfig.authDomainFor(FirebaseGitHubAuthConfig.projectId)}/__/auth/handler, or use Continue with GitHub (One-time code)."
+            errorCode.equals("ERROR_INVALID_CREDENTIAL", ignoreCase = true) ||
+                raw.contains("invalid credential", ignoreCase = true) ->
+                "GitHub sign-in was rejected by Firebase. Check the GitHub OAuth app secret saved in Firebase Console, or use Continue with GitHub (One-time code)."
+            errorCode.equals("ERROR_WEB_CONTEXT_CANCELED", ignoreCase = true) ||
+                raw.contains("canceled", ignoreCase = true) || raw.contains("cancelled", ignoreCase = true) ->
                 "GitHub sign-in was cancelled."
             raw.contains("network", ignoreCase = true) ->
                 "Network error while contacting Firebase Authentication. Check your connection and try again."

@@ -8,7 +8,10 @@ import org.junit.Test
 class FirebaseGitHubAuthTest {
     @Test
     fun `firebase config requires project id, app id, and api key`() {
-        assertTrue(FirebaseGitHubAuthConfig.isConfiguredValues("github-rock", "1:123:android:abc", "AIzaTestKey"))
+        assertTrue(FirebaseGitHubAuthConfig.isConfiguredValues("github-rock-5c804", "1:1094044672698:android:788d68bbc7f67b05469883", "AIzaSyTestKeyTestKeyTestKeyTestKey12"))
+        assertFalse(FirebaseGitHubAuthConfig.isConfiguredValues("github-rock", "1:123:android:abc", "AIzaTestKey"))
+        assertFalse(FirebaseGitHubAuthConfig.isConfiguredValues("YOUR_PROJECT", "1:123:android:abc123", "AIzaSyTestKeyTestKeyTestKeyTestKey12"))
+        assertFalse(FirebaseGitHubAuthConfig.isConfiguredValues("github-rock-5c804", "placeholder", "AIzaSyTestKeyTestKeyTestKeyTestKey12"))
         assertFalse(FirebaseGitHubAuthConfig.isConfiguredValues("", "1:123:android:abc", "AIzaTestKey"))
         assertFalse(FirebaseGitHubAuthConfig.isConfiguredValues("github-rock", "", "AIzaTestKey"))
         assertFalse(FirebaseGitHubAuthConfig.isConfiguredValues("github-rock", "1:123:android:abc", ""))
@@ -25,7 +28,7 @@ class FirebaseGitHubAuthTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `firebase options require complete configuration`() {
-        FirebaseGitHubAuthConfig.buildOptions("", "1:123:android:abc", "AIzaTestKey")
+        FirebaseGitHubAuthConfig.buildOptions("", "1:123:android:abc123", "AIzaSyTestKeyTestKeyTestKeyTestKey12")
     }
 
     @Test
@@ -80,5 +83,18 @@ class FirebaseGitHubAuthTest {
         )
         assertTrue(localizedCertMsg.contains("SHA-1"))
         assertTrue(localizedCertMsg.contains("One-time code"))
+    }
+
+    @Test
+    fun `provider disabled and redirect errors explain firebase setup`() {
+        val disabled = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("This operation is not allowed.")
+        )
+        assertTrue(disabled.contains("not enabled in Firebase"))
+        assertTrue(disabled.contains("One-time code"))
+        val redirect = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("redirect_uri mismatch")
+        )
+        assertTrue(redirect.contains("/__/auth/handler"))
     }
 }
