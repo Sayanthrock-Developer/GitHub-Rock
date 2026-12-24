@@ -421,56 +421,6 @@ fun TrackedAppsScreen(
         }
         }
         }
-        item(key = "app-updates-actions") {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stackActions = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.25f
-            if (stackActions) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { showInstalledPicker = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Android, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Add installed app", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::checkAll,
-                        enabled = busyIds.isEmpty(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Check all apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { showInstalledPicker = true },
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Android, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Add installed app", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::checkAll,
-                        enabled = busyIds.isEmpty(),
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Check all apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        }
         item(key = "app-updates-search") {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         RockSearchBar(
@@ -928,16 +878,6 @@ private fun TrackedAppCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    app.trustedCertificateSha256?.takeIf(String::isNotBlank)?.let { signature ->
-                        Text(
-                            "Signature " + signature.take(16) + "… · tap to copy",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                clipboard.setText(AnnotatedString(signature))
-                            }
                         )
                     }
                     if (app.packageName != null) {
@@ -1055,14 +995,6 @@ private fun TrackedAppCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
-                ReleaseNotesActions(
-                    title = app.latestVersionName ?: app.repository,
-                    tag = app.latestVersionName,
-                    body = notes,
-                    url = app.latestReleaseUrl
-                )
-            }
             app.lastCheckedAt?.let { checkedAt ->
                 Text(
                     "Last checked " + java.time.format.DateTimeFormatter
@@ -1091,7 +1023,6 @@ private fun TrackedAppCard(
                     )
                 }
             }
-            app.packageName?.let { Text("Linked package: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (app.latestApkUrl == null && app.latestVersionName != null) {
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -1129,17 +1060,6 @@ private fun TrackedAppCard(
                     Spacer(Modifier.size(6.dp))
                     Text(if (hasUpdate) "Update" else "Download", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                OutlinedButton(
-                    onClick = onRemove,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(50)
-                ) { Text("Unlink", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
-            if (app.packageName != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("Open") }
-                    TextButton(onClick = onUninstall, modifier = Modifier.weight(1f)) { Text("Uninstall") }
-                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
@@ -1148,11 +1068,6 @@ private fun TrackedAppCard(
                     }
                 }
                 TextButton(onClick = onOlderVersions) { Text("All versions (Stable / Beta)") }
-                ExodusPrivacy.reportUrl(app.packageName)?.let { url ->
-                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
-                        Text("Tracker check (Exodus)")
-                    }
-                }
                 if (app.permanentlyIgnored) {
                     TextButton(onClick = onUnignorePermanently) { Text("Restore updates") }
                 } else if (hasUpdate) {
