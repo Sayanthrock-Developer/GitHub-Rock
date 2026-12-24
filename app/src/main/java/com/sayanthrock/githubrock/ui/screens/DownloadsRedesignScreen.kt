@@ -606,7 +606,7 @@ private fun DownloadListCard(
             if (state in setOf(DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.RETRYING, DownloadState.PAUSED, DownloadState.VERIFYING) || item.downloadedBytes > 0) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(if (item.totalBytes > 0) "${formatDownloadBytes(item.downloadedBytes)} of ${formatDownloadBytes(item.totalBytes)}" else formatDownloadBytes(item.downloadedBytes), style = MaterialTheme.typography.labelMedium.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (state == DownloadState.VERIFYING) "Verifying" else if (item.totalBytes <= 0L) "Downloading" else "$progress%", color = accent, style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.Bold)
+                    Text(if (state == DownloadState.VERIFYING) "Verifying" else if (item.totalBytes <= 0L) downloadStatusLabel(state) else "$progress%", color = accent, style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.Bold)
                 }
                 val targetProgress = if (state == DownloadState.VERIFYING) 1f else progress / 100f
                 val animatedProgress by animateFloatAsState(

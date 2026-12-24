@@ -123,6 +123,7 @@ object FirebaseGitHubAuthClient {
         val auth = ensureAuth(activity) ?: return false
         val pending = auth.pendingAuthResult ?: return false
         if (!pendingDeliveryInFlight.compareAndSet(false, true)) return true
+        pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
         pending
             .addOnSuccessListener(activity) { result ->
                 pendingDeliveryInFlight.set(false)
@@ -148,6 +149,7 @@ object FirebaseGitHubAuthClient {
         val pending = auth.pendingAuthResult
         if (pending != null) {
             if (pendingDeliveryInFlight.compareAndSet(false, true)) {
+                pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
                 pending
                     .addOnSuccessListener(activity) { result ->
                         pendingDeliveryInFlight.set(false)
