@@ -166,7 +166,7 @@ fun TrackedAppsScreen(
                             Modifier.fillMaxWidth().heightIn(max = 420.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            items(state.options, key = { it.tag + "|" + it.assetName }) { option ->
+                            items(state.options.withIndex().toList(), key = { (index, option) -> index.toString() + "|" + option.tag + "|" + option.assetName }) { (_, option) ->
                                 TextButton(
                                     onClick = { viewModel.downloadOlderVersion(state.app, option) },
                                     modifier = Modifier.fillMaxWidth()
@@ -660,12 +660,12 @@ fun TrackedAppsScreen(
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
                         onOpen = {
                             app.packageName?.let { pkg ->
-                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> runCatching { context.startActivity(launchIntent) } }
                             }
                         },
                         onUninstall = {
                             app.packageName?.let { pkg ->
-                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                                runCatching { context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))) }
                             }
                         }
                     )
@@ -707,12 +707,12 @@ fun TrackedAppsScreen(
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
                         onOpen = {
                             app.packageName?.let { pkg ->
-                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> context.startActivity(launchIntent) }
+                                packageManager.getLaunchIntentForPackage(pkg)?.let { launchIntent -> runCatching { context.startActivity(launchIntent) } }
                             }
                         },
                         onUninstall = {
                             app.packageName?.let { pkg ->
-                                context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                                runCatching { context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))) }
                             }
                         }
                     )
@@ -1120,13 +1120,13 @@ private fun TrackedAppCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 app.latestReleaseUrl?.takeIf(String::isNotBlank)?.let { url ->
-                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
                         Text("Release notes")
                     }
                 }
                 TextButton(onClick = onOlderVersions) { Text("Older versions") }
                 ExodusPrivacy.reportUrl(app.packageName)?.let { url ->
-                    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
                         Text("Tracker check (Exodus)")
                     }
                 }

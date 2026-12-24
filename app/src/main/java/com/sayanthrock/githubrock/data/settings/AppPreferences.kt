@@ -16,7 +16,11 @@ import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.io.IOException
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -210,7 +214,14 @@ fun AppearancePreferences.loadingStyleFor(location: LoadingLocation?): LoadingSt
 
 @Singleton
 class AppPreferences @Inject constructor(@ApplicationContext private val context: Context) {
-    val appearance: Flow<AppearancePreferences> = context.dataStore.data.map { preferences ->
+    // A corrupted preferences file must never close the app when a screen
+    // (Customize, Downloads settings) starts collecting: fall back to
+    // defaults for that read instead of crashing the collector.
+    private val safeData = context.dataStore.data.catch { error ->
+        if (error is IOException) emit(emptyPreferences()) else throw error
+    }
+
+    val appearance: Flow<AppearancePreferences> = safeData.map { preferences ->
         AppearancePreferences(
             themeMode = ThemeMode.fromStored(preferences[THEME_MODE]),
             surfaceStyle = RockSurfaceStyle.fromStored(preferences[SURFACE_STYLE]),
@@ -268,28 +279,33 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             compactCards = preferences[COMPACT_CARDS] ?: false,
             reduceMotion = preferences[REDUCE_MOTION] ?: false
         )
+    }.catch { error ->
+        // Stored value with an unexpected type (older build) -> defaults,
+        // never a crash on opening Customize/Downloads settings.
+        if (error is CancellationException) throw error
+        emit(AppearancePreferences())
     }
     val dynamicColor: Flow<Boolean> = appearance.map { it.dynamicColor }
     val appLanguageTag: Flow<String?> = appearance.map { it.appLanguageTag }
-    val biometricLock: Flow<Boolean> = context.dataStore.data.map { it[BIOMETRIC_LOCK] ?: false }
-    val favoriteRepositories: Flow<Set<String>> = context.dataStore.data.map { it[FAVORITE_REPOSITORIES].orEmpty() }
-    val hiddenRepositories: Flow<Set<String>> = context.dataStore.data.map { it[HIDDEN_REPOSITORIES].orEmpty() }
-    val repositorySearchHistory: Flow<List<String>> = context.dataStore.data.map { preferences -> preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.map(String::trim)?.filter(String::isNotBlank).orEmpty() }
-    val whatsNewTranslationLanguage: Flow<String?> = context.dataStore.data.map { it[WHATS_NEW_TRANSLATION_LANGUAGE] }
+    val biometricLock: Flow<Boolean> = safeData.map { it[BIOMETRIC_LOCK] ?: false }
+    val favoriteRepositories: Flow<Set<String>> = safeData.map { it[FAVORITE_REPOSITORIES].orEmpty() }
+    val hiddenRepositories: Flow<Set<String>> = safeData.map { it[HIDDEN_REPOSITORIES].orEmpty() }
+    val repositorySearchHistory: Flow<List<String>> = safeData.map { preferences -> preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.map(String::trim)?.filter(String::isNotBlank).orEmpty() }
+    val whatsNewTranslationLanguage: Flow<String?> = safeData.map { it[WHATS_NEW_TRANSLATION_LANGUAGE] }
     /** Self-hosted Forgejo/Gitea hosts added under Tweaks > Network. */
-    val forgeHosts: Flow<Set<String>> = context.dataStore.data.map { it[FORGE_HOSTS].orEmpty() }
+    val forgeHosts: Flow<Set<String>> = safeData.map { it[FORGE_HOSTS].orEmpty() }
     /** System notifications for new GitHub threads (Settings > Notifications). */
-    val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+    val notificationsEnabled: Flow<Boolean> = safeData.map { it[NOTIFICATIONS_ENABLED] ?: true }
     /** When true, downloads wait for an unmetered (Wi-Fi) network. */
-    val downloadsWifiOnly: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_WIFI_ONLY] ?: false }
+    val downloadsWifiOnly: Flow<Boolean> = safeData.map { it[DOWNLOADS_WIFI_ONLY] ?: false }
     /** When true, completed APK downloads are also exported to Download/GitHubRock. */
-    val downloadsSaveToPublicFolder: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] ?: false }
+    val downloadsSaveToPublicFolder: Flow<Boolean> = safeData.map { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] ?: false }
     /** When true, the app-internal APK file is removed once installation succeeds. */
-    val deleteApkAfterInstall: Flow<Boolean> = context.dataStore.data.map { it[DELETE_APK_AFTER_INSTALL] ?: false }
+    val deleteApkAfterInstall: Flow<Boolean> = safeData.map { it[DELETE_APK_AFTER_INSTALL] ?: false }
     /** When true, the Downloads navigation tab shows a badge for pending app updates. */
-    val pendingUpdatesBadge: Flow<Boolean> = context.dataStore.data.map { it[PENDING_UPDATES_BADGE] ?: true }
+    val pendingUpdatesBadge: Flow<Boolean> = safeData.map { it[PENDING_UPDATES_BADGE] ?: true }
     /** Scheduled background tracked-app update checks (Tweaks > Network). Off by default. */
-    val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = context.dataStore.data.map {
+    val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = safeData.map {
         ScheduledUpdateCheckSettings.fromStored(
             enabled = it[UPDATE_CHECKS_ENABLED] ?: true,
             intervalHours = it[UPDATE_CHECKS_INTERVAL_HOURS],
@@ -297,7 +313,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         )
     }
     /** Download Mirror selection (Tweaks > Network). Direct GitHub by default. */
-    val downloadMirror: Flow<DownloadMirrorSettings> = context.dataStore.data.map {
+    val downloadMirror: Flow<DownloadMirrorSettings> = safeData.map {
         DownloadMirrorSettings(
             enabled = it[DOWNLOAD_MIRROR_ENABLED] ?: false,
             prefix = it[DOWNLOAD_MIRROR_PREFIX].orEmpty(),
@@ -307,17 +323,17 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         )
     }
     /** Update health: hide tracked apps that are not installed on this phone. */
-    val hideNonInstalledApps: Flow<Boolean> = context.dataStore.data.map { it[HIDE_NON_INSTALLED_APPS] ?: false }
+    val hideNonInstalledApps: Flow<Boolean> = safeData.map { it[HIDE_NON_INSTALLED_APPS] ?: false }
     /** Dedupe keys for update-available notifications already shown. */
-    val notifiedUpdateKeys: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
+    val notifiedUpdateKeys: Flow<Set<String>> = safeData.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
     /** Thread ids already notified, prefixed with the account login. */
-    val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
+    val notificationSeenIds: Flow<Set<String>> = safeData.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
     /**
      * Translator feature choices (provider/model, target language and the
      * auto-translate toggle). Editable at any time from Translator settings;
      * this does not change the app UI language.
      */
-    val translatorSettings: Flow<TranslatorSettings> = context.dataStore.data.map { preferences ->
+    val translatorSettings: Flow<TranslatorSettings> = safeData.map { preferences ->
         TranslatorSettings(
             provider = TranslatorProvider.fromStored(preferences[TRANSLATOR_PROVIDER]),
             targetLanguage = preferences[TRANSLATOR_TARGET_LANGUAGE]
@@ -327,7 +343,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         )
     }
     /** Preferred Copilot Fusion effort/model-picker choice. */
-    val copilotModelChoice: Flow<CopilotModelChoice> = context.dataStore.data.map {
+    val copilotModelChoice: Flow<CopilotModelChoice> = safeData.map {
         CopilotModelChoice.fromStored(it[COPILOT_MODEL_CHOICE])
     }
 

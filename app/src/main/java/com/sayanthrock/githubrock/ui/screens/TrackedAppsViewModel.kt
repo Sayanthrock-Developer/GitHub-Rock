@@ -17,11 +17,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +42,7 @@ class TrackedAppsViewModel @Inject constructor(
 ) : ViewModel() {
     /** Persisted update-health option: hide apps not installed on this phone. */
     val hideNonInstalledApps: StateFlow<Boolean> =
-        preferences.hideNonInstalledApps.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        preferences.hideNonInstalledApps.catch { error -> if (error is CancellationException) throw error; emit(false) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setHideNonInstalledApps(hide: Boolean) {
         viewModelScope.launch { preferences.setHideNonInstalledApps(hide) }
@@ -58,7 +60,7 @@ class TrackedAppsViewModel @Inject constructor(
     }
 
     val apps: StateFlow<List<TrackedAppEntity>> =
-        dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        dao.observeAll().catch { error -> if (error is CancellationException) throw error; emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
@@ -294,7 +296,7 @@ class TrackedAppsViewModel @Inject constructor(
             runCatching { refreshInstalledVersions() }
             val current = runCatching { dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored } }
                 .getOrDefault(emptyList())
-            updates.checkForUpdates(current.map { it.id })
+            runCatching { updates.checkForUpdates(current.map { it.id }) }
         }
     }
 

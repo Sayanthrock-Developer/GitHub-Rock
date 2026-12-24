@@ -36,6 +36,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -43,89 +44,96 @@ class AppearanceViewModel @Inject constructor(
     private val preferences: AppPreferences,
     private val updateCheckScheduler: UpdateCheckScheduler
 ) : ViewModel() {
+    // A failed settings write (corrupted store, disk full) must not close
+    // the app when a Customize option is tapped.
+    private fun launchSafe(block: suspend () -> Unit) = viewModelScope.launch {
+        try { block() } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* keep the screen alive; value stays unchanged */ }
+    }
+
     val state: StateFlow<AppearancePreferences> = preferences.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppearancePreferences())
     val forgeHosts: StateFlow<Set<String>> = preferences.forgeHosts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
     val downloadsWifiOnly: StateFlow<Boolean> = preferences.downloadsWifiOnly.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val downloadsSaveToPublicFolder: StateFlow<Boolean> = preferences.downloadsSaveToPublicFolder.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val deleteApkAfterInstall: StateFlow<Boolean> = preferences.deleteApkAfterInstall.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val pendingUpdatesBadge: StateFlow<Boolean> = preferences.pendingUpdatesBadge.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-    fun setDownloadsWifiOnly(enabled: Boolean) = viewModelScope.launch { preferences.setDownloadsWifiOnly(enabled) }
-    fun setDownloadsSaveToPublicFolder(enabled: Boolean) = viewModelScope.launch { preferences.setDownloadsSaveToPublicFolder(enabled) }
-    fun setDeleteApkAfterInstall(enabled: Boolean) = viewModelScope.launch { preferences.setDeleteApkAfterInstall(enabled) }
-    fun setPendingUpdatesBadge(enabled: Boolean) = viewModelScope.launch { preferences.setPendingUpdatesBadge(enabled) }
+    fun setDownloadsWifiOnly(enabled: Boolean) = launchSafe { preferences.setDownloadsWifiOnly(enabled) }
+    fun setDownloadsSaveToPublicFolder(enabled: Boolean) = launchSafe { preferences.setDownloadsSaveToPublicFolder(enabled) }
+    fun setDeleteApkAfterInstall(enabled: Boolean) = launchSafe { preferences.setDeleteApkAfterInstall(enabled) }
+    fun setPendingUpdatesBadge(enabled: Boolean) = launchSafe { preferences.setPendingUpdatesBadge(enabled) }
     val scheduledUpdateChecks: StateFlow<ScheduledUpdateCheckSettings> =
         preferences.scheduledUpdateChecks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScheduledUpdateCheckSettings())
-    fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = viewModelScope.launch {
+    fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = launchSafe {
         preferences.setScheduledUpdateChecks(settings)
         updateCheckScheduler.apply(settings)
     }
-    fun checkTrackedAppsNow() = viewModelScope.launch { updateCheckScheduler.checkNow() }
+    fun checkTrackedAppsNow() = launchSafe { updateCheckScheduler.checkNow() }
     val downloadMirror: StateFlow<DownloadMirrorSettings> =
         preferences.downloadMirror.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadMirrorSettings())
-    fun setDownloadMirror(settings: DownloadMirrorSettings) = viewModelScope.launch { preferences.setDownloadMirror(settings) }
-    fun resetDownloadMirror() = viewModelScope.launch { preferences.resetDownloadMirror() }
-    fun addForgeHost(host: String) = viewModelScope.launch { preferences.addForgeHost(host) }
-    fun removeForgeHost(host: String) = viewModelScope.launch { preferences.removeForgeHost(host) }
+    fun setDownloadMirror(settings: DownloadMirrorSettings) = launchSafe { preferences.setDownloadMirror(settings) }
+    fun resetDownloadMirror() = launchSafe { preferences.resetDownloadMirror() }
+    fun addForgeHost(host: String) = launchSafe { preferences.addForgeHost(host) }
+    fun removeForgeHost(host: String) = launchSafe { preferences.removeForgeHost(host) }
 
-    fun applyDesignPreset(preset: DesignPreset) = viewModelScope.launch { preferences.applyDesignPreset(preset) }
-    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferences.setThemeMode(mode) }
-    fun setSurfaceStyle(style: RockSurfaceStyle) = viewModelScope.launch { preferences.setSurfaceStyle(style) }
-    fun setShapePreset(preset: RockShapePreset) = viewModelScope.launch { preferences.setShapePreset(preset) }
-    fun setShapeScale(value: Float) = viewModelScope.launch { preferences.setShapeScale(value) }
-    fun setSurfaceOpacity(value: Float) = viewModelScope.launch { preferences.setSurfaceOpacity(value) }
-    fun setSurfaceBorder(value: Float) = viewModelScope.launch { preferences.setSurfaceBorder(value) }
-    fun setSurfaceElevation(value: Float) = viewModelScope.launch { preferences.setSurfaceElevation(value) }
-    fun setSurfaceBlur(value: Float) = viewModelScope.launch { preferences.setSurfaceBlur(value) }
-    fun setSurfaceContrast(value: Float) = viewModelScope.launch { preferences.setSurfaceContrast(value) }
-    fun setBackgroundDepth(value: Float) = viewModelScope.launch { preferences.setBackgroundDepth(value) }
-    fun setThemeStyle(style: ThemeStyle) = viewModelScope.launch { preferences.setThemeStyle(style) }
-    fun setGlassBlur(blur: GlassBlur) = viewModelScope.launch { preferences.setGlassBlur(blur) }
-    fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = viewModelScope.launch { preferences.setDisplayBackgroundStyle(style) }
-    fun setGlowAnimated(enabled: Boolean) = viewModelScope.launch { preferences.setGlowAnimated(enabled) }
-    fun setAccentColor(color: AccentColor) = viewModelScope.launch { preferences.setAccentColor(color) }
-    fun setSystemDynamicAccent() = viewModelScope.launch { preferences.setSystemDynamicAccent() }
-    fun setCustomAccentHex(hex: String) = viewModelScope.launch { preferences.setCustomAccentHex(hex) }
-    fun setDisplaySize(size: DisplaySize) = viewModelScope.launch { preferences.setDisplaySize(size) }
-    fun setRefreshRate(rate: DisplayRefreshRate) = viewModelScope.launch { preferences.setRefreshRate(rate) }
-    fun setFontSize(size: FontSize) = viewModelScope.launch { preferences.setFontSize(size) }
-    fun setFontWeight(weight: FontWeightStyle) = viewModelScope.launch { preferences.setFontWeight(weight) }
-    fun setFontFamily(family: AppFontFamily) = viewModelScope.launch { preferences.setFontFamily(family) }
-    fun setAppLanguage(tag: String?) = viewModelScope.launch {
+    fun applyDesignPreset(preset: DesignPreset) = launchSafe { preferences.applyDesignPreset(preset) }
+    fun setThemeMode(mode: ThemeMode) = launchSafe { preferences.setThemeMode(mode) }
+    fun setSurfaceStyle(style: RockSurfaceStyle) = launchSafe { preferences.setSurfaceStyle(style) }
+    fun setShapePreset(preset: RockShapePreset) = launchSafe { preferences.setShapePreset(preset) }
+    fun setShapeScale(value: Float) = launchSafe { preferences.setShapeScale(value) }
+    fun setSurfaceOpacity(value: Float) = launchSafe { preferences.setSurfaceOpacity(value) }
+    fun setSurfaceBorder(value: Float) = launchSafe { preferences.setSurfaceBorder(value) }
+    fun setSurfaceElevation(value: Float) = launchSafe { preferences.setSurfaceElevation(value) }
+    fun setSurfaceBlur(value: Float) = launchSafe { preferences.setSurfaceBlur(value) }
+    fun setSurfaceContrast(value: Float) = launchSafe { preferences.setSurfaceContrast(value) }
+    fun setBackgroundDepth(value: Float) = launchSafe { preferences.setBackgroundDepth(value) }
+    fun setThemeStyle(style: ThemeStyle) = launchSafe { preferences.setThemeStyle(style) }
+    fun setGlassBlur(blur: GlassBlur) = launchSafe { preferences.setGlassBlur(blur) }
+    fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = launchSafe { preferences.setDisplayBackgroundStyle(style) }
+    fun setGlowAnimated(enabled: Boolean) = launchSafe { preferences.setGlowAnimated(enabled) }
+    fun setAccentColor(color: AccentColor) = launchSafe { preferences.setAccentColor(color) }
+    fun setSystemDynamicAccent() = launchSafe { preferences.setSystemDynamicAccent() }
+    fun setCustomAccentHex(hex: String) = launchSafe { preferences.setCustomAccentHex(hex) }
+    fun setDisplaySize(size: DisplaySize) = launchSafe { preferences.setDisplaySize(size) }
+    fun setRefreshRate(rate: DisplayRefreshRate) = launchSafe { preferences.setRefreshRate(rate) }
+    fun setFontSize(size: FontSize) = launchSafe { preferences.setFontSize(size) }
+    fun setFontWeight(weight: FontWeightStyle) = launchSafe { preferences.setFontWeight(weight) }
+    fun setFontFamily(family: AppFontFamily) = launchSafe { preferences.setFontFamily(family) }
+    fun setAppLanguage(tag: String?) = launchSafe {
         preferences.setAppLanguage(tag)
         // Content translation (release notes / What's new) follows the app language.
         preferences.setWhatsNewTranslationLanguage(tag?.substringBefore('-'))
     }
-    fun setLoadingStyle(style: LoadingStyle) = viewModelScope.launch { preferences.setLoadingStyle(style) }
-    fun setLoadingStyleForLocation(location: LoadingLocation, style: LoadingStyle?) = viewModelScope.launch { preferences.setLoadingStyleForLocation(location, style) }
-    fun resetLoadingLocationStyles() = viewModelScope.launch { preferences.resetLoadingLocationStyles() }
-    fun setAnimationStyle(style: AnimationStyle) = viewModelScope.launch { preferences.setAnimationStyle(style) }
-    fun setAnimationSpeed(speed: Float) = viewModelScope.launch { preferences.setAnimationSpeed(speed) }
-    fun setNavigationBarStyle(style: NavigationBarStyle) = viewModelScope.launch { preferences.setNavigationBarStyle(style) }
-    fun setNavigationItems(routes: List<String>) = viewModelScope.launch { preferences.setNavigationItems(routes) }
-    fun resetNavigation() = viewModelScope.launch { preferences.resetNavigation() }
-    fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { preferences.setDynamicColor(enabled) }
-    fun setTrueBlack(enabled: Boolean) = viewModelScope.launch { preferences.setTrueBlack(enabled) }
-    fun setShowImages(enabled: Boolean) = viewModelScope.launch { preferences.setShowImages(enabled) }
-    fun setRemoteImagesEnabled(enabled: Boolean) = viewModelScope.launch { preferences.setRemoteImagesEnabled(enabled) }
-    fun setRemoteImageAvatarOverride(value: RemoteImageOverride) = viewModelScope.launch { preferences.setRemoteImageAvatarOverride(value) }
-    fun setRemoteImageRepositoryArtworkOverride(value: RemoteImageOverride) = viewModelScope.launch { preferences.setRemoteImageRepositoryArtworkOverride(value) }
-    fun setRemoteImageProfileRepositoryOverride(value: RemoteImageOverride) = viewModelScope.launch { preferences.setRemoteImageProfileRepositoryOverride(value) }
-    fun setRemoteImageNetworkPolicy(value: RemoteImageNetworkPolicy) = viewModelScope.launch { preferences.setRemoteImageNetworkPolicy(value) }
-    fun setRemoteImageQuality(value: RemoteImageQuality) = viewModelScope.launch { preferences.setRemoteImageQuality(value) }
-    fun setRemoteImageCache(enabled: Boolean) = viewModelScope.launch { preferences.setRemoteImageCache(enabled) }
-    fun setRemoteImageShape(value: RemoteImageShape) = viewModelScope.launch { preferences.setRemoteImageShape(value) }
-    fun setRemoteImageSize(value: RemoteImageSize) = viewModelScope.launch { preferences.setRemoteImageSize(value) }
-    fun setRemoteImagePlaceholder(value: RemoteImagePlaceholder) = viewModelScope.launch { preferences.setRemoteImagePlaceholder(value) }
-    fun setRemoteImageAnimation(value: RemoteImageAnimation) = viewModelScope.launch { preferences.setRemoteImageAnimation(value) }
-    fun resetRemoteImageSettings() = viewModelScope.launch { preferences.resetRemoteImageSettings() }
-    fun setWorkflowPreview(enabled: Boolean) = viewModelScope.launch { preferences.setWorkflowPreview(enabled) }
-    fun setWorkflowStepDetails(enabled: Boolean) = viewModelScope.launch { preferences.setWorkflowStepDetails(enabled) }
-    fun setStatusColors(enabled: Boolean) = viewModelScope.launch { preferences.setStatusColors(enabled) }
-    fun setActionsControls(enabled: Boolean) = viewModelScope.launch { preferences.setActionsControls(enabled) }
-    fun setRepositoryManager(enabled: Boolean) = viewModelScope.launch { preferences.setRepositoryManager(enabled) }
-    fun setFileTools(enabled: Boolean) = viewModelScope.launch { preferences.setFileTools(enabled) }
-    fun setCompactCards(enabled: Boolean) = viewModelScope.launch { preferences.setCompactCards(enabled) }
-    fun setReduceMotion(enabled: Boolean) = viewModelScope.launch { preferences.setReduceMotion(enabled) }
+    fun setLoadingStyle(style: LoadingStyle) = launchSafe { preferences.setLoadingStyle(style) }
+    fun setLoadingStyleForLocation(location: LoadingLocation, style: LoadingStyle?) = launchSafe { preferences.setLoadingStyleForLocation(location, style) }
+    fun resetLoadingLocationStyles() = launchSafe { preferences.resetLoadingLocationStyles() }
+    fun setAnimationStyle(style: AnimationStyle) = launchSafe { preferences.setAnimationStyle(style) }
+    fun setAnimationSpeed(speed: Float) = launchSafe { preferences.setAnimationSpeed(speed) }
+    fun setNavigationBarStyle(style: NavigationBarStyle) = launchSafe { preferences.setNavigationBarStyle(style) }
+    fun setNavigationItems(routes: List<String>) = launchSafe { preferences.setNavigationItems(routes) }
+    fun resetNavigation() = launchSafe { preferences.resetNavigation() }
+    fun setDynamicColor(enabled: Boolean) = launchSafe { preferences.setDynamicColor(enabled) }
+    fun setTrueBlack(enabled: Boolean) = launchSafe { preferences.setTrueBlack(enabled) }
+    fun setShowImages(enabled: Boolean) = launchSafe { preferences.setShowImages(enabled) }
+    fun setRemoteImagesEnabled(enabled: Boolean) = launchSafe { preferences.setRemoteImagesEnabled(enabled) }
+    fun setRemoteImageAvatarOverride(value: RemoteImageOverride) = launchSafe { preferences.setRemoteImageAvatarOverride(value) }
+    fun setRemoteImageRepositoryArtworkOverride(value: RemoteImageOverride) = launchSafe { preferences.setRemoteImageRepositoryArtworkOverride(value) }
+    fun setRemoteImageProfileRepositoryOverride(value: RemoteImageOverride) = launchSafe { preferences.setRemoteImageProfileRepositoryOverride(value) }
+    fun setRemoteImageNetworkPolicy(value: RemoteImageNetworkPolicy) = launchSafe { preferences.setRemoteImageNetworkPolicy(value) }
+    fun setRemoteImageQuality(value: RemoteImageQuality) = launchSafe { preferences.setRemoteImageQuality(value) }
+    fun setRemoteImageCache(enabled: Boolean) = launchSafe { preferences.setRemoteImageCache(enabled) }
+    fun setRemoteImageShape(value: RemoteImageShape) = launchSafe { preferences.setRemoteImageShape(value) }
+    fun setRemoteImageSize(value: RemoteImageSize) = launchSafe { preferences.setRemoteImageSize(value) }
+    fun setRemoteImagePlaceholder(value: RemoteImagePlaceholder) = launchSafe { preferences.setRemoteImagePlaceholder(value) }
+    fun setRemoteImageAnimation(value: RemoteImageAnimation) = launchSafe { preferences.setRemoteImageAnimation(value) }
+    fun resetRemoteImageSettings() = launchSafe { preferences.resetRemoteImageSettings() }
+    fun setWorkflowPreview(enabled: Boolean) = launchSafe { preferences.setWorkflowPreview(enabled) }
+    fun setWorkflowStepDetails(enabled: Boolean) = launchSafe { preferences.setWorkflowStepDetails(enabled) }
+    fun setStatusColors(enabled: Boolean) = launchSafe { preferences.setStatusColors(enabled) }
+    fun setActionsControls(enabled: Boolean) = launchSafe { preferences.setActionsControls(enabled) }
+    fun setRepositoryManager(enabled: Boolean) = launchSafe { preferences.setRepositoryManager(enabled) }
+    fun setFileTools(enabled: Boolean) = launchSafe { preferences.setFileTools(enabled) }
+    fun setCompactCards(enabled: Boolean) = launchSafe { preferences.setCompactCards(enabled) }
+    fun setReduceMotion(enabled: Boolean) = launchSafe { preferences.setReduceMotion(enabled) }
 
-    fun resetAppearance() = viewModelScope.launch { preferences.resetAppearance() }
+    fun resetAppearance() = launchSafe { preferences.resetAppearance() }
 }
