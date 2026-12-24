@@ -41,6 +41,9 @@ object FirebaseGitHubAuthConfig {
         require(isConfiguredValues(cleanProjectId, appId, apiKey)) {
             "Firebase configuration is incomplete."
         }
+        // Android FirebaseOptions has no setAuthDomain(); Firebase Auth
+        // derives the OAuth redirect domain from the project ID
+        // (see authDomainFor), so setting the project ID is sufficient.
         return FirebaseOptions.Builder()
             .setProjectId(cleanProjectId)
             .setApplicationId(appId.trim())
@@ -158,6 +161,8 @@ object FirebaseGitHubAuthClient {
                 raw.contains("INVALID_CERT_HASH", ignoreCase = true) ||
                 raw.contains("package certificate hash", ignoreCase = true) ->
                 "Firebase rejected this APK's signing certificate$detailSuffix. Ensure this exact Package and SHA-1 are saved in Firebase Console -> Project Settings -> Your apps, or tap Back to login options and use Continue with GitHub (One-time code)."
+            raw.contains("API key not valid", ignoreCase = true) ->
+                "Firebase rejected this build's API key$detailSuffix. Install the latest build, or go back and sign in with Continue with GitHub (One-time code)."
             raw.contains("canceled", ignoreCase = true) || raw.contains("cancelled", ignoreCase = true) ->
                 "GitHub sign-in was cancelled."
             raw.contains("network", ignoreCase = true) ->

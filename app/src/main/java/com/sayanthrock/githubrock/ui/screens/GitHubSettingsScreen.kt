@@ -81,6 +81,7 @@ fun GitHubSettingsScreen(
     onOpenAdvancedInstaller: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onOpenDiagnostics: () -> Unit = {},
     onOpenCustomProperties: () -> Unit = {},
+    onOpenTranslator: () -> Unit = {},
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
     notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
@@ -252,6 +253,13 @@ fun GitHubSettingsScreen(
                         "App customization",
                         "Personalize theme, accent colors, surfaces, shapes, typography, display, and navigation"
                     ) { onOpenAppearance() }
+                }
+            }
+
+            item { StandardSectionHeader("Translator") }
+            item {
+                StandardSettingsGroup {
+                    SettingsRow(RockIcon.Settings, "Translator", "Free translation model, target language and auto-translate") { onOpenTranslator() }
                 }
             }
 

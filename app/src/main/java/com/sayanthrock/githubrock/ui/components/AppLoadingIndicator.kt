@@ -2,18 +2,23 @@ package com.sayanthrock.githubrock.ui.components
 
 import com.sayanthrock.githubrock.core.translation.tr
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,8 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +37,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -42,11 +55,16 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Refresh
 import com.sayanthrock.githubrock.data.settings.LoadingStyle
+import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
+import com.sayanthrock.githubrock.ui.motion.rockPressScale
 import com.sayanthrock.githubrock.ui.theme.LocalLoadingStyle
 import com.sayanthrock.githubrock.ui.theme.LocalReduceMotion
+import com.sayanthrock.githubrock.ui.theme.tabular
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** Consistent loader used by production screens and the customization preview. */
 @Composable
@@ -58,6 +76,13 @@ fun AppLoadingIndicator(
     reduceMotion: Boolean = LocalReduceMotion.current
 ) {
     val normalizedProgress = progress?.coerceIn(0f, 1f)
+    // Honour every reduce-motion source, not just the caller's flag: the app
+    // setting (LocalReduceMotion, via the parameter default), the resolved
+    // motion config (system animator scale 0) — and on low-performance
+    // devices decorative loaders go static instead of burning frames.
+    val motion = LocalRockMotion.current
+    val effectiveReduceMotion = reduceMotion || motion.reduceMotion
+    val staticDecorative = effectiveReduceMotion || motion.lowPerformance
     val height = if (compact) 32.dp else 44.dp
     val loadingSemantics = Modifier.clearAndSetSemantics {
         progressBarRangeInfo = normalizedProgress?.let {
@@ -75,11 +100,21 @@ fun AppLoadingIndicator(
             .then(loadingSemantics),
         contentAlignment = Alignment.Center
     ) {
-        when (style) {
+        if (normalizedProgress != null) {
+            // Real progress always wins over the decorative style: bar-family
+            // styles get a determinate bar, ring-family styles a determinate
+            // ring, both with the true percentage. Never invented.
+            DeterminateLoader(
+                style = style,
+                progress = normalizedProgress,
+                compact = compact,
+                reduceMotion = effectiveReduceMotion,
+            )
+        } else when (style) {
             LoadingStyle.Spinner -> {
-                if (reduceMotion || normalizedProgress != null) {
+                if (effectiveReduceMotion) {
                     CircularProgressIndicator(
-                        progress = { normalizedProgress ?: .72f },
+                        progress = { .72f },
                         modifier = Modifier.size(if (compact) 22.dp else 30.dp),
                         strokeWidth = if (compact) 2.dp else 3.dp
                     )
@@ -92,9 +127,9 @@ fun AppLoadingIndicator(
             }
 
             LoadingStyle.Linear -> {
-                if (reduceMotion || normalizedProgress != null) {
+                if (effectiveReduceMotion) {
                     LinearProgressIndicator(
-                        progress = { normalizedProgress ?: .45f },
+                        progress = { .45f },
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
@@ -103,7 +138,7 @@ fun AppLoadingIndicator(
             }
 
             LoadingStyle.Pulse -> {
-                if (reduceMotion) {
+                if (staticDecorative) {
                     PulseDot(compact = compact, scale = 1f, alpha = 1f)
                 } else {
                     val transition = rememberInfiniteTransition(label = "app-loading-pulse")
@@ -129,65 +164,317 @@ fun AppLoadingIndicator(
                 }
             }
 
-            LoadingStyle.Skeleton -> {
-                SkeletonLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Liquid -> {
-                LiquidLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Orbit -> {
-                OrbitLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Shimmer -> {
-                ShimmerLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Morph -> {
-                MorphLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.RockRing -> {
-                RockRingLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.AuroraWave -> {
-                AuroraWaveLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.CometTrail -> {
-                CometTrailLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Ripple -> {
-                RippleLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Helix -> {
-                HelixLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.Prism -> {
-                PrismLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.SignatureDots -> {
-                SignatureDotsLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-
-            LoadingStyle.WaveRing -> {
-                WaveRingLoader(compact = compact, reduceMotion = reduceMotion)
-            }
-            LoadingStyle.FinishRing -> FinishRingLoader(compact, reduceMotion)
-            LoadingStyle.LeapfrogDots -> LeapfrogDotsLoader(compact, reduceMotion)
-            LoadingStyle.InchwormBar -> InchwormBarLoader(compact, reduceMotion)
-            LoadingStyle.SkeletonReveal -> SkeletonRevealLoader(compact, reduceMotion)
+            LoadingStyle.Skeleton -> SkeletonLoader(compact, staticDecorative)
+            LoadingStyle.Liquid -> LiquidLoader(compact, staticDecorative)
+            LoadingStyle.Orbit -> OrbitLoader(compact, staticDecorative)
+            LoadingStyle.Shimmer -> ShimmerLoader(compact, staticDecorative)
+            LoadingStyle.Morph -> MorphLoader(compact, staticDecorative)
+            LoadingStyle.RockRing -> RockRingLoader(compact, staticDecorative)
+            LoadingStyle.AuroraWave -> AuroraWaveLoader(compact, staticDecorative)
+            LoadingStyle.CometTrail -> CometTrailLoader(compact, staticDecorative)
+            LoadingStyle.Ripple -> RippleLoader(compact, staticDecorative)
+            LoadingStyle.Helix -> HelixLoader(compact, staticDecorative)
+            LoadingStyle.Prism -> PrismLoader(compact, staticDecorative)
+            LoadingStyle.SignatureDots -> SignatureDotsLoader(compact, staticDecorative)
+            LoadingStyle.WaveRing -> WaveRingLoader(compact, staticDecorative)
+            LoadingStyle.FinishRing -> FinishRingLoader(compact, staticDecorative)
+            LoadingStyle.LeapfrogDots -> LeapfrogDotsLoader(compact, staticDecorative)
+            LoadingStyle.InchwormBar -> InchwormBarLoader(compact, staticDecorative)
+            LoadingStyle.SkeletonReveal -> SkeletonRevealLoader(compact, staticDecorative)
         }
     }
 }
 
+
+/** Bar-family styles render determinate progress as a bar; the rest as a ring. */
+private fun LoadingStyle.isBarFamily(): Boolean = when (this) {
+    LoadingStyle.Linear, LoadingStyle.Skeleton, LoadingStyle.Shimmer,
+    LoadingStyle.Liquid, LoadingStyle.InchwormBar, LoadingStyle.SkeletonReveal -> true
+    else -> false
+}
+
+@Composable
+private fun DeterminateLoader(
+    style: LoadingStyle,
+    progress: Float,
+    compact: Boolean,
+    reduceMotion: Boolean,
+) {
+    val animated by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = if (reduceMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)
+        },
+        label = "determinate progress",
+    )
+    if (style.isBarFamily()) {
+        RockDeterminateProgress(
+            progress = animated,
+            compact = compact,
+            showPercent = !compact,
+            animate = false,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        )
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CircularProgressIndicator(
+                progress = { animated },
+                modifier = Modifier.size(if (compact) 24.dp else 34.dp),
+                strokeWidth = if (compact) 2.5.dp else 3.5.dp,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+            )
+            if (!compact) {
+                Text(
+                    text = "${(animated * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge.tabular,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Real determinate progress: gradient fill on a tonal track with an optional
+ * tabular percentage. [progress] is coerced to 0..1 and smoothed with a
+ * spring unless [animate] is false (caller already animated it) or reduced
+ * motion is on. Only ever call this with measured progress.
+ */
+@Composable
+fun RockDeterminateProgress(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showPercent: Boolean = true,
+    animate: Boolean = true,
+    reduceMotion: Boolean = LocalReduceMotion.current,
+) {
+    val target = progress.coerceIn(0f, 1f)
+    val effectiveReduce = reduceMotion || LocalRockMotion.current.reduceMotion
+    val animated by animateFloatAsState(
+        targetValue = target,
+        animationSpec = if (!animate || effectiveReduce) {
+            tween(durationMillis = 0)
+        } else {
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)
+        },
+        label = "rock determinate progress",
+    )
+    val shown = if (animate) animated else target
+    Column(
+        modifier = modifier.clearAndSetSemantics {
+            progressBarRangeInfo = ProgressBarRangeInfo(current = target, range = 0f..1f)
+            stateDescription = "${(target * 100).toInt()} percent loaded"
+        },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (compact) 7.dp else 9.dp)
+                .background(
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    RoundedCornerShape(50),
+                )
+        ) {
+            if (shown > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(shown.coerceIn(0.02f, 1f))
+                        .height(if (compact) 7.dp else 9.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.tertiary,
+                                )
+                            ),
+                            RoundedCornerShape(50),
+                        )
+                )
+            }
+        }
+        if (showPercent) {
+            Text(
+                text = "${(shown * 100).toInt()}%",
+                style = MaterialTheme.typography.labelMedium.tabular,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.End),
+            )
+        }
+    }
+}
+
+/**
+ * Liquid Glass loading card: the chosen loader, a label/detail pair and —
+ * when [progress] is measured — a real determinate bar under them. Built on
+ * [GlassCard], so it inherits the specular edge, contrast scrim and
+ * translucent fallback in every theme.
+ */
+@Composable
+fun RockLoadingCard(
+    label: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    progress: Float? = null,
+    compact: Boolean = false,
+    style: LoadingStyle = LocalLoadingStyle.current,
+    reduceMotion: Boolean = LocalReduceMotion.current,
+) {
+    GlassCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                AppLoadingIndicator(
+                    modifier = Modifier.width(56.dp),
+                    compact = true,
+                    style = style,
+                    reduceMotion = reduceMotion,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = if (compact) {
+                            MaterialTheme.typography.labelLarge
+                        } else {
+                            MaterialTheme.typography.titleMedium
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (detail != null) {
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (progress != null) {
+                RockDeterminateProgress(
+                    progress = progress,
+                    compact = compact,
+                    reduceMotion = reduceMotion,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Loading card that refuses to spin forever: after half of [timeoutMillis]
+ * it admits it is taking a while, and at the timeout it swaps the spinner
+ * for a clear retry state. [onRetry] should restart the underlying work;
+ * tapping Retry also resets the timer. A non-positive timeout disables the
+ * timeout (plain [RockLoadingCard]).
+ */
+@Composable
+fun RockLoadingWithTimeout(
+    label: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    progress: Float? = null,
+    timeoutMillis: Long = 15_000L,
+    onRetry: (() -> Unit)? = null,
+    compact: Boolean = false,
+    style: LoadingStyle = LocalLoadingStyle.current,
+    reduceMotion: Boolean = LocalReduceMotion.current,
+) {
+    var attempt by remember { mutableIntStateOf(0) }
+    var slow by remember { mutableStateOf(false) }
+    var timedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(attempt, timeoutMillis) {
+        slow = false
+        timedOut = false
+        if (timeoutMillis > 0L) {
+            val slowAt = minOf(timeoutMillis / 2, 6_000L)
+            delay(slowAt)
+            slow = true
+            delay(timeoutMillis - slowAt)
+            timedOut = true
+        }
+    }
+    if (!timedOut) {
+        RockLoadingCard(
+            label = label,
+            modifier = modifier,
+            detail = if (slow) tr("Still loading…") else detail,
+            progress = progress,
+            compact = compact,
+            style = style,
+            reduceMotion = reduceMotion,
+        )
+        return
+    }
+    GlassCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(46.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = tr("Taking longer than usual"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = tr("Check your connection and try again."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (onRetry != null) {
+                FilledTonalButton(
+                    onClick = {
+                        attempt++
+                        onRetry()
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.rockPressScale(pressedScale = 0.94f, shape = CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Retry"), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
 
 /**
  * Repository-specific loading surface. It keeps the repository context visible while
@@ -198,59 +485,98 @@ fun RepositoryOperationLoader(
     modifier: Modifier = Modifier,
     label: String = "Loading repository",
     compact: Boolean = false,
-    reduceMotion: Boolean = LocalReduceMotion.current
+    reduceMotion: Boolean = LocalReduceMotion.current,
+    progress: Float? = null,
+    onRetry: (() -> Unit)? = null
 ) {
     val size = if (compact) 44.dp else 56.dp
     val iconSize = if (compact) 20.dp else 26.dp
+    val effectiveReduce = reduceMotion || LocalRockMotion.current.reduceMotion
+    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(if (compact) 18.dp else 22.dp),
+        modifier = modifier.liquidGlassSpecular(shape),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outline.copy(alpha = .42f)
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(
                 horizontal = if (compact) 12.dp else 16.dp,
                 vertical = if (compact) 10.dp else 12.dp
             ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier.size(size),
-                contentAlignment = Alignment.Center
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
+                Box(
                     modifier = Modifier.size(size),
-                    shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = .10f)
-                ) {}
-                Icon(
-                    imageVector = Icons.Default.FolderOpen,
-                    contentDescription = null,
-                    modifier = Modifier.size(iconSize),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                if (!reduceMotion) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(size - 2.dp),
-                        strokeWidth = if (compact) 2.dp else 2.5.dp
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier.size(size),
+                        shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = .10f)
+                    ) {}
+                    Icon(
+                        imageVector = Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(iconSize),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    when {
+                        progress != null -> CircularProgressIndicator(
+                            progress = { progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(size - 2.dp),
+                            strokeWidth = if (compact) 2.dp else 2.5.dp,
+                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        )
+                        !effectiveReduce -> CircularProgressIndicator(
+                            modifier = Modifier.size(size - 2.dp),
+                            strokeWidth = if (compact) 2.dp else 2.5.dp
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        label,
+                        style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        tr("Syncing with GitHub"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (onRetry != null) {
+                    FilledTonalButton(
+                        onClick = onRetry,
+                        shape = CircleShape,
+                        modifier = Modifier.rockPressScale(pressedScale = 0.94f, shape = CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("Retry"), fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                androidx.compose.material3.Text(
-                    label,
-                    style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                )
-                androidx.compose.material3.Text(
-                    tr("Syncing with GitHub"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (progress != null) {
+                RockDeterminateProgress(
+                    progress = progress,
+                    compact = compact,
+                    reduceMotion = effectiveReduce
                 )
             }
         }
@@ -258,38 +584,84 @@ fun RepositoryOperationLoader(
 }
 
 @Composable
-fun RepositoryOperationSkeleton(modifier: Modifier = Modifier, reduceMotion: Boolean = LocalReduceMotion.current) {
+fun RepositoryOperationSkeleton(
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = LocalReduceMotion.current,
+    rows: Int = 3
+) {
+    val effectiveReduce = reduceMotion || LocalRockMotion.current.reduceMotion ||
+        LocalRockMotion.current.lowPerformance
+    val shape = RoundedCornerShape(24.dp)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
+        modifier = modifier.liquidGlassSpecular(shape),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .28f),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outline.copy(alpha = .32f)
         )
     ) {
+        val phase = shimmerPhase(effectiveReduce)
         Column(
             Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            AppLoadingIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                compact = true,
-                style = LoadingStyle.Skeleton,
-                reduceMotion = reduceMotion
-            )
-            AppLoadingIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                compact = true,
-                style = LoadingStyle.Skeleton,
-                reduceMotion = reduceMotion
-            )
-            AppLoadingIndicator(
-                modifier = Modifier.fillMaxWidth(0.62f),
-                compact = true,
-                style = LoadingStyle.Skeleton,
-                reduceMotion = reduceMotion
-            )
+            repeat(rows.coerceIn(1, 6)) { index ->
+                SkeletonRow(
+                    phase = phase,
+                    titleFraction = when (index % 3) {
+                        0 -> 0.72f
+                        1 -> 0.58f
+                        else -> 0.66f
+                    },
+                    subtitleFraction = when (index % 3) {
+                        0 -> 0.48f
+                        1 -> 0.62f
+                        else -> 0.40f
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One skeleton list row (avatar + title/subtitle bones) with a shared
+ * shimmer sweep. Static bones when reduced motion is on.
+ */
+@Composable
+fun RockSkeletonListItem(
+    modifier: Modifier = Modifier,
+    reduceMotion: Boolean = LocalReduceMotion.current,
+    showAvatar: Boolean = true
+) {
+    val effectiveReduce = reduceMotion || LocalRockMotion.current.reduceMotion ||
+        LocalRockMotion.current.lowPerformance
+    val phase = shimmerPhase(effectiveReduce)
+    Box(modifier = modifier) {
+        SkeletonRow(phase = phase, showAvatar = showAvatar)
+    }
+}
+
+/** Card of skeleton rows for whole-screen loading states. */
+@Composable
+fun RockSkeletonCard(
+    modifier: Modifier = Modifier,
+    rows: Int = 3,
+    reduceMotion: Boolean = LocalReduceMotion.current
+) {
+    val effectiveReduce = reduceMotion || LocalRockMotion.current.reduceMotion ||
+        LocalRockMotion.current.lowPerformance
+    GlassCard(modifier = modifier) {
+        val phase = shimmerPhase(effectiveReduce)
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            repeat(rows.coerceIn(1, 8)) { index ->
+                SkeletonRow(
+                    phase = phase,
+                    titleFraction = 0.72f - (index % 3) * 0.09f,
+                    subtitleFraction = 0.48f + (index % 2) * 0.14f
+                )
+            }
         }
     }
 }
@@ -309,47 +681,118 @@ fun AppLoadingIndicator(
     )
 }
 
+/**
+ * Shared shimmer sweep phase, -1 (band off-screen left) to 2 (off-screen
+ * right). One infinite transition drives every bone in a skeleton, so a
+ * whole screen of placeholders costs a single animation. Reduced motion
+ * parks the band off-screen, leaving static bones.
+ */
 @Composable
-private fun SkeletonLoader(compact: Boolean, reduceMotion: Boolean) {
-    if (reduceMotion) {
-        SkeletonBars(shimmerOffset = 0f, compact = compact)
-        return
-    }
-
-    val transition = rememberInfiniteTransition(label = "app-loading-skeleton")
-    val offset by transition.animateFloat(
+private fun shimmerPhase(reduceMotion: Boolean): Float {
+    if (reduceMotion) return -1f
+    val transition = rememberInfiniteTransition(label = "rock-shimmer")
+    val phase by transition.animateFloat(
         initialValue = -1f,
         targetValue = 2f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100),
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "app-loading-skeleton-offset"
+        label = "rock-shimmer-phase"
     )
-    SkeletonBars(shimmerOffset = offset, compact = compact)
+    return phase
+}
+
+/** Width-proportional shimmer brush: the band scales with the bone, any screen size. */
+private fun skeletonBrush(base: Color, highlight: Color, phase: Float, widthPx: Float): Brush {
+    val band = widthPx.coerceAtLeast(1f)
+    val startX = (phase - 0.55f) * band
+    return Brush.linearGradient(
+        colors = listOf(base, highlight, base),
+        start = androidx.compose.ui.geometry.Offset(startX, 0f),
+        end = androidx.compose.ui.geometry.Offset(startX + band * 0.9f, 0f)
+    )
 }
 
 @Composable
-private fun SkeletonBars(shimmerOffset: Float, compact: Boolean) {
-    val base = MaterialTheme.colorScheme.surfaceVariant
+private fun SkeletonBone(
+    modifier: Modifier,
+    phase: Float,
+    shape: RoundedCornerShape = RoundedCornerShape(50)
+) {
+    val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
     val highlight = MaterialTheme.colorScheme.surfaceContainerHighest
+    BoxWithConstraints(modifier = modifier) {
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(maxHeight)
+                .background(skeletonBrush(base, highlight, phase, widthPx), shape)
+        )
+    }
+}
+
+/** Avatar + two text bones, sized like a real list row. */
+@Composable
+private fun SkeletonRow(
+    phase: Float,
+    showAvatar: Boolean = true,
+    titleFraction: Float = 0.72f,
+    subtitleFraction: Float = 0.48f
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(3) { index ->
-            val phase = ((shimmerOffset + index * .42f).coerceIn(0f, 1f))
-            val alpha = .72f + (.28f * phase)
-            Box(
-                modifier = Modifier
-                    .weight(if (index == 0) 1.3f else 1f)
-                    .height(if (compact) 8.dp else 10.dp)
-                    .graphicsLayer { this.alpha = alpha }
-                    .background(
-                        color = if (phase > .35f && phase < .8f) highlight else base,
-                        shape = RoundedCornerShape(50)
-                    )
+        if (showAvatar) {
+            SkeletonBone(
+                modifier = Modifier.size(42.dp),
+                phase = phase,
+                shape = RoundedCornerShape(50)
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SkeletonBone(
+                modifier = Modifier.fillMaxWidth(titleFraction).height(13.dp),
+                phase = phase
+            )
+            SkeletonBone(
+                modifier = Modifier.fillMaxWidth(subtitleFraction).height(11.dp),
+                phase = phase
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkeletonLoader(compact: Boolean, reduceMotion: Boolean) {
+    val phase = shimmerPhase(reduceMotion)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 10.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SkeletonBone(
+            modifier = Modifier.size(if (compact) 26.dp else 36.dp),
+            phase = phase,
+            shape = RoundedCornerShape(50)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
+        ) {
+            SkeletonBone(
+                modifier = Modifier.fillMaxWidth(0.78f).height(if (compact) 9.dp else 11.dp),
+                phase = phase
+            )
+            SkeletonBone(
+                modifier = Modifier.fillMaxWidth(0.52f).height(if (compact) 8.dp else 10.dp),
+                phase = phase
             )
         }
     }
@@ -407,37 +850,29 @@ private fun OrbitLoader(compact: Boolean, reduceMotion: Boolean) {
 
 @Composable
 private fun ShimmerLoader(compact: Boolean, reduceMotion: Boolean) {
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.surfaceContainerHighest
-    if (reduceMotion) {
+    val phase = shimmerPhase(reduceMotion)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (compact) 12.dp else 8.dp)
+            .height(if (compact) 9.dp else 11.dp)
+    ) {
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (compact) 12.dp else 8.dp)
-                .height(if (compact) 8.dp else 10.dp)
-                .background(base, RoundedCornerShape(50))
+                .height(maxHeight)
+                .background(
+                    skeletonBrush(
+                        base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                        highlight = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        phase = phase,
+                        widthPx = widthPx
+                    ),
+                    RoundedCornerShape(50)
+                )
         )
-        return
     }
-    val transition = rememberInfiniteTransition(label = "app-loading-shimmer")
-    val offset by transition.animateFloat(
-        initialValue = -1.2f,
-        targetValue = 1.2f,
-        animationSpec = infiniteRepeatable(tween(1050), repeatMode = RepeatMode.Restart),
-        label = "app-loading-shimmer-offset"
-    )
-    val brush = Brush.linearGradient(
-        colors = listOf(base, highlight, base),
-        start = androidx.compose.ui.geometry.Offset(offset * 500f, 0f),
-        end = androidx.compose.ui.geometry.Offset((offset + .8f) * 500f, 0f)
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (compact) 12.dp else 8.dp)
-            .height(if (compact) 8.dp else 10.dp)
-            .background(brush, RoundedCornerShape(50))
-    )
 }
 
 @Composable

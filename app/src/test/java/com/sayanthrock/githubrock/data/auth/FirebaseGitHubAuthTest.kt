@@ -17,6 +17,10 @@ class FirebaseGitHubAuthTest {
     @Test
     fun `firebase auth domain uses trimmed project id`() {
         assertEquals("github-rock.firebaseapp.com", FirebaseGitHubAuthConfig.authDomainFor(" github-rock "))
+        assertEquals(
+            "github-rock-5c804.firebaseapp.com",
+            FirebaseGitHubAuthConfig.authDomainFor("github-rock-5c804")
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -46,6 +50,15 @@ class FirebaseGitHubAuthTest {
             "Network error while contacting Firebase Authentication. Check your connection and try again.",
             FirebaseGitHubAuthClient.formatErrorMessage(IllegalStateException("A network error occurred"))
         )
+    }
+
+    @Test
+    fun `invalid api key message explains latest build and one-time code fallback`() {
+        val msg = FirebaseGitHubAuthClient.formatErrorMessage(
+            IllegalStateException("An internal error has occurred. [ API key not valid. Please pass a valid API key. ]")
+        )
+        assertTrue(msg.contains("latest build"))
+        assertTrue(msg.contains("One-time code"))
     }
 
     @Test

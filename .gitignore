@@ -20,6 +20,9 @@ dist/
 
 # Local and backend secrets
 google-services.json
+# The app config is a public Firebase identifier (not a secret) and is
+# committed so CI/release builds connect to the GitHub-Rock project.
+!app/google-services.json
 .env
 .env.*
 !*.env.example

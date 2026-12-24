@@ -1,6 +1,9 @@
 package com.sayanthrock.githubrock.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
@@ -54,7 +63,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
+import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.theme.LocalReduceMotion
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
@@ -62,19 +74,34 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
 import com.sayanthrock.githubrock.ui.theme.tabular
 
+/** State-change duration honouring both reduce-motion switches; 0 = instant. */
+@Composable
+private fun rockStateMillis(baseMillis: Int = RockMotion.Fast): Int =
+    if (LocalReduceMotion.current || LocalRockMotion.current.reduceMotion) 0 else baseMillis
+
 @Composable
 fun StandardScreenHeader(
     title: String,
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    // Curved floating top bar: one glass header card on every screen that
+    // uses the standard header, with room for large text and curved edges.
+    Surface(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        color = rockSurfaceColor(RockSurfaceRole.Card),
+        border = rockSurfaceBorder(RockSurfaceRole.Card)
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.md),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         Box(
             Modifier
-                .size(width = 44.dp, height = 5.dp)
+                .size(width = 56.dp, height = 6.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.horizontalGradient(
@@ -101,6 +128,7 @@ fun StandardScreenHeader(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
     }
 }
 
@@ -152,7 +180,10 @@ fun StandardSettingsGroup(
         color = rockSurfaceColor(RockSurfaceRole.Card),
         border = rockSurfaceBorder(RockSurfaceRole.Card)
     ) {
-        Column(content = content)
+        Column(
+            modifier = Modifier.liquidGlassSpecular(RockShapes.cardShape()),
+            content = content
+        )
     }
 }
 
@@ -171,40 +202,86 @@ fun StandardSettingsRow(
     subtitle: String,
     onClick: (() -> Unit)? = null,
     destructive: Boolean = false,
+    selected: Boolean = false,
+    enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    val containerColor = if (destructive) {
-        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
-    } else {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-    }
+    val stateMillis = rockStateMillis()
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            destructive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        },
+        animationSpec = tween(stateMillis),
+        label = "settings row icon container",
+    )
+    val rowBackground by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(stateMillis),
+        label = "settings row background",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.06f else 1f,
+        animationSpec = tween(stateMillis),
+        label = "settings row icon scale",
+    )
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
-    val focusedState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val focusedState = remember { mutableStateOf(false) }
     val interactionModifier = if (onClick == null) {
         Modifier
     } else {
         Modifier
             .onFocusChanged { focusedState.value = it.isFocused }
-            .focusable()
-            .clickable(role = Role.Button, onClick = onClick)
+            .focusable(enabled = enabled)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 68.dp)
+            .clip(RockShapes.controlShape())
+            .background(rowBackground)
             .then(interactionModifier)
-            .rockPressScale(enabled = onClick != null)
-            .then(if (isTv && onClick != null && focusedState.value) Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), RockShapes.controlShape()) else Modifier)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
+            .rockPressScale(
+                enabled = onClick != null && enabled,
+                pressedScale = 0.985f,
+                shape = RoundedCornerShape(14.dp),
+                highlightColor = accent,
+            )
+            .then(
+                when {
+                    onClick != null && focusedState.value ->
+                        Modifier.border(
+                            BorderStroke(if (isTv) 3.dp else 2.dp, MaterialTheme.colorScheme.primary),
+                            RockShapes.controlShape()
+                        )
+                    selected ->
+                        Modifier.border(
+                            BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+                            RockShapes.controlShape()
+                        )
+                    else -> Modifier
+                }
+            )
             .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(46.dp),
+            modifier = Modifier.size(52.dp).graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            },
             shape = RoundedCornerShape(16.dp),
             color = containerColor,
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+            border = BorderStroke(1.dp, accent.copy(alpha = if (selected) 0.55f else 0.28f))
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
@@ -300,7 +377,10 @@ fun RockScreenHeroHeader(
         if (onBack != null) {
             Surface(
                 onClick = onBack,
-                modifier = Modifier.size(46.dp).rockPressScale(),
+                modifier = Modifier.size(46.dp).rockPressScale(
+                    pressedScale = 0.92f,
+                    shape = RoundedCornerShape(16.dp),
+                ),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -347,12 +427,14 @@ fun RockExpressiveHeroCard(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(RockSpacing.lg),
     onClick: (() -> Unit)? = null,
+    selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RockShapes.largeCardShape()
     val cardContent: @Composable () -> Unit = {
         Box(
             modifier = Modifier
+                .liquidGlassSpecular(shape = shape, selected = selected)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -376,13 +458,19 @@ fun RockExpressiveHeroCard(
             )
         }
     }
+    val heroBorder = if (selected) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
+    } else {
+        rockSurfaceBorder(RockSurfaceRole.Elevated)
+    }
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth().rockPressScale(),
+            modifier = modifier.fillMaxWidth().rockPressScale(shape = shape),
             shape = shape,
             color = rockSurfaceColor(RockSurfaceRole.Elevated),
-            border = rockSurfaceBorder(RockSurfaceRole.Elevated),
+            border = heroBorder,
+            shadowElevation = if (selected) 7.dp else 3.dp,
             content = cardContent
         )
     } else {
@@ -390,7 +478,8 @@ fun RockExpressiveHeroCard(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = rockSurfaceColor(RockSurfaceRole.Elevated),
-            border = rockSurfaceBorder(RockSurfaceRole.Elevated),
+            border = heroBorder,
+            shadowElevation = if (selected) 7.dp else 3.dp,
             content = cardContent
         )
     }
@@ -407,17 +496,29 @@ fun RockSearchBar(
     onSubmit: (() -> Unit)? = null,
     onClear: () -> Unit = { onQueryChange("") }
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.primary.copy(alpha = if (focused) 0.95f else 0.34f),
+        animationSpec = tween(rockStateMillis()),
+        label = "search bar border",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (focused) 1f else 0.92f),
+        animationSpec = tween(rockStateMillis()),
+        label = "search bar container",
+    )
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.34f))
+        color = containerColor,
+        border = BorderStroke(if (focused) 2.dp else 1.2.dp, borderColor),
+        shadowElevation = if (focused) 4.dp else 0.dp
     ) {
         val textFieldModifier = if (focusRequester != null) {
             Modifier.fillMaxWidth().focusRequester(focusRequester)
         } else {
             Modifier.fillMaxWidth()
-        }
+        }.onFocusChanged { focused = it.isFocused }
         TextField(
             value = query,
             onValueChange = onQueryChange,
@@ -432,7 +533,10 @@ fun RockSearchBar(
             },
             trailingIcon = if (query.isNotEmpty()) {
                 {
-                    IconButton(onClick = onClear) {
+                    IconButton(
+                        onClick = onClear,
+                        modifier = Modifier.rockPressScale(pressedScale = 0.88f, shape = CircleShape)
+                    ) {
                         Icon(
                             RockIcon.Close.vector(),
                             contentDescription = tr("Clear search"),
@@ -480,7 +584,15 @@ fun RockFilterPill(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.rockPressScale(),
+        modifier = modifier.rockPressScale(
+            pressedScale = 0.93f,
+            shape = CircleShape,
+            highlightColor = if (selected) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+        ),
         shape = CircleShape,
         label = {
             Text(
@@ -536,30 +648,69 @@ fun <T> RockSegmentedBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             options.forEach { option ->
-                val isSelected = option == selected
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 40.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.Tab,
-                            onClick = { onSelect(option) }
-                        )
-                        .rockPressScale(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs)) {
-                        Text(
-                            text = labelFor(option),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                key(option) {
+                    val isSelected = option == selected
+                    val stateMillis = rockStateMillis(RockMotion.Standard)
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.Transparent
+                        },
+                        animationSpec = tween(stateMillis),
+                        label = "segmented container",
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(stateMillis),
+                        label = "segmented content",
+                    )
+                    val segmentScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0.97f,
+                        animationSpec = tween(stateMillis),
+                        label = "segmented scale",
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .graphicsLayer {
+                                scaleX = segmentScale
+                                scaleY = segmentScale
+                            }
+                            .clip(RoundedCornerShape(20.dp))
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
+                                onClick = { onSelect(option) }
+                            )
+                            .rockPressScale(
+                                pressedScale = 0.94f,
+                                shape = RoundedCornerShape(20.dp),
+                                highlightColor = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            ),
+                        shape = RoundedCornerShape(20.dp),
+                        color = containerColor,
+                        contentColor = contentColor,
+                        shadowElevation = if (isSelected) 3.dp else 0.dp
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs)) {
+                            Text(
+                                text = labelFor(option),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -582,7 +733,9 @@ fun RockStatTile(
         border = BorderStroke(1.dp, accent.copy(alpha = 0.38f))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 12.dp),
+            modifier = Modifier
+                .liquidGlassSpecular(RockShapes.smallCardShape())
+                .padding(horizontal = RockSpacing.sm, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -621,7 +774,10 @@ fun RockEmptyStateCard(
         border = rockSurfaceBorder(RockSurfaceRole.Card)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = RockSpacing.lg, vertical = RockSpacing.xl),
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSpecular(RockShapes.cardShape())
+                .padding(horizontal = RockSpacing.lg, vertical = RockSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
         ) {
@@ -652,7 +808,11 @@ fun RockEmptyStateCard(
                 textAlign = TextAlign.Center
             )
             if (actionLabel != null && onAction != null) {
-                FilledTonalButton(onClick = onAction, shape = CircleShape) {
+                FilledTonalButton(
+                    onClick = onAction,
+                    shape = CircleShape,
+                    modifier = Modifier.rockPressScale(pressedScale = 0.94f, shape = CircleShape)
+                ) {
                     Text(actionLabel, fontWeight = FontWeight.SemiBold)
                 }
             }

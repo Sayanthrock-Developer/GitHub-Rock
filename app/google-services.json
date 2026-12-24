@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1094044672698",
+    "project_id": "github-rock-5c804",
+    "storage_bucket": "github-rock-5c804.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1094044672698:android:788d68bbc7f67b05469883",
+        "android_client_info": {
+          "package_name": "com.sayanthrock.githubrock"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDm2c45pWN7ZK7xp25geJ6ZGrF8TH8oOMM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1094044672698:android:92b21492d096ae77469883",
+        "android_client_info": {
+          "package_name": "com.sayanthrock.githubrock.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDm2c45pWN7ZK7xp25geJ6ZGrF8TH8oOMM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
