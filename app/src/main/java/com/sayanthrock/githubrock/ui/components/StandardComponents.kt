@@ -85,8 +85,18 @@ fun StandardScreenHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    // Curved floating top bar: one glass header card on every screen that
+    // uses the standard header, with room for large text and curved edges.
+    Surface(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        color = rockSurfaceColor(RockSurfaceRole.Card),
+        border = rockSurfaceBorder(RockSurfaceRole.Card)
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.md),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         Box(
@@ -118,6 +128,7 @@ fun StandardScreenHeader(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
     }
 }
 
