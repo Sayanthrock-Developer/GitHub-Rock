@@ -62,3 +62,21 @@ installation on repositories the user controls.
   All / Stable / Beta filters; tapping one downloads that exact version.
 - Installing still goes through Android's system installer confirmation;
   nothing installs silently.
+
+## ETag + token: unchanged apps cost no quota
+
+Cached GitHub 304 responses still count against the rate limit **without**
+a token (verified 14 Dec: unchanged latest-release checks used quota even
+on 304). So every conditional release check sends the signed-in user's
+token together with the stored ETag:
+
+- ETags are stored per repository + channel (`release-etags` prefs; only
+  ETags are stored, never the token).
+- `latestReleaseConditional` / `releasesConditional` send
+  `If-None-Match: <stored ETag>` to `api.github.com`; the GitHub client's
+  AuthInterceptor attaches `Authorization: Bearer …` for the signed-in
+  user on that HTTPS host only (never Guest mode, never forge/mirror/
+  download hosts, header redacted in logs).
+- Unchanged release → authenticated **304**, which does not count against
+  the primary rate limit; the tracked row's stored release is reused.
+- Changed release → 200 with a new ETag, which replaces the stored one.

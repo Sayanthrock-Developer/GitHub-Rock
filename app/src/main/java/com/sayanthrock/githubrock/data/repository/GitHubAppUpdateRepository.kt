@@ -21,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Named
 import java.net.URI
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -40,6 +42,7 @@ data class AppReleaseCheck(
  */
 @Singleton
 class GitHubAppUpdateRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val api: GitHubRestApi,
     private val trackedApps: TrackedAppDao,
     private val preferences: AppPreferences,
@@ -260,6 +263,50 @@ class GitHubAppUpdateRepository @Inject constructor(
     }
 
 
+
+    // Stored ETags for conditional release checks. The request goes through
+    // the GitHub client whose AuthInterceptor attaches the signed-in user's
+    // token on api.github.com (HTTPS, never Guest, never other hosts), so an
+    // unchanged release answers 304 and costs no primary rate-limit quota.
+    // Without a token a 304 still counts, so the token must ride along.
+    // The token itself is never stored or logged here; only ETags are kept.
+    private val etagPrefs get() = context.getSharedPreferences("release-etags", Context.MODE_PRIVATE)
+    private fun etagKey(app: TrackedAppEntity, kind: String) =
+        "$kind:${app.owner.lowercase()}/${app.repository.lowercase()}:${app.includePrereleases}:${app.assetPattern.orEmpty()}"
+    private fun storedEtag(app: TrackedAppEntity, kind: String): String? =
+        if (app.latestVersionName.isNullOrBlank() || app.latestApkUrl.isNullOrBlank()) null
+        else etagPrefs.getString(etagKey(app, kind), null)
+    private fun saveEtag(app: TrackedAppEntity, kind: String, etag: String?) {
+        if (!etag.isNullOrBlank()) etagPrefs.edit().putString(etagKey(app, kind), etag).apply()
+    }
+    /** Release rebuilt from the tracked row when GitHub answers 304 (unchanged). */
+    private fun unchangedRelease(app: TrackedAppEntity): Release = Release(
+        id = 0L, tagName = app.latestVersionName.orEmpty(), name = app.latestVersionName,
+        body = app.releaseNotes, prerelease = app.latestIsPrerelease,
+        publishedAt = app.latestReleasePublishedAt, htmlUrl = app.latestReleaseUrl,
+        assets = listOfNotNull(app.latestApkUrl?.let { url ->
+            ReleaseAsset(id = app.latestAssetId ?: 0L,
+                name = app.latestAssetName ?: url.substringAfterLast('/'),
+                size = app.latestAssetSize ?: 0L, downloadUrl = url,
+                browserDownloadUrl = url, digest = app.latestAssetDigest,
+                updatedAt = app.latestAssetUpdatedAt)
+        })
+    )
+    private suspend fun latestReleaseConditional(app: TrackedAppEntity): Release {
+        val response = api.latestReleaseConditional(app.owner, app.repository, storedEtag(app, "latest"))
+        if (response.code() == 304) return unchangedRelease(app)
+        if (!response.isSuccessful) throw HttpException(response)
+        saveEtag(app, "latest", response.headers()["ETag"])
+        return response.body() ?: throw IllegalStateException("Empty latest-release response.")
+    }
+    private suspend fun releasesConditional(app: TrackedAppEntity): List<Release>? {
+        val response = api.releasesConditional(app.owner, app.repository, 30, storedEtag(app, "list"))
+        if (response.code() == 304) return null // unchanged; caller uses stored row
+        if (!response.isSuccessful) throw HttpException(response)
+        saveEtag(app, "list", response.headers()["ETag"])
+        return response.body() ?: emptyList()
+    }
+
     /**
      * GitHub release lookup with a shared-IP fallback: when the REST API
      * is rate-limited (anonymous quota is shared per public IP), read a
@@ -270,12 +317,13 @@ class GitHubAppUpdateRepository @Inject constructor(
     private suspend fun githubReleaseWithFallback(app: TrackedAppEntity): Release {
         try {
             return if (app.includePrereleases) {
-                val releases = api.releases(app.owner, app.repository)
-                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                val releases = releasesConditional(app)
+                if (releases == null) unchangedRelease(app)
+                else pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
                     ?: pickRelease(releases, true)
                     ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             } else try {
-                val latest = api.latestRelease(app.owner, app.repository)
+                val latest = latestReleaseConditional(app)
                 if (selectApkAsset(latest.assets, app.assetPattern) != null) latest
                 else {
                     // Latest release has no matching APK (e.g. source-only
