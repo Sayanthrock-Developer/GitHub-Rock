@@ -58,29 +58,31 @@ class InstallerService @Inject constructor(
         privileged.requestAuthorization(onResult)
 
     suspend fun install(request: InstallRequest): InstallOutcome =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Main.immediate) {
             val preferred = preferences.mode
             if (preferred == InstallerMode.STANDARD) return@withContext standard.install(request)
-            if (preferred == InstallerMode.THIRD_PARTY) {
-                return@withContext when (val outcome =
-                    thirdParty.install(request, preferences.thirdPartyPackage)) {
+            withContext(Dispatchers.IO) {
+                if (preferred == InstallerMode.THIRD_PARTY) {
+                    return@withContext when (val outcome =
+                        thirdParty.install(request, preferences.thirdPartyPackage)) {
+                        is InstallOutcome.FellBackToStandard -> {
+                            val fallback = withContext(Dispatchers.Main.immediate) { standard.install(request) }
+                            if (fallback is InstallOutcome.Started)
+                                InstallOutcome.FellBackToStandard(outcome.reason)
+                            else fallback
+                        }
+                        else -> outcome
+                    }
+                }
+                when (val outcome = privileged.install(request, preferred)) {
                     is InstallOutcome.FellBackToStandard -> {
-                        val fallback = standard.install(request)
+                        val fallback = withContext(Dispatchers.Main.immediate) { standard.install(request) }
                         if (fallback is InstallOutcome.Started)
                             InstallOutcome.FellBackToStandard(outcome.reason)
                         else fallback
                     }
                     else -> outcome
                 }
-            }
-            when (val outcome = privileged.install(request, preferred)) {
-                is InstallOutcome.FellBackToStandard -> {
-                    val fallback = standard.install(request)
-                    if (fallback is InstallOutcome.Started)
-                        InstallOutcome.FellBackToStandard(outcome.reason)
-                    else fallback
-                }
-                else -> outcome
             }
         }
 

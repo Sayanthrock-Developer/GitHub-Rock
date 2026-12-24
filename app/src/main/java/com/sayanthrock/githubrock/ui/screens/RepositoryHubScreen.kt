@@ -210,17 +210,19 @@ fun RepositoryHubScreen(
                 contentListState = repositoryContentListState,
                 installedStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get),
                 onDownload = { asset ->
-                    val downloadUrl = asset.downloadUrl
+                    val primaryUrl = asset.browserDownloadUrl?.takeIf(String::isNotBlank) ?: asset.downloadUrl
+                    val fallbackUrl = asset.downloadUrl.takeIf { it.isNotBlank() && it != primaryUrl }
+                        ?: asset.browserDownloadUrl?.takeIf { it.isNotBlank() && it != primaryUrl }
                     val release = state.releases.firstOrNull { candidate -> candidate.assets.any { it.id == asset.id } }
                     downloadsViewModel.enqueue(
-                        url = downloadUrl,
+                        url = primaryUrl,
                         fileName = asset.name,
                         repositoryFullName = displayedRepository?.fullName,
                         releaseName = release?.name ?: release?.tagName,
                         releaseUrl = displayedRepository?.htmlUrl?.trimEnd('/')?.plus("/releases/tag/${release?.tagName}")?.takeIf { release != null },
                         assetId = asset.id,
                         expectedSha256 = ChecksumVerifier.parseGitHubSha256Digest(asset.digest),
-                        fallbackUrl = asset.browserDownloadUrl?.takeIf { it.isNotBlank() && it != downloadUrl }
+                        fallbackUrl = fallbackUrl
                     )
                     scope.launch { snackbar.showSnackbar("${asset.name} added to Downloads") }
                 },

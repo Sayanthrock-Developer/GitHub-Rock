@@ -193,6 +193,8 @@ class DownloadsViewModel @Inject constructor(
     fun queuePendingUpdates(apps: List<TrackedAppEntity>, onResult: (String) -> Unit) {
         viewModelScope.launch {
             var queued = 0
+            var alreadyReady = 0
+            var alreadyActive = 0
             withContext(NonCancellable) {
                 apps.forEach { app ->
                     val url = app.latestApkUrl ?: return@forEach
@@ -208,12 +210,28 @@ class DownloadsViewModel @Inject constructor(
                             assetId = app.latestAssetId,
                             assetDigest = app.latestAssetDigest
                         )
-                    }.onSuccess { queued++ }
+                    }.onSuccess { result ->
+                        when (result) {
+                            com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.Queued -> queued++
+                            is com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.AlreadyDownloaded -> alreadyReady++
+                            com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.AlreadyActive -> alreadyActive++
+                            com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.InvalidUrl -> Unit
+                        }
+                    }
                 }
             }
             onResult(
-                if (queued > 0) "Downloading $queued update${if (queued == 1) "" else "s"} — tap Install when complete."
-                else "No downloadable update URLs found."
+                when {
+                    queued > 0 && alreadyReady > 0 ->
+                        "Downloading $queued update${if (queued == 1) "" else "s"}; $alreadyReady already downloaded and ready to install."
+                    queued > 0 ->
+                        "Downloading $queued update${if (queued == 1) "" else "s"} — tap Install when complete."
+                    alreadyReady > 0 ->
+                        "$alreadyReady update${if (alreadyReady == 1) " is" else "s are"} already downloaded. Tap Install in Downloads."
+                    alreadyActive > 0 ->
+                        "$alreadyActive update${if (alreadyActive == 1) " is" else "s are"} already downloading."
+                    else -> "No downloadable update URLs found."
+                }
             )
         }
     }

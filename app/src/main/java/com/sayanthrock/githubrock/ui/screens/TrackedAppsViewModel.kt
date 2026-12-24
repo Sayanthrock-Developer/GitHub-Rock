@@ -7,14 +7,20 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
+import com.sayanthrock.githubrock.core.security.InstallGate
+import com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
+import com.sayanthrock.githubrock.feature.installer.InstallOutcome
+import com.sayanthrock.githubrock.feature.installer.InstallRequest
+import com.sayanthrock.githubrock.feature.installer.InstallerService
 import com.sayanthrock.githubrock.updates.OlderVersionOption
 import com.sayanthrock.githubrock.updates.OlderVersions
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
@@ -37,6 +43,7 @@ class TrackedAppsViewModel @Inject constructor(
     private val dao: TrackedAppDao,
     private val updates: GitHubAppUpdateRepository,
     private val downloads: DownloadRepository,
+    private val installer: InstallerService,
     private val api: GitHubRestApi,
     private val preferences: AppPreferences
 ) : ViewModel() {
@@ -279,9 +286,39 @@ class TrackedAppsViewModel @Inject constructor(
             // NonCancellable: leaving this screen must not cancel the queueing.
             runCatching {
                 withContext(NonCancellable) { enqueueUpdateDownload(app) }
-            }.onSuccess {
-                _message.value = "Downloading ${app.repository} ${app.latestVersionName ?: ""}. " +
-                    "When it finishes, open Downloads and tap Install to install the new version."
+            }.onSuccess { result ->
+                when (result) {
+                    DownloadEnqueueResult.Queued -> {
+                        _message.value = "Downloading ${app.repository} ${app.latestVersionName ?: ""}. " +
+                            "When it finishes, open Downloads and tap Install to install the new version."
+                    }
+                    DownloadEnqueueResult.AlreadyActive -> {
+                        _message.value = "${app.repository} is already downloading. Open Downloads to follow progress."
+                    }
+                    is DownloadEnqueueResult.AlreadyDownloaded -> {
+                        val existing = result.download
+                        val blocked = InstallGate.blockReason(existing)
+                        val file = existing.localPath?.let(::File)?.takeIf(File::isFile)
+                        when {
+                            blocked != null -> _message.value = blocked
+                            file == null -> _message.value = "The downloaded APK file is missing. Open Downloads and download it again."
+                            else -> {
+                                when (val outcome = installer.install(
+                                    InstallRequest(file, existing.packageName ?: app.packageName, userConfirmed = true)
+                                )) {
+                                    is InstallOutcome.Started ->
+                                        _message.value = "Opening installer for ${app.repository} ${app.latestVersionName ?: ""}."
+                                    is InstallOutcome.FellBackToStandard -> _message.value = outcome.reason
+                                    is InstallOutcome.NeedsAuthorization -> _message.value = outcome.message
+                                    is InstallOutcome.Failed -> _message.value = outcome.message
+                                }
+                            }
+                        }
+                    }
+                    DownloadEnqueueResult.InvalidUrl -> {
+                        _message.value = "This release has no valid APK download URL."
+                    }
+                }
             }
                 .onFailure { _message.value = it.message ?: "Could not queue this APK." }
         }
@@ -308,6 +345,8 @@ class TrackedAppsViewModel @Inject constructor(
         viewModelScope.launch {
             var ids = emptyList<Long>()
             var queued = 0
+            var alreadyReady = 0
+            var alreadyActive = 0
             var failures = 0
             var queueFailures = 0
             runCatching {
@@ -325,15 +364,30 @@ class TrackedAppsViewModel @Inject constructor(
                         val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
                         pending.forEach { app ->
                             runCatching { enqueueUpdateDownload(app) }
-                                .onSuccess { queued++ }
+                                .onSuccess { result ->
+                                    when (result) {
+                                        DownloadEnqueueResult.Queued -> queued++
+                                        is DownloadEnqueueResult.AlreadyDownloaded -> alreadyReady++
+                                        DownloadEnqueueResult.AlreadyActive -> alreadyActive++
+                                        DownloadEnqueueResult.InvalidUrl -> queueFailures++
+                                    }
+                                }
                                 .onFailure { queueFailures++ }
                         }
                     }
                 }
             }.onSuccess {
                 _message.value = when {
+                    queued > 0 && alreadyReady > 0 ->
+                        "Queued $queued update${if (queued == 1) "" else "s"} in Downloads; " +
+                            "$alreadyReady already downloaded and ready to install."
                     queued > 0 -> "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
                         "When each download finishes, tap Install there to install the new version."
+                    alreadyReady > 0 ->
+                        "$alreadyReady update${if (alreadyReady == 1) " is" else "s are"} already downloaded. " +
+                            "Tap Download update on the app or Install in Downloads."
+                    alreadyActive > 0 ->
+                        "$alreadyActive update${if (alreadyActive == 1) " is" else "s are"} already downloading in Downloads."
                     failures > 0 -> "Could not check $failures app${if (failures == 1) "" else "s"}. " +
                         "Check your connection and tap Check all apps again."
                     queueFailures > 0 -> "Updates were found but could not be queued. Open Downloads and try again."
@@ -344,9 +398,9 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun enqueueUpdateDownload(app: TrackedAppEntity) {
+    private suspend fun enqueueUpdateDownload(app: TrackedAppEntity): DownloadEnqueueResult {
         val url = requireNotNull(app.latestApkUrl) { "This release has no APK asset." }
-        downloads.enqueue(
+        return downloads.enqueue(
             url = url,
             fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
                 ?: "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
