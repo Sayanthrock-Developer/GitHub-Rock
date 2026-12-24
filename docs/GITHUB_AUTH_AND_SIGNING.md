@@ -8,7 +8,7 @@ GitHub Rock supports three GitHub sign-in methods:
 2. **Browser sign-in (optional)** — authorization code + PKCE (S256), a cryptographically random `state`, and the account chooser. The GitHub Rock backend handles the provider callback and exchanges the code; the Android app validates the returned state and receives tokens through the backend. This option is available only when the backend is configured.
 3. **Personal access token (fallback)** — the user can paste a token, which is validated against GitHub's `/user` endpoint before being stored in encrypted local storage. Never send a token in chat or commit it to the repository.
 
-GitLab authentication is separate and uses its own OAuth PKCE flow and token store. Guest mode and saved-account behavior remain independent.
+There is no GitLab login. Guest mode and saved-account behavior remain independent, and a saved GitHub session is restored automatically on reopen.
 
 ## Quick setup
 
@@ -70,7 +70,6 @@ Only public identifiers and a backend base URL belong in the Android build. Do n
 - Refresh tokens have their own expiry. When refresh is no longer possible, ask the user to sign in again rather than retrying indefinitely.
 - Multiple accounts can be added, switched, and removed. Removing the active account selects another saved account when available.
 - Logout removes the active saved account from local storage. It does not revoke the GitHub App installation or uninstall the app from GitHub.
-- GitHub and GitLab tokens are stored separately.
 - Authorization codes, state values, access tokens, and refresh tokens must never be written to logs or analytics.
 
 ## Authentication verification checklist

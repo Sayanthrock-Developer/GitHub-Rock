@@ -41,6 +41,7 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
     val state: StateFlow<GitHubNotificationsState> = _state.asStateFlow()
     private var page = 0
     private var loadJob: Job? = null
+    private var markingAllRead = false
 
     init { refresh() }
 
@@ -85,17 +86,24 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
         if (_state.value.items.none { it.id == id && it.unread }) return
         viewModelScope.launch {
             runCatching { repository.markRead(id) }
-                .onSuccess { ok -> if (ok) _state.update { s -> s.copy(items = s.items.map { if (it.id == id) it.copy(unread = false) else it }) } else _state.update { it.copy(actionError = "GitHub could not mark this notification as read.") } }
+                .onSuccess { ok -> if (ok) _state.update { s -> s.copy(items = s.items.map { if (it.id == id) it.copy(unread = false) else it }, actionError = null) } else _state.update { it.copy(actionError = "GitHub could not mark this notification as read.") } }
                 .onFailure { error -> _state.update { state -> state.copy(actionError = message(error)) } }
         }
     }
 
     fun markAllRead() {
-        if (_state.value.unreadCount == 0) return
+        // Guard against double taps sending duplicate PUT /notifications,
+        // and clear any stale action error once GitHub confirms.
+        if (_state.value.unreadCount == 0 || markingAllRead) return
+        markingAllRead = true
         viewModelScope.launch {
-            runCatching { repository.markAllRead() }
-                .onSuccess { ok -> if (ok) _state.update { s -> s.copy(items = s.items.map { it.copy(unread = false) }) } else _state.update { it.copy(actionError = "GitHub could not mark notifications as read.") } }
-                .onFailure { error -> _state.update { state -> state.copy(actionError = message(error)) } }
+            try {
+                runCatching { repository.markAllRead() }
+                    .onSuccess { ok -> if (ok) _state.update { s -> s.copy(items = s.items.map { it.copy(unread = false) }, actionError = null) } else _state.update { it.copy(actionError = "GitHub could not mark notifications as read.") } }
+                    .onFailure { error -> _state.update { state -> state.copy(actionError = message(error)) } }
+            } finally {
+                markingAllRead = false
+            }
         }
     }
 

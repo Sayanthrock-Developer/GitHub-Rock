@@ -170,11 +170,11 @@ private fun lightColors(accentColor: AccentColor, customAccentHex: String?) = ac
 private fun shapesFor(scale: Float): Shapes {
     fun radius(max: Float): androidx.compose.ui.unit.Dp = (max * scale.coerceIn(0f, 1f)).dp
     return Shapes(
-        extraSmall = RoundedCornerShape(radius(12f)),
-        small = RoundedCornerShape(radius(18f)),
-        medium = RoundedCornerShape(radius(24f)),
-        large = RoundedCornerShape(radius(30f)),
-        extraLarge = RoundedCornerShape(radius(38f))
+        extraSmall = RoundedCornerShape(radius(14f)),
+        small = RoundedCornerShape(radius(22f)),
+        medium = RoundedCornerShape(radius(28f)),
+        large = RoundedCornerShape(radius(36f)),
+        extraLarge = RoundedCornerShape(radius(44f))
     )
 }
 
@@ -218,18 +218,26 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
 
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> copy(
-        // Rock 2.0 default: tinted canvas, lifted cards, accent-tinted outlines
-        // in light, dark and AMOLED-adjacent dark. Other theme styles keep
-        // their own palettes below, so selecting a theme still changes everything.
-        background = if (dark) Color(0xFF070B12) else Color(0xFFF3F6FB),
-        surface = if (dark) Color(0xFF101722) else Color.White,
-        surfaceVariant = if (dark) Color(0xFF182130) else Color(0xFFE8EEF6),
-        surfaceContainerLowest = if (dark) Color(0xFF05080E) else Color.White,
-        surfaceContainerLow = if (dark) Color(0xFF0C121C) else Color(0xFFF7FAFD),
-        surfaceContainer = if (dark) Color(0xFF121A28) else Color(0xFFEEF3F9),
-        surfaceContainerHigh = if (dark) Color(0xFF1A2436) else Color(0xFFE3EAF4),
-        surfaceContainerHighest = if (dark) Color(0xFF232F45) else Color(0xFFD7E1EE),
-        outlineVariant = primary.copy(alpha = if (dark) 0.30f else 0.24f)
+        // Rock One (2026): the newest default design language. A deep ink-violet
+        // canvas in dark mode and a soft lavender-white canvas in light mode,
+        // lifted expressive cards, and accent-tinted outlines everywhere, so
+        // the whole app looks new at once. Other theme styles keep their own
+        // palettes below, so selecting a theme still changes everything.
+        background = if (dark) Color(0xFF0A0A18) else Color(0xFFF4F3FF),
+        surface = if (dark) Color(0xFF16162A) else Color.White,
+        surfaceVariant = if (dark) Color(0xFF20203C) else Color(0xFFE7E4FF),
+        surfaceContainerLowest = if (dark) Color(0xFF060612) else Color.White,
+        surfaceContainerLow = if (dark) Color(0xFF101024) else Color(0xFFFAF9FF),
+        surfaceContainer = if (dark) Color(0xFF181832) else Color(0xFFEFEDFF),
+        surfaceContainerHigh = if (dark) Color(0xFF222244) else Color(0xFFE2DEFF),
+        surfaceContainerHighest = if (dark) Color(0xFF2D2D58) else Color(0xFFD3CCFF),
+        outline = if (dark) Color(0xFF4A4A7A) else Color(0xFFB9B0E8),
+        outlineVariant = primary.copy(alpha = if (dark) 0.38f else 0.30f),
+        onBackground = if (dark) Color(0xFFF4F3FF) else Color(0xFF191733),
+        onSurface = if (dark) Color(0xFFF4F3FF) else Color(0xFF191733),
+        onSurfaceVariant = if (dark) Color(0xFFC6C2E8) else Color(0xFF4A4570),
+        secondary = if (dark) Color(0xFF7DD3FC) else Color(0xFF0369A1),
+        tertiary = if (dark) Color(0xFFF0ABFC) else Color(0xFFA21CAF)
     )
     ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
@@ -298,9 +306,9 @@ private fun codeColors(style: CodeColorStyle, dark: Boolean) = when (style) {
     CodeColorStyle.GitHub -> CodeColors(if (dark) Color(0xFFFF7B72) else Color(0xFFCF222E), if (dark) Color(0xFFA5D6FF) else Color(0xFF0A3069), if (dark) Color(0xFF8B949E) else Color(0xFF6E778E), if (dark) Color(0xFF79C0FF) else Color(0xFF0550AE), if (dark) Color(0xFFD2A8FF) else Color(0xFF8250DF), if (dark) Color(0xFFFFA657) else Color(0xFF953800))
 }
 
-private fun DisplaySize.scale() = when (this) { DisplaySize.Small -> .88f; DisplaySize.Standard -> .96f; DisplaySize.Large -> 1.06f }
+private fun DisplaySize.scale() = when (this) { DisplaySize.Small -> .90f; DisplaySize.Standard -> 1f; DisplaySize.Large -> 1.08f }
 private fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if (isFinite()) coerceIn(min, max) else default
-private fun FontSize.scale() = when (this) { FontSize.Small -> .88f; FontSize.Default -> .95f; FontSize.Large -> 1.08f }
+private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.14f }
 
 @Composable
 fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Auto, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {

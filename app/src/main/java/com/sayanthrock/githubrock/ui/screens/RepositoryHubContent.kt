@@ -248,6 +248,7 @@ fun RepositoryHubContent(
             item(key = "stats") { RepositoryStats(repo, releases) }
             item(key = "actions") { RepositoryActionButtons(repo, onOpenUrl) }
             item(key = "pages") { RepositoryPagesSection(onOpenUrl) }
+            item(key = "discussions") { RepositoryCommunitySection(onOpenUrl) }
             releases.firstOrNull { !it.draft }?.let { release ->
                 item(key = "whats_new_${release.id}") {
                     WhatsNewCard(
@@ -454,7 +455,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                     installedStatus?.let { installed ->
                         val ver = installed.versionName?.let { " · v$it" }.orEmpty()
-                        MiniPill("Installed$ver")
+                        MiniPill(if (installed.installed) "Installed$ver" else "Not installed")
                     }
                     MiniPill(if (repository.private) "Private" else "Public")
                     repository.language?.let { MiniPill(it) }

@@ -29,28 +29,31 @@ val githubAppSlug = sequenceOf(localProperties.getProperty("GITHUB_APP_SLUG"), S
 val githubAppId = sequenceOf(localProperties.getProperty("GITHUB_APP_ID"), System.getenv("GITHUB_APP_ID"), providers.gradleProperty("GITHUB_APP_ID").orNull, bundledGitHubAppId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val bundledGitHubClientId = bundledGitHubAppClientId
 // OAuth client IDs are public identifiers (not secrets) and may be bundled in a native PKCE client.
-// Registered gitlab.com application "GitHub Rock" (callback githubrock://oauth/gitlab/callback,
-// scopes read_api + read_user, confidential: No). Build-time overrides remain available for forks
-// and self-hosted configurations.
-val bundledGitLabClientId = "878e3842a166ae161bb5d288a6d54076424f5e64f8e10a524944d6cf700ffda0"
 val githubClientId = sequenceOf(localProperties.getProperty("GITHUB_CLIENT_ID"), System.getenv("GITHUB_CLIENT_ID"), bundledGitHubClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val gitlabClientId = sequenceOf(localProperties.getProperty("GITLAB_CLIENT_ID"), System.getenv("GITLAB_CLIENT_ID"), providers.gradleProperty("GITLAB_CLIENT_ID").orNull, bundledGitLabClientId).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-// Default keeps the registered legacy GitLab callback. Set GITLAB_REDIRECT_URI to
-// githubrock://oauth/callback only after adding that exact URI to the GitLab
-// application registration; unsupported values fall back to the legacy callback.
-val gitlabRedirectUri = sequenceOf(localProperties.getProperty("GITLAB_REDIRECT_URI"), System.getenv("GITLAB_REDIRECT_URI"), providers.gradleProperty("GITLAB_REDIRECT_URI").orNull, "githubrock://oauth/gitlab/callback").firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val backendBaseUrl = sequenceOf(localProperties.getProperty("GITHUB_ROCK_BACKEND_URL"), System.getenv("GITHUB_ROCK_BACKEND_URL"), providers.gradleProperty("GITHUB_ROCK_BACKEND_URL").orNull, "").firstOrNull { !it.isNullOrBlank() }.orEmpty()
 @Suppress("UNCHECKED_CAST")
 val googleServicesJson = file("google-services.json").takeIf { it.exists() }?.let { gsFile ->
     runCatching { JsonSlurper().parse(gsFile) as? Map<String, Any?> }.getOrNull()
 }
 val gsProjectInfo = (googleServicesJson?.get("project_info") as? Map<*, *>)
-val gsFirstClient = (googleServicesJson?.get("client") as? List<*>)?.firstOrNull() as? Map<*, *>
-val gsClientInfo = gsFirstClient?.get("client_info") as? Map<*, *>
-val gsFirstApiKey = ((gsFirstClient?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String
-val firebaseProjectId = sequenceOf(localProperties.getProperty("FIREBASE_PROJECT_ID"), System.getenv("FIREBASE_PROJECT_ID"), providers.gradleProperty("FIREBASE_PROJECT_ID").orNull, gsProjectInfo?.get("project_id") as? String).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val firebaseAppId = sequenceOf(localProperties.getProperty("FIREBASE_APP_ID"), System.getenv("FIREBASE_APP_ID"), providers.gradleProperty("FIREBASE_APP_ID").orNull, gsClientInfo?.get("mobilesdk_app_id") as? String).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-val firebaseApiKey = sequenceOf(localProperties.getProperty("FIREBASE_API_KEY"), System.getenv("FIREBASE_API_KEY"), providers.gradleProperty("FIREBASE_API_KEY").orNull, gsFirstApiKey).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val gsClients = (googleServicesJson?.get("client") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+fun gsClientFor(packageName: String): Map<*, *>? = gsClients.firstOrNull { client ->
+    ((client["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
+} ?: gsClients.firstOrNull()
+fun gsAppId(client: Map<*, *>?): String? = (client?.get("client_info") as? Map<*, *>)?.get("mobilesdk_app_id") as? String
+fun gsApiKey(client: Map<*, *>?): String? =
+    ((client?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String
+val gsReleaseClient = gsClientFor("com.sayanthrock.githubrock")
+val gsDebugClient = gsClientFor("com.sayanthrock.githubrock.debug")
+val gsClientInfo = gsReleaseClient?.get("client_info") as? Map<*, *>
+val gsFirstApiKey = gsApiKey(gsReleaseClient)
+val firebaseDebugAppId = gsAppId(gsDebugClient).orEmpty()
+val firebaseDebugApiKey = gsApiKey(gsDebugClient).orEmpty()
+// google-services.json is the registered app config and must win over
+// stale CI/local overrides, which otherwise cause "API key not valid".
+val firebaseProjectId = sequenceOf(gsProjectInfo?.get("project_id") as? String, localProperties.getProperty("FIREBASE_PROJECT_ID"), System.getenv("FIREBASE_PROJECT_ID"), providers.gradleProperty("FIREBASE_PROJECT_ID").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val firebaseAppId = sequenceOf(gsClientInfo?.get("mobilesdk_app_id") as? String, localProperties.getProperty("FIREBASE_APP_ID"), System.getenv("FIREBASE_APP_ID"), providers.gradleProperty("FIREBASE_APP_ID").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+val firebaseApiKey = sequenceOf(gsFirstApiKey, localProperties.getProperty("FIREBASE_API_KEY"), System.getenv("FIREBASE_API_KEY"), providers.gradleProperty("FIREBASE_API_KEY").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val configuredVersionName = providers.gradleProperty("GITHUB_ROCK_VERSION_NAME").orNull?.trim()?.takeIf(String::isNotBlank) ?: "0.1.0"
 val configuredVersionCode = providers.gradleProperty("GITHUB_ROCK_VERSION_CODE").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
 val gitCommit = sequenceOf(System.getenv("GITHUB_SHA"), providers.gradleProperty("GITHUB_SHA").orNull).firstOrNull { !it.isNullOrBlank() } ?: "local"
@@ -76,8 +79,6 @@ android {
         buildConfigField("String", "FIREBASE_PROJECT_ID", quotedBuildConfig(firebaseProjectId))
         buildConfigField("String", "FIREBASE_APP_ID", quotedBuildConfig(firebaseAppId))
         buildConfigField("String", "FIREBASE_API_KEY", quotedBuildConfig(firebaseApiKey))
-        buildConfigField("String", "GITLAB_CLIENT_ID", quotedBuildConfig(gitlabClientId))
-        buildConfigField("String", "GITLAB_REDIRECT_URI", quotedBuildConfig(gitlabRedirectUri))
         buildConfigField("String", "GITHUB_API_VERSION", "\"2022-11-28\"")
         buildConfigField("String", "GIT_COMMIT", quotedBuildConfig(gitCommit))
         buildConfigField("String", "GIT_REF", quotedBuildConfig(gitRef))
@@ -87,7 +88,13 @@ android {
         buildConfigField("int", "ANDROID_TARGET_SDK", "36")
     }
     buildTypes {
-        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
+        debug {
+            applicationIdSuffix = ".debug"; versionNameSuffix = "-debug"
+            // Debug package is registered separately in Firebase; use its own
+            // app ID/API key, not the release client's (INVALID_APP_ID otherwise).
+            if (firebaseDebugAppId.isNotBlank()) buildConfigField("String", "FIREBASE_APP_ID", quotedBuildConfig(firebaseDebugAppId))
+            if (firebaseDebugApiKey.isNotBlank()) buildConfigField("String", "FIREBASE_API_KEY", quotedBuildConfig(firebaseDebugApiKey))
+        }
         release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
     }
     val keystorePath = System.getenv("GITHUB_ROCK_KEYSTORE_PATH")
@@ -171,10 +178,6 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
 }
 
-// The debug build uses applicationIdSuffix ".debug", which is not a
-// registered Firebase Android app, so the google-services plugin has no
-// matching client for debug variants. Skip its resource generation there;
-// Firebase Auth still initializes from BuildConfig (parsed above from
-// google-services.json). Release variants get the generated resources.
-tasks.matching { it.name.contains("Debug") && it.name.contains("GoogleServices") }
-    .configureEach { enabled = false }
+// Both release and .debug packages are registered Firebase Android apps
+// in google-services.json, so google-services resource generation runs
+// for every variant.

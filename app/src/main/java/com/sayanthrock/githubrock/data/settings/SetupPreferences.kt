@@ -20,7 +20,10 @@ class SetupPreferences @Inject constructor(
     val setupComplete: StateFlow<Boolean> = _setupComplete
 
     fun markSetupComplete() {
-        preferences.edit().putBoolean(KEY_SETUP_COMPLETE, true).apply()
+        // commit(), not apply(): apply() only schedules the disk write, so
+        // closing/killing the app right after finishing setup could lose
+        // the flag and show setup again on the next open.
+        preferences.edit().putBoolean(KEY_SETUP_COMPLETE, true).commit()
         _setupComplete.value = true
     }
 

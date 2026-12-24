@@ -4,14 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -104,12 +107,16 @@ fun DownloadMirrorCard(
     var probing by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
     val selection = settings.effectiveSelectionId
+    // Tapping a row only marks it; nothing changes until Apply is pressed.
+    var pendingSelection by remember(selection) { mutableStateOf(selection) }
+    val hasPendingChange = pendingSelection != selection ||
+        customInput.trim() != settings.effectiveCustomPrefix.trim()
     val fastestId = MirrorProbe.fastestId(results.values.toList()) ?: settings.fastestId
 
     fun applyResults(list: List<MirrorProbeResult>, selectPickFastest: Boolean) {
         results = results + list.associateBy { it.id }
         val fastest = MirrorProbe.fastestId(results.values.toList() + list)
-        if (selectPickFastest || selection == DownloadMirror.PICK_FASTEST_ID) {
+        if (selectPickFastest || (selection == DownloadMirror.PICK_FASTEST_ID && pendingSelection == DownloadMirror.PICK_FASTEST_ID)) {
             onSettingsChange(settings.copy(
                 selectionId = DownloadMirror.PICK_FASTEST_ID,
                 customPrefix = customInput.trim(),
@@ -140,21 +147,24 @@ fun DownloadMirrorCard(
                     ?: if (fastestId == DownloadMirror.DIRECT_ID) tr("Direct GitHub") else tr("Custom mirror"))
             else -> subtitle
         }
+        val isPending = pendingSelection == id
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = if (isPending) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                if (isPending) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            )
+        ) {
         Row(
-            Modifier.fillMaxWidth().clickable {
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable {
                 error = null
-                when (id) {
-                    DownloadMirror.PICK_FASTEST_ID -> probeAll(selectPickFastest = true)
-                    DownloadMirror.CUSTOM_ID -> {
-                        showCustom = true
-                        error = DownloadMirror.validatePrefix(customInput)
-                        if (error == null) onSettingsChange(settings.copy(
-                            selectionId = id, customPrefix = customInput.trim()))
-                    }
-                    else -> onSettingsChange(settings.copy(
-                        selectionId = id, customPrefix = customInput.trim()))
-                }
-            }.padding(vertical = 6.dp),
+                pendingSelection = id
+                if (id == DownloadMirror.CUSTOM_ID) showCustom = true
+            }.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
@@ -170,7 +180,8 @@ fun DownloadMirrorCard(
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
-            RadioButton(selected = selection == id, onClick = null)
+            RadioButton(selected = isPending, onClick = null)
+        }
         }
     }
 
@@ -184,7 +195,6 @@ fun DownloadMirrorCard(
             Text(tr("Official"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             MirrorRow(DownloadMirror.PICK_FASTEST_ID, tr("Pick fastest"),
                 tr("Time every mirror, pick the fastest"))
-            HorizontalDivider()
             MirrorRow(DownloadMirror.DIRECT_ID, tr("Direct GitHub"), tr("No mirror"))
             Text(tr("Community"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             DownloadMirror.communityPresets.forEach { preset ->
@@ -193,10 +203,9 @@ fun DownloadMirrorCard(
                     if (preset.releaseAssets) tr("Community mirror")
                     else tr("Repository files only — release assets stay direct")
                 )
-                HorizontalDivider()
             }
             MirrorRow(DownloadMirror.CUSTOM_ID, tr("Custom mirror…"), tr("Your own https prefix"))
-            if (showCustom || selection == DownloadMirror.CUSTOM_ID || customInput.isNotBlank()) {
+            if (showCustom || pendingSelection == DownloadMirror.CUSTOM_ID || selection == DownloadMirror.CUSTOM_ID || customInput.isNotBlank()) {
                 TextField(
                     value = customInput,
                     onValueChange = { customInput = it; error = null },
@@ -212,19 +221,51 @@ fun DownloadMirrorCard(
                 Button(
                     onClick = {
                         error = DownloadMirror.validatePrefix(customInput)
-                        if (error == null) onSettingsChange(settings.copy(
-                            selectionId = DownloadMirror.CUSTOM_ID, customPrefix = customInput.trim()))
+                        if (error == null) {
+                            pendingSelection = DownloadMirror.CUSTOM_ID
+                            onSettingsChange(settings.copy(
+                                selectionId = DownloadMirror.CUSTOM_ID, customPrefix = customInput.trim()))
+                        }
                     },
                     enabled = customInput.isNotBlank()
                 ) { Text(tr("Save custom mirror")) }
             }
             Button(
                 onClick = {
-                    if (selection == DownloadMirror.PICK_FASTEST_ID) probeAll(selectPickFastest = true)
+                    error = null
+                    when (pendingSelection) {
+                        DownloadMirror.PICK_FASTEST_ID -> probeAll(selectPickFastest = true)
+                        DownloadMirror.CUSTOM_ID -> {
+                            error = DownloadMirror.validatePrefix(customInput)
+                            if (error == null) onSettingsChange(settings.copy(
+                                selectionId = DownloadMirror.CUSTOM_ID,
+                                customPrefix = customInput.trim()))
+                        }
+                        else -> onSettingsChange(settings.copy(
+                            selectionId = pendingSelection,
+                            customPrefix = customInput.trim()))
+                    }
+                },
+                enabled = hasPendingChange && !probing,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(
+                    when {
+                        probing && pendingSelection == DownloadMirror.PICK_FASTEST_ID -> tr("Testing…")
+                        hasPendingChange -> tr("Apply")
+                        else -> tr("Applied")
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            OutlinedButton(
+                onClick = {
+                    if (pendingSelection == DownloadMirror.PICK_FASTEST_ID) probeAll(selectPickFastest = false)
                     else if (!probing) {
                         probing = true
                         scope.launch {
-                            val result = MirrorProbe.probe(selection, customInput.trim())
+                            val result = MirrorProbe.probe(pendingSelection, customInput.trim())
                             probing = false
                             applyResults(listOf(result), selectPickFastest = false)
                         }
@@ -240,7 +281,7 @@ fun DownloadMirrorCard(
             TextButton(onClick = { uriHandler.openUri(DownloadMirror.GH_PROXY_PROJECT_URL) }) {
                 Text(tr("All mirrors broken? You can host your own in 5 minutes — see docs."))
             }
-            TextButton(onClick = { customInput = ""; error = null; onRestoreDefaults() }) {
+            TextButton(onClick = { customInput = ""; error = null; showCustom = false; pendingSelection = DownloadMirror.DIRECT_ID; onRestoreDefaults() }) {
                 Text(tr("Restore defaults"))
             }
         }

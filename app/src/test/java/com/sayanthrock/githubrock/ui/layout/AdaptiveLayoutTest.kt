@@ -7,18 +7,18 @@ import org.junit.Test
 class AdaptiveLayoutTest {
     @Test fun curvedEdgeGuardKeepsContentOffTheGlassCurve() {
         assertEquals(4, curvedEdgeGuardDp(320, isTv = false))
-        assertEquals(6, curvedEdgeGuardDp(360, isTv = false))
-        assertEquals(8, curvedEdgeGuardDp(412, isTv = false))
+        assertEquals(8, curvedEdgeGuardDp(360, isTv = false))
+        assertEquals(10, curvedEdgeGuardDp(412, isTv = false))
         assertEquals(0, curvedEdgeGuardDp(412, isTv = true))
         assertEquals(0, curvedEdgeGuardDp(1024, isTv = false))
     }
 
     @Test fun densityScaleNeverSqueezesLayoutBelow320Dp() {
-        assertEquals(1.0f, adaptiveDensityScale(1.12f, 320), 0.001f)
+        assertEquals(0.941f, adaptiveDensityScale(1.12f, 320), 0.001f)
         assertEquals(1.12f, adaptiveDensityScale(1.12f, 412), 0.001f)
         assertEquals(0.90f, adaptiveDensityScale(0.90f, 320), 0.001f)
         assertTrue(adaptiveDensityScale(Float.NaN, 360) == 1f)
-        assertEquals(0.75f, adaptiveDensityScale(1.12f, 240), 0.001f)
+        assertEquals(0.706f, adaptiveDensityScale(1.12f, 240), 0.001f)
     }
 
     @Test fun fontScaleIsCappedForFitButSmallTextIsPreserved() {

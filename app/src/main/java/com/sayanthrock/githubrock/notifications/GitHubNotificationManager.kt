@@ -52,7 +52,7 @@ class GitHubNotificationManager @Inject constructor(
             .setContentTitle(notification.subject.title)
             .setContentText(content)
             .setStyle(NotificationCompat.BigTextStyle().bigText(content))
-            .setContentIntent(notificationsIntent(notification.id.hashCode()))
+            .setContentIntent(notificationIntent(notification))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setNumber(unreadTotal)
@@ -89,6 +89,38 @@ class GitHubNotificationManager @Inject constructor(
             .forEach { manager.cancel(it.id) }
     }
 
+    /**
+     * Tapping one notification opens its exact repository inside the app
+     * (the existing `githubrock://repo/{owner}/{repo}` deep link), not just
+     * the inbox. The subject type/URL ride along as extras for the exact
+     * issue/pull-request subject; there is no native issue/PR deep-link
+     * route yet, so the repository is the deepest in-app destination that
+     * really exists today. Falls back to the inbox if the repository name
+     * is somehow malformed.
+     */
+    private fun notificationIntent(notification: GitHubNotification): PendingIntent {
+        val owner = notification.repository.owner.login.trim()
+        val repo = notification.repository.name.trim()
+        val uri = if (owner.isNotBlank() && repo.isNotBlank()) {
+            "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}"
+        } else {
+            "githubrock://notifications"
+        }
+        return PendingIntent.getActivity(
+            context,
+            notification.id.hashCode(),
+            Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = Uri.parse(uri)
+                putExtra(EXTRA_NOTIFICATION_ID, notification.id)
+                putExtra(EXTRA_SUBJECT_TYPE, notification.subject.type)
+                notification.subject.url?.let { putExtra(EXTRA_SUBJECT_URL, it) }
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     private fun notificationsIntent(requestCode: Int): PendingIntent = PendingIntent.getActivity(
         context,
         requestCode,
@@ -105,6 +137,9 @@ class GitHubNotificationManager @Inject constructor(
 
     private companion object {
         const val CHANNEL_ID = "github_notifications"
+        const val EXTRA_NOTIFICATION_ID = "github_notification_id"
+        const val EXTRA_SUBJECT_TYPE = "github_notification_subject_type"
+        const val EXTRA_SUBJECT_URL = "github_notification_subject_url"
         const val SUMMARY_ID = 0x47484E01
     }
 }

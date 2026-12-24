@@ -74,7 +74,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             if (appPreferences.notificationsEnabled.first()) {
                 notificationSyncScheduler.ensureScheduled()
             }
-            // Scheduled tracked-app update checks (opt-in, off by default).
+            // Scheduled tracked-app update checks (on by default; Settings can turn off).
             updateCheckScheduler.syncFromPreferences()
         }
     }

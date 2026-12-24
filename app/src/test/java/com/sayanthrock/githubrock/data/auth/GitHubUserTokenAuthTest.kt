@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.data.auth
 import com.sayanthrock.githubrock.core.network.BackendDeviceTokenResponse
 import com.sayanthrock.githubrock.core.network.GitHubAuthApi
 import com.sayanthrock.githubrock.core.network.isGitHubTokenHost
+import com.sayanthrock.githubrock.core.network.shouldAttachGitHubToken
 import com.sayanthrock.githubrock.data.backend.toDeviceTokenResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,5 +153,12 @@ class GitHubUserTokenAuthTest {
         )
         assertTrue(metadataOnly.message.contains("metadata: read"))
         assertTrue(metadataOnly.message.contains("not installed"))
+    }
+
+    @Test fun guestModeNeverAttachesSavedToken() {
+        assertFalse(shouldAttachGitHubToken("api.github.com", isHttps = true, guestMode = true))
+        assertTrue(shouldAttachGitHubToken("api.github.com", isHttps = true, guestMode = false))
+        assertFalse(shouldAttachGitHubToken("api.github.com", isHttps = false, guestMode = false))
+        assertFalse(shouldAttachGitHubToken("objects.githubusercontent.com", isHttps = true, guestMode = false))
     }
 }

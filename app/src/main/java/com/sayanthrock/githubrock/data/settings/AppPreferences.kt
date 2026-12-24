@@ -10,6 +10,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sayanthrock.githubrock.core.copilot.CopilotModelChoice
 import com.sayanthrock.githubrock.core.download.DownloadMirror
 import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
+import com.sayanthrock.githubrock.core.translation.TranslatorProvider
+import com.sayanthrock.githubrock.core.translation.TranslatorSettings
 import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -110,6 +112,14 @@ object LoadingLocationStyles {
         }.toMap()
     }
 }
+/**
+ * One-tap design presets. Each preset writes existing appearance keys in a
+ * single DataStore edit, so the whole app changes together with no flicker.
+ * Accent, language and navigation items are never touched, so the user's own
+ * choices survive a preset.
+ */
+enum class DesignPreset { EasyForEveryone, VividGlass, CalmFocus }
+
 enum class AnimationStyle { Liquid, Spring, Cinematic, Magnetic, RockFlow; companion object { fun fromStored(value: String?): AnimationStyle = entries.firstOrNull { it.name == value } ?: Spring } }
 enum class CodeColorStyle { Classic, Ocean, Sunset, Monochrome, GitHub; companion object { fun fromStored(value: String?): CodeColorStyle = entries.firstOrNull { it.name == value } ?: Classic } }
 enum class LogDisplayStyle { Dialog, Terminal; companion object { fun fromStored(value: String?): LogDisplayStyle = entries.firstOrNull { it.name == value } ?: Terminal } }
@@ -281,7 +291,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     /** Scheduled background tracked-app update checks (Tweaks > Network). Off by default. */
     val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = context.dataStore.data.map {
         ScheduledUpdateCheckSettings.fromStored(
-            enabled = it[UPDATE_CHECKS_ENABLED] ?: false,
+            enabled = it[UPDATE_CHECKS_ENABLED] ?: true,
             intervalHours = it[UPDATE_CHECKS_INTERVAL_HOURS],
             wifiOnly = it[UPDATE_CHECKS_WIFI_ONLY] ?: false
         )
@@ -302,9 +312,65 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val notifiedUpdateKeys: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
     /** Thread ids already notified, prefixed with the account login. */
     val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
+    /**
+     * Translator feature choices (provider/model, target language and the
+     * auto-translate toggle). Editable at any time from Translator settings;
+     * this does not change the app UI language.
+     */
+    val translatorSettings: Flow<TranslatorSettings> = context.dataStore.data.map { preferences ->
+        TranslatorSettings(
+            provider = TranslatorProvider.fromStored(preferences[TRANSLATOR_PROVIDER]),
+            targetLanguage = preferences[TRANSLATOR_TARGET_LANGUAGE]
+                ?.takeIf { TranslatorSettings.isOfferedTarget(it) }
+                ?: TranslatorSettings().targetLanguage,
+            autoTranslate = preferences[TRANSLATOR_AUTO_TRANSLATE] ?: false,
+        )
+    }
     /** Preferred Copilot Fusion effort/model-picker choice. */
     val copilotModelChoice: Flow<CopilotModelChoice> = context.dataStore.data.map {
         CopilotModelChoice.fromStored(it[COPILOT_MODEL_CHOICE])
+    }
+
+    suspend fun applyDesignPreset(preset: DesignPreset) = context.dataStore.edit { preferences ->
+        when (preset) {
+            DesignPreset.EasyForEveryone -> {
+                // Biggest text and buttons, strongest contrast, no transparency
+                // or movement: easiest to read and tap for everyone, one-handed.
+                preferences[THEME_STYLE] = ThemeStyle.HighContrast.name
+                preferences[FONT_SIZE] = FontSize.Large.name
+                preferences[FONT_WEIGHT] = FontWeightStyle.Bold.name
+                preferences[DISPLAY_SIZE] = DisplaySize.Large.name
+                preferences[GLASS_BLUR] = GlassBlur.Off.name
+                preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.Plain.name
+                preferences[SURFACE_OPACITY] = 1f
+                preferences[SURFACE_BORDER] = 1f
+                preferences[SURFACE_CONTRAST] = 1.15f
+                preferences[SHAPE_PRESET] = RockShapePreset.ExtraRounded.name
+                preferences[SHAPE_SCALE] = RockShapePreset.ExtraRounded.scale
+                preferences[REDUCE_MOTION] = true
+                preferences[GLOW_ANIMATED] = false
+                preferences[COMPACT_CARDS] = false
+            }
+            DesignPreset.VividGlass -> {
+                preferences[THEME_STYLE] = ThemeStyle.LiquidGlassBeta.name
+                preferences[GLASS_BLUR] = GlassBlur.High.name
+                preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.GlassCanvas.name
+                preferences[GLOW_ANIMATED] = true
+                preferences[SHAPE_PRESET] = RockShapePreset.Pill.name
+                preferences[SHAPE_SCALE] = RockShapePreset.Pill.scale
+                preferences[NAVIGATION_BAR_STYLE] = NavigationBarStyle.GlassDock.name
+                preferences[REDUCE_MOTION] = false
+            }
+            DesignPreset.CalmFocus -> {
+                preferences[THEME_STYLE] = ThemeStyle.Clean.name
+                preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.Plain.name
+                preferences[GLASS_BLUR] = GlassBlur.Off.name
+                preferences[GLOW_ANIMATED] = false
+                preferences[ANIMATION_STYLE] = AnimationStyle.RockFlow.name
+                preferences[ANIMATION_SPEED] = 0.8f
+                preferences[COMPACT_CARDS] = true
+            }
+        }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[THEME_MODE] = mode.name }
@@ -415,6 +481,24 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
     }
+    suspend fun setTranslatorSettings(settings: TranslatorSettings) = context.dataStore.edit {
+        it[TRANSLATOR_PROVIDER] = settings.provider.id
+        it[TRANSLATOR_TARGET_LANGUAGE] = settings.normalizedTargetLanguage
+        it[TRANSLATOR_AUTO_TRANSLATE] = settings.autoTranslate
+    }
+    suspend fun setTranslatorProvider(provider: TranslatorProvider) = context.dataStore.edit {
+        it[TRANSLATOR_PROVIDER] = provider.id
+    }
+    suspend fun setTranslatorTargetLanguage(language: String) = context.dataStore.edit {
+        if (TranslatorSettings.isOfferedTarget(language)) {
+            it[TRANSLATOR_TARGET_LANGUAGE] =
+                com.sayanthrock.githubrock.core.translation.GoogleTranslationService
+                    .normalizeLanguageCode(language)
+        }
+    }
+    suspend fun setTranslatorAutoTranslate(enabled: Boolean) = context.dataStore.edit {
+        it[TRANSLATOR_AUTO_TRANSLATE] = enabled
+    }
     suspend fun addForgeHost(host: String) {
         val normalized = com.sayanthrock.githubrock.core.forge.ForgeHosts.normalizeHost(host) ?: return
         context.dataStore.edit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() + normalized }
@@ -482,6 +566,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val NOTIFIED_UPDATE_KEYS = stringSetPreferencesKey("notified_update_keys")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
+        val TRANSLATOR_PROVIDER = stringPreferencesKey("translator_provider")
+        val TRANSLATOR_TARGET_LANGUAGE = stringPreferencesKey("translator_target_language")
+        val TRANSLATOR_AUTO_TRANSLATE = booleanPreferencesKey("translator_auto_translate")
         val WORKFLOW_PREVIEW = booleanPreferencesKey("workflow_preview"); val WORKFLOW_STEP_DETAILS = booleanPreferencesKey("workflow_step_details"); val STATUS_COLORS = booleanPreferencesKey("status_colors"); val ACTIONS_CONTROLS = booleanPreferencesKey("actions_controls"); val REPOSITORY_MANAGER = booleanPreferencesKey("repository_manager"); val FILE_TOOLS = booleanPreferencesKey("file_tools"); val COMPACT_CARDS = booleanPreferencesKey("compact_cards"); val REDUCE_MOTION = booleanPreferencesKey("reduce_motion"); val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock"); val FAVORITE_REPOSITORIES = stringSetPreferencesKey("favorite_repositories"); val REPOSITORY_SEARCH_HISTORY = stringPreferencesKey("repository_search_history")
         fun normalizeHex(value: String): String? { val raw = value.trim().removePrefix("#"); if (raw.length != 6 && raw.length != 8) return null; if (!raw.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null; return "#${raw.uppercase()}" }
         fun parseRecentAccentColors(value: String?): List<String> = value.orEmpty().split(HISTORY_SEPARATOR).mapNotNull(::normalizeHex).distinct().take(MAX_ACCENT_HISTORY)
