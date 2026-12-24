@@ -305,33 +305,33 @@ class TrackedAppsViewModel @Inject constructor(
     fun updateAll() {
         viewModelScope.launch {
             var ids = emptyList<Long>()
+            var queued = 0
+            var failures = 0
+            var queueFailures = 0
             runCatching {
                 withContext(NonCancellable) {
                     refreshInstalledVersions()
                     val toCheck = dao.observeAll().first().filter { it.enabled }
-                    if (toCheck.isEmpty()) return@withContext Triple(0, 0, 0)
-                    ids = toCheck.map { it.id }
-                    _busyIds.value = _busyIds.value + ids
-                    val failures = try {
-                        updates.checkForUpdates(ids).count { it.isFailure }
-                    } finally {
-                        _busyIds.value = _busyIds.value - ids.toSet()
+                    if (toCheck.isNotEmpty()) {
+                        ids = toCheck.map { it.id }
+                        _busyIds.value = _busyIds.value + ids
+                        try {
+                            failures = updates.checkForUpdates(ids).count { it.isFailure }
+                        } finally {
+                            _busyIds.value = _busyIds.value - ids.toSet()
+                        }
+                        val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
+                        pending.forEach { app ->
+                            runCatching { enqueueUpdateDownload(app) }
+                                .onSuccess { queued++ }
+                                .onFailure { queueFailures++ }
+                        }
                     }
-                    val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
-                    var queued = 0
-                    var queueFailures = 0
-                    pending.forEach { app ->
-                        runCatching { enqueueUpdateDownload(app) }
-                            .onSuccess { queued++ }
-                            .onFailure { queueFailures++ }
-                    }
-                    Triple(queued, failures, queueFailures)
                 }
-            }.onSuccess { (queued, failures, queueFailures) ->
+            }.onSuccess {
                 _message.value = when {
                     queued > 0 -> "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
-                        "When each download finishes, tap Install there to install the new version." +
-                        (if (failures + queueFailures > 0) " ${failures + queueFailures} could not be checked or queued." else "")
+                        "When each download finishes, tap Install there to install the new version."
                     failures > 0 -> "Could not check $failures app${if (failures == 1) "" else "s"}. " +
                         "Check your connection and tap Check all apps again."
                     queueFailures > 0 -> "Updates were found but could not be queued. Open Downloads and try again."
