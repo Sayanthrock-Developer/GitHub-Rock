@@ -85,13 +85,23 @@ fun StandardScreenHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    // Curved floating top bar: one glass header card on every screen that
+    // uses the standard header, with room for large text and curved edges.
+    Surface(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(32.dp),
+        color = rockSurfaceColor(RockSurfaceRole.Card),
+        border = rockSurfaceBorder(RockSurfaceRole.Card)
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.md),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         Box(
             Modifier
-                .size(width = 44.dp, height = 5.dp)
+                .size(width = 56.dp, height = 6.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.horizontalGradient(
@@ -118,6 +128,7 @@ fun StandardScreenHeader(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
     }
 }
 
@@ -233,7 +244,7 @@ fun StandardSettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 68.dp)
             .clip(RockShapes.controlShape())
             .background(rowBackground)
             .then(interactionModifier)
@@ -264,7 +275,7 @@ fun StandardSettingsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(46.dp).graphicsLayer {
+            modifier = Modifier.size(52.dp).graphicsLayer {
                 scaleX = iconScale
                 scaleY = iconScale
             },
@@ -666,7 +677,7 @@ fun <T> RockSegmentedBar(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 52.dp)
                             .graphicsLayer {
                                 scaleX = segmentScale
                                 scaleY = segmentScale

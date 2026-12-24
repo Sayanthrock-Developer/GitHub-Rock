@@ -225,9 +225,9 @@ private fun PremiumBottomBar(
     val selectedDestination = destinations[selectedIndex]
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val barHeight = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 56.dp
-        NavigationBarStyle.DotIndicator -> 58.dp
-        else -> 68.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 60.dp
+        NavigationBarStyle.DotIndicator -> 62.dp
+        else -> 74.dp
     }
     val horizontalInset = when (style) {
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
@@ -240,10 +240,10 @@ private fun PremiumBottomBar(
         else -> 8.dp
     }
     val barShape = when (style) {
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(22.dp)
-        NavigationBarStyle.NeonGlow -> RoundedCornerShape(28.dp)
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(30.dp)
+        NavigationBarStyle.NeonGlow -> RoundedCornerShape(36.dp)
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
-        else -> RoundedCornerShape(34.dp)
+        else -> RoundedCornerShape(42.dp)
     }
     val isTransparentBar = when (style) {
         NavigationBarStyle.Signature,
