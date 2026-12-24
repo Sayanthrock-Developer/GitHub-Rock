@@ -325,7 +325,8 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = safeData.map {
         ScheduledUpdateCheckSettings.fromStored(
             enabled = it.safe(UPDATE_CHECKS_ENABLED) ?: true,
-            intervalHours = it.safe(UPDATE_CHECKS_INTERVAL_HOURS),
+            intervalMinutes = it.safe(UPDATE_CHECKS_INTERVAL_MINUTES),
+            legacyIntervalHours = it.safe(UPDATE_CHECKS_INTERVAL_HOURS),
             wifiOnly = it.safe(UPDATE_CHECKS_WIFI_ONLY) ?: false
         )
     }
@@ -480,7 +481,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
     suspend fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = context.dataStore.edit {
         it[UPDATE_CHECKS_ENABLED] = settings.enabled
-        it[UPDATE_CHECKS_INTERVAL_HOURS] = settings.normalizedIntervalHours
+        it[UPDATE_CHECKS_INTERVAL_MINUTES] = settings.normalizedIntervalMinutes
         it[UPDATE_CHECKS_WIFI_ONLY] = settings.wifiOnly
     }
     /** Stores the selection; a Custom selection needs a valid https prefix. */
@@ -589,6 +590,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val HIDE_NON_INSTALLED_APPS = booleanPreferencesKey("hide_non_installed_apps")
         val UPDATE_CHECKS_ENABLED = booleanPreferencesKey("scheduled_update_checks_enabled")
         val UPDATE_CHECKS_INTERVAL_HOURS = androidx.datastore.preferences.core.intPreferencesKey("scheduled_update_checks_interval_hours")
+        val UPDATE_CHECKS_INTERVAL_MINUTES = androidx.datastore.preferences.core.intPreferencesKey("scheduled_update_checks_interval_minutes")
         val UPDATE_CHECKS_WIFI_ONLY = booleanPreferencesKey("scheduled_update_checks_wifi_only")
         val DOWNLOAD_MIRROR_ENABLED = booleanPreferencesKey("download_mirror_enabled")
         val DOWNLOAD_MIRROR_PREFIX = stringPreferencesKey("download_mirror_prefix")

@@ -37,10 +37,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
@@ -76,13 +78,17 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun githubClient(authInterceptor: AuthInterceptor): OkHttpClient {
+    fun githubClient(@ApplicationContext context: Context, authInterceptor: AuthInterceptor): OkHttpClient {
         val logger = HttpLoggingInterceptor().apply {
             redactHeader("Authorization")
             redactHeader("Cookie")
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
         }
         return OkHttpClient.Builder()
+            // HTTP cache: GitHub returns ETag; OkHttp revalidates with
+            // If-None-Match, so unchanged releases answer fast 304s and
+            // authenticated 304s do not count against the primary limit.
+            .cache(Cache(File(context.cacheDir, "github-http-cache"), 10L * 1024 * 1024))
             .addInterceptor(authInterceptor)
             .addInterceptor(NetworkRetryInterceptor())
             .addInterceptor(logger)
