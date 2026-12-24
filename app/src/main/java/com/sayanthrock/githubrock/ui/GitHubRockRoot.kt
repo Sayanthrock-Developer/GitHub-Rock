@@ -215,9 +215,9 @@ private fun navigationContentInset(
     // small guard so scrolling content (e.g. Settings cards) never slides
     // underneath the floating bar.
     val chromeFootprint = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 80.dp
-        NavigationBarStyle.DotIndicator -> 82.dp
-        else -> 96.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 86.dp
+        NavigationBarStyle.DotIndicator -> 88.dp
+        else -> 102.dp
     }
     return chromeFootprint + systemBottomInset
 }

@@ -240,10 +240,10 @@ private fun PremiumBottomBar(
         else -> 8.dp
     }
     val barShape = when (style) {
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(22.dp)
-        NavigationBarStyle.NeonGlow -> RoundedCornerShape(28.dp)
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(30.dp)
+        NavigationBarStyle.NeonGlow -> RoundedCornerShape(36.dp)
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
-        else -> RoundedCornerShape(34.dp)
+        else -> RoundedCornerShape(42.dp)
     }
     val isTransparentBar = when (style) {
         NavigationBarStyle.Signature,

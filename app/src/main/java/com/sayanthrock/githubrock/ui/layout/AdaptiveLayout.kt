@@ -12,21 +12,21 @@ internal fun curvedEdgeGuardDp(screenWidthDp: Int, isTv: Boolean): Int = when {
     isTv -> 0
     screenWidthDp <= 0 -> 8
     screenWidthDp <= 320 -> 4
-    screenWidthDp <= 360 -> 6
-    screenWidthDp <= 430 -> 8
-    screenWidthDp <= 600 -> 10
+    screenWidthDp <= 360 -> 8
+    screenWidthDp <= 430 -> 10
+    screenWidthDp <= 600 -> 12
     else -> 0
 }
 
 /**
  * Cap the in-app display-size multiplier so the effective layout width never
- * drops below 320 dp. Without this, "Large" display size on a narrow or
+ * drops below 340 dp. Without this, "Large" display size on a narrow or
  * high-DPI phone squeezes rows until labels truncate and controls collide.
  */
 internal fun adaptiveDensityScale(requestedScale: Float, screenWidthDp: Int): Float {
     val safeRequested = if (requestedScale.isFinite()) requestedScale.coerceIn(0.80f, 1.20f) else 1f
     if (screenWidthDp <= 0) return safeRequested
-    val maxScaleForFit = screenWidthDp / 320f
+    val maxScaleForFit = screenWidthDp / 340f
     // Very narrow / very high-DPI panels need a lower floor to still fit.
     return minOf(safeRequested, maxScaleForFit).coerceAtLeast(0.70f)
 }
