@@ -10,8 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateChannelTest {
-    private fun release(tag: String, prerelease: Boolean = false, draft: Boolean = false) =
-        Release(id = tag.hashCode().toLong(), tagName = tag, draft = draft, prerelease = prerelease)
+    private fun release(
+        tag: String,
+        prerelease: Boolean = false,
+        draft: Boolean = false,
+        assets: List<ReleaseAsset> = emptyList()
+    ) = Release(
+        id = tag.hashCode().toLong(), tagName = tag, draft = draft,
+        prerelease = prerelease, assets = assets
+    )
 
     private fun asset(name: String) = ReleaseAsset(
         id = name.hashCode().toLong(), name = name, size = 1000L,
@@ -44,5 +51,19 @@ class UpdateChannelTest {
             GitHubAppUpdateRepository.selectApkAsset(assets, "arm64")?.name
         )
         assertNull(GitHubAppUpdateRepository.selectApkAsset(assets, "riscv"))
+    }
+
+    @Test
+    fun fallbackSkipsReleaseWithoutMatchingApk() {
+        val releases = listOf(
+            release("v2.0.0", assets = listOf(asset("source.zip"))),
+            release("v1.9.0", assets = listOf(asset("app-arm64-v8a.apk"))),
+            release("v1.8.0", assets = listOf(asset("app-arm64-v8a.apk")))
+        )
+        assertEquals(
+            "v1.9.0",
+            GitHubAppUpdateRepository.pickReleaseWithApk(releases, false, "arm64")?.tagName
+        )
+        assertNull(GitHubAppUpdateRepository.pickReleaseWithApk(releases, false, "riscv"))
     }
 }

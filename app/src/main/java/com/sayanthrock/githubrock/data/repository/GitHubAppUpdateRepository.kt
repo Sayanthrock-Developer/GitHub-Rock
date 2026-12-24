@@ -148,7 +148,7 @@ class GitHubAppUpdateRepository @Inject constructor(
     ): AppReleaseCheck {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
-        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases
+        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases + "|" + app.assetPattern.orEmpty()
         val cached = releaseCache[cacheKey]
         if (cached != null) return finishCheck(app, forge, cached.getOrThrow())
         val fetched = try {
@@ -167,11 +167,18 @@ class GitHubAppUpdateRepository @Inject constructor(
         forge: com.sayanthrock.githubrock.core.forge.ForgeRepositoryRef?
     ): Release {
         val release = when {
-            forge != null -> pickRelease(forgeApi.releases(forge), app.includePrereleases)
-                ?: throw IllegalStateException(
-                    if (app.includePrereleases) "No release found on ${forge.host}."
-                    else "No stable release found on ${forge.host}."
-                )
+            forge != null -> {
+                val releases = forgeApi.releases(forge)
+                // Obtainium-style fallback: if the newest release has no APK
+                // matching this app's filter, use the newest older release
+                // that does, instead of reporting no update file.
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                    ?: pickRelease(releases, app.includePrereleases)
+                    ?: throw IllegalStateException(
+                        if (app.includePrereleases) "No release found on ${forge.host}."
+                        else "No stable release found on ${forge.host}."
+                    )
+            }
             AppSourceProviders.detect(app.sourceUrl) in setOf(
                 AppSourceKind.GITLAB_RELEASES,
                 AppSourceKind.FDROID,
@@ -262,13 +269,26 @@ class GitHubAppUpdateRepository @Inject constructor(
     private suspend fun githubReleaseWithFallback(app: TrackedAppEntity): Release {
         try {
             return if (app.includePrereleases) {
-                pickRelease(api.releases(app.owner, app.repository), true)
+                val releases = api.releases(app.owner, app.repository)
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                    ?: pickRelease(releases, true)
                     ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             } else try {
-                api.latestRelease(app.owner, app.repository)
+                val latest = api.latestRelease(app.owner, app.repository)
+                if (selectApkAsset(latest.assets, app.assetPattern) != null) latest
+                else {
+                    // Latest release has no matching APK (e.g. source-only
+                    // release): fall back to the newest older stable
+                    // release that has one.
+                    val releases = runCatching { api.releases(app.owner, app.repository) }
+                        .getOrDefault(emptyList())
+                    pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern) ?: latest
+                }
             } catch (notFound: HttpException) {
                 if (notFound.code() != 404) throw notFound
-                pickRelease(api.releases(app.owner, app.repository), false)
+                val releases = api.releases(app.owner, app.repository)
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                    ?: pickRelease(releases, false)
                     ?: throw IllegalStateException("No stable release found for ${app.owner}/${app.repository}.")
             }
         } catch (error: HttpException) {
@@ -447,12 +467,18 @@ class GitHubAppUpdateRepository @Inject constructor(
             return latestPre.size > installedPre.size
         }
 
-        /**
-         * Pick the installable Android APK from a release: prefer the device
-         * architecture/universal build (via the shared classifier) instead of
-         * simply the largest file, and never pick Alpine/apk-tools packages.
-         */
+        /** Newest release (channel rules applied) that actually has a selectable APK. */
+        fun pickReleaseWithApk(
+            releases: List<Release>,
+            includePrereleases: Boolean,
+            assetPattern: String?
+        ): Release? = releases.firstOrNull { release ->
+            !release.draft && (includePrereleases || !release.prerelease) &&
+                selectApkAsset(release.assets, assetPattern) != null
+        }
+
         /** First non-draft release; prereleases only when the app's channel allows them. */
+
         fun pickRelease(releases: List<Release>, includePrereleases: Boolean): Release? =
             releases.firstOrNull { !it.draft && (includePrereleases || !it.prerelease) }
 
@@ -465,6 +491,11 @@ class GitHubAppUpdateRepository @Inject constructor(
             return Regex(regex, RegexOption.IGNORE_CASE).matches(name)
         }
 
+        /**
+         * Pick the installable Android APK from a release: prefer the device
+         * architecture/universal build (via the shared classifier) instead of
+         * simply the largest file, and never pick Alpine/apk-tools packages.
+         */
         fun selectApkAsset(assets: List<ReleaseAsset>, assetPattern: String? = null): ReleaseAsset? {
             val apks = assets.filter { asset ->
                 asset.name.endsWith(".apk", ignoreCase = true) &&

@@ -19,6 +19,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,6 +38,7 @@ class DownloadsViewModel @Inject constructor(
      * it failed instead of opening the installer.
      */
     val downloads: StateFlow<List<DownloadEntity>> = repository.observeAll()
+        .catch { error -> if (error is CancellationException) throw error; emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // Completed downloads already recovery-checked in this session, by
@@ -47,13 +49,17 @@ class DownloadsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.observeAll().collect { items ->
-                val unchecked = items.filter { downloadRecoveryKey(it) !in recoveryCheckedKeys }
-                if (unchecked.isNotEmpty()) {
-                    recoveryCheckedKeys += unchecked.map(::downloadRecoveryKey)
-                    repository.recoverInvalidCompletedDownloads(unchecked)
+            // Recovery is best-effort: a database/file error here must not
+            // close the app the moment Downloads is opened.
+            repository.observeAll()
+                .catch { error -> if (error is CancellationException) throw error }
+                .collect { items ->
+                    val unchecked = items.filter { downloadRecoveryKey(it) !in recoveryCheckedKeys }
+                    if (unchecked.isNotEmpty()) {
+                        recoveryCheckedKeys += unchecked.map(::downloadRecoveryKey)
+                        runCatching { repository.recoverInvalidCompletedDownloads(unchecked) }
+                    }
                 }
-            }
         }
     }
 
