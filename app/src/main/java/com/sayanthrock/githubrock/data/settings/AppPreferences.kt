@@ -28,10 +28,10 @@ private val Context.dataStore by preferencesDataStore(name = "github_rock_prefer
 
 enum class ThemeMode { System, Light, Dark; companion object { fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: System } }
 enum class RockSurfaceStyle { Solid, Soft, Glass, Frosted, Adaptive; companion object { fun fromStored(value: String?): RockSurfaceStyle = entries.firstOrNull { it.name == value } ?: Adaptive } }
-enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: Rounded } }
-enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: Clean } }
+enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: ExtraRounded } }
+enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: LiquidGlass } }
 enum class GlassBlur { Off, Low, Medium, High; companion object { fun fromStored(value: String?): GlassBlur = entries.firstOrNull { it.name == value } ?: Medium } }
-enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: Auto } }
+enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: GlassCanvas } }
 enum class AccentColor { DefaultGitHubRock, Red, Orange, Yellow, Green, Teal, Cyan, Blue, Indigo, Purple, Pink, Custom, Violet, Emerald, Rose, Coral, Amber; companion object { fun fromStored(value: String?): AccentColor = entries.firstOrNull { it.name == value } ?: DefaultGitHubRock } }
 enum class DisplaySize { Small, Standard, Large; companion object { fun fromStored(value: String?): DisplaySize = entries.firstOrNull { it.name == value } ?: Standard } }
 /**
@@ -131,7 +131,7 @@ enum class NavigationBarStyle {
     Signature, Premium, Classic, Compact, IconOnly, GlassDock, NeonGlow, PillLabel, DotIndicator, GradientBar;
     companion object {
         fun fromStored(value: String?): NavigationBarStyle =
-            entries.firstOrNull { it.name == value } ?: Signature
+            entries.firstOrNull { it.name == value } ?: GlassDock
     }
 }
 
@@ -164,18 +164,18 @@ object NavigationItems {
 data class AppearancePreferences(
     val themeMode: ThemeMode = ThemeMode.System,
     val surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive,
-    val shapePreset: RockShapePreset = RockShapePreset.Rounded,
-    val shapeScale: Float = RockShapePreset.Rounded.scale,
+    val shapePreset: RockShapePreset = RockShapePreset.ExtraRounded,
+    val shapeScale: Float = RockShapePreset.ExtraRounded.scale,
     val surfaceOpacity: Float = 1f,
     val surfaceBorder: Float = 0.38f,
     val surfaceElevation: Float = 2f,
     val surfaceBlur: Float = 0f,
     val surfaceContrast: Float = 1f,
     val backgroundDepth: Float = 0.08f,
-    val themeStyle: ThemeStyle = ThemeStyle.Clean,
+    val themeStyle: ThemeStyle = ThemeStyle.LiquidGlass,
     val glassBlur: GlassBlur = GlassBlur.Medium,
-    val displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Auto,
-    val glowAnimated: Boolean = false,
+    val displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.GlassCanvas,
+    val glowAnimated: Boolean = true,
     val accentColor: AccentColor = AccentColor.DefaultGitHubRock,
     val customAccentHex: String = "",
     val recentAccentColors: List<String> = emptyList(),
@@ -191,8 +191,8 @@ data class AppearancePreferences(
     val animationSpeed: Float = 1f,
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
-    // User-selectable navigation presentation; Premium remains the migration-safe default.
-    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Signature,
+    // Liquid Aurora default navigation dock; all 10 navigation styles remain selectable.
+    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.GlassDock,
     val navigationItems: List<String> = NavigationItems.default,
     val dynamicColor: Boolean = true,
     val trueBlack: Boolean = false,
@@ -226,7 +226,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             themeMode = ThemeMode.fromStored(preferences[THEME_MODE]),
             surfaceStyle = RockSurfaceStyle.fromStored(preferences[SURFACE_STYLE]),
             shapePreset = RockShapePreset.fromStored(preferences[SHAPE_PRESET]),
-            shapeScale = preferences[SHAPE_SCALE] ?: RockShapePreset.Rounded.scale,
+            shapeScale = preferences[SHAPE_SCALE] ?: RockShapePreset.ExtraRounded.scale,
             surfaceOpacity = preferences[SURFACE_OPACITY] ?: 1f,
             surfaceBorder = preferences[SURFACE_BORDER] ?: 0.38f,
             surfaceElevation = preferences[SURFACE_ELEVATION] ?: 2f,
@@ -236,7 +236,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             themeStyle = ThemeStyle.fromStored(preferences[THEME_STYLE]),
             glassBlur = GlassBlur.fromStored(preferences[GLASS_BLUR]),
             displayBackgroundStyle = DisplayBackgroundStyle.fromStored(preferences[DISPLAY_BACKGROUND_STYLE]),
-            glowAnimated = preferences[GLOW_ANIMATED] ?: false,
+            glowAnimated = preferences[GLOW_ANIMATED] ?: true,
             accentColor = AccentColor.fromStored(preferences[ACCENT_COLOR]),
             customAccentHex = preferences[CUSTOM_ACCENT_HEX].orEmpty(),
             recentAccentColors = parseRecentAccentColors(preferences[RECENT_ACCENT_COLORS]),

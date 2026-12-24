@@ -45,7 +45,7 @@ class AppearancePreferencesTest {
         )
     }
 
-    @Test fun storedStyleValuesFallBackToClean() {
+    @Test fun storedStyleValuesFallBackToLiquidGlass() {
         assertEquals(ThemeStyle.RockSignature, ThemeStyle.fromStored("RockSignature"))
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
         assertEquals(ThemeStyle.LiquidGlassBeta, ThemeStyle.fromStored("LiquidGlassBeta"))
@@ -63,8 +63,8 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
         assertEquals(ThemeStyle.Monochrome, ThemeStyle.fromStored("Monochrome"))
         assertEquals(20, ThemeStyle.entries.size)
-        assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
-        assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
+        assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("unknown"))
+        assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored(null))
     }
 
     @Test fun liquidGlassSurfacesAreVisiblyTranslucentButReadable() {
@@ -82,15 +82,15 @@ class AppearancePreferencesTest {
 
     @Test fun glassBlurBackgroundAndGlowOptionsPersistSafely() {
         assertEquals(GlassBlur.Medium, AppearancePreferences().glassBlur)
-        assertEquals(DisplayBackgroundStyle.Auto, AppearancePreferences().displayBackgroundStyle)
-        assertFalse(AppearancePreferences().glowAnimated)
+        assertEquals(DisplayBackgroundStyle.GlassCanvas, AppearancePreferences().displayBackgroundStyle)
+        assertTrue(AppearancePreferences().glowAnimated)
         assertEquals(GlassBlur.Off, GlassBlur.fromStored("Off"))
         assertEquals(GlassBlur.High, GlassBlur.fromStored("High"))
         assertEquals(GlassBlur.Medium, GlassBlur.fromStored("unknown"))
         assertEquals(4, GlassBlur.entries.size)
         assertEquals(DisplayBackgroundStyle.Glow, DisplayBackgroundStyle.fromStored("Glow"))
         assertEquals(DisplayBackgroundStyle.GlassCanvas, DisplayBackgroundStyle.fromStored("GlassCanvas"))
-        assertEquals(DisplayBackgroundStyle.Auto, DisplayBackgroundStyle.fromStored(null))
+        assertEquals(DisplayBackgroundStyle.GlassCanvas, DisplayBackgroundStyle.fromStored(null))
         assertEquals(5, DisplayBackgroundStyle.entries.size)
         assertTrue(glassBlurOpacityDelta(GlassBlur.Off) > glassBlurOpacityDelta(GlassBlur.High))
         assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = true))
@@ -130,8 +130,8 @@ class AppearancePreferencesTest {
     }
 
     @Test fun navigationStylesPersistAndUnknownValuesFallBackSafely() {
-        assertEquals(NavigationBarStyle.Signature, AppearancePreferences().navigationBarStyle)
-        assertEquals(NavigationBarStyle.Signature, NavigationBarStyle.fromStored(null))
+        assertEquals(NavigationBarStyle.GlassDock, AppearancePreferences().navigationBarStyle)
+        assertEquals(NavigationBarStyle.GlassDock, NavigationBarStyle.fromStored(null))
         assertEquals(NavigationBarStyle.Signature, NavigationBarStyle.fromStored("Signature"))
         assertEquals(NavigationBarStyle.Premium, NavigationBarStyle.fromStored("Premium"))
         assertEquals(NavigationBarStyle.Classic, NavigationBarStyle.fromStored("Classic"))
@@ -143,7 +143,7 @@ class AppearancePreferencesTest {
         assertEquals(NavigationBarStyle.DotIndicator, NavigationBarStyle.fromStored("DotIndicator"))
         assertEquals(NavigationBarStyle.GradientBar, NavigationBarStyle.fromStored("GradientBar"))
         assertEquals(10, NavigationBarStyle.entries.size)
-        assertEquals(NavigationBarStyle.Signature, NavigationBarStyle.fromStored("unknown"))
+        assertEquals(NavigationBarStyle.GlassDock, NavigationBarStyle.fromStored("unknown"))
     }
 
     @Test fun navigationItemsKeepOrderDropUnknownRoutesAndRespectLimits() {
@@ -214,7 +214,7 @@ class AppearancePreferencesTest {
 
     @Test fun nativeToolsAreAlwaysAvailableWithoutFeatureControls() {
         val preferences = AppearancePreferences()
-        assertEquals(ThemeStyle.Clean, preferences.themeStyle)
+        assertEquals(ThemeStyle.LiquidGlass, preferences.themeStyle)
         assertEquals(DisplaySize.Standard, preferences.displaySize)
         assertEquals(DisplayRefreshRate.Automatic, preferences.refreshRate)
         assertEquals(DisplayRefreshRate.Fixed(144), DisplayRefreshRate.fromStored("Hz144"))
