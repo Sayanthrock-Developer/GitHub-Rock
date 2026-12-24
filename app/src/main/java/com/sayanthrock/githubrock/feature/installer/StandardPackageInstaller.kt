@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Receives PackageInstaller session status from the privileged (Shizuku/Sui)
@@ -40,13 +42,24 @@ class InstallStatusReceiver : BroadcastReceiver() {
  */
 class StandardPackageInstaller(private val context: Context) {
 
-    fun install(request: InstallRequest): InstallOutcome {
+    suspend fun install(request: InstallRequest): InstallOutcome {
         if (!request.userConfirmed)
             return InstallOutcome.Failed("Install cancelled: no user confirmation.")
         val file = request.apkFile
         if (!file.isFile || file.length() <= 0L || !file.extension.equals("apk", true))
             return InstallOutcome.Failed("APK file is missing or invalid. Download it again.")
-        return InstalledApkStateResolver.launchInstaller(context, file)
+        // Archive parse + signature checks on IO; only startActivity on Main,
+        // so large APKs never jank or ANR the UI thread.
+        val prepared = withContext(Dispatchers.IO) {
+            InstalledApkStateResolver.prepareInstaller(context, file)
+        }
+        val launched = prepared.fold(
+            onSuccess = { withContext(Dispatchers.Main.immediate) {
+                InstalledApkStateResolver.launchPrepared(context, it)
+            } },
+            onFailure = { Result.failure(it) }
+        )
+        return launched
             .fold(
                 onSuccess = { InstallOutcome.Started(InstallerMode.STANDARD) },
                 onFailure = { e ->
