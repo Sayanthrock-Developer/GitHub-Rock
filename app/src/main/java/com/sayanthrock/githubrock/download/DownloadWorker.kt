@@ -48,6 +48,12 @@ class DownloadWorker @AssistedInject constructor(
     private val repository: DownloadRepository
 ) : CoroutineWorker(context, params) {
 
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val id = inputData.getLong(KEY_ID, -1)
+        val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: "download"
+        return downloadForegroundInfo(id, name, 0L, 0L)
+    }
+
     override suspend fun doWork(): Result {
         val id = inputData.getLong(KEY_ID, -1)
         val url = inputData.getString(KEY_URL)?.trim()?.takeIf(String::isNotBlank) ?: return Result.failure()
@@ -471,29 +477,31 @@ class DownloadWorker @AssistedInject constructor(
 
     /** Posts a tappable completion/failure notification once the transfer ends. */
     private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean) {
-        ensureDownloadChannel()
-        val launchIntent = applicationContext.packageManager
-            .getLaunchIntentForPackage(applicationContext.packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pendingIntent = launchIntent?.let {
-            PendingIntent.getActivity(
-                applicationContext, notificationId(downloadId), it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+        runCatching {
+            ensureDownloadChannel()
+            val launchIntent = applicationContext.packageManager
+                .getLaunchIntentForPackage(applicationContext.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val pendingIntent = launchIntent?.let {
+                PendingIntent.getActivity(
+                    applicationContext, notificationId(downloadId), it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(if (success) "Download complete" else "Download failed")
+                .setContentText(
+                    if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
+                )
+                .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .apply { pendingIntent?.let(::setContentIntent) }
+                .build()
+            val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(notificationId(downloadId), notification)
         }
-        val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (success) "Download complete" else "Download failed")
-            .setContentText(
-                if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
-            )
-            .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .apply { pendingIntent?.let(::setContentIntent) }
-            .build()
-        val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(notificationId(downloadId), notification)
     }
 
     private fun ensureDownloadChannel() {
