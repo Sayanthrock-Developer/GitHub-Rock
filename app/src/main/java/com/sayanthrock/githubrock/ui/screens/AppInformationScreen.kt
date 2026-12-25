@@ -177,7 +177,8 @@ fun AppInformationScreen(
             }
         },
         onShareLogsClick = onOpenDiagnostics,
-        onReportBugClick = { showBugReportDialog = true }
+        onReportBugClick = { showBugReportDialog = true },
+        selfUpdateCard = { SelfUpdateCard(currentVersion = information.versionName) }
     )
 
     if (showCacheDialog) {
@@ -309,7 +310,8 @@ fun AppInformationContent(
     onFollowDeveloper: () -> Unit = {},
     onClearCacheClick: () -> Unit = {},
     onShareLogsClick: () -> Unit = {},
-    onReportBugClick: () -> Unit = {}
+    onReportBugClick: () -> Unit = {},
+    selfUpdateCard: (@Composable () -> Unit)? = null
 ) {
     Scaffold(
         topBar = {
@@ -336,6 +338,7 @@ fun AppInformationContent(
                 )
             }
             item { AppHero(information, onFollowDeveloper) }
+            if (selfUpdateCard != null) item { selfUpdateCard() }
             item { SectionTitle(tr("Application")) }
             item {
                 InformationCard(
