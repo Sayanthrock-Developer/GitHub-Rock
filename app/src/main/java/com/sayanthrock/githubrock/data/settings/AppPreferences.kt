@@ -317,6 +317,8 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val downloadsWifiOnly: Flow<Boolean> = safeData.map { it.safe(DOWNLOADS_WIFI_ONLY) ?: false }
     /** When true, completed APK downloads are also exported to Download/GitHubRock. */
     val downloadsSaveToPublicFolder: Flow<Boolean> = safeData.map { it.safe(DOWNLOADS_SAVE_TO_PUBLIC_FOLDER) ?: false }
+    /** User-chosen SAF folder (tree URI) for exported downloads; null = Download/GitHubRock. */
+    val downloadsExportFolderUri: Flow<String?> = safeData.map { it.safe(DOWNLOADS_EXPORT_FOLDER_URI) }
     /** When true, the app-internal APK file is removed once installation succeeds. */
     val deleteApkAfterInstall: Flow<Boolean> = safeData.map { it.safe(DELETE_APK_AFTER_INSTALL) ?: false }
     /** When true, the Downloads navigation tab shows a badge for pending app updates. */
@@ -476,6 +478,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     suspend fun setDownloadsWifiOnly(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_WIFI_ONLY] = enabled }
     suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
+    suspend fun setDownloadsExportFolderUri(uri: String?) = context.dataStore.edit { if (uri.isNullOrBlank()) it.remove(DOWNLOADS_EXPORT_FOLDER_URI) else it[DOWNLOADS_EXPORT_FOLDER_URI] = uri }
     suspend fun setDeleteApkAfterInstall(enabled: Boolean) = context.dataStore.edit { it[DELETE_APK_AFTER_INSTALL] = enabled }
     suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
     suspend fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = context.dataStore.edit {
@@ -584,6 +587,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")
         val DOWNLOADS_WIFI_ONLY = booleanPreferencesKey("downloads_wifi_only")
         val DOWNLOADS_SAVE_TO_PUBLIC_FOLDER = booleanPreferencesKey("downloads_save_to_public_folder")
+        val DOWNLOADS_EXPORT_FOLDER_URI = stringPreferencesKey("downloads_export_folder_uri")
         val DELETE_APK_AFTER_INSTALL = booleanPreferencesKey("delete_apk_after_install")
         val PENDING_UPDATES_BADGE = booleanPreferencesKey("pending_updates_badge")
         val HIDE_NON_INSTALLED_APPS = booleanPreferencesKey("hide_non_installed_apps")

@@ -1,0 +1,11 @@
+GitHub Rock is a native Android app for your GitHub workspace: browse repositories, manage issues and pull requests, follow GitHub Actions, and download and inspect release APKs.
+
+Highlights:
+- Real GitHub data: repositories, issues, PRs, Actions, releases, notifications
+- Downloads manager with pause/resume/retry, mirrors, checksum and APK inspection
+- App updates: link installed apps to GitHub/Codeberg/Forgejo/Gitea repos and update in one tap
+- Codeberg, Forgejo and Gitea support
+- 106 interface languages, including Malayalam
+- Themes, Liquid Glass design styles, home-screen widget
+
+GitHub Rock is an independent, unofficial open-source project. It is not affiliated with or endorsed by GitHub, Inc.

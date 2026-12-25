@@ -107,3 +107,46 @@ Still not added, and why:
   signer change (preserves GitHub Rock's signing-drift review gate).
 - SQLite oversized-row fallback (Room table here does not cache large README
   blobs).
+
+
+## Re-audit 2026-12-25 (download mechanism + listing)
+
+Studied how Komi Store works end to end and compared it with GitHub Rock.
+No Komi Store code, branding, or assets were copied.
+
+How the mechanism works (verified from Komi Store's public README/issues):
+- Discovery: Komi indexes public repositories on GitHub/Codeberg/Forgejo/Gitea
+  and only surfaces repos whose latest release has an installable asset
+  (Android: `.apk`); trending/hot/recently-released feeds and search filters
+  rank those repos. There is no manual store submission or review.
+- Upload/publish: a developer publishes a normal forge release with the APK
+  attached; the store then discovers it. Stable (non-draft, non-prerelease)
+  releases are the default update channel.
+- Updates: the store polls tracked repos for newer releases, compares
+  versions, verifies the signing certificate matches the installed app, and
+  blocks downgrades/signature mismatches instead of silently installing.
+- Download/install: release browser (including old versions), one-tap install
+  latest, APK inspection before install, mirrors with SHA-256 verification,
+  pause/resume/retry with progress notifications.
+
+GitHub Rock already covers these in-app (see audits above): installable
+discovery feeds, release browser, APK inspection, mirrors with checksum,
+WorkManager pause/resume/retry downloads, tracked-app update checks with
+signing-drift and downgrade protection, collections, and per-app
+prerelease/APK-pattern options.
+
+Added from this re-audit:
+- **Download location choice** (Settings > Tweaks > Network > Download
+  location): pick any folder with the system folder picker; completed
+  downloads are exported there via SAF with a persisted permission. The
+  previous fixed `Download/GitHubRock` export remains the default.
+- Store-listing metadata: `fastlane/metadata/android/` (en-US and ml-IN
+  title/short/full descriptions) and a standard Apache-2.0 `LICENSE` layout
+  so GitHub detects the license correctly.
+
+Listing status: the repository is public with Android/APK topics, but it has
+no published GitHub Release yet, so neither direct APK download nor Komi
+Store install can work until the signed release workflow publishes the
+first release. That workflow (`.github/workflows/release.yml`) builds the
+signed APK from protected Actions secrets, verifies the pinned signing
+certificate, and attaches APK + checksums to the release.

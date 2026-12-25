@@ -55,10 +55,12 @@ class AppearanceViewModel @Inject constructor(
     val forgeHosts: StateFlow<Set<String>> = preferences.forgeHosts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
     val downloadsWifiOnly: StateFlow<Boolean> = preferences.downloadsWifiOnly.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val downloadsSaveToPublicFolder: StateFlow<Boolean> = preferences.downloadsSaveToPublicFolder.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val downloadsExportFolderUri: StateFlow<String?> = preferences.downloadsExportFolderUri.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val deleteApkAfterInstall: StateFlow<Boolean> = preferences.deleteApkAfterInstall.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val pendingUpdatesBadge: StateFlow<Boolean> = preferences.pendingUpdatesBadge.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setDownloadsWifiOnly(enabled: Boolean) = launchSafe { preferences.setDownloadsWifiOnly(enabled) }
     fun setDownloadsSaveToPublicFolder(enabled: Boolean) = launchSafe { preferences.setDownloadsSaveToPublicFolder(enabled) }
+    fun setDownloadsExportFolderUri(uri: String?) = launchSafe { preferences.setDownloadsExportFolderUri(uri); if (!uri.isNullOrBlank()) preferences.setDownloadsSaveToPublicFolder(true) }
     fun setDeleteApkAfterInstall(enabled: Boolean) = launchSafe { preferences.setDeleteApkAfterInstall(enabled) }
     fun setPendingUpdatesBadge(enabled: Boolean) = launchSafe { preferences.setPendingUpdatesBadge(enabled) }
     val scheduledUpdateChecks: StateFlow<ScheduledUpdateCheckSettings> =
