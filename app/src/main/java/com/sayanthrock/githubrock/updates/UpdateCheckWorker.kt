@@ -43,7 +43,7 @@ class UpdateCheckWorker @AssistedInject constructor(
         if (ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual, isAppInForeground())) {
             return Result.retry()
         }
-        val apps = dao.observeAll().first().filter { it.enabled }
+        val apps = dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored }
         if (apps.isEmpty()) return Result.success()
 
         refreshInstalledVersions()
@@ -56,8 +56,11 @@ class UpdateCheckWorker @AssistedInject constructor(
             try {
                 val check = updates.checkForUpdate(app.id)
                 val refreshed = check.trackedApp
-                if (ScheduledUpdateCheckPolicy.shouldNotify(refreshed, notified)) {
+                if (ScheduledUpdateCheckPolicy.shouldNotify(refreshed, notified) &&
                     notifications.showUpdateAvailable(refreshed)
+                ) {
+                    // Only mark notified when actually shown: if permission
+                    // is granted later, this version must still notify.
                     notified += ScheduledUpdateCheckPolicy.notificationKey(refreshed)
                     notifiedChanged = true
                 }
@@ -95,8 +98,8 @@ class UpdateCheckWorker @AssistedInject constructor(
                 val code = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode
                 else @Suppress("DEPRECATION") packageInfo.versionCode.toLong()
                 packageInfo.versionName to code
-            }.getOrNull()
-            updates.setInstalledVersion(app.id, pkg, info?.first, info?.second)
+            }.getOrNull() ?: return@forEach
+            updates.setInstalledVersion(app.id, pkg, info.first, info.second)
         }
     }
 

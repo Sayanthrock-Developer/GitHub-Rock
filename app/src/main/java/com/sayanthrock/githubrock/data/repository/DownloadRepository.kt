@@ -131,14 +131,31 @@ class DownloadRepository @Inject constructor(
             resolvedChecksumUrl
         )
 
-        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl)
+        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl, repositoryName)
         if (existing != null) {
             if (existing.status in ACTIVE_STATES) return@withLock DownloadEnqueueResult.AlreadyActive
             val existingFile = existing.localPath?.let(::File)
-            if (existing.status in TERMINAL_STATES && existingFile?.isFile == true && existingFile.length() > 0L) {
+            // A completed file at the same URL is only "already downloaded"
+            // when it is the same release file. Stable URLs (direct APK
+            // links, releases/latest/download/app.apk) serve a new version
+            // at the identical URL; returning the old file there made such
+            // updates impossible to download. A changed digest or release
+            // name means supersede and re-download.
+            val superseded = existing.status in TERMINAL_STATES && (
+                (resolvedExpectedSha256 != null &&
+                    !resolvedExpectedSha256.equals(existing.sha256, ignoreCase = true) &&
+                    !resolvedExpectedSha256.equals(existing.expectedSha256, ignoreCase = true)) ||
+                    (!releaseName.isNullOrBlank() && !existing.releaseName.isNullOrBlank() &&
+                        releaseName != existing.releaseName)
+                )
+            if (!superseded && existing.status in TERMINAL_STATES &&
+                existingFile?.isFile == true && existingFile.length() > 0L
+            ) {
                 return@withLock DownloadEnqueueResult.AlreadyDownloaded(existing)
             }
-            val resetProgress = existing.status == DownloadState.CANCELLED.wireValue ||
+            if (superseded) deleteOwnedFile(existing.localPath)
+            val resetProgress = superseded ||
+                existing.status == DownloadState.CANCELLED.wireValue ||
                 (existing.status in TERMINAL_STATES && (existingFile == null || !existingFile.isFile || existingFile.length() <= 0L))
             val resumed = existing.copy(
                 fileName = fileName,
@@ -158,6 +175,7 @@ class DownloadRepository @Inject constructor(
                     resolvedChecksumSource.wireValue
                 } else existing.checksumSource,
                 checksumVerifiedAt = null,
+                sha256 = if (resetProgress) null else existing.sha256,
                 installBlocked = false,
                 signingReviewable = false,
                 packageName = expectedPackage ?: existing.packageName,
@@ -612,10 +630,23 @@ internal fun parseGitHubReleaseLookup(
 }
 
 internal suspend fun findExistingDownload(
-    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null
-): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) }
-    ?: dao.findBySourceUrl(resolvedUrl)
-    ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
+    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null,
+    repositoryFullName: String? = null
+): DownloadEntity? {
+    // Asset IDs are only unique per host: GitHub, Codeberg, GitLab and
+    // self-hosted forges share this column, and small forge IDs collide.
+    // An asset-ID match from a different repository is a different app's
+    // download and must never be returned (or overwritten) here.
+    val byAsset = resolvedAssetId?.let { dao.findAllByAssetId(it) }.orEmpty()
+    val scoped = byAsset.firstOrNull { existing ->
+        repositoryFullName == null || existing.repositoryFullName == null ||
+            existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true) ||
+            existing.sourceUrl == resolvedUrl || existing.sourceUrl == mirrorUrl
+    }
+    return scoped
+        ?: dao.findBySourceUrl(resolvedUrl)
+        ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
+}
 
 
 /** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */

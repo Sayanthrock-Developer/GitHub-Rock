@@ -93,8 +93,11 @@ class TrackedAppsViewModel @Inject constructor(
         withContext(Dispatchers.IO) {
             dao.observeAll().first().forEach { app ->
                 val pkg = app.packageName?.takeIf(String::isNotBlank) ?: return@forEach
-                val info = installedInfo(pkg)
-                updates.setInstalledVersion(app.id, pkg, info?.first, info?.second)
+                // Only overwrite when PackageManager actually found the app:
+                // writing nulls for a not-installed / not-visible package
+                // erases the known version and updates then never show.
+                val info = installedInfo(pkg) ?: return@forEach
+                updates.setInstalledVersion(app.id, pkg, info.first, info.second)
             }
         }
     }
@@ -135,16 +138,27 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    private var checkAllInFlight = false
+    private var updateAllInFlight = false
+
     fun checkAll() {
+        if (checkAllInFlight || updateAllInFlight) return
+        checkAllInFlight = true
         viewModelScope.launch {
+            try { checkAllLocked() } finally { checkAllInFlight = false }
+        }
+    }
+
+    private suspend fun checkAllLocked() {
+        run {
             var ids = emptyList<Long>()
             try {
                 refreshInstalledVersions()
-                val current = dao.observeAll().first().filter { it.enabled }
+                val current = dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored }
                 if (current.isEmpty()) {
                     _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
                         "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
-                    return@launch
+                    return@run
                 }
                 ids = current.map { it.id }
                 _busyIds.value = _busyIds.value + ids
@@ -328,13 +342,35 @@ class TrackedAppsViewModel @Inject constructor(
      * Silently checks linked apps from the Downloads hub without surfacing
      * transient network errors; results feed the in-Downloads update popup.
      */
+    private var silentCheckInFlight = false
+
     fun checkUpdatesSilently() {
+        // Guard + throttle: opening Downloads, the badge check and returning
+        // to the tab could otherwise run several full check rounds back to
+        // back and burn the shared GitHub rate limit.
+        if (silentCheckInFlight) return
+        silentCheckInFlight = true
         viewModelScope.launch {
-            runCatching { refreshInstalledVersions() }
-            val current = runCatching { dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored } }
-                .getOrDefault(emptyList())
-            runCatching { updates.checkForUpdates(current.map { it.id }) }
+            try {
+                runCatching { refreshInstalledVersions() }
+                val now = System.currentTimeMillis()
+                val current = runCatching {
+                    dao.observeAll().first().filter {
+                        it.enabled && !it.permanentlyIgnored &&
+                            now - (it.lastCheckedAt ?: 0L) > SILENT_CHECK_INTERVAL_MS
+                    }
+                }.getOrDefault(emptyList())
+                if (current.isNotEmpty()) {
+                    runCatching { updates.checkForUpdates(current.map { it.id }) }
+                }
+            } finally {
+                silentCheckInFlight = false
+            }
         }
+    }
+
+    private companion object {
+        const val SILENT_CHECK_INTERVAL_MS = 15 * 60 * 1000L
     }
 
     /**
@@ -342,7 +378,15 @@ class TrackedAppsViewModel @Inject constructor(
      * for each app that has an update available.
      */
     fun updateAll() {
+        if (updateAllInFlight || checkAllInFlight) return
+        updateAllInFlight = true
         viewModelScope.launch {
+            try { updateAllLocked() } finally { updateAllInFlight = false }
+        }
+    }
+
+    private suspend fun updateAllLocked() {
+        run {
             var ids = emptyList<Long>()
             var queued = 0
             var alreadyReady = 0
@@ -352,7 +396,7 @@ class TrackedAppsViewModel @Inject constructor(
             runCatching {
                 withContext(NonCancellable) {
                     refreshInstalledVersions()
-                    val toCheck = dao.observeAll().first().filter { it.enabled }
+                    val toCheck = dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored }
                     if (toCheck.isNotEmpty()) {
                         ids = toCheck.map { it.id }
                         _busyIds.value = _busyIds.value + ids

@@ -80,12 +80,37 @@ class PendingUpdatesBadgeViewModel @Inject constructor(
                     }
                     updates.ensureSelfTracked(context.packageName, info?.versionName, code)
                 }
+                // Refresh installed versions first: an app updated outside
+                // GitHub Rock otherwise keeps a phantom "update available"
+                // badge. Only overwrite when the package is actually found.
+                withContext(Dispatchers.IO) {
+                    trackedAppDao.observeAll().first().forEach { app ->
+                        val pkg = app.packageName?.takeIf(String::isNotBlank) ?: return@forEach
+                        val info = runCatching {
+                            @Suppress("DEPRECATION")
+                            context.packageManager.getPackageInfo(pkg, 0)
+                        }.getOrNull() ?: return@forEach
+                        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode
+                        else @Suppress("DEPRECATION") info.versionCode.toLong()
+                        updates.setInstalledVersion(app.id, pkg, info.versionName, code)
+                    }
+                }
+                // Throttle the on-open check: re-checking every app on every
+                // app open burns the shared anonymous GitHub rate limit.
+                // Manual Check all and the scheduled worker are unaffected.
+                val now = System.currentTimeMillis()
                 val ids = trackedAppDao.observeAll().first()
                     .filter { it.enabled && !it.permanentlyIgnored }
+                    .filter { app ->
+                        (app.id == self.id && app.lastCheckedAt == null) ||
+                            now - (app.lastCheckedAt ?: 0L) > AUTO_CHECK_INTERVAL_MS
+                    }
                     .map { it.id }
-                    .ifEmpty { listOf(self.id) }
-                updates.checkForUpdates(ids)
+                if (ids.isNotEmpty()) updates.checkForUpdates(ids)
             }
         }
+    }
+    private companion object {
+        const val AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     }
 }

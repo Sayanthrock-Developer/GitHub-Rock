@@ -47,12 +47,13 @@ class UpdateNotificationManager @Inject constructor(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     @SuppressLint("MissingPermission")
-    fun showUpdateAvailable(app: TrackedAppEntity) {
-        if (!canNotify()) return
+    /** Returns true only when the notification was actually posted. */
+    fun showUpdateAvailable(app: TrackedAppEntity): Boolean {
+        if (!canNotify()) return false
         createChannel()
         val name = app.repository
         val current = app.installedVersionName ?: "not installed"
-        val available = app.latestVersionName ?: return
+        val available = app.latestVersionName ?: return false
         val text = "$name $available is available (current: $current). Tap Download to queue it, then install from Downloads."
         val built = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -67,6 +68,7 @@ class UpdateNotificationManager @Inject constructor(
             .setAutoCancel(true)
             .build()
         manager.notify(notificationId(app), built)
+        return true
     }
 
     fun cancel(appId: Long) = manager.cancel(notificationIdForId(appId))
