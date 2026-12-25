@@ -52,28 +52,25 @@ class UpdateCheckWorker @AssistedInject constructor(
         val notified = preferences.notifiedUpdateKeys.first().toMutableSet()
         var notifiedChanged = false
 
-        for (app in apps) {
-            try {
-                val check = updates.checkForUpdate(app.id)
-                val refreshed = check.trackedApp
-                if (ScheduledUpdateCheckPolicy.shouldNotify(refreshed, notified)) {
-                    notifications.showUpdateAvailable(refreshed)
-                    notified += ScheduledUpdateCheckPolicy.notificationKey(refreshed)
-                    notifiedChanged = true
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                when {
-                    ScheduledUpdateCheckPolicy.isRateLimit(error) -> {
-                        // Respect the limit: stop this run, next period tries again.
-                        rateLimited = true
-                        break
+        // Batch: one release request per distinct source in this run.
+        for (result in updates.checkForUpdates(apps.map { it.id })) {
+            result.fold(
+                onSuccess = { check ->
+                    val refreshed = check.trackedApp
+                    if (ScheduledUpdateCheckPolicy.shouldNotify(refreshed, notified)) {
+                        notifications.showUpdateAvailable(refreshed)
+                        notified += ScheduledUpdateCheckPolicy.notificationKey(refreshed)
+                        notifiedChanged = true
                     }
-                    ScheduledUpdateCheckPolicy.isTransient(error) -> transientFailures++
-                    else -> Unit // no stable release / bad source: not retryable
+                },
+                onFailure = { error ->
+                    when {
+                        ScheduledUpdateCheckPolicy.isRateLimit(error) -> rateLimited = true
+                        ScheduledUpdateCheckPolicy.isTransient(error) -> transientFailures++
+                        else -> Unit // no stable release / bad source: not retryable
+                    }
                 }
-            }
+            )
         }
         if (notifiedChanged) {
             preferences.setNotifiedUpdateKeys(ScheduledUpdateCheckPolicy.pruneNotifiedKeys(notified))

@@ -125,6 +125,9 @@ interface GitHubRestApi {
     @PATCH("repos/{owner}/{repo}/code-scanning/ai-scan") suspend fun updateAiScanEnablement(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: AiScanUpdateRequest): Response<AiScanEnablement>
     @GET("repos/{owner}/{repo}/security-advisories") suspend fun securityAdvisories(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<SecurityAdvisory>>
     @GET("repos/{owner}/{repo}/releases/latest") suspend fun latestRelease(@Path("owner") owner: String, @Path("repo") repo: String): Release
+    /** Conditional latest-release check: stored ETag + signed-in token (AuthInterceptor). Authenticated 304 costs no primary quota; unauthenticated 304 still counts. */
+    @GET("repos/{owner}/{repo}/releases/latest") suspend fun latestReleaseConditional(@Path("owner") owner: String, @Path("repo") repo: String, @Header("If-None-Match") etag: String?): Response<Release>
+    @GET("repos/{owner}/{repo}/releases") suspend fun releasesConditional(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30, @Header("If-None-Match") etag: String?): Response<List<Release>>
     @GET("repos/{owner}/{repo}/releases") suspend fun releases(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30): List<Release>
     @PATCH("repos/{owner}/{repo}/releases/{releaseId}") suspend fun updateRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Body request: UpdateReleaseRequest): Release
     @DELETE("repos/{owner}/{repo}/releases/{releaseId}") suspend fun deleteRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long): Response<Unit>

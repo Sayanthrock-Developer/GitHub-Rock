@@ -41,15 +41,20 @@ import com.sayanthrock.githubrock.ui.components.GlassCard
 @Composable
 fun AutoMatchScreen(
     onBack: () -> Unit = {},
+    onManageAllApps: () -> Unit = {},
     viewModel: AutoMatchViewModel = hiltViewModel()
 ) {
     val candidates by viewModel.candidates.collectAsStateWithLifecycle()
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val scanned by viewModel.scanned.collectAsStateWithLifecycle()
+    val lookedAt by viewModel.lookedAt.collectAsStateWithLifecycle()
+    val phase by viewModel.phase.collectAsStateWithLifecycle()
+    val importing by viewModel.importing.collectAsStateWithLifecycle()
+    val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Auto-Match installed apps", style = MaterialTheme.typography.headlineSmall,
+        Text("Import installed apps", style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -58,15 +63,54 @@ fun AutoMatchScreen(
             "Nothing is trusted or added until you confirm each match.",
             style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = viewModel::scan, enabled = !scanning) {
-                Text(if (scanned) "Scan again" else "Scan installed apps")
+        if (scanning) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(phase, fontWeight = FontWeight.Bold)
+                    Text("Looked at $lookedAt apps", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            if (scanning) {
-                Spacer(Modifier.width(12.dp)); CircularProgressIndicator(Modifier.size(20.dp))
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = viewModel::scan, enabled = !scanning && !importing) {
+                Text(if (scanned) "Scan phone apps again" else "Scan phone apps")
             }
             Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = onManageAllApps) { Text("Manage all apps") }
+            Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = onBack) { Text("Back") }
+        }
+        if (candidates.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            if (importing) {
+                val progress = importProgress
+                Text(
+                    if (progress != null) "Importing ${progress.first} of ${progress.second} exact matches…"
+                    else "Importing exact matches…",
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { if (progress == null || progress.second == 0) 0f
+                        else progress.first.toFloat() / progress.second },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = viewModel::cancelImport) { Text("Cancel import") }
+            } else {
+                Button(onClick = viewModel::importAllExact, modifier = Modifier.fillMaxWidth()) {
+                    Text("Import all exact matches")
+                }
+                Text(
+                    "Exact package matches only. Possible name-only matches below are never imported until you confirm each one.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         message?.let {
             Spacer(Modifier.height(12.dp))

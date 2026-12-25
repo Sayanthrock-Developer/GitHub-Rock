@@ -2,6 +2,8 @@ package com.sayanthrock.githubrock.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +43,7 @@ import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 
 /** Settings > Tweaks > Network: scheduled background update checks (discovery only). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScheduledUpdateChecksCard(
     settings: ScheduledUpdateCheckSettings,
@@ -62,15 +65,20 @@ fun ScheduledUpdateChecksCard(
             }
             if (settings.enabled) {
                 Text(tr("Check every"), style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScheduledUpdateCheckSettings.ALLOWED_INTERVALS.forEach { hours ->
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScheduledUpdateCheckSettings.ALLOWED_INTERVALS_MINUTES.forEach { minutes ->
                         FilterChip(
-                            selected = settings.normalizedIntervalHours == hours,
-                            onClick = { onSettingsChange(settings.copy(intervalHours = hours)) },
-                            label = { Text("$hours h") }
+                            selected = settings.normalizedIntervalMinutes == minutes,
+                            onClick = { onSettingsChange(settings.copy(intervalMinutes = minutes)) },
+                            label = { Text(ScheduledUpdateCheckSettings.labelFor(minutes)) }
                         )
                     }
                 }
+                Text(
+                    tr("Fastest is 15 min (Android background limit). Opening the app checks at once. Instant push needs a webhook + FCM server; without it, Android may delay background checks."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Wi-Fi only"), fontWeight = FontWeight.SemiBold)
