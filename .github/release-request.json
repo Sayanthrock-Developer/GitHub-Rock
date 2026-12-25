@@ -1,6 +1,6 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "prerelease": false,
   "public": true,
-  "note": "Fixes Firebase browser sign-in (listener registered before provider flow) so Browser sign-in works on the release APK (2026-12-25)."
+  "note": "One-tap self-update check and Download & Install in App information, plus Apache-2.0 license detection fix (2026-12-25)."
 }
