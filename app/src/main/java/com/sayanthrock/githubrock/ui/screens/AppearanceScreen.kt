@@ -356,7 +356,7 @@ fun AppearanceContent(
             item { ScheduledUpdateChecksCard(scheduledUpdateChecks, onScheduledUpdateChecks, onCheckTrackedAppsNow) }
             item { DownloadMirrorCard(downloadMirror, onDownloadMirror, onResetDownloadMirror) }
             item { GlassCard { ToggleRow(Icons.Default.Folder, tr("Save APKs to Download folder"), tr("Also export completed APKs to Download/GitHubRock"), downloadsSaveToPublicFolder, onDownloadsSaveToPublicFolder) } }
-            item { DownloadFolderCard(downloadsExportFolderUri, onDownloadsExportFolderUri) }
+            item { DownloadFolderCard(downloadsExportFolderUri, downloadsSaveToPublicFolder, onDownloadsExportFolderUri) }
             item { GlassCard { ToggleRow(Icons.Default.Delete, tr("Delete APK after install"), tr("Remove the internal APK file once installation succeeds"), deleteApkAfterInstall, onDeleteApkAfterInstall) } }
             item { AppearanceSectionHeader(tr("Loading")) }
             item { ChoiceCard(tr("Loading animation"), tr("Applied across the app"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
@@ -1418,16 +1418,17 @@ private fun FirstTimeHelpCard() {
 
 /** Lets the user choose where completed downloads are exported (Komi-style download location). */
 @Composable
-private fun DownloadFolderCard(folderUri: String?, onFolderUri: (String?) -> Unit) {
+private fun DownloadFolderCard(folderUri: String?, saveToPublicFolder: Boolean, onFolderUri: (String?) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    // Release a replaced/cleared folder's persisted grant so grants do not accumulate (Android caps them per app).
+    val releaseGrant: (String) -> Unit = { old ->
+        runCatching { context.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(old), grantFlags) }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            }
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, grantFlags) }
+            folderUri?.takeIf { it.isNotBlank() && it != uri.toString() }?.let(releaseGrant)
             onFolderUri(uri.toString())
         }
     }
@@ -1435,15 +1436,18 @@ private fun DownloadFolderCard(folderUri: String?, onFolderUri: (String?) -> Uni
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             Text(tr("Download location"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                if (folderUri.isNullOrBlank()) tr("Completed downloads are exported to Download/GitHubRock. Choose a folder to save them somewhere else.")
-                else tr("Completed downloads are exported to your chosen folder."),
+                when {
+                    !folderUri.isNullOrBlank() -> tr("Completed downloads are exported to your chosen folder.")
+                    saveToPublicFolder -> tr("Completed downloads are exported to Download/GitHubRock. Choose a folder to save them somewhere else.")
+                    else -> tr("Completed downloads are not exported. Choose a folder to export them.")
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 Button(onClick = { picker.launch(null) }) { Text(tr("Choose folder")) }
                 if (!folderUri.isNullOrBlank()) {
-                    OutlinedButton(onClick = { onFolderUri(null) }) { Text(tr("Use default")) }
+                    OutlinedButton(onClick = { releaseGrant(folderUri); onFolderUri(null) }) { Text(tr("Use default")) }
                 }
             }
         }
