@@ -68,8 +68,6 @@ object FirebaseGitHubAuthConfig {
  */
 object FirebaseGitHubAuthClient {
     internal const val GITHUB_PROVIDER_ID = "github.com"
-    internal const val PROMPT_PARAM = "prompt"
-    internal const val PROMPT_SELECT_ACCOUNT = "select_account"
 
     internal val GITHUB_SCOPES: List<String> =
         GITHUB_OAUTH_SCOPES.split(' ').filter { it.isNotBlank() }
@@ -110,8 +108,10 @@ object FirebaseGitHubAuthClient {
             OAuthProvider.newBuilder(GITHUB_PROVIDER_ID)
         }
         return builder
+            // GitHub's OAuth authorize endpoint does not support OIDC
+            // parameters such as prompt=select_account; sending only the
+            // scopes keeps the request within GitHub's documented API.
             .setScopes(GITHUB_SCOPES)
-            .addCustomParameter(PROMPT_PARAM, PROMPT_SELECT_ACCOUNT)
             .build()
     }
 
@@ -125,11 +125,11 @@ object FirebaseGitHubAuthClient {
         if (!pendingDeliveryInFlight.compareAndSet(false, true)) return true
         pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
         pending
-            .addOnSuccessListener(activity) { result ->
+            .addOnSuccessListener { result ->
                 pendingDeliveryInFlight.set(false)
                 deliverAuthResult(auth, result, onSuccess, onError)
             }
-            .addOnFailureListener(activity) { error ->
+            .addOnFailureListener { error ->
                 pendingDeliveryInFlight.set(false)
                 onError(formatErrorMessage(error, activity))
             }
@@ -151,20 +151,24 @@ object FirebaseGitHubAuthClient {
             if (pendingDeliveryInFlight.compareAndSet(false, true)) {
                 pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
                 pending
-                    .addOnSuccessListener(activity) { result ->
+                    .addOnSuccessListener { result ->
                         pendingDeliveryInFlight.set(false)
                         deliverAuthResult(auth, result, onSuccess, onError)
                     }
-                    .addOnFailureListener(activity) { error ->
+                    .addOnFailureListener { error ->
                         pendingDeliveryInFlight.set(false)
                         onError(formatErrorMessage(error, activity))
                     }
             }
             return
         }
+        // NOTE: listeners must not be activity-scoped here. Opening the
+        // Custom Tab stops the activity, which detaches activity-scoped
+        // Task listeners before Firebase delivers the result; the login
+        // screen then stayed stuck on "Preparing sign-in..." forever.
         auth.startActivityForSignInWithProvider(activity, buildGitHubProvider(auth))
-            .addOnSuccessListener(activity) { result -> deliverAuthResult(auth, result, onSuccess, onError) }
-            .addOnFailureListener(activity) { error -> onError(formatErrorMessage(error, activity)) }
+            .addOnSuccessListener { result -> deliverAuthResult(auth, result, onSuccess, onError) }
+            .addOnFailureListener { error -> onError(formatErrorMessage(error, activity)) }
     }
 
     private fun deliverAuthResult(

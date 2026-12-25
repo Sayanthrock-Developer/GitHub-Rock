@@ -169,7 +169,7 @@ fun LoginScreenV2(
                         onRetry = when { auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin },
                         onBackToOptions = onCancelBrowserLogin
                     )
-                    else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onTokenLogin, onOpenGitHubUrl)
+                    else -> WelcomeCard(configured, loading, auth.status, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onTokenLogin, onOpenGitHubUrl)
                 }
             }
             Text(
@@ -202,7 +202,7 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
+private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     var tokenExpanded by remember { mutableStateOf(false) }
     var token by remember { mutableStateOf("") }
@@ -236,6 +236,9 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 Spacer(Modifier.width(9.dp))
                 Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
+            if (loading && !status.isNullOrBlank()) {
+                Text(status, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
             Text(
                 tr("Quick sign-in · approve the one-time code on GitHub and return to the app."),
                 color = colors.onSurfaceVariant,
@@ -268,7 +271,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             if (browserLoginConfigured) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                        .clickable(enabled = !loading, onClick = onBrowserLogin)
+                        .clickable(onClick = onBrowserLogin)
                         .semantics { contentDescription = "Sign in in browser" },
                     shape = RoundedCornerShape(19.dp),
                     color = colors.surfaceContainerHigh,
