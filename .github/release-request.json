@@ -1,5 +1,6 @@
 {
   "version": "0.2.2",
   "prerelease": false,
-  "public": true
+  "public": true,
+  "note": "First public release for direct APK download and Komi Store discovery (2026-12-25)."
 }

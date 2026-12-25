@@ -236,7 +236,7 @@ The repository may also contain companion, web, or desktop-oriented components. 
 
 ## Download and distribution
 
-Use the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page for published release information.
+Download the signed Android APK from the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page — open the latest release and tap the `GitHub-Rock-<version>.apk` asset. The same release is what app stores that index GitHub releases (such as Komi Store) discover and install from, so no separate store submission is needed. Each release also includes a `.sha256` checksum file; verify it before installing if you downloaded the APK from anywhere else.
 
 GitHub Rock follows one distribution rule:
 

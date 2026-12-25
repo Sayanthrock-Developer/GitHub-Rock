@@ -2,6 +2,9 @@ package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -143,6 +146,7 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
     val forgeHosts by viewModel.forgeHosts.collectAsStateWithLifecycle()
     val downloadsWifiOnly by viewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
     val downloadsSaveToPublicFolder by viewModel.downloadsSaveToPublicFolder.collectAsStateWithLifecycle()
+    val downloadsExportFolderUri by viewModel.downloadsExportFolderUri.collectAsStateWithLifecycle()
     val deleteApkAfterInstall by viewModel.deleteApkAfterInstall.collectAsStateWithLifecycle()
     val pendingUpdatesBadge by viewModel.pendingUpdatesBadge.collectAsStateWithLifecycle()
     val scheduledUpdateChecks by viewModel.scheduledUpdateChecks.collectAsStateWithLifecycle()
@@ -194,6 +198,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onDownloadsWifiOnly = viewModel::setDownloadsWifiOnly,
         downloadsSaveToPublicFolder = downloadsSaveToPublicFolder,
         onDownloadsSaveToPublicFolder = viewModel::setDownloadsSaveToPublicFolder,
+        downloadsExportFolderUri = downloadsExportFolderUri,
+        onDownloadsExportFolderUri = viewModel::setDownloadsExportFolderUri,
         deleteApkAfterInstall = deleteApkAfterInstall,
         onDeleteApkAfterInstall = viewModel::setDeleteApkAfterInstall,
         pendingUpdatesBadge = pendingUpdatesBadge,
@@ -256,6 +262,8 @@ fun AppearanceContent(
     onDownloadsWifiOnly: (Boolean) -> Unit = {},
     downloadsSaveToPublicFolder: Boolean = false,
     onDownloadsSaveToPublicFolder: (Boolean) -> Unit = {},
+    downloadsExportFolderUri: String? = null,
+    onDownloadsExportFolderUri: (String?) -> Unit = {},
     deleteApkAfterInstall: Boolean = false,
     onDeleteApkAfterInstall: (Boolean) -> Unit = {},
     pendingUpdatesBadge: Boolean = true,
@@ -348,6 +356,7 @@ fun AppearanceContent(
             item { ScheduledUpdateChecksCard(scheduledUpdateChecks, onScheduledUpdateChecks, onCheckTrackedAppsNow) }
             item { DownloadMirrorCard(downloadMirror, onDownloadMirror, onResetDownloadMirror) }
             item { GlassCard { ToggleRow(Icons.Default.Folder, tr("Save APKs to Download folder"), tr("Also export completed APKs to Download/GitHubRock"), downloadsSaveToPublicFolder, onDownloadsSaveToPublicFolder) } }
+            item { DownloadFolderCard(downloadsExportFolderUri, downloadsSaveToPublicFolder, onDownloadsExportFolderUri) }
             item { GlassCard { ToggleRow(Icons.Default.Delete, tr("Delete APK after install"), tr("Remove the internal APK file once installation succeeds"), deleteApkAfterInstall, onDeleteApkAfterInstall) } }
             item { AppearanceSectionHeader(tr("Loading")) }
             item { ChoiceCard(tr("Loading animation"), tr("Applied across the app"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
@@ -1402,6 +1411,45 @@ private fun FirstTimeHelpCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+
+/** Lets the user choose where completed downloads are exported (Komi-style download location). */
+@Composable
+private fun DownloadFolderCard(folderUri: String?, saveToPublicFolder: Boolean, onFolderUri: (String?) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    // Release a replaced/cleared folder's persisted grant so grants do not accumulate (Android caps them per app).
+    val releaseGrant: (String) -> Unit = { old ->
+        runCatching { context.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(old), grantFlags) }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, grantFlags) }
+            folderUri?.takeIf { it.isNotBlank() && it != uri.toString() }?.let(releaseGrant)
+            onFolderUri(uri.toString())
+        }
+    }
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Text(tr("Download location"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    !folderUri.isNullOrBlank() -> tr("Completed downloads are exported to your chosen folder.")
+                    saveToPublicFolder -> tr("Completed downloads are exported to Download/GitHubRock. Choose a folder to save them somewhere else.")
+                    else -> tr("Completed downloads are not exported. Choose a folder to export them.")
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                Button(onClick = { picker.launch(null) }) { Text(tr("Choose folder")) }
+                if (!folderUri.isNullOrBlank()) {
+                    OutlinedButton(onClick = { releaseGrant(folderUri); onFolderUri(null) }) { Text(tr("Use default")) }
+                }
+            }
         }
     }
 }

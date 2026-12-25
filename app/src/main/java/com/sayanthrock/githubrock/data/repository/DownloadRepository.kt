@@ -380,14 +380,38 @@ class DownloadRepository @Inject constructor(
 
     /** Best-effort export of completed APKs to Download/GitHubRock when enabled by user preference. */
     suspend fun exportApkIfConfigured(file: File, displayName: String) {
-        if (!preferences.downloadsSaveToPublicFolder.first()) return
+        val folderUri = preferences.downloadsExportFolderUri.first()
+        if (folderUri.isNullOrBlank() && !preferences.downloadsSaveToPublicFolder.first()) return
         withContext(Dispatchers.IO) {
-            com.sayanthrock.githubrock.core.util.PublicDownloadExporter.exportToDownloads(
-                context = applicationContext,
-                sourceFile = file,
-                displayName = displayName
-            ).onFailure { error ->
-                android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+            val exporter = com.sayanthrock.githubrock.core.util.PublicDownloadExporter
+            val result = if (!folderUri.isNullOrBlank()) {
+                exporter.exportToTreeFolder(
+                    context = applicationContext,
+                    treeUri = android.net.Uri.parse(folderUri),
+                    sourceFile = file,
+                    displayName = displayName
+                )
+            } else {
+                exporter.exportToDownloads(
+                    context = applicationContext,
+                    sourceFile = file,
+                    displayName = displayName
+                )
+            }
+            if (result.isFailure && !folderUri.isNullOrBlank()) {
+                // Chosen folder may have been deleted or permission revoked:
+                // fall back to the default Download/GitHubRock export.
+                exporter.exportToDownloads(
+                    context = applicationContext,
+                    sourceFile = file,
+                    displayName = displayName
+                ).onFailure { error ->
+                    android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+                }
+            } else {
+                result.onFailure { error ->
+                    android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+                }
             }
         }
     }
