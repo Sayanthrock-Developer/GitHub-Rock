@@ -336,6 +336,7 @@ fun AppInformationContent(
                 )
             }
             item { AppHero(information, onFollowDeveloper) }
+            item { SelfUpdateCard(currentVersion = information.versionName) }
             item { SectionTitle(tr("Application")) }
             item {
                 InformationCard(
