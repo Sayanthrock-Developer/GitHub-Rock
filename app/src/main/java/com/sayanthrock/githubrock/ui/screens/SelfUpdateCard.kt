@@ -79,12 +79,12 @@ class SelfUpdateViewModel @Inject constructor(
                     val info = runCatching {
                         @Suppress("DEPRECATION")
                         context.packageManager.getPackageInfo(context.packageName, 0)
-                    }.getOrNull()
-                    val code = info?.let {
-                        if (Build.VERSION.SDK_INT >= 28) it.longVersionCode
-                        else @Suppress("DEPRECATION") it.versionCode.toLong()
+                    }.getOrElse {
+                        throw IllegalStateException("Could not read the installed GitHub Rock version.", it)
                     }
-                    updates.ensureSelfTracked(context.packageName, info?.versionName, code)
+                    val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode
+                    else @Suppress("DEPRECATION") info.versionCode.toLong()
+                    updates.ensureSelfTracked(context.packageName, info.versionName, code)
                 }
                 val result = updates.checkForUpdate(self.id)
                 val version = result.trackedApp.latestVersionName ?: result.release.tagName
@@ -118,10 +118,10 @@ internal fun selfUpdateNotesSummary(body: String?, maxLines: Int = 4): String? {
 
 /** True when [download] is the queued APK for the self-update [app] row. */
 internal fun isSelfUpdateDownload(download: DownloadEntity, app: TrackedAppEntity): Boolean {
+    if (!download.repositoryFullName.equals("${app.owner}/${app.repository}", ignoreCase = true)) return false
     if (app.latestAssetId != null && download.assetId == app.latestAssetId) return true
     val url = app.latestApkUrl ?: return false
-    return download.sourceUrl == url &&
-        download.repositoryFullName.equals("${app.owner}/${app.repository}", ignoreCase = true)
+    return download.sourceUrl == url
 }
 
 /** 0f..1f download progress, or null when the total size is unknown. */
@@ -249,7 +249,7 @@ fun SelfUpdateCard(
                     }
                 }
                 is SelfUpdateState.Failed -> Text(
-                    state.message,
+                    tr(state.message),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )

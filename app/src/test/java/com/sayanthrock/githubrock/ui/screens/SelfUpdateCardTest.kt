@@ -38,8 +38,8 @@ class SelfUpdateCardTest {
     )
 
     @Test fun matchesSelfUpdateDownloadByAssetId() {
-        assertTrue(isSelfUpdateDownload(download(assetId = 42L), app()))
-        assertFalse(isSelfUpdateDownload(download(assetId = 41L), app()))
+        assertTrue(isSelfUpdateDownload(download(assetId = 42L, repositoryFullName = "sayanthrock-developer/github-rock"), app()))
+        assertFalse(isSelfUpdateDownload(download(assetId = 41L, repositoryFullName = "sayanthrock-developer/github-rock"), app()))
     }
 
     @Test fun matchesSelfUpdateDownloadByUrlAndRepository() {
