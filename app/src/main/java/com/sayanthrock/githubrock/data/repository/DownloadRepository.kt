@@ -398,8 +398,20 @@ class DownloadRepository @Inject constructor(
                     displayName = displayName
                 )
             }
-            result.onFailure { error ->
-                android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+            if (result.isFailure && !folderUri.isNullOrBlank()) {
+                // Chosen folder may have been deleted or permission revoked:
+                // fall back to the default Download/GitHubRock export.
+                exporter.exportToDownloads(
+                    context = applicationContext,
+                    sourceFile = file,
+                    displayName = displayName
+                ).onFailure { error ->
+                    android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+                }
+            } else {
+                result.onFailure { error ->
+                    android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+                }
             }
         }
     }
