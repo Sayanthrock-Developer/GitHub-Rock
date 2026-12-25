@@ -381,8 +381,6 @@ fun TrackedAppsScreen(
                 }
             }
         }
-
-        }
         item(key = "app-updates-link-form") {
         if (showLinkForm || apps.isEmpty()) {
         RockExpressiveHeroCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(RockSpacing.md)) {
