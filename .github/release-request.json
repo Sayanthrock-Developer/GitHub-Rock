@@ -1,6 +1,6 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.3",
   "prerelease": false,
   "public": true,
-  "note": "First public release for direct APK download and Komi Store discovery (2026-12-25)."
+  "note": "Fixes Firebase browser sign-in (listener registered before provider flow) so Browser sign-in works on the release APK (2026-12-25)."
 }
