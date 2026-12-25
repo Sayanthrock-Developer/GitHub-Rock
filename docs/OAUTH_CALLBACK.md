@@ -2,9 +2,7 @@
 
 GitHub Rock registers the exact Android deep link
 `githubrock://oauth/callback` (`VIEW` + `DEFAULT` + `BROWSABLE`, scheme
-`githubrock`, host `oauth`, path `/callback`). The legacy GitLab callback
-`githubrock://oauth/gitlab/callback` remains registered so the existing
-gitlab.com application keeps working.
+`githubrock`, host `oauth`, path `/callback`).
 
 ## GitHub
 
@@ -26,21 +24,6 @@ gitlab.com application keeps working.
   information. Cancellation (`access_denied`), expired/invalid codes, and
   malformed or unexpected callbacks show clear retry messages.
 
-## GitLab
-
-- Browser authorization uses OAuth 2.0 authorization code + PKCE (S256), an
-  independently generated secure `state`, code exchange at
-  `https://gitlab.com/oauth/token`, and `GET https://gitlab.com/api/v4/user`.
-- The bundled gitlab.com application is registered for
-  `githubrock://oauth/gitlab/callback`, so that remains the default.
-- To use the shared `githubrock://oauth/callback` for GitLab, first add that
-  exact URI to the GitLab application registration, then build with
-  `GITLAB_REDIRECT_URI=githubrock://oauth/callback` (local.properties,
-  environment, or `-PGITLAB_REDIRECT_URI=...`). Unsupported values fall back
-  to the legacy callback. Shared callbacks are routed to GitHub or GitLab
-  solely by which pending state matches.
-- GitLab accounts and tokens are stored separately from GitHub sessions.
-
 ## Security
 
 - State and PKCE verifiers use `SecureRandom`; state comparison is
@@ -51,8 +34,8 @@ gitlab.com application keeps working.
 - Strict callback parsing rejects duplicate parameters, fragments, and
   malformed percent-encoding.
 - Tokens are stored in Android Keystore-backed encrypted storage
-  (`EncryptedSharedPreferences` with an AES-256-GCM master key), with
-  separate GitHub and GitLab stores. Multiple accounts, switching, logout,
+  (`EncryptedSharedPreferences` with an AES-256-GCM master key).
+  Multiple accounts, switching, logout,
   and reconnect remain supported.
 
 ## Remaining configuration
@@ -60,8 +43,6 @@ gitlab.com application keeps working.
 - GitHub browser sign-in requires the GitHub Rock backend to be connected
   and its GitHub OAuth App callback configured as documented in
   `docs/GITHUB_AUTH_AND_SIGNING.md`. Device quick login does not.
-- GitLab shared-callback use requires the registration/build configuration
-  described above; without it, the working legacy GitLab callback is used.
 
 ## Sayanth Rock Mobile GitHub App
 

@@ -41,6 +41,39 @@ class TranslationSupportTest {
     }
 
     @Test
+    fun `translator fallback chain starts with the selected provider`() {
+        assertEquals(
+            listOf(
+                TranslatorProvider.OnDevice,
+                TranslatorProvider.Yandex,
+                TranslatorProvider.DuckDuckGo,
+            ),
+            TranslatorService.fallbackChain(TranslatorProvider.Auto),
+        )
+        assertEquals(
+            listOf(
+                TranslatorProvider.DuckDuckGo,
+                TranslatorProvider.OnDevice,
+                TranslatorProvider.Yandex,
+            ),
+            TranslatorService.fallbackChain(TranslatorProvider.DuckDuckGo),
+        )
+    }
+
+    @Test
+    fun `translator target languages are the six offered languages`() {
+        assertEquals(
+            listOf("ml", "en", "hi", "ta", "te", "kn"),
+            TranslatorSettings.targetLanguages.map { it.code },
+        )
+        assertTrue(TranslatorSettings.isOfferedTarget("ml-IN"))
+        assertFalse(TranslatorSettings.isOfferedTarget("fr"))
+        assertEquals(TranslatorProvider.Yandex, TranslatorProvider.fromStored("yandex"))
+        assertEquals(TranslatorProvider.Auto, TranslatorProvider.fromStored("unknown"))
+        assertEquals(TranslatorProvider.Auto, TranslatorProvider.fromStored(null))
+    }
+
+    @Test
     fun `ui strings that must not be translated are skipped`() {
         assertTrue(UiTranslator.shouldTranslate("Settings"))
         assertFalse(UiTranslator.shouldTranslate("GitHub Rock"))

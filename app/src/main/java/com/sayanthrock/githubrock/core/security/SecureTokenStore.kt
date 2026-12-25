@@ -69,7 +69,12 @@ class KeystoreTokenStore internal constructor(
         writeAccount(account.copy(tokens = tokens))
         return true
     }
-    override fun clear() { preferences.edit().clear().apply() }
+    // Session writes use commit(), not apply(): apply() only schedules the
+    // disk write, so logging in and then closing/killing the app could lose
+    // the saved session and force a fresh login on the next open. These
+    // writes are infrequent (sign-in, refresh, account switch), so the
+    // synchronous write is the right trade for reliable auto-login.
+    override fun clear() { preferences.edit().clear().commit() }
 
     override fun accounts(): List<StoredAccount> {
         migrateLegacyIfNeeded()
@@ -94,12 +99,22 @@ class KeystoreTokenStore internal constructor(
             ?: "account-${System.currentTimeMillis()}"
         val existingIndex = accounts().indexOfFirst { it.id == id }
         val account = StoredAccount(id, normalizedLogin, name, avatarUrl, tokens)
-        if (existingIndex >= 0) writeAccount(account) else {
-            val count = preferences.getInt(KEY_COUNT, 0)
-            preferences.edit().putInt(KEY_COUNT, count + 1).putString(KEY_ID_PREFIX + count, id).apply()
-            writeAccount(account)
-        }
-        if (activate) preferences.edit().putString(KEY_ACTIVE_ID, id).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).apply()
+        // One atomic commit for index + tokens + active/guest flags: dying
+        // between separate writes could leave an indexed account with no
+        // token, or a saved token that is not the active session.
+        preferences.edit().apply {
+            if (existingIndex < 0) {
+                val count = preferences.getInt(KEY_COUNT, 0)
+                putInt(KEY_COUNT, count + 1)
+                putString(KEY_ID_PREFIX + count, id)
+            }
+            putAccount(account)
+            if (activate) {
+                putString(KEY_ACTIVE_ID, id)
+                remove(KEY_ACTIVE_ORG)
+                putBoolean(KEY_GUEST_MODE, false)
+            }
+        }.commit()
         return id
     }
 
@@ -110,13 +125,15 @@ class KeystoreTokenStore internal constructor(
         // duplicate so one-tap switching shows each account once.
         accounts().filter { it.id != active.id && it.login.equals(normalized, ignoreCase = true) }
             .forEach { removeAccount(it.id) }
-        writeAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl))
-        preferences.edit().putString(KEY_ACTIVE_ID, active.id).apply()
+        preferences.edit().apply {
+            putAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl))
+            putString(KEY_ACTIVE_ID, active.id)
+        }.commit()
     }
 
     override fun switchAccount(accountId: String): Boolean {
         if (accounts().none { it.id == accountId }) return false
-        preferences.edit().putString(KEY_ACTIVE_ID, accountId).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).apply()
+        preferences.edit().putString(KEY_ACTIVE_ID, accountId).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).commit()
         return true
     }
 
@@ -140,31 +157,33 @@ class KeystoreTokenStore internal constructor(
                 if (remaining.isEmpty()) remove(KEY_ACTIVE_ID) else putString(KEY_ACTIVE_ID, remaining.first().id)
                 remove(KEY_ACTIVE_ORG)
             }
-        }.apply()
+        }.commit()
         return true
     }
 
     override fun setActiveOrganization(login: String?) {
-        preferences.edit().putString(KEY_ACTIVE_ORG, login?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }).apply()
+        preferences.edit().putString(KEY_ACTIVE_ORG, login?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }).commit()
     }
     override fun activeOrganization(): String? = preferences.getString(KEY_ACTIVE_ORG, null)
     override fun guestMode(): Boolean = preferences.getBoolean(KEY_GUEST_MODE, false)
-    override fun setGuestMode(guest: Boolean) { preferences.edit().putBoolean(KEY_GUEST_MODE, guest).apply() }
+    override fun setGuestMode(guest: Boolean) { preferences.edit().putBoolean(KEY_GUEST_MODE, guest).commit() }
 
     private fun activeAccount(): StoredAccount? = accounts().firstOrNull { it.id == activeAccountId() }
 
     private fun writeAccount(account: StoredAccount) {
+        preferences.edit().apply { putAccount(account) }.commit()
+    }
+
+    private fun SharedPreferences.Editor.putAccount(account: StoredAccount) {
         val key = KEY_ACCOUNT_PREFIX + encoded(account.id)
-        preferences.edit().apply {
-            putString(key + SUFFIX_LOGIN, account.login)
-            putString(key + SUFFIX_NAME, account.name)
-            putString(key + SUFFIX_AVATAR, account.avatarUrl)
-            putString(key + SUFFIX_ACCESS, account.tokens.accessToken)
-            putString(key + SUFFIX_REFRESH, account.tokens.refreshToken)
-            putLongOrRemove(key + SUFFIX_ACCESS_EXPIRY, account.tokens.accessExpiresAtEpochSeconds)
-            putLongOrRemove(key + SUFFIX_REFRESH_EXPIRY, account.tokens.refreshExpiresAtEpochSeconds)
-            putString(KEY_CLIENT_ID, configuredClientId)
-        }.apply()
+        putString(key + SUFFIX_LOGIN, account.login)
+        putString(key + SUFFIX_NAME, account.name)
+        putString(key + SUFFIX_AVATAR, account.avatarUrl)
+        putString(key + SUFFIX_ACCESS, account.tokens.accessToken)
+        putString(key + SUFFIX_REFRESH, account.tokens.refreshToken)
+        putLongOrRemove(key + SUFFIX_ACCESS_EXPIRY, account.tokens.accessExpiresAtEpochSeconds)
+        putLongOrRemove(key + SUFFIX_REFRESH_EXPIRY, account.tokens.refreshExpiresAtEpochSeconds)
+        putString(KEY_CLIENT_ID, configuredClientId)
     }
 
     private fun readAccount(id: String?): StoredAccount? {
@@ -194,7 +213,7 @@ class KeystoreTokenStore internal constructor(
         val legacyAccess = preferences.getString(LEGACY_ACCESS, null) ?: return
         val storedClientId = preferences.getString(LEGACY_CLIENT_ID, null)
         if (!isStoredClientIdCompatible(storedClientId, configuredClientId)) {
-            preferences.edit().clear().apply()
+            preferences.edit().clear().commit()
             return
         }
         val tokens = StoredTokens(
@@ -204,9 +223,19 @@ class KeystoreTokenStore internal constructor(
             refreshExpiresAtEpochSeconds = preferences.longOrNull(LEGACY_REFRESH_EXPIRY)
         )
         val account = "legacy-account"
-        preferences.edit().putInt(KEY_COUNT, 1).putString(KEY_ID_PREFIX + 0, account).putString(KEY_ACTIVE_ID, account)
-            .remove(LEGACY_ACCESS).remove(LEGACY_REFRESH).remove(LEGACY_ACCESS_EXPIRY).remove(LEGACY_REFRESH_EXPIRY).remove(LEGACY_CLIENT_ID).apply()
-        writeAccount(StoredAccount(account, null, null, null, tokens))
+        // Atomic: index, active id, migrated tokens and legacy-key removal
+        // land together, so a kill mid-migration cannot strand the session.
+        // KEY_CLIENT_ID is rewritten by putAccount, so it is not removed.
+        preferences.edit().apply {
+            putInt(KEY_COUNT, 1)
+            putString(KEY_ID_PREFIX + 0, account)
+            putString(KEY_ACTIVE_ID, account)
+            remove(LEGACY_ACCESS)
+            remove(LEGACY_REFRESH)
+            remove(LEGACY_ACCESS_EXPIRY)
+            remove(LEGACY_REFRESH_EXPIRY)
+            putAccount(StoredAccount(account, null, null, null, tokens))
+        }.commit()
     }
 
     private fun encoded(value: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(Charsets.UTF_8))

@@ -48,10 +48,17 @@ class DownloadWorker @AssistedInject constructor(
     private val repository: DownloadRepository
 ) : CoroutineWorker(context, params) {
 
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val id = inputData.getLong(KEY_ID, -1)
+        val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: "download"
+        return downloadForegroundInfo(id, name, 0L, 0L)
+    }
+
     override suspend fun doWork(): Result {
         val id = inputData.getLong(KEY_ID, -1)
         val url = inputData.getString(KEY_URL)?.trim()?.takeIf(String::isNotBlank) ?: return Result.failure()
         val fallbackUrl = inputData.getString(KEY_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
+        val apiFallbackUrl = inputData.getString(KEY_API_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
         val checksumUrl = inputData.getString(KEY_CHECKSUM_URL)?.trim()?.takeIf(String::isNotBlank)
         val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: return Result.failure()
         // Strictly parse the published digest (`sha256:<hex>` or bare hex).
@@ -80,7 +87,7 @@ class DownloadWorker @AssistedInject constructor(
 
             while (true) {
                 response?.close()
-                response = executeDownloadWithFallback(url, fallbackUrl, existing)
+                response = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing)
                 when {
                     response.code == 416 && existing > 0L && !restarted -> {
                         response.close(); partial.delete(); existing = 0L; restarted = true
@@ -335,10 +342,19 @@ class DownloadWorker @AssistedInject constructor(
 
     private fun isPackageAsset(name: String): Boolean = name.endsWith(".apk", true) || name.endsWith(".aab", true)
 
-    private fun executeDownloadWithFallback(primaryUrl: String, fallbackUrl: String?, existing: Long): Response {
+    private fun executeDownloadWithFallback(
+        primaryUrl: String,
+        fallbackUrl: String?,
+        apiFallbackUrl: String?,
+        existing: Long
+    ): Response {
+        // Mirror -> public browser URL -> authenticated API asset URL. The
+        // API candidate is what makes private-repository downloads succeed
+        // when the mirror and the unauthenticated browser URL both fail.
         val candidates = buildList {
             add(primaryUrl)
-            fallbackUrl?.takeIf { it.isNotBlank() && it != primaryUrl }?.let(::add)
+            fallbackUrl?.takeIf { it.isNotBlank() && it !in this }?.let(::add)
+            apiFallbackUrl?.takeIf { it.isNotBlank() && it !in this }?.let(::add)
         }
         var lastResponse: Response? = null
         var lastError: IOException? = null
@@ -471,29 +487,31 @@ class DownloadWorker @AssistedInject constructor(
 
     /** Posts a tappable completion/failure notification once the transfer ends. */
     private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean) {
-        ensureDownloadChannel()
-        val launchIntent = applicationContext.packageManager
-            .getLaunchIntentForPackage(applicationContext.packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pendingIntent = launchIntent?.let {
-            PendingIntent.getActivity(
-                applicationContext, notificationId(downloadId), it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+        runCatching {
+            ensureDownloadChannel()
+            val launchIntent = applicationContext.packageManager
+                .getLaunchIntentForPackage(applicationContext.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val pendingIntent = launchIntent?.let {
+                PendingIntent.getActivity(
+                    applicationContext, notificationId(downloadId), it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(if (success) "Download complete" else "Download failed")
+                .setContentText(
+                    if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
+                )
+                .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .apply { pendingIntent?.let(::setContentIntent) }
+                .build()
+            val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(notificationId(downloadId), notification)
         }
-        val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (success) "Download complete" else "Download failed")
-            .setContentText(
-                if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
-            )
-            .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .apply { pendingIntent?.let(::setContentIntent) }
-            .build()
-        val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(notificationId(downloadId), notification)
     }
 
     private fun ensureDownloadChannel() {
@@ -512,6 +530,7 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_ID = "download_id"
         const val KEY_URL = "download_url"
         const val KEY_FALLBACK_URL = "download_fallback_url"
+        const val KEY_API_FALLBACK_URL = "download_api_fallback_url"
         const val KEY_NAME = "download_name"
         const val KEY_SHA256 = "download_sha256"
         const val KEY_CHECKSUM_SOURCE = "download_checksum_source"

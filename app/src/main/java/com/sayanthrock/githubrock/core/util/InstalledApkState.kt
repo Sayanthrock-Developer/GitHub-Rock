@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.File
@@ -27,6 +28,14 @@ data class InstalledApkState(
     val isSameOrOlderVersion: Boolean
         get() = installed && downloadedVersionCode != null && installedVersionCode != null && downloadedVersionCode <= installedVersionCode
 }
+
+/** A validated installer handoff: archive/signature checks already done off
+ *  the main thread; only startActivity remains, on the main thread. */
+class PreparedApkInstall internal constructor(
+    internal val candidates: List<Pair<Intent, List<android.content.pm.ResolveInfo>>>,
+    internal val uri: Uri?,
+    internal val settingsIntent: Intent?
+)
 
 /** PackageManager-backed resolver. All calls should be made off the main thread. */
 object InstalledApkStateResolver {
@@ -114,13 +123,14 @@ object InstalledApkStateResolver {
     }
 
     /**
-     * Opens the downloaded APK with Android's package installer.
-     *
-     * The file is revalidated immediately before the installer handoff. This prevents a stale,
-     * missing, non-APK, or replaced file from being presented as installable by the Downloads UI.
+     * Validates the downloaded APK for Android's package installer. This does
+     * the blocking archive parse and signature comparison, so call it off the
+     * main thread, then hand the result to [launchPrepared] on the main
+     * thread. Revalidating immediately before the handoff prevents a stale,
+     * missing, non-APK, or replaced file from being presented as installable.
      */
     @Suppress("DEPRECATION")
-    fun launchInstaller(context: Context, apkFile: File): Result<Unit> = runCatching {
+    fun prepareInstaller(context: Context, apkFile: File): Result<PreparedApkInstall> = runCatching {
         require(apkFile.isFile && apkFile.length() > 0L) {
             "The downloaded APK file is no longer available. Download it again."
         }
@@ -166,57 +176,92 @@ object InstalledApkStateResolver {
                 android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 android.net.Uri.parse("package:" + context.packageName)
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            require(
-                packageManager.resolveActivity(settingsIntent, PackageManager.MATCH_DEFAULT_ONLY) != null
-            ) {
+            val fallbackSettingsIntent = Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + context.packageName)
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val targetSettings = sequenceOf(settingsIntent, fallbackSettingsIntent)
+                .firstOrNull { packageManager.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY) != null }
+            requireNotNull(targetSettings) {
                 "Enable Install unknown apps for GitHub Rock in Android Settings, then tap Install again."
             }
-            context.startActivity(settingsIntent)
-            error("Enable Install unknown apps for GitHub Rock, then tap Install again.")
+            return@runCatching PreparedApkInstall(emptyList(), null, targetSettings)
         }
 
         /*
-         * Android OEMs expose APK installation through different intent actions. Prefer the
-         * dedicated package-install action, then fall back to the standard APK MIME VIEW action.
-         * Both paths use the same FileProvider URI and explicit read grant.
+         * Prefer ACTION_VIEW with the APK MIME type on API 29+ (ACTION_INSTALL_PACKAGE is
+         * deprecated and resolves to broken trampolines on some OEMs), and fall back to
+         * ACTION_INSTALL_PACKAGE if needed. Try each resolved intent in order so a
+         * trampoline failure on one action seamlessly falls through to the other.
          */
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", apkFile)
         val intents = listOf(
-            Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+            Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 clipData = android.content.ClipData.newRawUri("APK", uri)
             },
-            Intent(Intent.ACTION_VIEW).apply {
+            Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 clipData = android.content.ClipData.newRawUri("APK", uri)
             }
         )
 
-        val selected = intents.asSequence()
-            .map { intent ->
-                intent to packageManager.queryIntentActivities(
-                    intent,
-                    PackageManager.MATCH_DEFAULT_ONLY
-                )
-            }
-            .firstOrNull { (_, activities) -> activities.isNotEmpty() }
+        val candidates = intents.mapNotNull { intent ->
+            val activities = packageManager.queryIntentActivities(
+                intent,
+                PackageManager.MATCH_DEFAULT_ONLY
+            )
+            if (activities.isEmpty()) null else intent to activities
+        }
 
-        requireNotNull(selected) {
+        require(candidates.isNotEmpty()) {
             "Android package installer is unavailable for APK files on this device."
         }
 
-        val (installIntent, installerActivities) = selected
-        installerActivities.forEach { resolveInfo ->
-            val targetPackage = resolveInfo.activityInfo?.packageName ?: return@forEach
-            context.grantUriPermission(
-                targetPackage,
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
+        PreparedApkInstall(candidates, uri, null)
+    }
+
+    /** Main-thread half: only grant + startActivity, no APK parsing. */
+    fun launchPrepared(context: Context, prepared: PreparedApkInstall): Result<Unit> = runCatching {
+        prepared.settingsIntent?.let { settings ->
+            context.startActivity(settings)
+            error("Enable Install unknown apps for GitHub Rock, then tap Install again.")
+        }
+        val uri = requireNotNull(prepared.uri) { "APK file is missing or invalid. Download it again." }
+        var lastLaunchError: Throwable? = null
+        var launched = false
+        for ((installIntent, installerActivities) in prepared.candidates) {
+            installerActivities.forEach { resolveInfo ->
+                val targetPackage = resolveInfo.activityInfo?.packageName ?: return@forEach
+                runCatching {
+                    context.grantUriPermission(
+                        targetPackage,
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            }
+            val startResult = runCatching { context.startActivity(installIntent) }
+            if (startResult.isSuccess) {
+                launched = true
+                break
+            }
+            lastLaunchError = startResult.exceptionOrNull()
+        }
+        if (!launched) {
+            throw lastLaunchError ?: IllegalStateException(
+                "Android package installer could not be opened on this device."
             )
         }
-
-        context.startActivity(installIntent)
     }
+
+    /** Blocking convenience for non-coroutine callers; prefer prepare+launch. */
+    fun launchInstaller(context: Context, apkFile: File): Result<Unit> =
+        prepareInstaller(context, apkFile).fold(
+            onSuccess = { launchPrepared(context, it) },
+            onFailure = { Result.failure(it) }
+        )
+
 }

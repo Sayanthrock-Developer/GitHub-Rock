@@ -3,6 +3,8 @@ package com.sayanthrock.githubrock.ui.screens
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -208,17 +210,19 @@ fun RepositoryHubScreen(
                 contentListState = repositoryContentListState,
                 installedStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get),
                 onDownload = { asset ->
-                    val downloadUrl = asset.downloadUrl
+                    val primaryUrl = asset.browserDownloadUrl?.takeIf(String::isNotBlank) ?: asset.downloadUrl
+                    val fallbackUrl = asset.downloadUrl.takeIf { it.isNotBlank() && it != primaryUrl }
+                        ?: asset.browserDownloadUrl?.takeIf { it.isNotBlank() && it != primaryUrl }
                     val release = state.releases.firstOrNull { candidate -> candidate.assets.any { it.id == asset.id } }
                     downloadsViewModel.enqueue(
-                        url = downloadUrl,
+                        url = primaryUrl,
                         fileName = asset.name,
                         repositoryFullName = displayedRepository?.fullName,
                         releaseName = release?.name ?: release?.tagName,
                         releaseUrl = displayedRepository?.htmlUrl?.trimEnd('/')?.plus("/releases/tag/${release?.tagName}")?.takeIf { release != null },
                         assetId = asset.id,
                         expectedSha256 = ChecksumVerifier.parseGitHubSha256Digest(asset.digest),
-                        fallbackUrl = asset.browserDownloadUrl?.takeIf { it.isNotBlank() && it != downloadUrl }
+                        fallbackUrl = fallbackUrl
                     )
                     scope.launch { snackbar.showSnackbar("${asset.name} added to Downloads") }
                 },
@@ -247,6 +251,17 @@ fun RepositoryHubScreen(
             onToggleStar = { showOptionsSheet = false; viewModel.toggleStar() },
             onToggleFavourite = { showOptionsSheet = false; viewModel.toggleFavourite() },
             onShare = { showOptionsSheet = false; shareRepository() },
+            onCopyLink = {
+                showOptionsSheet = false
+                val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
+                if (repoUrl == null) {
+                    scope.launch { snackbar.showSnackbar("Repository link is not available yet") }
+                } else {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Repository link", repoUrl))
+                    scope.launch { snackbar.showSnackbar("Repository link copied") }
+                }
+            },
             onFork = { showOptionsSheet = false; showForkSheet = true },
             forkCount = displayedRepository?.forks ?: 0,
             isFork = displayedRepository?.fork == true,
@@ -306,6 +321,7 @@ private fun RepositoryOptionsSheet(
     onToggleStar: () -> Unit,
     onToggleFavourite: () -> Unit,
     onShare: () -> Unit,
+    onCopyLink: () -> Unit,
     onFork: () -> Unit,
     forkCount: Int,
     isFork: Boolean,
@@ -351,6 +367,7 @@ private fun RepositoryOptionsSheet(
                 Spacer(Modifier.width(20.dp))
                 Text(tr("Share repository"), style = MaterialTheme.typography.bodyLarge)
             }
+            RepositoryOptionRow(RockIcon.Copy, tr("Copy repository link"), onCopyLink)
             RepositoryOptionRow(RockIcon.Sync, tr("Fork") + " $forkCount", onFork)
             if (isFork) RepositoryOptionRow(RockIcon.Refresh, tr("Sync fork with upstream"), onSyncFork)
             RepositoryOptionRow(RockIcon.Refresh, tr("Refresh"), onRefresh)

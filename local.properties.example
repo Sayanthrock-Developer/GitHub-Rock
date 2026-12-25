@@ -8,8 +8,3 @@ GITHUB_APP_CLIENT_ID=Iv23liBz9KwjI8S24igW
 GITHUB_APP_SLUG=sayanth-rock-mobile
 GITHUB_APP_ID=4284482
 GITHUB_ROCK_BACKEND_URL=https://api.example.com/
-# GitLab OAuth application Client ID (public client, PKCE; no secret).
-# Optional: the registered gitlab.com "GitHub Rock" application ID is bundled
-# by default (callback githubrock://oauth/gitlab/callback, scopes read_api
-# and read_user). Set this only to override it for a fork/self-hosted GitLab.
-# GITLAB_CLIENT_ID=

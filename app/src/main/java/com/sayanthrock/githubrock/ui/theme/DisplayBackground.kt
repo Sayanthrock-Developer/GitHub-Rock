@@ -49,7 +49,8 @@ fun RockDisplayBackground(
 ) {
     val colors = MaterialTheme.colorScheme
     val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
-    val animate = glowAnimated && !reduceMotion
+    val animate = glowAnimated && !reduceMotion &&
+        (resolved == DisplayBackgroundStyle.Glow || resolved == DisplayBackgroundStyle.GlassCanvas)
     val phase = if (animate) {
         val transition = rememberInfiniteTransition(label = "glowAnimated")
         val value by transition.animateFloat(
@@ -74,13 +75,12 @@ fun RockDisplayBackground(
         GlassBlur.High -> 1.25f
     }
     val betaBoost = if (liquidGlassBeta) 1.18f else 1f
-    val glowAlpha = ((if (darkTheme) 0.32f else 0.24f) * blurBoost * betaBoost * pulse)
-        .coerceIn(0f, 0.5f)
+    val glowAlpha = ((if (darkTheme) 0.36f else 0.28f) * blurBoost * betaBoost * pulse)
+        .coerceIn(0f, 0.54f)
     val showGradient = resolved == DisplayBackgroundStyle.Gradient ||
         resolved == DisplayBackgroundStyle.GlassCanvas
     val showGlow = resolved == DisplayBackgroundStyle.Glow ||
-        resolved == DisplayBackgroundStyle.GlassCanvas ||
-        glowAnimated
+        resolved == DisplayBackgroundStyle.GlassCanvas
 
     Box(
         Modifier

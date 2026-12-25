@@ -19,6 +19,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,11 +38,28 @@ class DownloadsViewModel @Inject constructor(
      * it failed instead of opening the installer.
      */
     val downloads: StateFlow<List<DownloadEntity>> = repository.observeAll()
+        .catch { error -> if (error is CancellationException) throw error; emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // Completed downloads already recovery-checked in this session, by
+    // identity + file signature. Without this, every downloads emission
+    // (for example each progress tick of another download) re-inspected
+    // every completed APK on disk.
+    private val recoveryCheckedKeys = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
-            repository.observeAll().collect { items -> repository.recoverInvalidCompletedDownloads(items) }
+            // Recovery is best-effort: a database/file error here must not
+            // close the app the moment Downloads is opened.
+            repository.observeAll()
+                .catch { error -> if (error is CancellationException) throw error }
+                .collect { items ->
+                    val unchecked = items.filter { downloadRecoveryKey(it) !in recoveryCheckedKeys }
+                    if (unchecked.isNotEmpty()) {
+                        recoveryCheckedKeys += unchecked.map(::downloadRecoveryKey)
+                        runCatching { repository.recoverInvalidCompletedDownloads(unchecked) }
+                    }
+                }
         }
     }
 
@@ -175,6 +193,8 @@ class DownloadsViewModel @Inject constructor(
     fun queuePendingUpdates(apps: List<TrackedAppEntity>, onResult: (String) -> Unit) {
         viewModelScope.launch {
             var queued = 0
+            var alreadyReady = 0
+            var alreadyActive = 0
             withContext(NonCancellable) {
                 apps.forEach { app ->
                     val url = app.latestApkUrl ?: return@forEach
@@ -190,12 +210,28 @@ class DownloadsViewModel @Inject constructor(
                             assetId = app.latestAssetId,
                             assetDigest = app.latestAssetDigest
                         )
-                    }.onSuccess { queued++ }
+                    }.onSuccess { result ->
+                        when (result) {
+                            com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.Queued -> queued++
+                            is com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.AlreadyDownloaded -> alreadyReady++
+                            com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.AlreadyActive -> alreadyActive++
+                            com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.InvalidUrl -> Unit
+                        }
+                    }
                 }
             }
             onResult(
-                if (queued > 0) "Downloading $queued update${if (queued == 1) "" else "s"} — tap Install when complete."
-                else "No downloadable update URLs found."
+                when {
+                    queued > 0 && alreadyReady > 0 ->
+                        "Downloading $queued update${if (queued == 1) "" else "s"}; $alreadyReady already downloaded and ready to install."
+                    queued > 0 ->
+                        "Downloading $queued update${if (queued == 1) "" else "s"} — tap Install when complete."
+                    alreadyReady > 0 ->
+                        "$alreadyReady update${if (alreadyReady == 1) " is" else "s are"} already downloaded. Tap Install in Downloads."
+                    alreadyActive > 0 ->
+                        "$alreadyActive update${if (alreadyActive == 1) " is" else "s are"} already downloading."
+                    else -> "No downloadable update URLs found."
+                }
             )
         }
     }
@@ -230,3 +266,17 @@ class DownloadsViewModel @Inject constructor(
         viewModelScope.launch { callback(repository.inspectApk(file)) }
     }
 }
+
+/**
+ * Identity of a completed download for one-time recovery checking. A
+ * re-download that changes the file (path, size or hash) gets a new key
+ * and is checked again; unrelated list updates keep the same key.
+ */
+internal fun downloadRecoveryKey(download: DownloadEntity): String =
+    listOf(
+        download.id.toString(),
+        download.status,
+        download.localPath.orEmpty(),
+        download.downloadedBytes.toString(),
+        download.sha256.orEmpty()
+    ).joinToString("|")

@@ -7,21 +7,29 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
+import com.sayanthrock.githubrock.core.security.InstallGate
+import com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
+import com.sayanthrock.githubrock.feature.installer.InstallOutcome
+import com.sayanthrock.githubrock.feature.installer.InstallRequest
+import com.sayanthrock.githubrock.feature.installer.InstallerService
 import com.sayanthrock.githubrock.updates.OlderVersionOption
 import com.sayanthrock.githubrock.updates.OlderVersions
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
@@ -35,12 +43,13 @@ class TrackedAppsViewModel @Inject constructor(
     private val dao: TrackedAppDao,
     private val updates: GitHubAppUpdateRepository,
     private val downloads: DownloadRepository,
+    private val installer: InstallerService,
     private val api: GitHubRestApi,
     private val preferences: AppPreferences
 ) : ViewModel() {
     /** Persisted update-health option: hide apps not installed on this phone. */
     val hideNonInstalledApps: StateFlow<Boolean> =
-        preferences.hideNonInstalledApps.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        preferences.hideNonInstalledApps.catch { error -> if (error is CancellationException) throw error; emit(false) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setHideNonInstalledApps(hide: Boolean) {
         viewModelScope.launch { preferences.setHideNonInstalledApps(hide) }
@@ -58,7 +67,7 @@ class TrackedAppsViewModel @Inject constructor(
     }
 
     val apps: StateFlow<List<TrackedAppEntity>> =
-        dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        dao.observeAll().catch { error -> if (error is CancellationException) throw error; emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
@@ -116,35 +125,45 @@ class TrackedAppsViewModel @Inject constructor(
     fun check(app: TrackedAppEntity) {
         viewModelScope.launch {
             _busyIds.value = _busyIds.value + app.id
-            runCatching { refreshInstalledVersions(); updates.checkForUpdate(app.id) }
-                .onSuccess { _message.value = "Checked ${app.owner}/${app.repository}." }
-                .onFailure { _message.value = it.message ?: "Update check failed." }
-            _busyIds.value = _busyIds.value - app.id
+            try {
+                runCatching { refreshInstalledVersions(); updates.checkForUpdate(app.id) }
+                    .onSuccess { _message.value = "Checked ${app.owner}/${app.repository}." }
+                    .onFailure { _message.value = it.message ?: "Update check failed." }
+            } finally {
+                _busyIds.value = _busyIds.value - app.id
+            }
         }
     }
 
     fun checkAll() {
         viewModelScope.launch {
-            // Read from the database, not the UI state: apps.value can still be
-            // empty right after opening the screen.
-            refreshInstalledVersions()
-            val current = dao.observeAll().first().filter { it.enabled }
-            if (current.isEmpty()) {
-                _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
-                    "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
-                return@launch
-            }
-            _busyIds.value = _busyIds.value + current.map { it.id }
-            val failures = updates.checkForUpdates(current.map { it.id }).count { it.isFailure }
-            _busyIds.value = _busyIds.value - current.map { it.id }.toSet()
-            val refreshed = dao.observeAll().first()
-            val updateCount = refreshed.count(::hasPendingAppUpdate)
-            _message.value = when {
-                failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
-                    "$updateCount update${if (updateCount == 1) "" else "s"} available."
-                updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available. " +
-                    "Tap Update on an app, or Update all."
-                else -> "All ${current.size} linked apps are up to date."
+            var ids = emptyList<Long>()
+            try {
+                refreshInstalledVersions()
+                val current = dao.observeAll().first().filter { it.enabled }
+                if (current.isEmpty()) {
+                    _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
+                        "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
+                    return@launch
+                }
+                ids = current.map { it.id }
+                _busyIds.value = _busyIds.value + ids
+                val failures = updates.checkForUpdates(ids).count { it.isFailure }
+                val refreshed = dao.observeAll().first()
+                val updateCount = refreshed.count(::hasPendingAppUpdate)
+                _message.value = when {
+                    failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
+                        "$updateCount update${if (updateCount == 1) "" else "s"} available."
+                    updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available. " +
+                        "Tap Update on an app, or Update all."
+                    else -> "All ${current.size} linked apps are up to date."
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _message.value = error.message ?: "Update check failed. Check your connection and try again."
+            } finally {
+                if (ids.isNotEmpty()) _busyIds.value = _busyIds.value - ids.toSet()
             }
         }
     }
@@ -267,9 +286,39 @@ class TrackedAppsViewModel @Inject constructor(
             // NonCancellable: leaving this screen must not cancel the queueing.
             runCatching {
                 withContext(NonCancellable) { enqueueUpdateDownload(app) }
-            }.onSuccess {
-                _message.value = "Downloading ${app.repository} ${app.latestVersionName ?: ""}. " +
-                    "When it finishes, open Downloads and tap Install to install the new version."
+            }.onSuccess { result ->
+                when (result) {
+                    DownloadEnqueueResult.Queued -> {
+                        _message.value = "Downloading ${app.repository} ${app.latestVersionName ?: ""}. " +
+                            "When it finishes, open Downloads and tap Install to install the new version."
+                    }
+                    DownloadEnqueueResult.AlreadyActive -> {
+                        _message.value = "${app.repository} is already downloading. Open Downloads to follow progress."
+                    }
+                    is DownloadEnqueueResult.AlreadyDownloaded -> {
+                        val existing = result.download
+                        val blocked = InstallGate.blockReason(existing)
+                        val file = existing.localPath?.let(::File)?.takeIf(File::isFile)
+                        when {
+                            blocked != null -> _message.value = blocked
+                            file == null -> _message.value = "The downloaded APK file is missing. Open Downloads and download it again."
+                            else -> {
+                                when (val outcome = installer.install(
+                                    InstallRequest(file, existing.packageName ?: app.packageName, userConfirmed = true)
+                                )) {
+                                    is InstallOutcome.Started ->
+                                        _message.value = "Opening installer for ${app.repository} ${app.latestVersionName ?: ""}."
+                                    is InstallOutcome.FellBackToStandard -> _message.value = outcome.reason
+                                    is InstallOutcome.NeedsAuthorization -> _message.value = outcome.message
+                                    is InstallOutcome.Failed -> _message.value = outcome.message
+                                }
+                            }
+                        }
+                    }
+                    DownloadEnqueueResult.InvalidUrl -> {
+                        _message.value = "This release has no valid APK download URL."
+                    }
+                }
             }
                 .onFailure { _message.value = it.message ?: "Could not queue this APK." }
         }
@@ -284,7 +333,7 @@ class TrackedAppsViewModel @Inject constructor(
             runCatching { refreshInstalledVersions() }
             val current = runCatching { dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored } }
                 .getOrDefault(emptyList())
-            updates.checkForUpdates(current.map { it.id })
+            runCatching { updates.checkForUpdates(current.map { it.id }) }
         }
     }
 
@@ -294,34 +343,82 @@ class TrackedAppsViewModel @Inject constructor(
      */
     fun updateAll() {
         viewModelScope.launch {
+            var ids = emptyList<Long>()
+            var queued = 0
+            var alreadyReady = 0
+            var alreadyActive = 0
+            var failures = 0
+            var queueFailures = 0
             runCatching {
                 withContext(NonCancellable) {
                     refreshInstalledVersions()
                     val toCheck = dao.observeAll().first().filter { it.enabled }
-                    _busyIds.value = _busyIds.value + toCheck.map { it.id }
-                    updates.checkForUpdates(toCheck.map { it.id })
-                    _busyIds.value = _busyIds.value - toCheck.map { it.id }.toSet()
-                    val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
-                    var queued = 0
-                    pending.forEach { app ->
-                        runCatching { enqueueUpdateDownload(app) }.onSuccess { queued++ }
+                    if (toCheck.isNotEmpty()) {
+                        ids = toCheck.map { it.id }
+                        _busyIds.value = _busyIds.value + ids
+                        try {
+                            failures = updates.checkForUpdates(ids).count { it.isFailure }
+                        } finally {
+                            _busyIds.value = _busyIds.value - ids.toSet()
+                        }
+                        val pending = dao.observeAll().first().filter(::hasPendingAppUpdate)
+                        pending.forEach { app ->
+                            runCatching { enqueueUpdateDownload(app) }
+                                .onSuccess { result ->
+                                    when (result) {
+                                        DownloadEnqueueResult.Queued -> queued++
+                                        is DownloadEnqueueResult.AlreadyDownloaded -> alreadyReady++
+                                        DownloadEnqueueResult.AlreadyActive -> alreadyActive++
+                                        DownloadEnqueueResult.InvalidUrl -> queueFailures++
+                                    }
+                                }
+                                .onFailure { queueFailures++ }
+                        }
                     }
-                    queued
                 }
-            }.onSuccess { queued ->
-                _message.value = if (queued == 0) {
-                    "No updates available. All linked apps are up to date."
-                } else {
-                    "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
+            }.onSuccess {
+                val baseMessage = when {
+                    queued > 0 && alreadyReady > 0 ->
+                        "Queued $queued update${if (queued == 1) "" else "s"} in Downloads; " +
+                            "$alreadyReady already downloaded and ready to install."
+                    queued > 0 -> "Queued $queued update${if (queued == 1) "" else "s"} in Downloads. " +
                         "When each download finishes, tap Install there to install the new version."
+                    alreadyReady > 0 ->
+                        "$alreadyReady update${if (alreadyReady == 1) " is" else "s are"} already downloaded. " +
+                            "Tap Download update on the app or Install in Downloads."
+                    alreadyActive > 0 ->
+                        "$alreadyActive update${if (alreadyActive == 1) " is" else "s are"} already downloading in Downloads."
+                    failures > 0 -> "Could not check $failures app${if (failures == 1) "" else "s"}. " +
+                        "Check your connection and tap Check all apps again."
+                    queueFailures > 0 -> "Updates were found but could not be queued. Open Downloads and try again."
+                    else -> "No updates available. All linked apps are up to date."
                 }
+                // Failures must stay visible even when some updates queued:
+                // the first matching branch above would otherwise hide them.
+                val hasSuccess = queued > 0 || alreadyReady > 0 || alreadyActive > 0
+                val failureNotes = buildList {
+                    if (failures > 0 && hasSuccess) {
+                        add(
+                            "Could not check $failures app${if (failures == 1) "" else "s"}. " +
+                                "Check your connection and tap Check all apps again."
+                        )
+                    }
+                    if (queueFailures > 0 && (hasSuccess || failures > 0)) {
+                        add(
+                            "$queueFailures update${if (queueFailures == 1) "" else "s"} " +
+                                "could not be queued. Open Downloads and try again."
+                        )
+                    }
+                }
+                _message.value = (listOf(baseMessage) + failureNotes).joinToString(" ")
             }.onFailure { _message.value = it.message ?: "Update all failed." }
+            if (ids.isNotEmpty()) _busyIds.value = _busyIds.value - ids.toSet()
         }
     }
 
-    private suspend fun enqueueUpdateDownload(app: TrackedAppEntity) {
+    private suspend fun enqueueUpdateDownload(app: TrackedAppEntity): DownloadEnqueueResult {
         val url = requireNotNull(app.latestApkUrl) { "This release has no APK asset." }
-        downloads.enqueue(
+        return downloads.enqueue(
             url = url,
             fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
                 ?: "${app.repository}-${app.latestVersionName ?: "latest"}.apk",

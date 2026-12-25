@@ -70,17 +70,22 @@ import com.sayanthrock.githubrock.core.navigation.filterGitHubWebSections
 import com.sayanthrock.githubrock.core.navigation.githubWebSections
 import com.sayanthrock.githubrock.ui.components.GlassCard
 
+// Only features that actually work in the app today may be Ready or
+// Connected. Everything else is honestly "Not supported" natively; where
+// GitHub offers it on the web, the description says so and the official
+// web links above open it. There is no "Roadmap" status: a planned or
+// placeholder feature must not look supported.
 private enum class FeatureAvailability(val label: String) {
     Ready("Ready"),
     Connected("Connected"),
-    Roadmap("Roadmap")
+    NotSupported("Not supported")
 }
 
 private enum class FeatureFilter(val label: String) {
     All("All"),
     Ready("Ready"),
     Connected("Connected"),
-    Roadmap("Roadmap")
+    NotSupported("Not supported")
 }
 
 private data class GitHubFeature(
@@ -194,7 +199,7 @@ fun FeaturePreviewScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            tr("See which workflows are native today, require a connected account, or remain on the native roadmap."),
+                            tr("See which workflows are native today, require a connected account, or are not supported natively and open on GitHub web instead."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -208,7 +213,7 @@ fun FeaturePreviewScreen(
                             FeatureFilter.All -> true
                             FeatureFilter.Ready -> feature.availability == FeatureAvailability.Ready
                             FeatureFilter.Connected -> feature.availability == FeatureAvailability.Connected
-                            FeatureFilter.Roadmap -> feature.availability == FeatureAvailability.Roadmap
+                            FeatureFilter.NotSupported -> feature.availability == FeatureAvailability.NotSupported
                         }
                     }
                     if (visible.isNotEmpty()) {
@@ -618,7 +623,7 @@ private fun AvailabilityPill(availability: FeatureAvailability) {
 private fun availabilityColor(availability: FeatureAvailability): Color = when (availability) {
     FeatureAvailability.Ready -> MaterialTheme.colorScheme.tertiary
     FeatureAvailability.Connected -> MaterialTheme.colorScheme.primary
-    FeatureAvailability.Roadmap -> MaterialTheme.colorScheme.onSurfaceVariant
+    FeatureAvailability.NotSupported -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
@@ -682,7 +687,7 @@ private fun HonestPreviewNote() {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Clear feature status"), fontWeight = FontWeight.Bold)
                 Text(
-                    tr("Ready features are available in the current app. Connected features require GitHub authorization and repository permissions. Roadmap items are preview concepts and are not presented as finished functionality."),
+                    tr("Ready features are available in the current app. Connected features require GitHub authorization and repository permissions. Not supported means there is no native version in GitHub Rock today; use the official GitHub web links above where one is listed. Billing, Codespaces, and Copilot are plan-controlled on GitHub web and are never shown as connected here."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -700,7 +705,7 @@ private val featureCategories: List<FeatureCategory> = listOf(
             GitHubFeature("GitHub Device Flow", "Password-free browser authorization with a one-time code.", FeatureAvailability.Ready),
             GitHubFeature("Connected profile", "Account identity, avatar, profile details, and API health.", FeatureAvailability.Connected),
             GitHubFeature("Guest browsing", "Explore public repositories without connecting an account.", FeatureAvailability.Ready),
-            GitHubFeature("Organization switching", "Browse GitHub App installations and organization workspaces.", FeatureAvailability.Roadmap)
+            GitHubFeature("Organization switching", "Switch the active organization workspace; repositories then show that organization. App installations are listed under Enterprise & app installations in Settings.", FeatureAvailability.Connected)
         )
     ),
     FeatureCategory(
@@ -714,7 +719,8 @@ private val featureCategories: List<FeatureCategory> = listOf(
             GitHubFeature("Create, move, and delete files", "Perform file operations through a review branch instead of overwriting the default branch.", FeatureAvailability.Connected),
             GitHubFeature("Star, unstar, and fork", "Manage repository relationships directly from the workspace.", FeatureAvailability.Connected),
             GitHubFeature("README and Markdown", "Render repository documentation in a readable mobile layout.", FeatureAvailability.Ready),
-            GitHubFeature("Branches and commit history", "Dedicated branch browser, commit timeline, and comparison tools.", FeatureAvailability.Roadmap)
+            GitHubFeature("Branches", "List a repository's branches and select one in the repository workspace.", FeatureAvailability.Connected),
+            GitHubFeature("Commit history and compare", "No native commit timeline or branch comparison yet. Open the repository on GitHub web for commits and compare views.", FeatureAvailability.NotSupported)
         )
     ),
     FeatureCategory(
@@ -722,12 +728,13 @@ private val featureCategories: List<FeatureCategory> = listOf(
         subtitle = "Collaboration tools for maintainers and teams",
         icon = Icons.Default.Description,
         features = listOf(
-            GitHubFeature("Issue management", "Create issues, open discussions, add comments, and change issue state.", FeatureAvailability.Connected),
+            GitHubFeature("Issue management", "Create issues, add comments, and change issue state.", FeatureAvailability.Connected),
             GitHubFeature("Labels, assignees, and milestones", "Organize issue ownership and delivery targets.", FeatureAvailability.Connected),
             GitHubFeature("Pull request creation", "Open pull requests from safe review branches.", FeatureAvailability.Connected),
             GitHubFeature("Reviews and merge controls", "Read reviews, comment, manage drafts, and merge eligible pull requests.", FeatureAvailability.Connected),
             GitHubFeature("Review-first code changes", "Protected branches automatically use a new branch and pull request.", FeatureAvailability.Ready),
-            GitHubFeature("Discussions and Projects", "Community discussions, project boards, and planning views.", FeatureAvailability.Roadmap)
+            GitHubFeature("Discussions", "Read a repository's Discussions list in the app (newest activity first) when Discussions are enabled for that repository. Opening a discussion goes to GitHub web; posting natively is not supported.", FeatureAvailability.Connected),
+            GitHubFeature("Projects", "Add an issue to an existing Projects (v2) project from the issue organiser. There is no native project board, table, or roadmap view; use GitHub web for boards.", FeatureAvailability.Connected)
         )
     ),
     FeatureCategory(
@@ -764,9 +771,14 @@ private val featureCategories: List<FeatureCategory> = listOf(
             GitHubFeature("No password collection", "GitHub credentials are never entered or stored inside GitHub Rock.", FeatureAvailability.Ready),
             GitHubFeature("Permission-aware actions", "Connected operations depend on GitHub authorization and repository access.", FeatureAvailability.Connected),
             GitHubFeature("Protected-branch workflow", "Code changes are proposed through branches and pull requests.", FeatureAvailability.Ready),
-            GitHubFeature("Notifications and inbox", "Unified mentions, review requests, assignments, and workflow alerts.", FeatureAvailability.Roadmap),
-            GitHubFeature("Security advisories and Dependabot", "Repository vulnerability alerts and dependency update workflows.", FeatureAvailability.Roadmap),
-            GitHubFeature("Packages, Gists, and Codespaces", "Additional GitHub services inside the mobile control centre.", FeatureAvailability.Roadmap)
+            GitHubFeature("Notifications and inbox", "Real GitHub notifications in the app: unread badge, mark read, and mark all read. Background checks run about every 15 minutes, so alerts are not instant push. A GitHub App sign-in cannot read notifications (GitHub offers no such app permission); sign in with a personal access token or classic OAuth for the inbox.", FeatureAvailability.Connected),
+            GitHubFeature("Security advisories and policy", "Published repository security advisories and the SECURITY.md policy in the repository Security section.", FeatureAvailability.Connected),
+            GitHubFeature("Dependabot, code and secret scanning alerts", "No native alert list yet. Open the repository Security tab on GitHub web for Dependabot, code-scanning, and secret-scanning alerts.", FeatureAvailability.NotSupported),
+            GitHubFeature("Packages", "No native Packages browser. Use the Packages link in the GitHub web tools above.", FeatureAvailability.NotSupported),
+            GitHubFeature("Gists", "No native Gists browser or editor. Use the Gists link in the GitHub web tools above.", FeatureAvailability.NotSupported),
+            GitHubFeature("Codespaces", "Web only and plan/quota controlled by GitHub; Codespaces usage may need a paid plan. Use the Codespaces link in the GitHub web tools above.", FeatureAvailability.NotSupported),
+            GitHubFeature("Billing and plans", "Web only. Manage plan, usage, payment, and spending limits on GitHub; GitHub Rock never sees payment details.", FeatureAvailability.NotSupported),
+            GitHubFeature("GitHub Copilot", "Not native and plan-controlled by GitHub. GitHub Rock only saves your Copilot Fusion preference and opens official Copilot; it does not run Copilot or fake responses in-app.", FeatureAvailability.NotSupported)
         )
     )
 )
@@ -787,7 +799,7 @@ private val customerWorkflows: List<CustomerWorkflow> = listOf(
     CustomerWorkflow(
         title = "Team and organization",
         description = "Coordinate shared repositories, protected branches, approvals, and automation.",
-        tools = "Permissions · Reviews · Workflows · Roadmap",
+        tools = "Permissions · Reviews · Workflows · Organizations",
         icon = Icons.Default.CloudQueue
     ),
     CustomerWorkflow(

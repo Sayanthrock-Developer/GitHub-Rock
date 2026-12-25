@@ -59,7 +59,7 @@ The goal is straightforward: make everyday GitHub work easier to follow on a pho
 ## Highlights
 
 - **Real GitHub data** — repositories, issues, pull requests, Actions builds, releases, notifications, and profiles from the GitHub API, not simulated content.
-- **Quick sign-in** — GitHub device-flow sign-in with a direct verification link and automatic polling, plus GitLab sign-in and Guest mode.
+- **Quick sign-in** — GitHub device-flow sign-in with a direct verification link and automatic polling, plus Guest mode; a saved session auto-logs in on reopen.
 - **Downloads and app updates** — pause, resume, retry, and install release APKs in the app, with update checks for installed apps.
 - **Make it yours** — many complete light/dark theme styles, design styles including Liquid Glass, navigation styles, fonts, and 106 interface languages.
 - **More than GitHub** — Codeberg, Forgejo, and Gitea repository and app-update support.
@@ -104,11 +104,10 @@ GitHub Rock supports several real sign-in paths; saved sessions are restored on 
 
 - **Continue with GitHub** — quick one-time-code device-flow sign-in: open the pre-filled verification link, approve, and the app signs you in automatically. The Sayanth Rock Mobile GitHub App is used for this flow when it is configured with Device Flow enabled; otherwise the existing backend fallback is used so sign-in is not blocked.
 - **Browser sign-in** — where a backend callback is configured, GitHub's account chooser and Authorize page open in the browser and return to the app through `githubrock://oauth/callback` with PKCE and state validation.
-- **Continue with GitLab** — browser OAuth 2.0 with PKCE, kept separate from GitHub sessions.
 - **Guest mode** — browse public content without signing in.
 - **Personal access token** — paste a token as a last-resort sign-in option.
 
-Tokens are stored with Android Keystore-backed encryption, GitHub and GitLab sessions are kept separate, and tokens are never written to logs. See [docs/OAUTH_CALLBACK.md](docs/OAUTH_CALLBACK.md), [docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md](docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md), and [docs/GITLAB_LOGIN.md](docs/GITLAB_LOGIN.md).
+Tokens are stored with Android Keystore-backed encryption and are never written to logs; log in once and reopening the app restores the saved GitHub session automatically. See [docs/OAUTH_CALLBACK.md](docs/OAUTH_CALLBACK.md) and [docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md](docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md).
 
 > Maintainers: for the GitHub App flow, enable **Device Flow** in the GitHub App settings, register the callback URL `githubrock://oauth/callback`, and install the app on the repositories it should access. Never put a client secret or private key in the Android app.
 
@@ -237,7 +236,7 @@ The repository may also contain companion, web, or desktop-oriented components. 
 
 ## Download and distribution
 
-Use the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page for published release information.
+Download the signed Android APK from the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page — open the latest release and tap the `GitHub-Rock-<version>.apk` asset. The same release is what app stores that index GitHub releases (such as Komi Store) discover and install from, so no separate store submission is needed. Each release also includes a `.sha256` checksum file; verify it before installing if you downloaded the APK from anywhere else.
 
 GitHub Rock follows one distribution rule:
 
@@ -313,7 +312,6 @@ Use these documents for more detailed information.
 | [TERMS.md](TERMS.md) | Terms |
 | [docs/OAUTH_CALLBACK.md](docs/OAUTH_CALLBACK.md) | OAuth callback design and security |
 | [docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md](docs/SAYANTH_ROCK_MOBILE_GITHUB_APP.md) | Sayanth Rock Mobile GitHub App setup |
-| [docs/GITLAB_LOGIN.md](docs/GITLAB_LOGIN.md) | GitLab sign-in |
 | [docs/GITHUB_API_COVERAGE.md](docs/GITHUB_API_COVERAGE.md) | GitHub API coverage audit |
 | [docs/ANDROID_17_SUPPORT.md](docs/ANDROID_17_SUPPORT.md) | Android 17 support notes |
 | [docs/KOMI_STORE_AUDIT.md](docs/KOMI_STORE_AUDIT.md) | Komi Store feature audit |

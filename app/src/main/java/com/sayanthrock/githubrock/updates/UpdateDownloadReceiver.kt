@@ -43,11 +43,14 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
                 if (app != null && url != null) {
                     entryPoint.downloadRepository().enqueue(
                         url = url,
-                        fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+                        fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                            ?: "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
                         expectedPackage = app.packageName,
                         repositoryFullName = "${app.owner}/${app.repository}",
                         releaseName = app.latestVersionName,
-                        releaseUrl = app.latestReleaseUrl
+                        releaseUrl = app.latestReleaseUrl,
+                        assetId = app.latestAssetId,
+                        assetDigest = app.latestAssetDigest
                     )
                 }
                 entryPoint.updateNotificationManager().cancel(appId)

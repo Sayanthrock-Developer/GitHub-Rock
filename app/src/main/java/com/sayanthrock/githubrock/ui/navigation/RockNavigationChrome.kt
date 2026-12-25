@@ -72,6 +72,7 @@ import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.components.liquidGlassSpecular
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -89,7 +90,7 @@ internal val rockNavigationDestinations = listOf(
 fun RockNavigationChrome(
     navController: NavHostController,
     destinations: List<TopDestinationV2> = rockNavigationDestinations,
-    style: NavigationBarStyle = NavigationBarStyle.Signature,
+    style: NavigationBarStyle = NavigationBarStyle.GlassDock,
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
@@ -225,9 +226,9 @@ private fun PremiumBottomBar(
     val selectedDestination = destinations[selectedIndex]
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val barHeight = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 56.dp
-        NavigationBarStyle.DotIndicator -> 58.dp
-        else -> 68.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 60.dp
+        NavigationBarStyle.DotIndicator -> 62.dp
+        else -> 74.dp
     }
     val horizontalInset = when (style) {
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
@@ -240,10 +241,10 @@ private fun PremiumBottomBar(
         else -> 8.dp
     }
     val barShape = when (style) {
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(22.dp)
-        NavigationBarStyle.NeonGlow -> RoundedCornerShape(28.dp)
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(30.dp)
+        NavigationBarStyle.NeonGlow -> RoundedCornerShape(36.dp)
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
-        else -> RoundedCornerShape(34.dp)
+        else -> RoundedCornerShape(42.dp)
     }
     val isTransparentBar = when (style) {
         NavigationBarStyle.Signature,
@@ -264,11 +265,13 @@ private fun PremiumBottomBar(
             .zIndex(100f)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (style == NavigationBarStyle.GlassDock) Modifier.liquidGlassSpecular(barShape) else Modifier),
             shape = barShape,
             color = when {
                 isTransparentBar -> Color.Transparent
-                style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.surface.copy(alpha = 0.28f)
+                style == NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.76f)
                 style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f)
                 style == NavigationBarStyle.GradientBar -> Color.Transparent
                 else -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.72f)
@@ -276,12 +279,12 @@ private fun PremiumBottomBar(
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = when {
                 isTransparentBar -> null
-                style == NavigationBarStyle.GlassDock -> BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+                style == NavigationBarStyle.GlassDock -> rockSurfaceBorder(RockSurfaceRole.Navigation)
                 style == NavigationBarStyle.NeonGlow -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                 else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
             },
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp
+            shadowElevation = if (style == NavigationBarStyle.GlassDock) 10.dp else 8.dp
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -315,7 +318,7 @@ private fun PremiumBottomBar(
                 val indicatorShape = when {
                     style == NavigationBarStyle.DotIndicator -> CircleShape
                     style == NavigationBarStyle.Signature -> signatureShape
-                    style == NavigationBarStyle.PillLabel -> CircleShape
+                    style == NavigationBarStyle.PillLabel || style == NavigationBarStyle.GlassDock -> CircleShape
                     else -> RoundedCornerShape(22.dp)
                 }
                 val indicatorColor by animateColorAsState(
@@ -324,7 +327,7 @@ private fun PremiumBottomBar(
                         style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.TopBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
                         style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                        style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary
                         style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
                         style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
@@ -365,7 +368,13 @@ private fun PremiumBottomBar(
                                 else -> Modifier
                             }
                         )
-                        .background(indicatorColor)
+                        .then(
+                            if (style == NavigationBarStyle.GlassDock) {
+                                Modifier.background(MaterialTheme.colorScheme.primary)
+                            } else {
+                                Modifier.background(indicatorColor)
+                            }
+                        )
                 ) {
                     if (style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.TopBar) {
                         Box(
