@@ -1,6 +1,6 @@
 {
-  "version": "0.2.4",
+  "version": "0.2.5",
   "prerelease": false,
   "public": true,
-  "note": "One-tap self-update check and Download & Install in App information, plus Apache-2.0 license detection fix (2026-12-25)."
+  "note": "Removed the One-tap design and New here 4 steps cards from Appearance settings (2026-12-25)."
 }
