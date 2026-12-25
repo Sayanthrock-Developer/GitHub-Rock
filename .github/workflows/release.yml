@@ -299,24 +299,10 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  companions:
-    name: Build desktop and optional iOS packages
-    needs: android
-    uses: ./.github/workflows/cross-platform-build.yml
-    with:
-      version: ${{ needs.android.outputs.version }}
-      build_ios: ${{ vars.ENABLE_IOS_RELEASE == 'true' }}
-      apple_team_id: ${{ vars.APPLE_TEAM_ID || '' }}
-    secrets:
-      APPLE_IOS_CERTIFICATE_BASE64: ${{ secrets.APPLE_IOS_CERTIFICATE_BASE64 }}
-      APPLE_IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_IOS_CERTIFICATE_PASSWORD }}
-      APPLE_IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_IOS_PROVISIONING_PROFILE_BASE64 }}
-
   publish:
     name: Publish verified release assets
     needs:
       - android
-      - companions
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -336,21 +322,7 @@ jobs:
           set -euo pipefail
           expected=(
             "GitHub-Rock-$VERSION.apk"
-            "GitHub-Rock-$VERSION-macos-arm64.dmg"
-            "GitHub-Rock-$VERSION-macos-arm64.pkg"
-            "GitHub-Rock-$VERSION-macos-x64.dmg"
-            "GitHub-Rock-$VERSION-macos-x64.pkg"
-            "GitHub-Rock-$VERSION-windows-x64.msi"
-            "GitHub-Rock-$VERSION-windows-x64-setup.exe"
-            "GitHub-Rock-$VERSION-windows-x64-portable.zip"
-            "GitHub-Rock-$VERSION-linux-x64.AppImage"
-            "GitHub-Rock-$VERSION-linux-x64.deb"
-            "GitHub-Rock-$VERSION-linux-x64.rpm"
-            "GitHub-Rock-$VERSION-linux-x64.pkg.tar.zst"
           )
-          if [ "$REQUIRE_IOS" = "true" ]; then
-            expected+=("GitHub-Rock-$VERSION-ios-arm64.ipa")
-          fi
 
           for asset in "${expected[@]}"; do
             test -s "dist/$asset" || {
