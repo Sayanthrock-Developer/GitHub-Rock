@@ -87,12 +87,13 @@ class SelfUpdateViewModel @Inject constructor(
                     updates.ensureSelfTracked(context.packageName, info?.versionName, code)
                 }
                 val result = updates.checkForUpdate(self.id)
+                val version = result.trackedApp.latestVersionName ?: result.release.tagName
                 if (result.updateAvailable && result.apkUrl != null) {
                     SelfUpdateState.Available(result.trackedApp)
+                } else if (result.updateAvailable) {
+                    SelfUpdateState.Failed("Release $version has no installable APK.")
                 } else {
-                    SelfUpdateState.UpToDate(
-                        result.trackedApp.latestVersionName ?: result.release.tagName
-                    )
+                    SelfUpdateState.UpToDate(version)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
