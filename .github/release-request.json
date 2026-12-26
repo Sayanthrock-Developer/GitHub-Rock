@@ -1,6 +1,6 @@
 {
-  "version": "0.2.6",
+  "version": "0.2.7",
   "prerelease": false,
   "public": true,
-  "note": "Fix 17 app-update reliability bugs: ABI-aware APK selection, cross-forge download collisions, stale downloads, pending updates erased, rate-limit burn (PR #545, 2026-12-26)."
+  "note": "Fix other-app download + check path: auto-link installed apps, Install filter with Download & install, honest check-all, stuck download rows (PR #546, 2026-12-26)."
 }
