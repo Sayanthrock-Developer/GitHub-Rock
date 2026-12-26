@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
+import com.sayanthrock.githubrock.data.repository.isInstallableDownload
 import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
@@ -222,7 +223,7 @@ fun TrackedAppsScreen(
     }
 
     val visibleApps = remember(apps, search, filter, sort, hideNonInstalled) {
-        UpdateHealth.visible(apps, hideNonInstalled).filter { app ->
+        (if (filter == "Install") apps else UpdateHealth.visible(apps, hideNonInstalled)).filter { app ->
             val matchesSearch = search.isBlank() ||
                 app.repository.contains(search, true) ||
                 app.owner.contains(search, true) ||
@@ -230,7 +231,8 @@ fun TrackedAppsScreen(
             val hasUpdate = hasPendingAppUpdate(app)
             matchesSearch && when (filter) {
                 "Updates" -> hasUpdate
-                "Up to date" -> !hasUpdate
+                "Install" -> isInstallableDownload(app)
+                "Up to date" -> !hasUpdate && !isInstallableDownload(app)
                 else -> true
             }
         }.let { list ->
@@ -495,7 +497,8 @@ fun TrackedAppsScreen(
                 listOf(
                     "All" to apps.size,
                     "Updates" to updatesTotal,
-                    "Up to date" to (apps.size - updatesTotal)
+                    "Install" to apps.count(::isInstallableDownload),
+                    "Up to date" to (apps.size - updatesTotal - apps.count(::isInstallableDownload)).coerceAtLeast(0)
                 ).forEach { (option, count) ->
                     RockFilterPill(
                         selected = filter == option,
@@ -534,6 +537,7 @@ fun TrackedAppsScreen(
                     Text(
                         "${health.healthy} of ${health.total} healthy" +
                             (if (health.notInstalled > 0) " · ${health.notInstalled} not installed" else "") +
+                            (if (health.notLinked > 0) " · ${health.notLinked} not linked to an installed app (tap Install filter to download)" else "") +
                             (if (health.noCertificateHash > 0) " · ${health.noCertificateHash} without a trusted certificate hash" else "") +
                             (if (health.multipleSources > 0) " · ${health.multipleSources} with several sources for one package" else ""),
                         style = MaterialTheme.typography.bodySmall,
@@ -995,7 +999,7 @@ private fun TrackedAppCard(
                         !app.enabled -> "Update checks paused — manual check still works"
                         app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
                         app.packageName.isNullOrBlank() ->
-                            "Latest ${app.latestVersionName} · link the installed app to detect updates"
+                            "Latest ${app.latestVersionName} · not installed — tap Download to install"
                         app.installedVersionName.isNullOrBlank() ->
                             "Latest ${app.latestVersionName} · app not installed on this phone"
                         app.rebuiltUpdateAvailable && hasUpdate -> "Rebuilt release available · same version ${app.latestVersionName}"
@@ -1104,7 +1108,7 @@ private fun TrackedAppCard(
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null)
                     Spacer(Modifier.size(6.dp))
-                    Text(if (hasUpdate) "Download update" else "Download", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (hasUpdate) "Download update" else if (isInstallableDownload(app)) "Download & install" else "Download", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = onRemove,

@@ -7,6 +7,9 @@ enum class UpdateHealthIssue {
     /** Linked source, but the app is not installed on this phone. */
     NotInstalled,
 
+    /** Source added (e.g. starred/scan) without linking an installed package. */
+    NotLinked,
+
     /** Installed, but no trusted signing-certificate hash is recorded yet. */
     NoCertificateHash,
 
@@ -17,6 +20,7 @@ enum class UpdateHealthIssue {
 data class UpdateHealthSummary(
     val total: Int,
     val notInstalled: Int,
+    val notLinked: Int = 0,
     val noCertificateHash: Int,
     val multipleSources: Int,
     val healthy: Int
@@ -32,7 +36,8 @@ object UpdateHealth {
 
     fun issuesFor(app: TrackedAppEntity, all: List<TrackedAppEntity>): Set<UpdateHealthIssue> {
         val issues = mutableSetOf<UpdateHealthIssue>()
-        if (!isInstalled(app)) issues += UpdateHealthIssue.NotInstalled
+        if (app.packageName.isNullOrBlank()) issues += UpdateHealthIssue.NotLinked
+        else if (!isInstalled(app)) issues += UpdateHealthIssue.NotInstalled
         if (isInstalled(app) && app.trustedCertificateSha256.isNullOrBlank()) {
             issues += UpdateHealthIssue.NoCertificateHash
         }
@@ -45,12 +50,14 @@ object UpdateHealth {
 
     fun summarize(apps: List<TrackedAppEntity>): UpdateHealthSummary {
         var notInstalled = 0
+        var notLinked = 0
         var noCertificateHash = 0
         var multipleSources = 0
         var healthy = 0
         apps.forEach { app ->
             val issues = issuesFor(app, apps)
             if (UpdateHealthIssue.NotInstalled in issues) notInstalled++
+            if (UpdateHealthIssue.NotLinked in issues) notLinked++
             if (UpdateHealthIssue.NoCertificateHash in issues) noCertificateHash++
             if (UpdateHealthIssue.MultipleSources in issues) multipleSources++
             if (issues.isEmpty()) healthy++
@@ -58,6 +65,7 @@ object UpdateHealth {
         return UpdateHealthSummary(
             total = apps.size,
             notInstalled = notInstalled,
+            notLinked = notLinked,
             noCertificateHash = noCertificateHash,
             multipleSources = multipleSources,
             healthy = healthy
@@ -66,5 +74,6 @@ object UpdateHealth {
 
     /** The persisted "hide non-installed apps" health option. */
     fun visible(apps: List<TrackedAppEntity>, hideNonInstalled: Boolean): List<TrackedAppEntity> =
-        if (!hideNonInstalled) apps else apps.filter(::isInstalled)
+        if (!hideNonInstalled) apps
+        else apps.filter(::isInstalled)
 }

@@ -121,15 +121,21 @@ class DownloadWorker @AssistedInject constructor(
             }
 
             response!!.use { result ->
-                if (!result.isSuccessful) error("Download failed: HTTP ${result.code}")
+                if (!result.isSuccessful) {
+                    val message = "Download failed: HTTP ${result.code}"
+                    if (isRetryableHttpStatus(result.code)) error(message)
+                    else throw NonRetryableDownloadException(message)
+                }
                 val body = result.body ?: error("Empty download response")
                 val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
                 if (contentType.contains("text/html") || contentType.contains("application/json")) {
                     error("GitHub returned a non-binary response ($contentType)")
                 }
-                if (name.endsWith(".apk", ignoreCase = true) && contentType.contains("text/plain")) {
-                    error("GitHub returned text instead of the APK binary")
-                }
+                // text/plain is NOT rejected for APKs: several forges/CDNs
+                // serve real APK binaries with that content type, and
+                // rejecting it failed every such download. The package
+                // parser inspection after transfer is the real validity
+                // gate; HTML/JSON above are still error pages, never APKs.
 
                 val append = existing > 0L && result.code == 206
                 val range = if (append) result.header("Content-Range")?.let(::parseContentRange) else null
@@ -156,7 +162,15 @@ class DownloadWorker @AssistedInject constructor(
             // present. Failure here leaves the downloaded file intact and unverified.
             if (expectedSha == null && checksumUrl != null && isPackageAsset(name)) {
                 expectedSha = AssetDigest.parse(
-                    ReleaseChecksumFetcher.tryFetch(client, checksumUrl, name)
+                    ReleaseChecksumFetcher.tryFetch(
+                        // Optional metadata: bound it so a hung checksum
+                        // host cannot stall a completed download (the
+                        // download client itself has no call timeout).
+                        client.newBuilder()
+                            .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                            .build(),
+                        checksumUrl, name
+                    )
                 )
                 if (expectedSha != null) checksumSource = ChecksumSource.RELEASE_CHECKSUM_FILE
             }
@@ -321,7 +335,7 @@ class DownloadWorker @AssistedInject constructor(
             throw cancelled
         } catch (error: Exception) {
             val downloaded = partial.takeIf(File::exists)?.length() ?: 0L
-            val willRetry = runAttemptCount < MAX_AUTOMATIC_RETRIES
+            val willRetry = error !is NonRetryableDownloadException && runAttemptCount < MAX_AUTOMATIC_RETRIES
             repository.updateProgress(
                 id,
                 if (willRetry) DownloadState.RETRYING else DownloadState.FAILED,
@@ -380,8 +394,7 @@ class DownloadWorker @AssistedInject constructor(
 
     private fun Response.isNonBinaryResponse(): Boolean {
         val type = body?.contentType()?.toString()?.lowercase().orEmpty()
-        return type.contains("text/html") || type.contains("application/json") ||
-            (inputData.getString(KEY_NAME)?.endsWith(".apk", ignoreCase = true) == true && type.contains("text/plain"))
+        return type.contains("text/html") || type.contains("application/json")
     }
 
     private fun executeDownload(url: String, existing: Long): Response {
@@ -544,3 +557,10 @@ class DownloadWorker @AssistedInject constructor(
         fun workName(id: Long): String = "github-rock-download-$id"
     }
 }
+
+/** Deterministic failure: retrying would re-download and fail identically. */
+internal class NonRetryableDownloadException(message: String) : Exception(message)
+
+/** 408/429 and 5xx may succeed later; other 4xx (404/403/410...) will not. */
+internal fun isRetryableHttpStatus(code: Int): Boolean =
+    code == 408 || code == 429 || code in 500..599
