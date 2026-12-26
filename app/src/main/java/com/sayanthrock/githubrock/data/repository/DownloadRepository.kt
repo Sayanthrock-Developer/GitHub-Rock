@@ -167,11 +167,13 @@ class DownloadRepository @Inject constructor(
                 downloadedBytes = if (resetProgress) 0L else existing.downloadedBytes,
                 totalBytes = if (resetProgress) 0L else existing.totalBytes,
                 status = DownloadState.QUEUED.wireValue,
-                expectedSha256 = resolvedExpectedSha256 ?: existing.expectedSha256,
-                checksumVerificationStatus = if (resolvedExpectedSha256 != null) {
+                // A superseded row must not keep the old release's digest: the
+                // worker would compare the new APK against it and fail it.
+                expectedSha256 = resolvedExpectedSha256 ?: if (superseded) null else existing.expectedSha256,
+                checksumVerificationStatus = if (resolvedExpectedSha256 != null || superseded) {
                     initialVerificationStatus.wireValue
                 } else existing.checksumVerificationStatus,
-                checksumSource = if (resolvedExpectedSha256 != null) {
+                checksumSource = if (resolvedExpectedSha256 != null || superseded) {
                     resolvedChecksumSource.wireValue
                 } else existing.checksumSource,
                 checksumVerifiedAt = null,
