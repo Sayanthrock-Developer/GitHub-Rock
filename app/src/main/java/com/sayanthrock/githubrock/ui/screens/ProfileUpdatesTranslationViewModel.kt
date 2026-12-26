@@ -15,12 +15,13 @@ import kotlinx.coroutines.launch
 
 data class ProfileUpdatesTranslationState(
     val targetLanguage: String? = null,
-    val translatedTitle: String? = null,
-    val translatedSubtitle: String? = null,
-    val translatedDescription: String? = null,
+    /** Source English text -> translated text, for every What's New string. */
+    val translations: Map<String, String> = emptyMap(),
     val loading: Boolean = false,
     val error: String? = null
-)
+) {
+    fun translated(source: String): String = translations[source] ?: source
+}
 
 @HiltViewModel
 class ProfileUpdatesTranslationViewModel @Inject constructor(
@@ -34,22 +35,17 @@ class ProfileUpdatesTranslationViewModel @Inject constructor(
         _state.update {
             it.copy(
                 targetLanguage = targetLanguage,
-                translatedTitle = null,
-                translatedSubtitle = null,
-                translatedDescription = null,
+                translations = emptyMap(),
                 loading = false,
                 error = null
             )
         }
     }
 
-    fun translate(
-        title: String,
-        subtitle: String,
-        description: String,
-        targetLanguage: String
-    ) {
+    fun translate(texts: List<String>, targetLanguage: String) {
         if (targetLanguage.isBlank()) return
+        val uniqueTexts = texts.filter { it.isNotBlank() }.distinct()
+        if (uniqueTexts.isEmpty()) return
         _state.update {
             it.copy(
                 targetLanguage = targetLanguage,
@@ -59,15 +55,14 @@ class ProfileUpdatesTranslationViewModel @Inject constructor(
         }
         viewModelScope.launch {
             runCatching {
-                listOf(title, subtitle, description)
-                    .map { text -> async { translationService.translate(text, targetLanguage, sourceLanguage = "en") } }
+                uniqueTexts
+                    .map { text -> async { text to translationService.translate(text, targetLanguage, sourceLanguage = "en") } }
                     .awaitAll()
+                    .toMap()
             }.onSuccess { translated ->
                 _state.update {
                     it.copy(
-                        translatedTitle = translated[0],
-                        translatedSubtitle = translated[1],
-                        translatedDescription = translated[2],
+                        translations = translated,
                         loading = false,
                         error = null
                     )
