@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock
 
 import com.sayanthrock.githubrock.ui.screens.InstalledAppFilter
 import com.sayanthrock.githubrock.ui.screens.InstalledAppSort
+import com.sayanthrock.githubrock.ui.screens.InstalledAppsUiState
 import com.sayanthrock.githubrock.ui.screens.InstalledDeviceApp
 import com.sayanthrock.githubrock.ui.screens.exportInstalledAppsCsv
 import com.sayanthrock.githubrock.ui.screens.exportInstalledAppsJson

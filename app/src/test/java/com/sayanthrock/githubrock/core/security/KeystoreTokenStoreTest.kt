@@ -193,8 +193,11 @@ class KeystoreTokenStoreTest {
         assertEquals(tokens("one"), store.read())
 
         store.updateActiveAccount("alice_renamed", "Alice R", "https://avatar/new")
-        assertEquals("alice_renamed", store.accounts().single().login)
-        assertEquals("Alice R", store.readAccount(firstId)?.name)
+        val updated = store.accounts().single()
+        assertEquals(firstId, updated.id)
+        assertEquals("alice_renamed", updated.login)
+        assertEquals("Alice R", updated.name)
+        assertEquals("https://avatar/new", updated.avatarUrl)
 
         store.setActiveOrganization("acme-org")
         assertEquals("acme-org", store.activeOrganization())
