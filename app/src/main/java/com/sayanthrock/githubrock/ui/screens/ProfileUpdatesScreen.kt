@@ -91,7 +91,6 @@ fun ProfileUpdatesScreen(
     val translationState by translationViewModel.state.collectAsState()
     val sourceTitle = "What's new"
     val sourceSubtitle = "Recent GitHub Rock improvements"
-    val sourceDescription = "Your app updates are shown here."
     val selectedLanguage = translationState.targetLanguage ?: "en"
 
     Scaffold(
@@ -101,11 +100,11 @@ fun ProfileUpdatesScreen(
                 title = {
                     Column {
                         Text(
-                            translationState.translatedTitle ?: sourceTitle,
+                            translationState.translated(sourceTitle),
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            translationState.translatedSubtitle ?: sourceSubtitle,
+                            translationState.translated(sourceSubtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -135,38 +134,67 @@ fun ProfileUpdatesScreen(
                     onSelectLanguage = translationViewModel::selectLanguage,
                     onTranslate = {
                         translationViewModel.translate(
-                            sourceTitle,
-                            sourceSubtitle,
-                            sourceDescription,
+                            whatsNewTranslatableTexts(sourceTitle, sourceSubtitle),
                             selectedLanguage
                         )
                     }
                 )
             }
 
-            item {
-                GlassCard {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            RockIcon.AutoAwesome.vector(),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Column {
-                            Text(
-                                translationState.translatedTitle ?: "GitHub Rock",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                translationState.translatedDescription ?: sourceDescription,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+            items(whatsNewEntries, key = { it.version }) { entry ->
+                WhatsNewEntryCard(
+                    entry = entry,
+                    translatedTitle = translationState.translated(entry.title),
+                    translatedHighlights = entry.highlights.map { translationState.translated(it) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WhatsNewEntryCard(
+    entry: WhatsNewEntry,
+    translatedTitle: String,
+    translatedHighlights: List<String>
+) {
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    RockIcon.AutoAwesome.vector(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "GitHub Rock " + entry.version,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        entry.date,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                translatedTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            translatedHighlights.forEach { highlight ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(
+                        highlight,
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
