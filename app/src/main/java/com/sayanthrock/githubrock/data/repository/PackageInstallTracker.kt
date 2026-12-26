@@ -36,6 +36,16 @@ fun hasPendingAppUpdate(app: TrackedAppEntity): Boolean =
                 GitHubAppUpdateRepository.assetIdentity(app) != app.skippedAssetIdentity))
 
 /**
+ * Tracked source with a downloadable APK but no installed version linked:
+ * not an "update", yet the user must still be able to download/install it.
+ * Previously these showed as 0 updates and, with hide-non-installed on,
+ * were invisible entirely ("can't download another app").
+ */
+fun isInstallableDownload(app: TrackedAppEntity): Boolean =
+    app.enabled && !app.permanentlyIgnored && app.latestApkUrl != null &&
+        app.installedVersionName.isNullOrBlank()
+
+/**
  * Reconciles downloaded APKs against Android's PackageManager after an install/update
  * finishes: updates tracked-app state, records Update History, and optionally cleans up
  * the internal APK when "Delete APK after install" is enabled.

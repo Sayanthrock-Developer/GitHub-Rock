@@ -24,6 +24,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.sayanthrock.githubrock.data.settings.AppPreferences
@@ -63,6 +64,20 @@ class DownloadRepository @Inject constructor(
     private val applicationContext = context.applicationContext
     private val downloadsDirectory = File(applicationContext.filesDir, "downloads")
     private val enqueueMutex = Mutex()
+
+    // Release-context lookup is optional metadata (digest/checksum/browser
+    // URL). It must never gate queueing: with the download client's long
+    // timeouts a hung api.github.com call held the enqueue mutex for
+    // minutes, so tapping Update did nothing and every later download
+    // queued silently behind it. Bound it tightly; on failure the caller
+    // supplied URL/asset/digest are used as-is.
+    private val releaseLookupClient: OkHttpClient by lazy {
+        downloadClient.newBuilder()
+            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
 
     fun observeAll(): Flow<List<DownloadEntity>> = dao.observeAll()
 
@@ -133,7 +148,14 @@ class DownloadRepository @Inject constructor(
 
         val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl, repositoryName)
         if (existing != null) {
-            if (existing.status in ACTIVE_STATES) return@withLock DownloadEnqueueResult.AlreadyActive
+            if (existing.status in ACTIVE_STATES && hasLiveDownloadWork(existing.id)) {
+                return@withLock DownloadEnqueueResult.AlreadyActive
+            }
+            // An active row with no live WorkManager work is stuck forever
+            // (work lost across an app update/force-stop, or a worker that
+            // died before writing a terminal state): every Update tap used
+            // to return AlreadyActive and download nothing. Fall through
+            // and reschedule it below instead.
             val existingFile = existing.localPath?.let(::File)
             // A completed file at the same URL is only "already downloaded"
             // when it is the same release file. Stable URLs (direct APK
@@ -438,6 +460,12 @@ class DownloadRepository @Inject constructor(
         }
     }
 
+    private suspend fun hasLiveDownloadWork(id: Long): Boolean = runCatching {
+        val infos = WorkManager.getInstance(applicationContext)
+            .getWorkInfosForUniqueWorkFlow(DownloadWorker.workName(id)).first()
+        hasLiveDownloadWork(infos.map { it.state })
+    }.getOrDefault(true) // On doubt, do not double-schedule.
+
     /**
      * Hands the transfer to [DownloadWorker] through WorkManager: the download keeps
      * running in the background with a progress notification, resumes with an HTTP
@@ -523,7 +551,7 @@ class DownloadRepository @Inject constructor(
                     .header("Accept", "application/vnd.github+json")
                     .header("User-Agent", "GitHub-Rock/1.0")
                     .build()
-                downloadClient.newCall(request).execute().use { response ->
+                releaseLookupClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return null
                     val body = response.body?.string() ?: return null
                     val releases = json.decodeFromString<List<Release>>(body)
@@ -538,7 +566,7 @@ class DownloadRepository @Inject constructor(
 
     private fun fetchRelease(url: String): Release? {
         val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").header("User-Agent", "GitHub-Rock/1.0").build()
-        downloadClient.newCall(request).execute().use { response ->
+        releaseLookupClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             return json.decodeFromString<Release>(response.body?.string() ?: return null)
         }
@@ -667,6 +695,13 @@ internal suspend fun findExistingDownload(
         ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
 }
 
+
+/** True while WorkManager still owns the transfer (queued, running, or blocked). */
+internal fun hasLiveDownloadWork(states: Collection<WorkInfo.State>): Boolean =
+    states.any {
+        it == WorkInfo.State.ENQUEUED || it == WorkInfo.State.RUNNING ||
+            it == WorkInfo.State.BLOCKED
+    }
 
 /** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */
 internal fun downloadNetworkType(wifiOnly: Boolean): NetworkType =

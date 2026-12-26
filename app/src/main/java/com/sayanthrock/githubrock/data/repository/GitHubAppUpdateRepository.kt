@@ -149,12 +149,20 @@ class GitHubAppUpdateRepository @Inject constructor(
     suspend fun checkForUpdates(ids: List<Long>): List<Result<AppReleaseCheck>> =
         checkMutex.withLock {
             val releaseCache = mutableMapOf<String, Result<Release>>()
+            var rateLimited: Exception? = null
             ids.map { id ->
+                // Once GitHub rate-limits the batch, every further check is
+                // doomed and only burns quota/time (101-app check-all showed
+                // 24 failures). Fail the rest fast with the same reason.
+                rateLimited?.let { return@map Result.failure(it) }
                 try {
                     Result.success(checkForUpdateLocked(id, releaseCache))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
+                    if (error.message?.contains("rate limit", ignoreCase = true) == true) {
+                        rateLimited = error
+                    }
                     Result.failure(error)
                 }
             }
