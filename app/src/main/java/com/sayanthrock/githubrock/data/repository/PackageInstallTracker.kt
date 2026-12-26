@@ -29,7 +29,7 @@ fun hasPendingAppUpdate(app: TrackedAppEntity): Boolean =
     app.enabled &&
         !app.permanentlyIgnored &&
         app.latestApkUrl != null &&
-        app.latestVersionName != app.ignoredVersion &&
+        !GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.ignoredVersion) &&
         (GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName) ||
             (app.rebuiltUpdateAvailable &&
                 GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.installedVersionName) &&
@@ -92,6 +92,9 @@ class PackageInstallTracker @Inject constructor(
                         installed.versionName ?: newVersion,
                         installedCode
                     )
+                    // The just-installed file must not keep showing as a
+                    // pending rebuilt update (same version, flag still set).
+                    trackedAppDao.clearRebuiltUpdate(entry.id)
                 }
                 syncInstalledTrustBaseline(pkg, trackedList)
 
@@ -135,13 +138,15 @@ class PackageInstallTracker @Inject constructor(
                 if (trackedList.isNotEmpty()) {
                     val info = installedPackageInfo(targetPackageName)
                     val versionCode = info?.let(::packageVersionCode)
-                    for (tracked in trackedList) {
-                        trackedAppDao.updateInstalledVersion(
-                            tracked.id,
-                            targetPackageName,
-                            info?.versionName,
-                            versionCode
-                        )
+                    if (info != null) {
+                        for (tracked in trackedList) {
+                            trackedAppDao.updateInstalledVersion(
+                                tracked.id,
+                                targetPackageName,
+                                info.versionName,
+                                versionCode
+                            )
+                        }
                     }
                     if (info != null) {
                         syncInstalledTrustBaseline(targetPackageName, trackedList)

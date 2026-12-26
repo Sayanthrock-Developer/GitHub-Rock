@@ -62,4 +62,59 @@ class GitHubAppUpdateRepositoryTest {
         assertFalse(GitHubAppUpdateRepository.isNewerVersion("nightly", "1.0"))
         assertFalse(GitHubAppUpdateRepository.isNewerVersion("1.1", null))
     }
+
+    @Test fun prereleaseNumbersCompareNaturally() {
+        assertTrue(GitHubAppUpdateRepository.isNewerVersion("1.2.3-beta10", "1.2.3-beta2"))
+        assertTrue(GitHubAppUpdateRepository.isNewerVersion("1.2.3-rc10", "1.2.3-rc2"))
+        assertFalse(GitHubAppUpdateRepository.isNewerVersion("1.2.3-beta2", "1.2.3-beta10"))
+    }
+
+    @Test fun sameVersionIgnoresTrailingZeroComponents() {
+        assertTrue(GitHubAppUpdateRepository.sameVersion("v1.2", "1.2.0"))
+        assertTrue(GitHubAppUpdateRepository.sameVersion("1.2.0", "v1.2"))
+        assertFalse(GitHubAppUpdateRepository.sameVersion("1.2.1", "1.2"))
+    }
+
+    @Test fun selectsApkForDeviceAbiNotAlwaysArm64() {
+        fun asset(name: String) = ReleaseAsset(
+            id = name.length.toLong(), name = name, size = 100,
+            downloadUrl = "https://example.com/$name",
+            browserDownloadUrl = "https://example.com/$name"
+        )
+        val assets = listOf(
+            asset("app-arm64-v8a.apk"),
+            asset("app-armeabi-v7a.apk"),
+            asset("app-universal.apk")
+        )
+        assertEquals(
+            "app-armeabi-v7a.apk",
+            GitHubAppUpdateRepository.selectApkAsset(assets, null, listOf("armeabi-v7a"))?.name
+        )
+        assertEquals(
+            "app-universal.apk",
+            GitHubAppUpdateRepository.selectApkAsset(assets, null, listOf("x86_64"))?.name
+        )
+        assertEquals(
+            "app-arm64-v8a.apk",
+            GitHubAppUpdateRepository.selectApkAsset(assets, null, listOf("arm64-v8a"))?.name
+        )
+    }
+
+    @Test fun debugAndSplitApksDoNotBeatReleaseApk() {
+        fun asset(name: String) = ReleaseAsset(
+            id = name.length.toLong(), name = name, size = 100,
+            downloadUrl = "https://example.com/$name",
+            browserDownloadUrl = "https://example.com/$name"
+        )
+        val selected = GitHubAppUpdateRepository.selectApkAsset(
+            listOf(
+                asset("app-arm64-v8a-debug.apk"),
+                asset("config.arm64_v8a.apk"),
+                asset("app-arm64-v8a-release.apk")
+            ),
+            null,
+            listOf("arm64-v8a")
+        )
+        assertEquals("app-arm64-v8a-release.apk", selected?.name)
+    }
 }

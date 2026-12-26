@@ -1,5 +1,8 @@
 package com.sayanthrock.githubrock.data.source
 
+import com.sayanthrock.githubrock.core.model.ReleaseAsset
+import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
+import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -52,7 +55,8 @@ interface AppSourceProvider {
     fun normalize(url: HttpUrl): String
     suspend fun latestRelease(
         sourceUrl: String,
-        client: OkHttpClient
+        client: OkHttpClient,
+        assetPattern: String? = null
     ): SourceRelease
 }
 
@@ -128,6 +132,33 @@ private fun JSONObject.apkLinksFromAssets(): List<String> {
     }
 }
 
+/** Same filter semantics as the update repository: substring or * wildcard. */
+internal fun matchesSourceAssetPattern(name: String, pattern: String?): Boolean {
+    val filter = pattern?.trim().orEmpty()
+    if (filter.isEmpty()) return true
+    if (!filter.contains('*')) return name.contains(filter, ignoreCase = true)
+    val regex = filter.split('*').joinToString(".*") { Regex.escape(it) }
+    return Regex(regex, RegexOption.IGNORE_CASE).matches(name)
+}
+
+/** Pick the device-appropriate APK among (name,url) pairs, honouring the filter. */
+internal fun pickSourceApk(
+    candidates: List<Pair<String, String>>,
+    assetPattern: String?
+): Pair<String, String>? {
+    val filtered = candidates.filter { matchesSourceAssetPattern(it.first, assetPattern) }
+    if (filtered.isEmpty()) return null
+    val assets = filtered.mapIndexed { index, (name, url) ->
+        ReleaseAsset(id = index.toLong(), name = name, size = 0L,
+            downloadUrl = url, browserDownloadUrl = url)
+    }
+    val abis = runCatching { android.os.Build.SUPPORTED_ABIS?.toList().orEmpty() }
+        .getOrDefault(emptyList())
+    val chosen = ReleaseAssetClassifier.preferredAsset(assets, ReleasePlatform.Android, abis)
+        ?: return filtered.first()
+    return filtered[chosen.id.toInt()]
+}
+
 private object GitHubReleaseSource : AppSourceProvider {
     override val kind = AppSourceKind.GITHUB_RELEASES
     override fun supports(url: HttpUrl) =
@@ -135,7 +166,7 @@ private object GitHubReleaseSource : AppSourceProvider {
     override fun normalize(url: HttpUrl) =
         "https://github.com/${url.pathSegments[0]}/${url.pathSegments[1].removeSuffix(".git")}"
 
-    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
+    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient, assetPattern: String?): SourceRelease {
         val normalized = normalize(sourceUrl.toHttpUrl())
         val parts = normalized.toHttpUrl().pathSegments
         val json = requestJson(client, "https://api.github.com/repos/${parts[0]}/${parts[1]}/releases/latest")
@@ -152,23 +183,32 @@ private object GitLabReleaseSource : AppSourceProvider {
     override fun normalize(url: HttpUrl) =
         "https://${url.host}/${url.encodedPathSegments.takeWhile { it != "-" }.joinToString("/")}".trimEnd('/')
 
-    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
+    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient, assetPattern: String?): SourceRelease {
         val normalized = normalize(sourceUrl.toHttpUrl())
         val project = normalized.toHttpUrl().encodedPath.trim('/')
         val encoded = URLEncoder.encode(project, StandardCharsets.UTF_8.name())
         val json = requestJson(client, "https://gitlab.com/api/v4/projects/$encoded/releases/permalink/latest")
         val assets = json.optJSONObject("assets")?.optJSONArray("links")
-        val apk = assets?.let { array ->
-            (0 until array.length()).mapNotNull {
-                array.optJSONObject(it)?.firstString("direct_asset_url", "url")
-            }.firstOrNull { it.substringBefore('?').endsWith(".apk", true) }
-        }
+        val candidates = assets?.let { array ->
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val url = item.firstString("direct_asset_url", "url") ?: return@mapNotNull null
+                val name = item.firstString("name", "filename")
+                    ?: url.substringBefore('?').substringAfterLast('/')
+                if (!name.endsWith(".apk", true) &&
+                    !url.substringBefore('?').endsWith(".apk", true)) return@mapNotNull null
+                name to url
+            }
+        }.orEmpty()
+        val picked = pickSourceApk(candidates, assetPattern)
+        val apk = picked?.second
         val tag = json.firstString("tag_name")
         return SourceRelease(
             tag,
             "$normalized/-/releases/tag/${tag.orEmpty()}",
             apk,
-            json.firstString("description")
+            json.firstString("description"),
+            apkName = picked?.first
         )
     }
 }
@@ -180,7 +220,7 @@ private object CodebergReleaseSource : AppSourceProvider {
     override fun normalize(url: HttpUrl) =
         "https://codeberg.org/${url.pathSegments[0]}/${url.pathSegments[1].removeSuffix(".git")}"
 
-    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
+    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient, assetPattern: String?): SourceRelease {
         val normalized = normalize(sourceUrl.toHttpUrl())
         val parts = normalized.toHttpUrl().pathSegments
         val json = requestJson(client, "https://codeberg.org/api/v1/repos/${parts[0]}/${parts[1]}/releases/latest")
@@ -232,7 +272,11 @@ fun parseFdroidRepoIndex(
     packageName: String,
     repoBaseUrl: String,
     releaseUrl: String,
-    sourceLabel: String
+    sourceLabel: String,
+    supportedAbis: List<String> = runCatching {
+        android.os.Build.SUPPORTED_ABIS?.toList().orEmpty()
+    }.getOrDefault(emptyList()),
+    sdkInt: Int = runCatching { android.os.Build.VERSION.SDK_INT }.getOrDefault(0)
 ): SourceRelease? = runCatching {
     val root = Json.parseToJsonElement(jsonText) as? JsonObject ?: return null
     fun JsonObject?.str(key: String): String? =
@@ -251,8 +295,22 @@ fun parseFdroidRepoIndex(
         }
         .orEmpty()
     if (entries.isEmpty()) return null
-    val chosen = entries.firstOrNull { it.long("versionCode") == suggested }
-        ?: entries.maxByOrNull { it.long("versionCode") ?: Long.MIN_VALUE }
+    // Respect device ABI (nativecode) and minSdkVersion: the suggested /
+    // highest build may be for another architecture or a newer Android
+    // and simply fail to install on this phone.
+    val compatible = entries.filter { entry ->
+        val native = (entry["nativecode"] as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            .orEmpty()
+        val abiOk = native.isEmpty() || supportedAbis.isEmpty() ||
+            native.any { it in supportedAbis }
+        val minSdk = entry.long("minSdkVersion") ?: 0L
+        val sdkOk = sdkInt <= 0 || minSdk <= sdkInt
+        abiOk && sdkOk
+    }
+    val pool = compatible.ifEmpty { entries }
+    val chosen = pool.firstOrNull { it.long("versionCode") == suggested }
+        ?: pool.maxByOrNull { it.long("versionCode") ?: Long.MIN_VALUE }
         ?: return null
     val apkName = chosen.str("apkName") ?: return null
     val hash = chosen.str("hash")?.lowercase()
@@ -319,7 +377,7 @@ private abstract class FdroidRepoSource(
     override fun normalize(url: HttpUrl): String =
         pageUrl(requireNotNull(packageName(url)))
 
-    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
+    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient, assetPattern: String?): SourceRelease {
         val pkg = packageName(sourceUrl.toHttpUrl())
             ?: throw IllegalArgumentException("Not a $sourceLabel package page URL.")
         val index = FdroidIndexCache.fetch(client, indexUrl)
@@ -358,7 +416,7 @@ private object DirectApkSource : AppSourceProvider {
     override fun supports(url: HttpUrl) = url.encodedPath.endsWith(".apk", true)
     override fun normalize(url: HttpUrl) = url.toString()
 
-    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient): SourceRelease {
+    override suspend fun latestRelease(sourceUrl: String, client: OkHttpClient, assetPattern: String?): SourceRelease {
         val url = sourceUrl.toHttpUrl()
         require(url.isHttps) { "APK links must use HTTPS." }
         val fileName = url.pathSegments.lastOrNull { it.isNotBlank() } ?: "app.apk"

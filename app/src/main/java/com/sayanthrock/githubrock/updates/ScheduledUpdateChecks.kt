@@ -45,7 +45,7 @@ object ScheduledUpdateCheckPolicy {
         app.enabled && !app.permanentlyIgnored &&
             !app.latestApkUrl.isNullOrBlank() &&
             app.latestVersionName != null &&
-            app.latestVersionName != app.ignoredVersion &&
+            !GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.ignoredVersion) &&
             (GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName) ||
                 (app.rebuiltUpdateAvailable &&
                     GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.installedVersionName) &&

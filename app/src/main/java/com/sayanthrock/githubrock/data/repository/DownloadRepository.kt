@@ -131,33 +131,55 @@ class DownloadRepository @Inject constructor(
             resolvedChecksumUrl
         )
 
-        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl)
+        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl, repositoryName)
         if (existing != null) {
             if (existing.status in ACTIVE_STATES) return@withLock DownloadEnqueueResult.AlreadyActive
             val existingFile = existing.localPath?.let(::File)
-            if (existing.status in TERMINAL_STATES && existingFile?.isFile == true && existingFile.length() > 0L) {
+            // A completed file at the same URL is only "already downloaded"
+            // when it is the same release file. Stable URLs (direct APK
+            // links, releases/latest/download/app.apk) serve a new version
+            // at the identical URL; returning the old file there made such
+            // updates impossible to download. A changed digest or release
+            // name means supersede and re-download.
+            val superseded = existing.status in TERMINAL_STATES && (
+                (resolvedExpectedSha256 != null &&
+                    !resolvedExpectedSha256.equals(existing.sha256, ignoreCase = true) &&
+                    !resolvedExpectedSha256.equals(existing.expectedSha256, ignoreCase = true)) ||
+                    (!releaseName.isNullOrBlank() && !existing.releaseName.isNullOrBlank() &&
+                        releaseName != existing.releaseName)
+                )
+            if (!superseded && existing.status in TERMINAL_STATES &&
+                existingFile?.isFile == true && existingFile.length() > 0L
+            ) {
                 return@withLock DownloadEnqueueResult.AlreadyDownloaded(existing)
             }
-            val resetProgress = existing.status == DownloadState.CANCELLED.wireValue ||
+            if (superseded) deleteOwnedFile(existing.localPath)
+            val resetProgress = superseded ||
+                existing.status == DownloadState.CANCELLED.wireValue ||
                 (existing.status in TERMINAL_STATES && (existingFile == null || !existingFile.isFile || existingFile.length() <= 0L))
             val resumed = existing.copy(
                 fileName = fileName,
                 sourceUrl = primaryUrl,
-                fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
+                // A superseded row's fallback belongs to the old release and
+                // would otherwise let the worker fetch the old APK unverified.
+                fallbackUrl = resolvedFallbackUrl ?: if (superseded) null else existing.fallbackUrl,
                 downloadSource = downloadSource,
                 checksumUrl = resolvedChecksumUrl,
                 localPath = if (resetProgress) null else existing.localPath,
                 downloadedBytes = if (resetProgress) 0L else existing.downloadedBytes,
                 totalBytes = if (resetProgress) 0L else existing.totalBytes,
                 status = DownloadState.QUEUED.wireValue,
-                expectedSha256 = resolvedExpectedSha256 ?: existing.expectedSha256,
-                checksumVerificationStatus = if (resolvedExpectedSha256 != null) {
+                // A superseded row must not keep the old release's digest: the
+                // worker would compare the new APK against it and fail it.
+                expectedSha256 = resolvedExpectedSha256 ?: if (superseded) null else existing.expectedSha256,
+                checksumVerificationStatus = if (resolvedExpectedSha256 != null || superseded) {
                     initialVerificationStatus.wireValue
                 } else existing.checksumVerificationStatus,
-                checksumSource = if (resolvedExpectedSha256 != null) {
+                checksumSource = if (resolvedExpectedSha256 != null || superseded) {
                     resolvedChecksumSource.wireValue
                 } else existing.checksumSource,
                 checksumVerifiedAt = null,
+                sha256 = if (resetProgress) null else existing.sha256,
                 installBlocked = false,
                 signingReviewable = false,
                 packageName = expectedPackage ?: existing.packageName,
@@ -612,10 +634,38 @@ internal fun parseGitHubReleaseLookup(
 }
 
 internal suspend fun findExistingDownload(
-    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null
-): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) }
-    ?: dao.findBySourceUrl(resolvedUrl)
-    ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
+    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null,
+    repositoryFullName: String? = null
+): DownloadEntity? {
+    // Asset IDs are only unique per host: GitHub, Codeberg, GitLab and
+    // self-hosted forges share this column, and small forge IDs collide.
+    // An asset-ID match from a different repository is a different app's
+    // download and must never be returned (or overwritten) here.
+    val byAsset = resolvedAssetId?.let { dao.findAllByAssetId(it) }.orEmpty()
+    // The same owner/repo on another forge host (e.g. Gitea vs GitHub) is a
+    // different repository, so the name match must also agree on the host.
+    // Mirror rows keep the mirror host in sourceUrl, so fallbackUrl is checked too.
+    // api.github.com serves the same assets as github.com; the port distinguishes self-hosted instances.
+    fun forgeOf(url: String?): String? {
+        val uri = url?.let { runCatching { URI(it) }.getOrNull() } ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val canonicalHost = if (host == "api.github.com") "github.com" else host
+        return if (uri.port == -1) canonicalHost else "$canonicalHost:${uri.port}"
+    }
+    val requestForge = forgeOf(resolvedUrl)
+    val scoped = byAsset.firstOrNull { existing ->
+        val hostMatches = requestForge != null &&
+            (requestForge == forgeOf(existing.sourceUrl) || requestForge == forgeOf(existing.fallbackUrl))
+        // Missing repository metadata on either side cannot disprove ownership,
+        // but the forge host must still agree.
+        val repoMatches = repositoryFullName == null || existing.repositoryFullName == null ||
+            existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true)
+        (hostMatches && repoMatches) || existing.sourceUrl == resolvedUrl || existing.sourceUrl == mirrorUrl
+    }
+    return scoped
+        ?: dao.findBySourceUrl(resolvedUrl)
+        ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
+}
 
 
 /** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */
