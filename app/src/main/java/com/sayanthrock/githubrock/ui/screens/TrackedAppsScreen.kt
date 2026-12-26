@@ -1000,6 +1000,8 @@ private fun TrackedAppCard(
                         app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
                         app.packageName.isNullOrBlank() && app.latestApkUrl != null ->
                             "Latest ${app.latestVersionName} · not installed — tap Download to install"
+                        app.packageName.isNullOrBlank() ->
+                            "Latest ${app.latestVersionName} · not linked — link the installed app"
                         app.installedVersionName.isNullOrBlank() ->
                             "Latest ${app.latestVersionName} · app not installed on this phone"
                         app.rebuiltUpdateAvailable && hasUpdate -> "Rebuilt release available · same version ${app.latestVersionName}"
