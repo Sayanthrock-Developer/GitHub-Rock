@@ -160,7 +160,9 @@ class DownloadRepository @Inject constructor(
             val resumed = existing.copy(
                 fileName = fileName,
                 sourceUrl = primaryUrl,
-                fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
+                // A superseded row's fallback belongs to the old release and
+                // would otherwise let the worker fetch the old APK unverified.
+                fallbackUrl = resolvedFallbackUrl ?: if (superseded) null else existing.fallbackUrl,
                 downloadSource = downloadSource,
                 checksumUrl = resolvedChecksumUrl,
                 localPath = if (resetProgress) null else existing.localPath,
@@ -646,11 +648,13 @@ internal suspend fun findExistingDownload(
     fun hostOf(url: String?): String? = url?.let { runCatching { URI(it).host?.lowercase() }.getOrNull() }
     val requestHost = hostOf(resolvedUrl)
     val scoped = byAsset.firstOrNull { existing ->
-        repositoryFullName == null || existing.repositoryFullName == null ||
-            (existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true) &&
-                requestHost != null &&
-                (requestHost == hostOf(existing.sourceUrl) || requestHost == hostOf(existing.fallbackUrl))) ||
-            existing.sourceUrl == resolvedUrl || existing.sourceUrl == mirrorUrl
+        val hostMatches = requestHost != null &&
+            (requestHost == hostOf(existing.sourceUrl) || requestHost == hostOf(existing.fallbackUrl))
+        // Missing repository metadata on either side cannot disprove ownership,
+        // but the forge host must still agree.
+        val repoMatches = repositoryFullName == null || existing.repositoryFullName == null ||
+            existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true)
+        (hostMatches && repoMatches) || existing.sourceUrl == resolvedUrl || existing.sourceUrl == mirrorUrl
     }
     return scoped
         ?: dao.findBySourceUrl(resolvedUrl)
