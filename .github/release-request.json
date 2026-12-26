@@ -1,6 +1,6 @@
 {
-  "version": "0.2.7",
+  "version": "0.2.8",
   "prerelease": false,
   "public": true,
-  "note": "Fix other-app download + check path: auto-link installed apps, Install filter with Download & install, honest check-all, stuck download rows (PR #546, 2026-12-26)."
+  "note": "Whats New real release entries v0.2.4-v0.2.7 with full translation coverage (PR #547, 2026-12-26)."
 }
