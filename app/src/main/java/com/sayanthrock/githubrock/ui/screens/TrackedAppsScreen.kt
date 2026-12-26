@@ -683,7 +683,7 @@ fun TrackedAppsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Up to date", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(if (filter == "Install") "Install" else "Up to date", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .7f)) {
                             Text(
                                 "${otherApps.size}",
