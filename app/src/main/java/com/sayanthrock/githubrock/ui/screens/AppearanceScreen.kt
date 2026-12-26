@@ -1267,7 +1267,7 @@ private fun AppearanceSlider(label: String, value: Float, range: ClosedFloatingP
 }
 
 private fun Float.asPercent(): String = "${(this * 100f).toInt()}%"
-private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
+internal fun Float.oneDecimal(): String = String.format(Locale.US, "%.1f", this)
 
 @Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text(tr("Interface preview"), style = MaterialTheme.typography.headlineSmall); Text(tr("Clean typography preview"), style = MaterialTheme.typography.titleMedium); Text(tr("Repositories, workflows, releases, and code remain readable at every selected size."), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { Switch(checked, onCheckedChange) } }
