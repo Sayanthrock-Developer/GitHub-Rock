@@ -61,7 +61,7 @@ class ProfileUpdatesTranslationViewModel @Inject constructor(
                     .toMap()
             }.onSuccess { translated ->
                 _state.update {
-                    it.copy(
+                    if (it.targetLanguage != targetLanguage) it else it.copy(
                         translations = translated,
                         loading = false,
                         error = null
@@ -69,7 +69,7 @@ class ProfileUpdatesTranslationViewModel @Inject constructor(
                 }
             }.onFailure { failure ->
                 _state.update {
-                    it.copy(
+                    if (it.targetLanguage != targetLanguage) it else it.copy(
                         loading = false,
                         error = failure.message ?: "Google translation is unavailable right now."
                     )
