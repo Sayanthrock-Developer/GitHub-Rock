@@ -537,7 +537,8 @@ fun TrackedAppsScreen(
                     Text(
                         "${health.healthy} of ${health.total} healthy" +
                             (if (health.notInstalled > 0) " · ${health.notInstalled} not installed" else "") +
-                            (if (health.notLinked > 0) " · ${health.notLinked} not linked to an installed app (tap Install filter to download)" else "") +
+                            (if (health.notLinked > 0) " · ${health.notLinked} not linked to an installed app" +
+                                (if (apps.any { it.packageName.isNullOrBlank() && isInstallableDownload(it) }) " (tap Install filter to download)" else "") else "") +
                             (if (health.noCertificateHash > 0) " · ${health.noCertificateHash} without a trusted certificate hash" else "") +
                             (if (health.multipleSources > 0) " · ${health.multipleSources} with several sources for one package" else ""),
                         style = MaterialTheme.typography.bodySmall,
