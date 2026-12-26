@@ -470,16 +470,20 @@ private fun PremiumNavItem(
         animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 440f, dampingRatio = 0.78f),
         label = "nav-icon-scale"
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
-    val downloadMotionOffset by infiniteTransition.animateFloat(
-        initialValue = -2.2f,
-        targetValue = 2.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 650, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "navDownloadFloat"
-    )
+    val downloadMotionState = if (isDownloading && !reduceMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
+        infiniteTransition.animateFloat(
+            initialValue = -2.2f,
+            targetValue = 2.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "navDownloadFloat"
+        )
+    } else {
+        null
+    }
 
     Box(
         modifier = Modifier
@@ -512,7 +516,7 @@ private fun PremiumNavItem(
                     modifier = Modifier.size(iconSize).graphicsLayer {
                         scaleX = iconScale
                         scaleY = iconScale
-                        if (isDownloading && !reduceMotion) translationY = downloadMotionOffset
+                        translationY = downloadMotionState?.value ?: 0f
                     },
                     tint = iconTint
                 )

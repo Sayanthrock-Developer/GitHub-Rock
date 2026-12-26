@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -69,6 +72,7 @@ class ExploreViewModel @Inject constructor(
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     private var loadJob: Job? = null
+    private var pollJob: Job? = null
     private var generation = 0L
     private var loadMoreRetryAfterMillis = 0L
 
@@ -89,13 +93,21 @@ class ExploreViewModel @Inject constructor(
         }
         load()
         loadActivity()
-        // Automatic checking: trending changes through the day, so re-check
-        // every minute while Explore is open.
-        viewModelScope.launch {
-            while (true) {
-                delay(60_000)
-                if (!_state.value.loading && !_state.value.loadingMore) load(refresh = true)
+    }
+
+    /** Re-checks trending every minute only while ExploreScreen is active in the foreground. */
+    fun setActive(active: Boolean) {
+        if (active) {
+            if (pollJob?.isActive == true) return
+            pollJob = viewModelScope.launch {
+                while (true) {
+                    delay(60_000)
+                    if (!_state.value.loading && !_state.value.loadingMore) load(refresh = true)
+                }
             }
+        } else {
+            pollJob?.cancel()
+            pollJob = null
         }
     }
 
@@ -196,15 +208,24 @@ class ExploreViewModel @Inject constructor(
 
     fun clearStarMessage() = _state.update { it.copy(starMessage = null) }
 
-    /** Real contributor counts for the first cards, fetched once each. */
+    /** Real contributor counts for the first cards, fetched concurrently and batched. */
     private fun loadContributorCounts(repositories: List<GitHubRepositoryModel>) {
         val missing = repositories.take(CONTRIBUTOR_CARD_LIMIT)
             .filter { it.id !in _state.value.contributorCounts }
         if (missing.isEmpty()) return
         viewModelScope.launch {
-            missing.forEach { repo ->
-                val count = repository.contributorCount(repo.owner.login, repo.name) ?: return@forEach
-                _state.update { it.copy(contributorCounts = it.contributorCounts + (repo.id to count)) }
+            val fetched = coroutineScope {
+                missing.map { repo ->
+                    async {
+                        val count = runCatching {
+                            repository.contributorCount(repo.owner.login, repo.name)
+                        }.getOrNull()
+                        if (count != null) repo.id to count else null
+                    }
+                }.awaitAll().filterNotNull().toMap()
+            }
+            if (fetched.isNotEmpty()) {
+                _state.update { it.copy(contributorCounts = it.contributorCounts + fetched) }
             }
         }
     }

@@ -15,6 +15,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -167,8 +168,9 @@ private fun lightColors(accentColor: AccentColor, customAccentHex: String?) = ac
     )
 }
 
-private fun shapesFor(scale: Float): Shapes {
-    fun radius(max: Float): androidx.compose.ui.unit.Dp = (max * scale.coerceIn(0f, 1f)).dp
+internal fun shapesFor(scale: Float): Shapes {
+    val safe = if (scale.isFinite()) scale.coerceIn(0f, 1f) else 0.72f
+    fun radius(max: Float): androidx.compose.ui.unit.Dp = (max * safe).dp
     return Shapes(
         extraSmall = RoundedCornerShape(radius(14f)),
         small = RoundedCornerShape(radius(22f)),
@@ -307,7 +309,7 @@ private fun codeColors(style: CodeColorStyle, dark: Boolean) = when (style) {
 }
 
 private fun DisplaySize.scale() = when (this) { DisplaySize.Small -> .90f; DisplaySize.Standard -> 1f; DisplaySize.Large -> 1.08f }
-private fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if (isFinite()) coerceIn(min, max) else default
+internal fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if (isFinite()) coerceIn(min, max) else default
 private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.14f }
 
 @Composable
@@ -317,18 +319,32 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
     val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
-    val colors = when {
-        systemColors && darkTheme -> dynamicDarkColorScheme(context)
-        systemColors -> dynamicLightColorScheme(context)
-        darkTheme -> darkColors(accentColor, customAccentHex)
-        else -> lightColors(accentColor, customAccentHex)
+    val colors = remember(
+        context,
+        systemColors,
+        darkTheme,
+        accentColor,
+        customAccentHex,
+        themeStyle,
+        trueBlack,
+        displayBackgroundStyle,
+        liquidGlass,
+        liquidGlassBeta,
+        glassBlur,
+    ) {
+        when {
+            systemColors && darkTheme -> dynamicDarkColorScheme(context)
+            systemColors -> dynamicLightColorScheme(context)
+            darkTheme -> darkColors(accentColor, customAccentHex)
+            else -> lightColors(accentColor, customAccentHex)
+        }
+            .applyStyle(themeStyle, darkTheme)
+            .applyTrueBlack(darkTheme, trueBlack)
+            .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur)
+            // Glass surfaces may blend with content beneath them, so validate the final
+            // semantic text tokens after every theme/style transformation.
+            .ensureTextContrast()
     }
-        .applyStyle(themeStyle, darkTheme)
-        .applyTrueBlack(darkTheme, trueBlack)
-        .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur)
-        // Glass surfaces may blend with content beneath them, so validate the final
-        // semantic text tokens after every theme/style transformation.
-        .ensureTextContrast()
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
     // Liquid glass uses large refractive radii so the whole app looks new.
@@ -341,22 +357,38 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     // DPI fit: cap combined display/font scaling for the actual screen width
     // so large DPI or font choices cannot squeeze content off curved edges.
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val density = Density(
-        baseDensity.density * adaptiveDensityScale(displaySize.scale(), screenWidthDp),
-        adaptiveFontScale(baseDensity.fontScale * fontSize.scale(), screenWidthDp)
-    )
-    val selectionColors = TextSelectionColors(
-        handleColor = colors.primary,
-        backgroundColor = colors.primary.copy(alpha = if (darkTheme) 0.38f else 0.28f)
-    )
-    val surfaceCustomization = RockSurfaceTokens(
-        opacity = safeSurfaceOpacity,
-        borderAlpha = safeSurfaceBorder,
-        elevation = safeSurfaceElevation.dp,
-        blur = glassBlurDp(glassBlur),
-        contrast = safeSurfaceContrast,
-        backgroundDepth = safeBackgroundDepth
-    )
+    val density = remember(baseDensity.density, baseDensity.fontScale, displaySize, fontSize, screenWidthDp) {
+        Density(
+            baseDensity.density * adaptiveDensityScale(displaySize.scale(), screenWidthDp),
+            adaptiveFontScale(baseDensity.fontScale * fontSize.scale(), screenWidthDp)
+        )
+    }
+    val selectionColors = remember(colors.primary, darkTheme) {
+        TextSelectionColors(
+            handleColor = colors.primary,
+            backgroundColor = colors.primary.copy(alpha = if (darkTheme) 0.38f else 0.28f)
+        )
+    }
+    val surfaceCustomization = remember(
+        safeSurfaceOpacity,
+        safeSurfaceBorder,
+        safeSurfaceElevation,
+        glassBlur,
+        safeSurfaceContrast,
+        safeBackgroundDepth,
+    ) {
+        RockSurfaceTokens(
+            opacity = safeSurfaceOpacity,
+            borderAlpha = safeSurfaceBorder,
+            elevation = safeSurfaceElevation.dp,
+            blur = glassBlurDp(glassBlur),
+            contrast = safeSurfaceContrast,
+            backgroundDepth = safeBackgroundDepth
+        )
+    }
+    val resolvedCodeColors = remember(codeColorStyle, darkTheme) { codeColors(codeColorStyle, darkTheme) }
+    val typography = remember(fontFamily, fontWeight) { rockTypography(fontFamily, fontWeight) }
+    val shapes = remember(safeShapeScale) { shapesFor(safeShapeScale) }
     CompositionLocalProvider(
         // Plain Compose Text defaults to LocalContentColor. Without a root value,
         // text outside Material Surface can fall back to black in dark mode.
@@ -369,7 +401,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalReduceMotion provides reduceMotion,
         LocalCodeColorStyle provides codeColorStyle,
         LocalLogDisplayStyle provides logDisplayStyle,
-        LocalCodeColors provides codeColors(codeColorStyle, darkTheme),
+        LocalCodeColors provides resolvedCodeColors,
         LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else surfaceStyle,
         LocalLiquidGlass provides liquidGlass,
         LocalLiquidGlassBeta provides liquidGlassBeta,
@@ -381,7 +413,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalDensity provides density,
         LocalTextSelectionColors provides selectionColors
     ) {
-        MaterialTheme(colorScheme = colors, typography = rockTypography(fontFamily, fontWeight), shapes = shapesFor(safeShapeScale)) {
+        MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes) {
             RockDisplayBackground(
                 style = displayBackgroundStyle,
                 glowAnimated = glowAnimated,

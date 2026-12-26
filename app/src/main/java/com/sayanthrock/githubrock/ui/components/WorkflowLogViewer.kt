@@ -233,10 +233,12 @@ private fun LogHeader(
 private fun highlightedLog(log: String, terminal: Boolean): AnnotatedString {
     val palette = logPalette(terminal)
     val lines = remember(log) { log.lines() }
-    return buildAnnotatedString {
-        lines.forEachIndexed { index, line ->
-            append(highlightedLine(line, palette))
-            if (index != lines.lastIndex) append('\n')
+    return remember(lines, palette) {
+        buildAnnotatedString {
+            lines.forEachIndexed { index, line ->
+                append(highlightedLine(line, palette))
+                if (index != lines.lastIndex) append('\n')
+            }
         }
     }
 }

@@ -682,8 +682,14 @@ private fun RepositoryReleasePanel(
                     )
                 }
             }
+            selectedRelease == null -> GlassCard {
+                Text(
+                    tr("No matching release selected."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             else -> GlassCard {
-                val activeRelease = requireNotNull(selectedRelease)
+                val activeRelease = selectedRelease
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
                     ReleasePickerHeader(activeRelease)
                     ReleaseDropdown(
@@ -1779,7 +1785,9 @@ internal fun ReleaseNotesActions(title: String?, tag: String?, body: String?, ur
                 putExtra(Intent.EXTRA_SUBJECT, title ?: tag ?: "Release notes")
                 putExtra(Intent.EXTRA_TEXT, text)
             }
-            context.startActivity(Intent.createChooser(intent, "Share release notes"))
+            if (runCatching { context.startActivity(Intent.createChooser(intent, "Share release notes")) }.isFailure) {
+                Toast.makeText(context, "No app available to share", Toast.LENGTH_SHORT).show()
+            }
         }) { Text(tr("Share notes")) }
     }
 }

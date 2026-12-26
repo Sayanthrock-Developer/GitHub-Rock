@@ -277,12 +277,24 @@ fun PremiumSetupScreen(
                             },
                             onSetupInstall = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                            Uri.parse("package:${context.packageName}")
-                                        )
-                                    )
+                                    if (runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                    Uri.parse("package:${context.packageName}")
+                                                )
+                                            )
+                                        }.isFailure
+                                    ) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    Uri.fromParts("package", context.packageName, null)
+                                                )
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         )

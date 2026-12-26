@@ -38,4 +38,17 @@ class AppManagerAuditTest {
         assertTrue(exportInstalledAppsCsv(apps).contains("\"com.example.alpha\""))
         assertTrue(exportInstalledAppsJson(apps).contains("\"package\": \"com.android.settings\""))
     }
+
+    @Test fun uiStateStoresPrecomputedVisibleAppsAndTrimsSearch() {
+        val filtered = filterInstalledApps(apps, "  BETA  ", showSystem = false)
+        val sorted = sortInstalledApps(filtered, InstalledAppSort.NAME)
+        val state = InstalledAppsUiState(
+            loading = false,
+            query = "  BETA  ",
+            allApps = apps,
+            visibleApps = sorted
+        )
+        assertEquals(listOf("Beta"), state.visibleApps.map { it.label })
+        assertEquals("com.example.beta", state.visibleApps.single().packageName)
+    }
 }

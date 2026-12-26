@@ -260,7 +260,8 @@ private fun TranslationPickerDialog(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit
 ) {
-    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val locales = androidx.compose.ui.platform.LocalConfiguration.current.locales
+    val currentLocale = remember(locales) { if (locales.isEmpty) Locale.getDefault() else locales[0] }
     val appLanguages = remember(currentLocale) { AppLanguages.available(currentLocale) }
     val mlKitCodes = remember { GoogleTranslationService.supportedLanguages.map { it.code }.toSet() }
     val languages = remember(appLanguages, mlKitCodes) {
@@ -461,7 +462,7 @@ internal fun MarkdownImage(
                         else ". Tap to zoom, long-press for copy and share"
                 }
                 .combinedClickable(
-                    onClick = { if (link != null) onOpenLink(metadata.linkUrl!!) else showViewer = true },
+                    onClick = { if (link != null) onOpenLink(link) else showViewer = true },
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         showMenu = true
@@ -501,7 +502,7 @@ internal fun MarkdownImage(
             if (link != null) {
                 DropdownMenuItem(
                     text = { Text(tr("Open link")) },
-                    onClick = { showMenu = false; onOpenLink(metadata.linkUrl!!) }
+                    onClick = { showMenu = false; onOpenLink(link) }
                 )
                 DropdownMenuItem(
                     text = { Text(tr("Copy link")) },

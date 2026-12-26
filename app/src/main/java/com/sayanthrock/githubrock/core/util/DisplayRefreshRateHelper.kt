@@ -248,6 +248,9 @@ fun Display?.toRefreshSnapshot(selected: DisplayRefreshRate): ResolvedDisplayRef
     )
 }
 
+private val appliedPowerSavingsWindows: MutableMap<android.view.Window, Boolean> =
+    java.util.Collections.synchronizedMap(java.util.WeakHashMap())
+
 /**
  * Applies [selection] to this activity window and returns the active display ID, if known.
  */
@@ -265,8 +268,19 @@ fun Activity.applyDisplayRefreshRate(selection: DisplayRefreshRate): Int? {
         }
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-        window.setFrameRatePowerSavingsBalanced(target.powerSavingsBalanced)
-        window.setFrameRateBoostOnTouchEnabled(true)
+        val currentWindow = window
+        val previous = synchronized(appliedPowerSavingsWindows) {
+            appliedPowerSavingsWindows[currentWindow]
+        }
+        if (previous != target.powerSavingsBalanced) {
+            currentWindow.setFrameRatePowerSavingsBalanced(target.powerSavingsBalanced)
+            if (previous == null) {
+                currentWindow.setFrameRateBoostOnTouchEnabled(true)
+            }
+            synchronized(appliedPowerSavingsWindows) {
+                appliedPowerSavingsWindows[currentWindow] = target.powerSavingsBalanced
+            }
+        }
     }
     return display?.displayId
 }

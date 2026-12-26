@@ -240,13 +240,13 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             themeMode = ThemeMode.fromStored(preferences.safe(THEME_MODE)),
             surfaceStyle = RockSurfaceStyle.fromStored(preferences.safe(SURFACE_STYLE)),
             shapePreset = RockShapePreset.fromStored(preferences.safe(SHAPE_PRESET)),
-            shapeScale = preferences.safe(SHAPE_SCALE) ?: RockShapePreset.ExtraRounded.scale,
-            surfaceOpacity = preferences.safe(SURFACE_OPACITY) ?: 1f,
-            surfaceBorder = preferences.safe(SURFACE_BORDER) ?: 0.38f,
-            surfaceElevation = preferences.safe(SURFACE_ELEVATION) ?: 2f,
-            surfaceBlur = preferences.safe(SURFACE_BLUR) ?: 0f,
-            surfaceContrast = preferences.safe(SURFACE_CONTRAST) ?: 1f,
-            backgroundDepth = preferences.safe(BACKGROUND_DEPTH) ?: 0.08f,
+            shapeScale = (preferences.safe(SHAPE_SCALE) ?: RockShapePreset.ExtraRounded.scale).coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f),
+            surfaceOpacity = (preferences.safe(SURFACE_OPACITY) ?: 1f).coerceFiniteIn(1f, 0.55f, 1f),
+            surfaceBorder = (preferences.safe(SURFACE_BORDER) ?: 0.38f).coerceFiniteIn(0.38f, 0f, 1f),
+            surfaceElevation = (preferences.safe(SURFACE_ELEVATION) ?: 2f).coerceFiniteIn(2f, 0f, 12f),
+            surfaceBlur = (preferences.safe(SURFACE_BLUR) ?: 0f).coerceFiniteIn(0f, 0f, 24f),
+            surfaceContrast = (preferences.safe(SURFACE_CONTRAST) ?: 1f).coerceFiniteIn(1f, 0.85f, 1.15f),
+            backgroundDepth = (preferences.safe(BACKGROUND_DEPTH) ?: 0.08f).coerceFiniteIn(0.08f, 0f, 0.30f),
             themeStyle = ThemeStyle.fromStored(preferences.safe(THEME_STYLE)),
             glassBlur = GlassBlur.fromStored(preferences.safe(GLASS_BLUR)),
             displayBackgroundStyle = DisplayBackgroundStyle.fromStored(preferences.safe(DISPLAY_BACKGROUND_STYLE)),
@@ -263,7 +263,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             loadingStyle = LoadingStyle.fromStored(preferences.safe(LOADING_STYLE)),
             loadingStyleByLocation = LoadingLocationStyles.decode(preferences.safe(LOADING_STYLE_BY_LOCATION)),
             animationStyle = AnimationStyle.fromStored(preferences.safe(ANIMATION_STYLE)),
-            animationSpeed = (preferences.safe(ANIMATION_SPEED) ?: 1f).coerceIn(0.5f, 1.5f),
+            animationSpeed = (preferences.safe(ANIMATION_SPEED) ?: 1f).coerceFiniteIn(1f, 0.5f, 1.5f),
             codeColorStyle = CodeColorStyle.fromStored(preferences.safe(CODE_COLOR_STYLE)),
             logDisplayStyle = LogDisplayStyle.fromStored(preferences.safe(LOG_DISPLAY_STYLE)),
             navigationBarStyle = NavigationBarStyle.fromStored(preferences.safe(NAVIGATION_BAR_STYLE)),
@@ -410,13 +410,16 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[THEME_MODE] = mode.name }
     suspend fun setSurfaceStyle(style: RockSurfaceStyle) = context.dataStore.edit { it[SURFACE_STYLE] = style.name }
     suspend fun setShapePreset(preset: RockShapePreset) = context.dataStore.edit { it[SHAPE_PRESET] = preset.name; it[SHAPE_SCALE] = preset.scale }
-    suspend fun setShapeScale(scale: Float) = context.dataStore.edit { it[SHAPE_SCALE] = scale.coerceIn(0.08f, 1f) }
-    suspend fun setSurfaceOpacity(value: Float) = context.dataStore.edit { it[SURFACE_OPACITY] = value.coerceIn(0.55f, 1f) }
-    suspend fun setSurfaceBorder(value: Float) = context.dataStore.edit { it[SURFACE_BORDER] = value.coerceIn(0f, 1f) }
-    suspend fun setSurfaceElevation(value: Float) = context.dataStore.edit { it[SURFACE_ELEVATION] = value.coerceIn(0f, 12f) }
-    suspend fun setSurfaceBlur(value: Float) = context.dataStore.edit { it[SURFACE_BLUR] = value.coerceIn(0f, 24f) }
-    suspend fun setSurfaceContrast(value: Float) = context.dataStore.edit { it[SURFACE_CONTRAST] = value.coerceIn(0.85f, 1.15f) }
-    suspend fun setBackgroundDepth(value: Float) = context.dataStore.edit { it[BACKGROUND_DEPTH] = value.coerceIn(0f, 0.30f) }
+    private fun Float.coerceFiniteIn(default: Float, min: Float, max: Float): Float =
+        if (isFinite()) coerceIn(min, max) else default
+
+    suspend fun setShapeScale(scale: Float) = context.dataStore.edit { it[SHAPE_SCALE] = scale.coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f) }
+    suspend fun setSurfaceOpacity(value: Float) = context.dataStore.edit { it[SURFACE_OPACITY] = value.coerceFiniteIn(1f, 0.55f, 1f) }
+    suspend fun setSurfaceBorder(value: Float) = context.dataStore.edit { it[SURFACE_BORDER] = value.coerceFiniteIn(0.38f, 0f, 1f) }
+    suspend fun setSurfaceElevation(value: Float) = context.dataStore.edit { it[SURFACE_ELEVATION] = value.coerceFiniteIn(2f, 0f, 12f) }
+    suspend fun setSurfaceBlur(value: Float) = context.dataStore.edit { it[SURFACE_BLUR] = value.coerceFiniteIn(0f, 0f, 24f) }
+    suspend fun setSurfaceContrast(value: Float) = context.dataStore.edit { it[SURFACE_CONTRAST] = value.coerceFiniteIn(1f, 0.85f, 1.15f) }
+    suspend fun setBackgroundDepth(value: Float) = context.dataStore.edit { it[BACKGROUND_DEPTH] = value.coerceFiniteIn(0.08f, 0f, 0.30f) }
     suspend fun setThemeStyle(style: ThemeStyle) = context.dataStore.edit { it[THEME_STYLE] = style.name }
     suspend fun setGlassBlur(blur: GlassBlur) = context.dataStore.edit { it[GLASS_BLUR] = blur.name }
     suspend fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = context.dataStore.edit { it[DISPLAY_BACKGROUND_STYLE] = style.name }
@@ -446,7 +449,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     }
     suspend fun resetLoadingLocationStyles() = context.dataStore.edit { it.remove(LOADING_STYLE_BY_LOCATION) }
     suspend fun setAnimationStyle(style: AnimationStyle) = context.dataStore.edit { it[ANIMATION_STYLE] = style.name }
-    suspend fun setAnimationSpeed(speed: Float) = context.dataStore.edit { it[ANIMATION_SPEED] = speed.coerceIn(0.5f, 1.5f) }
+    suspend fun setAnimationSpeed(speed: Float) = context.dataStore.edit { it[ANIMATION_SPEED] = speed.coerceFiniteIn(1f, 0.5f, 1.5f) }
     suspend fun setCodeColorStyle(style: CodeColorStyle) = context.dataStore.edit { it[CODE_COLOR_STYLE] = style.name }
     suspend fun setLogDisplayStyle(style: LogDisplayStyle) = context.dataStore.edit { it[LOG_DISPLAY_STYLE] = style.name }
     suspend fun setNavigationBarStyle(style: NavigationBarStyle) = context.dataStore.edit { it[NAVIGATION_BAR_STYLE] = style.name }

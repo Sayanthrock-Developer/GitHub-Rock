@@ -36,6 +36,7 @@ import com.sayanthrock.githubrock.ui.theme.GitHubRockTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -208,7 +209,7 @@ class MainActivity : ComponentActivity() {
         // The first DataStore value is applied by the collector. Avoid overriding it
         // with the default Automatic value during initial activity startup.
         if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             runCatching { packageInstallTracker.reconcileInstalledDownloads() }
         }
     }

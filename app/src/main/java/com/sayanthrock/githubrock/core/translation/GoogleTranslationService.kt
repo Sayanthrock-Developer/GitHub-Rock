@@ -224,8 +224,8 @@ class GoogleTranslationService @Inject constructor() {
         }
     }
 
-    private fun parseNetworkTranslation(body: String): String? {
-        val segments = JSONArray(body).optJSONArray(0) ?: return null
+    internal fun parseNetworkTranslation(body: String): String? {
+        val segments = runCatching { JSONArray(body) }.getOrNull()?.optJSONArray(0) ?: return null
         val result = buildString {
             for (index in 0 until segments.length()) {
                 segments.optJSONArray(index)?.optString(0)?.let { append(it) }

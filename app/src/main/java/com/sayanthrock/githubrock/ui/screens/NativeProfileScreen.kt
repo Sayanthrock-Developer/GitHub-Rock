@@ -301,7 +301,7 @@ fun NativeProfileScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, "https://github.com/$login")
                                 }
-                                context.startActivity(Intent.createChooser(share, "Share profile"))
+                                runCatching { context.startActivity(Intent.createChooser(share, "Share profile")) }
                             }
                         ) {
                             Icon(Icons.Default.Share, contentDescription = tr("Share profile"))

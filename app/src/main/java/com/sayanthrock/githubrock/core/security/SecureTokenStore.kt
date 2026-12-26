@@ -48,56 +48,145 @@ class KeystoreTokenStore internal constructor(
     private val preferences: SharedPreferences,
     private val configuredClientId: String
 ) : TokenStore {
+    private val lock = Any()
+    private var cacheValid = false
+    private var cachedAccounts: List<StoredAccount> = emptyList()
+    private var cachedActiveAccountId: String? = null
+    private var cachedActiveOrg: String? = null
+    private var cachedGuestMode: Boolean? = null
+
     @Inject constructor(@ApplicationContext context: Context) : this(
-        preferences = EncryptedSharedPreferences.create(
-            context,
-            "github_rock_secure_tokens",
-            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        ),
+        preferences = openEncryptedPrefs(context, "github_rock_secure_tokens"),
         configuredClientId = BuildConfig.GITHUB_CLIENT_ID.trim()
     )
 
     override fun read(): StoredTokens? = activeAccount()?.tokens
     override fun save(tokens: StoredTokens) {
-        val active = activeAccount()
-        if (active == null) addAccount(tokens) else writeAccount(active.copy(tokens = tokens))
+        synchronized(lock) {
+            val active = activeAccountLocked()
+            if (active == null) addAccountLocked(tokens, login = null, name = null, avatarUrl = null, activate = true)
+            else {
+                writeAccount(active.copy(tokens = tokens))
+                invalidateCacheLocked()
+            }
+        }
     }
     override fun saveForAccount(accountId: String, tokens: StoredTokens): Boolean {
-        val account = accounts().firstOrNull { it.id == accountId } ?: return false
-        writeAccount(account.copy(tokens = tokens))
-        return true
+        synchronized(lock) {
+            val account = accountsLocked().firstOrNull { it.id == accountId } ?: return false
+            writeAccount(account.copy(tokens = tokens))
+            invalidateCacheLocked()
+            return true
+        }
     }
     // Session writes use commit(), not apply(): apply() only schedules the
     // disk write, so logging in and then closing/killing the app could lose
     // the saved session and force a fresh login on the next open. These
     // writes are infrequent (sign-in, refresh, account switch), so the
     // synchronous write is the right trade for reliable auto-login.
-    override fun clear() { preferences.edit().clear().commit() }
+    override fun clear() {
+        synchronized(lock) {
+            preferences.edit().clear().commit()
+            invalidateCacheLocked()
+        }
+    }
 
-    override fun accounts(): List<StoredAccount> {
+    override fun accounts(): List<StoredAccount> = synchronized(lock) { accountsLocked() }
+
+    override fun activeAccountId(): String? = synchronized(lock) { activeAccountIdLocked() }
+
+    override fun addAccount(tokens: StoredTokens, login: String?, name: String?, avatarUrl: String?, activate: Boolean): String =
+        synchronized(lock) { addAccountLocked(tokens, login, name, avatarUrl, activate) }
+
+    override fun updateActiveAccount(login: String, name: String?, avatarUrl: String?) {
+        synchronized(lock) {
+            val active = activeAccountLocked() ?: return
+            val normalized = login.trim().removePrefix("@").ifBlank { active.login ?: active.id }
+            // If this login was already saved under another entry, drop the stale
+            // duplicate so one-tap switching shows each account once.
+            accountsLocked().filter { it.id != active.id && it.login.equals(normalized, ignoreCase = true) }
+                .forEach { removeAccountLocked(it.id) }
+            preferences.edit().apply {
+                putAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl))
+                putString(KEY_ACTIVE_ID, active.id)
+            }.commit()
+            invalidateCacheLocked()
+        }
+    }
+
+    override fun switchAccount(accountId: String): Boolean {
+        synchronized(lock) {
+            if (accountsLocked().none { it.id == accountId }) return false
+            preferences.edit().putString(KEY_ACTIVE_ID, accountId).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).commit()
+            invalidateCacheLocked()
+            return true
+        }
+    }
+
+    override fun removeAccount(accountId: String): Boolean = synchronized(lock) { removeAccountLocked(accountId) }
+
+    override fun setActiveOrganization(login: String?) {
+        synchronized(lock) {
+            val cleaned = login?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }
+            preferences.edit().putString(KEY_ACTIVE_ORG, cleaned).commit()
+            cachedActiveOrg = cleaned
+        }
+    }
+    override fun activeOrganization(): String? = synchronized(lock) {
+        cachedActiveOrg ?: preferences.getString(KEY_ACTIVE_ORG, null).also { cachedActiveOrg = it }
+    }
+    override fun guestMode(): Boolean = synchronized(lock) {
+        cachedGuestMode ?: preferences.getBoolean(KEY_GUEST_MODE, false).also { cachedGuestMode = it }
+    }
+    override fun setGuestMode(guest: Boolean) {
+        synchronized(lock) {
+            preferences.edit().putBoolean(KEY_GUEST_MODE, guest).commit()
+            cachedGuestMode = guest
+        }
+    }
+
+    private fun invalidateCacheLocked() {
+        cacheValid = false
+        cachedAccounts = emptyList()
+        cachedActiveAccountId = null
+        cachedActiveOrg = null
+        cachedGuestMode = null
+    }
+
+    private fun accountsLocked(): List<StoredAccount> {
+        if (cacheValid) return cachedAccounts
         migrateLegacyIfNeeded()
         val count = preferences.getInt(KEY_COUNT, 0)
-        return (0 until count).mapNotNull { index -> readAccount(idAt(index)) }
+        val loaded = (0 until count).mapNotNull { index -> readAccount(idAt(index)) }
+        val storedActiveId = preferences.getString(KEY_ACTIVE_ID, null)
+        cachedAccounts = loaded
+        cachedActiveAccountId = storedActiveId?.takeIf { id -> loaded.any { it.id == id } } ?: loaded.firstOrNull()?.id
+        cacheValid = true
+        return loaded
     }
 
-    override fun activeAccountId(): String? {
-        migrateLegacyIfNeeded()
-        return preferences.getString(KEY_ACTIVE_ID, null)?.takeIf { id -> accounts().any { it.id == id } } ?: accounts().firstOrNull()?.id
+    private fun activeAccountIdLocked(): String? {
+        accountsLocked()
+        return cachedActiveAccountId
     }
 
-    override fun addAccount(tokens: StoredTokens, login: String?, name: String?, avatarUrl: String?, activate: Boolean): String {
-        migrateLegacyIfNeeded()
+    private fun activeAccountLocked(): StoredAccount? {
+        val accounts = accountsLocked()
+        val activeId = cachedActiveAccountId ?: return null
+        return accounts.firstOrNull { it.id == activeId }
+    }
+
+    private fun addAccountLocked(tokens: StoredTokens, login: String?, name: String?, avatarUrl: String?, activate: Boolean): String {
+        val existing = accountsLocked()
         val normalizedLogin = login?.trim()?.removePrefix("@").takeIf { !it.isNullOrBlank() }
         // Re-adding the same signed-in account must not create a duplicate entry.
-        val sameToken = accounts().firstOrNull { it.tokens.accessToken == tokens.accessToken }
-        val sameLogin = normalizedLogin?.let { login ->
-            accounts().firstOrNull { it.login.equals(login, ignoreCase = true) }
+        val sameToken = existing.firstOrNull { it.tokens.accessToken == tokens.accessToken }
+        val sameLogin = normalizedLogin?.let { targetLogin ->
+            existing.firstOrNull { it.login.equals(targetLogin, ignoreCase = true) }
         }
         val id = sameLogin?.id ?: normalizedLogin?.lowercase() ?: sameToken?.id
             ?: "account-${System.currentTimeMillis()}"
-        val existingIndex = accounts().indexOfFirst { it.id == id }
+        val existingIndex = existing.indexOfFirst { it.id == id }
         val account = StoredAccount(id, normalizedLogin, name, avatarUrl, tokens)
         // One atomic commit for index + tokens + active/guest flags: dying
         // between separate writes could leave an indexed account with no
@@ -115,30 +204,12 @@ class KeystoreTokenStore internal constructor(
                 putBoolean(KEY_GUEST_MODE, false)
             }
         }.commit()
+        invalidateCacheLocked()
         return id
     }
 
-    override fun updateActiveAccount(login: String, name: String?, avatarUrl: String?) {
-        val active = activeAccount() ?: return
-        val normalized = login.trim().removePrefix("@").ifBlank { active.login ?: active.id }
-        // If this login was already saved under another entry, drop the stale
-        // duplicate so one-tap switching shows each account once.
-        accounts().filter { it.id != active.id && it.login.equals(normalized, ignoreCase = true) }
-            .forEach { removeAccount(it.id) }
-        preferences.edit().apply {
-            putAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl))
-            putString(KEY_ACTIVE_ID, active.id)
-        }.commit()
-    }
-
-    override fun switchAccount(accountId: String): Boolean {
-        if (accounts().none { it.id == accountId }) return false
-        preferences.edit().putString(KEY_ACTIVE_ID, accountId).remove(KEY_ACTIVE_ORG).putBoolean(KEY_GUEST_MODE, false).commit()
-        return true
-    }
-
-    override fun removeAccount(accountId: String): Boolean {
-        val current = accounts()
+    private fun removeAccountLocked(accountId: String): Boolean {
+        val current = accountsLocked()
         if (current.none { it.id == accountId }) return false
         val remaining = current.filterNot { it.id == accountId }
         preferences.edit().apply {
@@ -158,17 +229,11 @@ class KeystoreTokenStore internal constructor(
                 remove(KEY_ACTIVE_ORG)
             }
         }.commit()
+        invalidateCacheLocked()
         return true
     }
 
-    override fun setActiveOrganization(login: String?) {
-        preferences.edit().putString(KEY_ACTIVE_ORG, login?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }).commit()
-    }
-    override fun activeOrganization(): String? = preferences.getString(KEY_ACTIVE_ORG, null)
-    override fun guestMode(): Boolean = preferences.getBoolean(KEY_GUEST_MODE, false)
-    override fun setGuestMode(guest: Boolean) { preferences.edit().putBoolean(KEY_GUEST_MODE, guest).commit() }
-
-    private fun activeAccount(): StoredAccount? = accounts().firstOrNull { it.id == activeAccountId() }
+    private fun activeAccount(): StoredAccount? = synchronized(lock) { activeAccountLocked() }
 
     private fun writeAccount(account: StoredAccount) {
         preferences.edit().apply { putAccount(account) }.commit()
@@ -242,7 +307,28 @@ class KeystoreTokenStore internal constructor(
     private fun SharedPreferences.longOrNull(key: String): Long? = if (contains(key)) getLong(key, 0L) else null
     private fun SharedPreferences.Editor.putLongOrRemove(key: String, value: Long?) { if (value == null) remove(key) else putLong(key, value) }
 
-    private companion object {
+    internal companion object {
+        fun openEncryptedPrefs(context: Context, fileName: String): SharedPreferences {
+            fun createOnce(): SharedPreferences {
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+                return EncryptedSharedPreferences.create(
+                    context,
+                    fileName,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            }
+            return runCatching { createOnce() }.getOrElse {
+                // Android Keystore can throw AEADBadTagException / KeyStoreException after backup restore or OS keyset drift.
+                // Purge the unreadable encrypted file and retry once; if hardware Keystore still fails, keep secrets in RAM only.
+                runCatching { context.deleteSharedPreferences(fileName) }
+                runCatching { createOnce() }.getOrElse { VolatileInMemoryPreferences() }
+            }
+        }
+
         const val KEY_CLIENT_ID = "oauth_client_id"
         const val KEY_COUNT = "account_count"
         const val KEY_ACTIVE_ID = "active_account_id"
@@ -263,6 +349,38 @@ class KeystoreTokenStore internal constructor(
         const val LEGACY_REFRESH_EXPIRY = "refresh_expiry"
         const val LEGACY_CLIENT_ID = "oauth_client_id"
     }
+}
+
+internal class VolatileInMemoryPreferences : SharedPreferences {
+    private val map = java.util.concurrent.ConcurrentHashMap<String, Any?>()
+    override fun getAll(): MutableMap<String, *> = HashMap(map)
+    override fun getString(key: String, defValue: String?): String? = map[key] as? String ?: defValue
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? = map[key] as? MutableSet<String> ?: defValues
+    override fun getInt(key: String, defValue: Int): Int = map[key] as? Int ?: defValue
+    override fun getLong(key: String, defValue: Long): Long = map[key] as? Long ?: defValue
+    override fun getFloat(key: String, defValue: Float): Float = map[key] as? Float ?: defValue
+    override fun getBoolean(key: String, defValue: Boolean): Boolean = map[key] as? Boolean ?: defValue
+    override fun contains(key: String): Boolean = map.containsKey(key)
+    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+        private val pending = HashMap<String, Any?>()
+        private var clearAll = false
+        override fun putString(key: String, value: String?): SharedPreferences.Editor = apply { pending[key] = value }
+        override fun putStringSet(key: String, values: MutableSet<String>?): SharedPreferences.Editor = apply { pending[key] = values }
+        override fun putInt(key: String, value: Int): SharedPreferences.Editor = apply { pending[key] = value }
+        override fun putLong(key: String, value: Long): SharedPreferences.Editor = apply { pending[key] = value }
+        override fun putFloat(key: String, value: Float): SharedPreferences.Editor = apply { pending[key] = value }
+        override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor = apply { pending[key] = value }
+        override fun remove(key: String): SharedPreferences.Editor = apply { pending[key] = null }
+        override fun clear(): SharedPreferences.Editor = apply { clearAll = true }
+        override fun commit(): Boolean { apply(); return true }
+        override fun apply() {
+            if (clearAll) map.clear()
+            pending.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v }
+        }
+    }
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) {}
 }
 
 internal fun isStoredClientIdCompatible(storedClientId: String?, configuredClientId: String): Boolean {

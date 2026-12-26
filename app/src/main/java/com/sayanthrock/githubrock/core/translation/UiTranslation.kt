@@ -15,7 +15,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /**
  * Runtime UI translation: [tr] returns the selected-language version of a UI
@@ -31,10 +35,11 @@ class UiTranslator(
     context: Context,
     private val scope: CoroutineScope,
 ) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val cache = mutableStateMapOf<String, String>()
     private val inFlight = mutableSetOf<String>()
     private val failedAt = mutableMapOf<String, Long>()
+    private val concurrencyGate = Semaphore(4)
 
     val isActive: Boolean = targetLanguage?.takeIf { it.isNotBlank() }?.let { tag ->
         GoogleTranslationService.normalizeLanguageCode(tag) != "en" &&
@@ -42,22 +47,33 @@ class UiTranslator(
     } ?: false
 
     init {
-        if (isActive) {
-            // Restore this language's cached UI strings (bounded).
-            val prefix = "$targetLanguage|"
-            prefs.all.entries.asSequence()
-                .filter { it.key.startsWith(prefix) }
-                .take(MAX_PERSISTED_ENTRIES)
-                .forEach { (key, value) ->
-                    (value as? String)?.let { cache[key.removePrefix(prefix)] = it }
+        val activeLanguage = targetLanguage?.takeIf { isActive && it.isNotBlank() }
+        if (activeLanguage != null) {
+            scope.launch {
+                val restored = withContext(Dispatchers.IO) {
+                    val prefix = "$activeLanguage|"
+                    prefs.all.entries.asSequence()
+                        .filter { it.key.startsWith(prefix) }
+                        .take(MAX_PERSISTED_ENTRIES)
+                        .mapNotNull { (key, value) ->
+                            (value as? String)?.let { key.removePrefix(prefix) to it }
+                        }
+                        .toMap()
                 }
+                if (restored.isNotEmpty()) {
+                    restored.forEach { (source, translated) ->
+                        cache.putIfAbsent(source, translated)
+                    }
+                }
+            }
         }
     }
 
     fun cached(text: String): String? = cache[text]
 
     fun request(text: String) {
-        if (!isActive || !shouldTranslate(text)) return
+        val activeLanguage = targetLanguage?.takeIf { isActive && it.isNotBlank() } ?: return
+        if (!shouldTranslate(text)) return
         synchronized(inFlight) {
             if (text in cache || text in inFlight) return
             val lastFailure = failedAt[text]
@@ -65,20 +81,26 @@ class UiTranslator(
             inFlight += text
         }
         scope.launch {
-            runCatching {
-                service.translate(text, targetLanguage!!, sourceLanguage = "en")
-            }.onSuccess { translated ->
-                if (translated.isNotBlank() && translated != text) {
-                    cache[text] = translated
-                    prefs.edit().putString("$targetLanguage|$text", translated).apply()
-                } else {
-                    cache[text] = text
+            try {
+                val result = concurrencyGate.withPermit {
+                    runCatching {
+                        service.translate(text, activeLanguage, sourceLanguage = "en")
+                    }
                 }
-            }.onFailure {
-                // Keep showing English; retry on a later visit.
-                synchronized(inFlight) { failedAt[text] = System.currentTimeMillis() }
+                result.onSuccess { translated ->
+                    if (translated.isNotBlank() && translated != text) {
+                        cache[text] = translated
+                        prefs.edit().putString("$activeLanguage|$text", translated).apply()
+                    } else {
+                        cache[text] = text
+                    }
+                }.onFailure {
+                    // Keep showing English; retry on a later visit.
+                    synchronized(inFlight) { failedAt[text] = System.currentTimeMillis() }
+                }
+            } finally {
+                synchronized(inFlight) { inFlight -= text }
             }
-            synchronized(inFlight) { inFlight -= text }
         }
     }
 
@@ -128,7 +150,8 @@ fun ProvideUiTranslation(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val systemLocale = LocalConfiguration.current.locales[0]
+    val locales = LocalConfiguration.current.locales
+    val systemLocale = remember(locales) { if (locales.isEmpty) Locale.getDefault() else locales[0] }
     val effectiveTag = languageTag?.takeIf { it.isNotBlank() }
         ?: systemLocale.toLanguageTag()
     val translator = remember(effectiveTag, service) {

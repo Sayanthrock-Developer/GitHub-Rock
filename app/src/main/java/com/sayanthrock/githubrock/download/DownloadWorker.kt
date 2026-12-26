@@ -82,35 +82,36 @@ class DownloadWorker @AssistedInject constructor(
             // Checksum lookup must never gate the binary transfer. A valid release
             // APK/AAB starts downloading immediately using the selected asset URL.
             var existing = partial.takeIf(File::exists)?.length() ?: 0L
-            var response: Response? = null
+            var resolvedResponse: Response? = null
             var restarted = false
 
             while (true) {
-                response?.close()
-                response = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing)
+                resolvedResponse?.close()
+                val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing)
+                resolvedResponse = attempt
                 when {
-                    response.code == 416 && existing > 0L && !restarted -> {
-                        response.close(); partial.delete(); existing = 0L; restarted = true
+                    attempt.code == 416 && existing > 0L && !restarted -> {
+                        attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L; restarted = true
                     }
-                    response.code == 206 && existing > 0L -> {
-                        val range = response.header("Content-Range")?.let(::parseContentRange)
+                    attempt.code == 206 && existing > 0L -> {
+                        val range = attempt.header("Content-Range")?.let(::parseContentRange)
                         if (range == null || range.first != existing || range.third <= existing) {
-                            response.close(); partial.delete(); existing = 0L
+                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Server returned an invalid byte range")
                             restarted = true
                         } else break
                     }
-                    response.code == 200 -> {
+                    attempt.code == 200 -> {
                         if (existing > 0L) {
-                            response.close(); partial.delete(); existing = 0L
+                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Download server ignored resume request")
                             restarted = true; continue
                         }
                         break
                     }
-                    response.isSuccessful -> {
+                    attempt.isSuccessful -> {
                         if (existing > 0L) {
-                            response.close(); partial.delete(); existing = 0L
+                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Unexpected response while resuming download")
                             restarted = true; continue
                         }
@@ -120,7 +121,8 @@ class DownloadWorker @AssistedInject constructor(
                 }
             }
 
-            response!!.use { result ->
+            val finalResponse = resolvedResponse ?: error("Download response unavailable")
+            finalResponse.use { result ->
                 if (!result.isSuccessful) {
                     val message = "Download failed: HTTP ${result.code}"
                     if (isRetryableHttpStatus(result.code)) error(message)

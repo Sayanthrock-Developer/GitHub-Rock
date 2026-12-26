@@ -180,4 +180,36 @@ class KeystoreTokenStoreTest {
         assertEquals(tokens(), reopened.read())
         assertFalse(reopened.guestMode())
     }
+
+    @Test
+    fun `cached reads invalidate cleanly across mutations and volatile prefs work in memory`() {
+        val prefs = VolatileInMemoryPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        assertNull(store.read())
+        assertTrue(store.accounts().isEmpty())
+
+        val firstId = store.addAccount(tokens("one"), login = "alice")
+        assertEquals("alice", store.accounts().single().login)
+        assertEquals(tokens("one"), store.read())
+
+        store.updateActiveAccount("alice_renamed", "Alice R", "https://avatar/new")
+        assertEquals("alice_renamed", store.accounts().single().login)
+        assertEquals("Alice R", store.readAccount(firstId)?.name)
+
+        store.setActiveOrganization("acme-org")
+        assertEquals("acme-org", store.activeOrganization())
+
+        store.save(tokens("two"))
+        assertEquals(tokens("two"), store.read())
+
+        store.setGuestMode(true)
+        assertTrue(store.guestMode())
+
+        store.clear()
+        assertTrue(store.accounts().isEmpty())
+        assertNull(store.activeAccountId())
+        assertNull(store.activeOrganization())
+        assertFalse(store.guestMode())
+        assertNull(store.read())
+    }
 }

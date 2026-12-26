@@ -160,12 +160,14 @@ fun AppInformationScreen(
         onBack = onBack,
         onOpenCapabilities = { showCapabilities = true },
         onOpenSystemSettings = {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null)
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null)
+                    )
                 )
-            )
+            }
         },
         onFollowDeveloper = {
             GitHubExternalLinkLauncher.open(context, DEVELOPER_GITHUB_URL)

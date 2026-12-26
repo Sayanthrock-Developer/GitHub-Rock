@@ -258,7 +258,7 @@ fun ProfileLibraryScreen(section: ProfileLibrarySection, onBack: () -> Unit, onO
             item { OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Filter ${section.title.lowercase()}") }, placeholder = { Text(tr("Name, owner, description, or language")) }) }
             when {
                 state.loading -> item { Box(Modifier.fillMaxWidth().padding(vertical = 56.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                state.error != null -> item { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(state.error!!, color = MaterialTheme.colorScheme.error); OutlinedButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(8.dp)); Text(tr("Retry")) } } } }
+                state.error != null -> item { val errorMessage = state.error ?: return@item; GlassCard { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(errorMessage, color = MaterialTheme.colorScheme.error); OutlinedButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), null); Spacer(Modifier.width(8.dp)); Text(tr("Retry")) } } } }
                 visibleRepositories.isEmpty() -> item { ProfileLibraryEmpty(section, query.isNotBlank()) }
                 else -> items(visibleRepositories, key = GitHubRepositoryModel::id) { repo ->
                     ProfileLibraryRepositoryCard(

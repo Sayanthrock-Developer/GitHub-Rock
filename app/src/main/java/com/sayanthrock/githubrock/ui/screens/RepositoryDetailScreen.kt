@@ -306,7 +306,7 @@ fun RepositoryDetailScreen(
                     }
                     items(state.runs, key = { it.id }) { run ->
                         SummaryCard(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, "${run.status} • ${run.conclusion ?: "pending"}")
-                        if (run.htmlUrl.isNotBlank()) TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) }) { Text(tr("Open on GitHub")) }
+                        if (run.htmlUrl.isNotBlank()) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) } }) { Text(tr("Open on GitHub")) }
                         if (run.status == "in_progress" || run.status == "queued") TextButton(onClick = { runAction = run }) { Text(tr("Cancel")) }
                         if (run.conclusion == "failure" || run.conclusion == "cancelled") TextButton(onClick = { runAction = run }) { Text(tr("Rerun")) }
                     }
@@ -329,7 +329,7 @@ fun RepositoryDetailScreen(
                         advisories = state.securityAdvisories,
                         securityPolicy = state.securityPolicy,
                         onOpenUrl = { url ->
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         },
                         aiScan = state.aiScan,
                         aiScanBusy = state.aiScanBusy,
@@ -850,7 +850,7 @@ private fun CodeEditorCard(
             }
             editor.pullRequestUrl?.let { url ->
                 val context = LocalContext.current
-                TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text(tr("Open created pull request")) }
+                TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) { Text(tr("Open created pull request")) }
             }
         }
     }

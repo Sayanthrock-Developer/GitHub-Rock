@@ -128,7 +128,9 @@ class TrackedAppsViewModel @Inject constructor(
                 // writing nulls for a not-installed / not-visible package
                 // erases the known version and updates then never show.
                 val info = installedInfo(pkg) ?: return@forEach
-                updates.setInstalledVersion(app.id, pkg, info.first, info.second)
+                if (app.installedVersionName != info.first || app.installedVersionCode != info.second) {
+                    updates.setInstalledVersion(app.id, pkg, info.first, info.second)
+                }
             }
         }
     }

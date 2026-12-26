@@ -77,6 +77,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,9 +92,14 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -452,12 +458,15 @@ private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, 
 
 @Composable
 private fun DownloadFilterRow(selected: DownloadListFilter, downloads: List<DownloadEntity>, onSelect: (DownloadListFilter) -> Unit) {
+    val counts = remember(downloads) {
+        DownloadListFilter.entries.associateWith { filterDownloads(downloads, it).size }
+    }
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         items(DownloadListFilter.entries, key = { it.name }) { filter ->
-            val count = filterDownloads(downloads, filter).size
+            val count = counts[filter] ?: 0
             val label = if (filter == DownloadListFilter.All && downloads.isEmpty()) filter.label else "${filter.label} · $count"
             RockFilterPill(
                 selected = filter == selected,
@@ -474,10 +483,22 @@ private fun DownloadBulkActionsRow(
     onPauseAll: () -> Unit, onResumeAll: () -> Unit,
     onRetryFailed: () -> Unit, onClearCompleted: () -> Unit
 ) {
-    val active = downloads.count { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.QUEUED || it.state == DownloadState.RETRYING }
-    val paused = downloads.count { it.state == DownloadState.PAUSED }
-    val failed = downloads.count { it.state == DownloadState.FAILED || it.state == DownloadState.CANCELLED }
-    val completed = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
+    val (active, paused, failed, completed) = remember(downloads) {
+        var activeCount = 0
+        var pausedCount = 0
+        var failedCount = 0
+        var completedCount = 0
+        downloads.forEach { entry ->
+            when (entry.state) {
+                DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.RETRYING -> activeCount++
+                DownloadState.PAUSED -> pausedCount++
+                DownloadState.FAILED, DownloadState.CANCELLED -> failedCount++
+                DownloadState.COMPLETED, DownloadState.INSTALLABLE -> completedCount++
+                else -> Unit
+            }
+        }
+        listOf(activeCount, pausedCount, failedCount, completedCount)
+    }
     if (active == 0 && paused == 0 && failed == 0 && completed == 0) return
     GlassCard(contentPadding = PaddingValues(RockSpacing.sm)) {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
@@ -517,33 +538,48 @@ private fun DownloadListCard(
     val isTransferActive = state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING || state == DownloadState.VERIFYING
     val localFileExists = item.localPath?.let(::File)?.isFile == true
     val reduceMotion = LocalRockMotion.current.reduceMotion
-    val appIconBitmap = remember(apkState?.icon) {
-        apkState?.icon?.let { drawable ->
-            runCatching { drawable.toBitmap().asImageBitmap() }.getOrNull()
+    val appIcon = apkState?.icon
+    val appIconBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = appIcon) {
+        value = if (appIcon == null) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    val targetDrawable = appIcon.constantState?.newDrawable()?.mutate() ?: appIcon
+                    val width = targetDrawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
+                    val height = targetDrawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
+                    targetDrawable.toBitmap(width = width, height = height).asImageBitmap()
+                }.getOrNull()
+            }
         }
     }
     val repoFullName = item.repositoryFullName?.trim().orEmpty()
     val repoOwner = repoFullName.substringBefore('/', "").trim()
     val repoName = repoFullName.substringAfter('/', "").trim()
     val canOpenRepo = repoOwner.isNotBlank() && repoName.isNotBlank()
-    val infiniteTransition = rememberInfiniteTransition(label = "downloadCardMotion")
-    val iconFloatOffset by infiniteTransition.animateFloat(
-        initialValue = -2.5f,
-        targetValue = 2.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "downloadIconFloat"
-    )
+    val iconFloatOffsetState = if (isTransferActive && !reduceMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "downloadCardMotion")
+        infiniteTransition.animateFloat(
+            initialValue = -2.5f,
+            targetValue = 2.5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "downloadIconFloat"
+        )
+    } else {
+        null
+    }
     GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (appIconBitmap != null && !isTransferActive) {
+                        val iconBitmap = appIconBitmap
+                        if (iconBitmap != null && !isTransferActive) {
                             Image(
-                                bitmap = appIconBitmap,
+                                bitmap = iconBitmap,
                                 contentDescription = preferredApplicationName(item.fileName, apkState?.label),
                                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
                                 contentScale = ContentScale.Crop
@@ -553,7 +589,7 @@ private fun DownloadListCard(
                                 if (isTransferActive) Icons.Default.Download else if (item.isApkDownload()) Icons.Default.Android else Icons.Default.InsertDriveFile,
                                 null,
                                 Modifier.size(24.dp).graphicsLayer {
-                                    if (isTransferActive && !reduceMotion) translationY = iconFloatOffset
+                                    if (iconFloatOffsetState != null) translationY = iconFloatOffsetState.value
                                 },
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -670,65 +706,85 @@ private fun AnimatedMovingDownloadBar(
     accent: Color,
     reduceMotion: Boolean
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "movingDownloadBar")
-    val sweep by infiniteTransition.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmerSweep"
-    )
-    Box(
+    val sweepState = if (active && !reduceMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "movingDownloadBar")
+        infiniteTransition.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shimmerSweep"
+        )
+    } else {
+        null
+    }
+    Spacer(
         modifier = Modifier
             .fillMaxWidth()
             .height(9.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(accent.copy(alpha = 0.16f))
-    ) {
-        if (active && !reduceMotion && indeterminate) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(9.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            (sweep - 0.25f).coerceIn(0f, 1f) to Color.Transparent,
-                            sweep.coerceIn(0f, 1f) to accent,
-                            (sweep + 0.25f).coerceIn(0f, 1f) to Color.Transparent,
-                            1f to Color.Transparent
-                        )
+            .drawWithCache {
+                val trackColor = accent.copy(alpha = 0.16f)
+                val fillFraction = progress.coerceIn(0f, 1f)
+                val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f)
+                val indeterminateWidth = size.width * 0.5f
+                val indeterminateBrush = if (indeterminateWidth > 0f) {
+                    Brush.horizontalGradient(
+                        colors = listOf(accent.copy(alpha = 0f), accent, accent.copy(alpha = 0f)),
+                        startX = 0f,
+                        endX = indeterminateWidth
                     )
-            )
-        } else {
-            val fillFraction = progress.coerceIn(0f, 1f)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fillFraction)
-                    .height(9.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(accent)
-            ) {
-                if (active && !reduceMotion && fillFraction > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    0f to Color.Transparent,
-                                    (sweep - 0.22f).coerceIn(0f, 1f) to Color.Transparent,
-                                    sweep.coerceIn(0f, 1f) to Color.White.copy(alpha = 0.45f),
-                                    (sweep + 0.22f).coerceIn(0f, 1f) to Color.Transparent,
-                                    1f to Color.Transparent
+                } else {
+                    null
+                }
+                val shimmerHighlight = Color.White.copy(alpha = 0.45f)
+                val fillWidth = size.width * fillFraction
+                val determinateWidth = fillWidth * 0.44f
+                val determinateBrush = if (determinateWidth > 0f) {
+                    Brush.horizontalGradient(
+                        colors = listOf(shimmerHighlight.copy(alpha = 0f), shimmerHighlight, shimmerHighlight.copy(alpha = 0f)),
+                        startX = 0f,
+                        endX = determinateWidth
+                    )
+                } else {
+                    null
+                }
+                onDrawBehind {
+                    drawRect(color = trackColor)
+                    if (active && !reduceMotion && indeterminate) {
+                        val sweep = sweepState?.value ?: 0f
+                        if (indeterminateBrush != null) {
+                            val startX = (sweep - 0.25f) * size.width
+                            translate(left = startX) {
+                                drawRect(
+                                    brush = indeterminateBrush,
+                                    size = Size(indeterminateWidth, size.height)
                                 )
-                            )
-                    )
+                            }
+                        }
+                    } else if (fillFraction > 0f) {
+                        drawRoundRect(
+                            color = accent,
+                            size = Size(fillWidth, size.height),
+                            cornerRadius = corner
+                        )
+                        if (active && !reduceMotion && determinateBrush != null && sweepState != null) {
+                            clipRect(right = fillWidth) {
+                                val startX = (sweepState.value - 0.22f) * fillWidth
+                                translate(left = startX) {
+                                    drawRect(
+                                        brush = determinateBrush,
+                                        size = Size(determinateWidth, size.height)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
-    }
+    )
 }
 
 @Composable private fun TransferMeta(item: DownloadEntity) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { val speed = item.speedBytesPerSecond; Text(if (speed > 0) "${formatDownloadBytes(speed)}/s" else "Speed unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); val eta = item.etaSeconds; Text(if (eta != null && eta >= 0) "${formatEta(eta)} left" else "Time left unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }

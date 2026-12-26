@@ -69,4 +69,12 @@ class NativeProfileDestinationTest {
         assertNull(nativeProfileDestination("https://example.com/SayanthRock?tab=followers"))
         assertNull(nativeProfileDestination("https://github.com/SayanthRock?tab=issues"))
     }
+
+    @Test
+    fun specialCharactersInLoginArePercentEncodedInRoute() {
+        assertEquals(
+            "native-profile/alice%20bob%2F100%25/repositories",
+            NativeProfileDestination("alice bob/100%", NativeProfileSection.Repositories).route
+        )
+    }
 }

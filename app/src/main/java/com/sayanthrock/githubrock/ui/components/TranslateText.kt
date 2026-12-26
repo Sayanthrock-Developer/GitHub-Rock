@@ -85,7 +85,7 @@ fun TranslateText(
         }
     }
 
-    val shownText = if (showingTranslated && translated != null) translated!! else text
+    val shownText = if (showingTranslated) translated ?: text else text
     val targetLabel = TranslatorSettings.targetLanguages
         .firstOrNull { it.code == settings.normalizedTargetLanguage }?.label
         ?: settings.normalizedTargetLanguage

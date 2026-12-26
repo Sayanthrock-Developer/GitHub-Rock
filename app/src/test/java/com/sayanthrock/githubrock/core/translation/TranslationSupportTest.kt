@@ -81,4 +81,14 @@ class TranslationSupportTest {
         assertFalse(UiTranslator.shouldTranslate("123"))
         assertFalse(UiTranslator.shouldTranslate("a"))
     }
+
+    @Test
+    fun `malformed translation responses return null without throwing`() {
+        val service = GoogleTranslationService()
+        assertEquals("Hola mundo", service.parseNetworkTranslation("""[[["Hola ","Hello "],["mundo","world"]]]"""))
+        assertEquals(null, service.parseNetworkTranslation("<html><body>502 Bad Gateway</body></html>"))
+        assertEquals(null, service.parseNetworkTranslation("[[["))
+        assertEquals(null, service.parseNetworkTranslation("[]"))
+        assertEquals(null, service.parseNetworkTranslation(""))
+    }
 }

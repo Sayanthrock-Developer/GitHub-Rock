@@ -26,6 +26,8 @@ import com.sayanthrock.githubrock.ui.theme.glassBlurOpacityDelta
 import com.sayanthrock.githubrock.ui.theme.glassSurfaceAlphaFactor
 import com.sayanthrock.githubrock.ui.theme.liquidGlassSurfaceTokens
 import com.sayanthrock.githubrock.ui.theme.resolvedDisplayBackgroundStyle
+import com.sayanthrock.githubrock.ui.theme.safeFinite
+import com.sayanthrock.githubrock.ui.theme.shapesFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -260,6 +262,18 @@ class AppearancePreferencesTest {
         assertEquals(LoadingStyle.Spinner, preferences.loadingStyleFor(LoadingLocation.Profile))
         assertEquals(LoadingStyle.Spinner, preferences.loadingStyleFor(null))
         assertEquals(12, LoadingLocation.entries.size)
+    }
+
+    @Test fun nonFiniteThemeFloatsFallBackSafely() {
+        assertEquals(shapesFor(0.72f), shapesFor(Float.NaN))
+        assertEquals(shapesFor(0.72f), shapesFor(Float.POSITIVE_INFINITY))
+        assertEquals(shapesFor(1f), shapesFor(3f))
+        assertEquals(shapesFor(0f), shapesFor(-1f))
+        assertEquals(0.5f, Float.NaN.safeFinite(0.5f, 0.1f, 1f), 0f)
+        assertEquals(0.5f, Float.POSITIVE_INFINITY.safeFinite(0.5f, 0.1f, 1f), 0f)
+        assertEquals(0.5f, Float.NEGATIVE_INFINITY.safeFinite(0.5f, 0.1f, 1f), 0f)
+        assertEquals(1f, 5f.safeFinite(0.5f, 0.1f, 1f), 0f)
+        assertEquals(0.1f, (-5f).safeFinite(0.5f, 0.1f, 1f), 0f)
     }
 
 }

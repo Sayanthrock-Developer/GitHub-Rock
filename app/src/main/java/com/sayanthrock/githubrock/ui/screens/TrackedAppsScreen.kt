@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +90,7 @@ import com.sayanthrock.githubrock.updates.ExodusPrivacy
 import com.sayanthrock.githubrock.updates.UpdateHealth
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class InstalledLauncherApp(
@@ -126,14 +128,26 @@ fun TrackedAppsScreen(
     var showLinkForm by rememberSaveable(initialPackageName) { mutableStateOf(!initialPackageName.isNullOrBlank()) }
     var showLibraryMenu by remember { mutableStateOf(false) }
     var obtainiumExport by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(if (obtainiumExport) viewModel.exportObtainiumLibrary() else viewModel.exportLibrary()) }
+        if (uri != null) {
+            val useObtainium = obtainiumExport
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    val payload = if (useObtainium) viewModel.exportObtainiumLibrary() else viewModel.exportLibrary()
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(payload) }
+                }
+            }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { viewModel.importLibrary(it.readText()) }
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    if (!json.isNullOrBlank()) viewModel.importLibrary(json)
+                }
+            }
         }
     }
 

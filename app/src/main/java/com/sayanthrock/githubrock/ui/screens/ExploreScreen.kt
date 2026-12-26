@@ -43,10 +43,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
@@ -99,7 +104,27 @@ fun ExploreScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
-    var query by remember(state.query) { mutableStateOf(state.query) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.setActive(true)
+                Lifecycle.Event.ON_STOP -> viewModel.setActive(false)
+                else -> Unit
+            }
+        }
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            viewModel.setActive(true)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.setActive(false)
+        }
+    }
+    var query by rememberSaveable { mutableStateOf(state.query) }
+    var pendingQuery by remember { mutableStateOf<String?>(null) }
+    var lastObservedStateQuery by remember { mutableStateOf(state.query) }
     var selectedCategory by remember { mutableStateOf(ExploreCategory.All) }
     var showActivitySheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
@@ -107,6 +132,14 @@ fun ExploreScreen(
     var clearMenuOpen by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(state.query) {
+        if (state.query != lastObservedStateQuery) {
+            lastObservedStateQuery = state.query
+            if (pendingQuery == null && searchJob?.isActive != true && query != state.query) {
+                query = state.query
+            }
+        }
+    }
     val listState = rememberLazyListState()
     val nearEnd by remember {
         derivedStateOf {
@@ -184,20 +217,24 @@ fun ExploreScreen(
                     query = query,
                     onQueryChange = {
                         query = it
+                        pendingQuery = it
                         searchJob?.cancel()
                         searchJob = scope.launch {
                             delay(350)
+                            pendingQuery = null
                             viewModel.search(it)
                         }
                     },
                     placeholder = tr("Search repositories, topics…"),
                     onSubmit = {
                         searchJob?.cancel()
+                        pendingQuery = null
                         viewModel.search(query)
                     },
                     onClear = {
                         query = ""
                         searchJob?.cancel()
+                        pendingQuery = null
                         viewModel.search("")
                     }
                 )

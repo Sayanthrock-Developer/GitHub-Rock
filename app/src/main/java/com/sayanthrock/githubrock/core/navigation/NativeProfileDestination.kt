@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.core.navigation
 
 import java.net.URI
+import java.net.URLEncoder
 
 enum class NativeProfileSection(val routeValue: String, val title: String) {
     Repositories("repositories", "Repositories"),
@@ -18,7 +19,11 @@ data class NativeProfileDestination(
     val login: String,
     val section: NativeProfileSection
 ) {
-    val route: String get() = "native-profile/$login/${section.routeValue}"
+    val route: String
+        get() {
+            val encodedLogin = URLEncoder.encode(login, Charsets.UTF_8.name()).replace("+", "%20")
+            return "native-profile/$encodedLogin/${section.routeValue}"
+        }
 }
 
 fun nativeProfileDestination(url: String): NativeProfileDestination? {

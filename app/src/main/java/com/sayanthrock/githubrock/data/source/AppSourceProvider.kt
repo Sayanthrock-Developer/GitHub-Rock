@@ -113,7 +113,9 @@ private suspend fun requestJson(client: OkHttpClient, endpoint: String): JSONObj
             }
             val body = response.body?.string().orEmpty()
             require(body.isNotBlank()) { "The source returned an empty response." }
-            JSONObject(body)
+            runCatching { JSONObject(body) }.getOrElse {
+                throw IllegalStateException("The source returned invalid JSON.")
+            }
         }
     }
 
