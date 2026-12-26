@@ -26,7 +26,7 @@ androidxJunit = "1.2.1"
 espresso = "3.6.1"
 mlkitTranslate = "17.0.3"
 mlkitLanguageId = "17.0.6"
-firebaseBom = "34.19.0"
+firebaseBom = "35.3.0"
 googleServices = "4.4.2"
 
 [libraries]
