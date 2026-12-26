@@ -645,11 +645,17 @@ internal suspend fun findExistingDownload(
     // The same owner/repo on another forge host (e.g. Gitea vs GitHub) is a
     // different repository, so the name match must also agree on the host.
     // Mirror rows keep the mirror host in sourceUrl, so fallbackUrl is checked too.
-    fun hostOf(url: String?): String? = url?.let { runCatching { URI(it).host?.lowercase() }.getOrNull() }
-    val requestHost = hostOf(resolvedUrl)
+    // api.github.com serves the same assets as github.com; the port distinguishes self-hosted instances.
+    fun forgeOf(url: String?): String? {
+        val uri = url?.let { runCatching { URI(it) }.getOrNull() } ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val canonicalHost = if (host == "api.github.com") "github.com" else host
+        return if (uri.port == -1) canonicalHost else "$canonicalHost:${uri.port}"
+    }
+    val requestForge = forgeOf(resolvedUrl)
     val scoped = byAsset.firstOrNull { existing ->
-        val hostMatches = requestHost != null &&
-            (requestHost == hostOf(existing.sourceUrl) || requestHost == hostOf(existing.fallbackUrl))
+        val hostMatches = requestForge != null &&
+            (requestForge == forgeOf(existing.sourceUrl) || requestForge == forgeOf(existing.fallbackUrl))
         // Missing repository metadata on either side cannot disprove ownership,
         // but the forge host must still agree.
         val repoMatches = repositoryFullName == null || existing.repositoryFullName == null ||
