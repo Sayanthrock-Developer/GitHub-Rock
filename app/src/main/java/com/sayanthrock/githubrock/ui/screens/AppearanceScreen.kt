@@ -1229,26 +1229,26 @@ private fun SurfaceAndShapeControls(
             Surface(Modifier.fillMaxWidth().height(92.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = state.surfaceOpacity), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = state.surfaceBorder)), tonalElevation = state.surfaceElevation.dp) {
                 Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                     Text(tr("Live surface preview"), fontWeight = FontWeight.SemiBold)
-                    Text("${state.surfaceStyle.name} · ${state.surfaceOpacity.asPercent()} opacity · ${state.surfaceElevation.oneDecimal()}dp elevation", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${state.surfaceStyle.name} · ${state.surfaceOpacity.asPercent()} ${tr("opacity")} · ${state.surfaceElevation.oneDecimal()}dp ${tr("elevation")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Text(tr("Surface controls"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            AppearanceSlider("Opacity", state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
-            AppearanceSlider("Border", state.surfaceBorder, 0f..1f, onSurfaceBorder)
-            AppearanceSlider("Elevation", state.surfaceElevation, 0f..12f, onSurfaceElevation)
-            AppearanceSlider("Blur", state.surfaceBlur, 0f..24f, onSurfaceBlur)
-            AppearanceSlider("Contrast", state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
-            AppearanceSlider("Background depth", state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
+            AppearanceSlider(tr("Opacity"), state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
+            AppearanceSlider(tr("Border"), state.surfaceBorder, 0f..1f, onSurfaceBorder)
+            AppearanceSlider(tr("Elevation"), state.surfaceElevation, 0f..12f, onSurfaceElevation, showDp = true)
+            AppearanceSlider(tr("Blur"), state.surfaceBlur, 0f..24f, onSurfaceBlur, showDp = true)
+            AppearanceSlider(tr("Contrast"), state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
+            AppearanceSlider(tr("Background depth"), state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
             Text(tr("Shape"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 RockShapePreset.entries.forEach { preset ->
                     FilterChip(selected = state.shapePreset == preset, onClick = { onShapePreset(preset) }, label = { Text(preset.name) })
                 }
             }
-            AppearanceSlider("Corner radius", state.shapeScale, 0.08f..1f, onShapeScale)
+            AppearanceSlider(tr("Corner radius"), state.shapeScale, 0.08f..1f, onShapeScale)
             Surface(Modifier.fillMaxWidth().height(68.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .42f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("${state.shapePreset.name} · ${(state.shapeScale * 100).toInt()}% radius scale", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                    Text("${state.shapePreset.name} · ${(state.shapeScale * 100).toInt()}% ${tr("radius scale")}", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1256,11 +1256,11 @@ private fun SurfaceAndShapeControls(
 }
 
 @Composable
-private fun AppearanceSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+private fun AppearanceSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit, showDp: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            Text(if (label == "Elevation" || label == "Blur") "${value.oneDecimal()}dp" else "${value.asPercent()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (showDp) "${value.oneDecimal()}dp" else "${value.asPercent()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range)
     }
