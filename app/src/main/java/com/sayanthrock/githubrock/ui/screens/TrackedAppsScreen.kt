@@ -999,7 +999,7 @@ private fun TrackedAppCard(
                         !app.enabled -> "Update checks paused — manual check still works"
                         app.latestVersionName == null -> "Not checked yet — tap the refresh icon"
                         app.packageName.isNullOrBlank() && app.latestApkUrl != null ->
-                            "Latest ${app.latestVersionName} · not installed — tap Download to install"
+                            "Latest ${app.latestVersionName} · not linked — tap Download to install"
                         app.packageName.isNullOrBlank() ->
                             "Latest ${app.latestVersionName} · not linked — link the installed app"
                         app.installedVersionName.isNullOrBlank() ->
