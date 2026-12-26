@@ -23,7 +23,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
 
 data class TranslationLanguage(
     val code: String,
@@ -225,10 +224,16 @@ class GoogleTranslationService @Inject constructor() {
     }
 
     internal fun parseNetworkTranslation(body: String): String? {
-        val segments = runCatching { JSONArray(body) }.getOrNull()?.optJSONArray(0) ?: return null
+        val root = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(body) }.getOrNull()
+            as? kotlinx.serialization.json.JsonArray ?: return null
+        val segments = root.firstOrNull() as? kotlinx.serialization.json.JsonArray ?: return null
         val result = buildString {
-            for (index in 0 until segments.length()) {
-                segments.optJSONArray(index)?.optString(0)?.let { append(it) }
+            segments.forEach { segment ->
+                val pair = segment as? kotlinx.serialization.json.JsonArray ?: return@forEach
+                val text = (pair.firstOrNull() as? kotlinx.serialization.json.JsonPrimitive)
+                    ?.takeIf { it.isString }
+                    ?.content
+                if (text != null) append(text)
             }
         }
         return result.takeIf { it.isNotBlank() }

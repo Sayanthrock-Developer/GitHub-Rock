@@ -73,6 +73,7 @@ import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
