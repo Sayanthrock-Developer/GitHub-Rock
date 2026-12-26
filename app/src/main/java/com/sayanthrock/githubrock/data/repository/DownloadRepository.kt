@@ -638,9 +638,16 @@ internal suspend fun findExistingDownload(
     // An asset-ID match from a different repository is a different app's
     // download and must never be returned (or overwritten) here.
     val byAsset = resolvedAssetId?.let { dao.findAllByAssetId(it) }.orEmpty()
+    // The same owner/repo on another forge host (e.g. Gitea vs GitHub) is a
+    // different repository, so the name match must also agree on the host.
+    // Mirror rows keep the mirror host in sourceUrl, so fallbackUrl is checked too.
+    fun hostOf(url: String?): String? = url?.let { runCatching { URI(it).host?.lowercase() }.getOrNull() }
+    val requestHost = hostOf(resolvedUrl)
     val scoped = byAsset.firstOrNull { existing ->
         repositoryFullName == null || existing.repositoryFullName == null ||
-            existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true) ||
+            (existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true) &&
+                requestHost != null &&
+                (requestHost == hostOf(existing.sourceUrl) || requestHost == hostOf(existing.fallbackUrl))) ||
             existing.sourceUrl == resolvedUrl || existing.sourceUrl == mirrorUrl
     }
     return scoped
