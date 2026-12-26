@@ -1,6 +1,6 @@
 {
-  "version": "0.2.5",
+  "version": "0.2.6",
   "prerelease": false,
   "public": true,
-  "note": "Removed the One-tap design and New here 4 steps cards from Appearance settings (2026-12-25)."
+  "note": "Fix 17 app-update reliability bugs: ABI-aware APK selection, cross-forge download collisions, stale downloads, pending updates erased, rate-limit burn (PR #545, 2026-12-26)."
 }
