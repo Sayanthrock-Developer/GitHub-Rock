@@ -54,6 +54,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sayanthrock.githubrock.core.util.Android17Support
+import com.sayanthrock.githubrock.feature.installer.InstallerMode
+import com.sayanthrock.githubrock.feature.installer.PrivilegedAvailability
+import com.sayanthrock.githubrock.feature.installer.ShizukuInstaller
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
@@ -64,12 +67,19 @@ internal data class AndroidCapabilityState(
     val apkInstallAllowed: Boolean,
     val batteryUnrestricted: Boolean,
     val deviceSdk: Int = Build.VERSION.SDK_INT,
+    val targetSdk: Int = 36,
     val localNetworkAllowed: Boolean = true,
     val shizukuInstalled: Boolean = false,
+    val shizukuRunning: Boolean = false,
     val shizukuAllowed: Boolean = false,
     val dhizukuInstalled: Boolean = false,
     val dhizukuAllowed: Boolean = false
 ) {
+    /** Local-network approval only exists for Android 17 + targetSdk 37. */
+    val localNetworkRequired: Boolean
+        get() = deviceSdk >= Android17Support.API_LEVEL &&
+            targetSdk >= Android17Support.API_LEVEL
+
     val readyCount: Int
         get() = listOf(
             true,
@@ -105,9 +115,6 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
-    val shizukuPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { refresh() }
     val dhizukuPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
@@ -131,12 +138,14 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
             }
         },
         onRequestLocalNetwork = {
-            if (Build.VERSION.SDK_INT >= Android17Support.API_LEVEL) {
+            if (state.localNetworkRequired) {
                 localNetworkPermissionLauncher.launch(Android17Support.LOCAL_NETWORK_PERMISSION)
             }
         },
         onRequestShizuku = {
-            shizukuPermissionLauncher.launch(AndroidCapabilityState.SHIZUKU_PERMISSION)
+            // Shizuku authorization is Shizuku's own consent dialog over
+            // its binder, not an Android runtime-permission request.
+            ShizukuInstaller(context).requestAuthorization { refresh() }
         },
         onRequestDhizuku = {
             dhizukuPermissionLauncher.launch(AndroidCapabilityState.DHIZUKU_PERMISSION)
@@ -274,19 +283,19 @@ private fun AndroidCapabilityCenterContent(
                     icon = RockIcon.Security.vector(),
                     title = "Android 17 local network",
                     description = when {
-                        state.deviceSdk >= Android17Support.API_LEVEL ->
+                        state.localNetworkRequired ->
                             "Android 17 requires approval before GitHub Rock can reach a self-hosted Forgejo/Gitea host on your local network. Public GitHub, GitLab and Codeberg hosts do not need this."
                         else ->
-                            "This device is below Android 17, so no local-network approval is required. The option is ready when the device updates."
+                            "No local-network approval is required on this Android version, so GitHub Rock does not declare that permission yet. It will be added with the Android 17 update."
                     },
                     ready = state.localNetworkAllowed,
                     status = when {
-                        state.deviceSdk < Android17Support.API_LEVEL -> "Not required on this Android version"
+                        !state.localNetworkRequired -> "Not required on this Android version"
                         state.localNetworkAllowed -> "Allowed"
                         else -> "Approval needed"
                     },
                     actionLabel = if (
-                        state.deviceSdk >= Android17Support.API_LEVEL && !state.localNetworkAllowed
+                        state.localNetworkRequired && !state.localNetworkAllowed
                     ) "Allow local network" else null,
                     onAction = onRequestLocalNetwork
                 )
@@ -296,15 +305,16 @@ private fun AndroidCapabilityCenterContent(
                 CapabilityCard(
                     icon = RockIcon.Security.vector(),
                     title = "Shizuku / Sui",
-                    description = "Optional advanced installer permission (moe.shizuku.manager.permission.API_V23). " +
-                        "Shizuku must be installed and running; authorization can also be completed in Settings → Installation → Advanced Installer.",
+                    description = "Optional advanced installer. Shizuku must be installed and running; " +
+                        "tap Allow Shizuku and approve in Shizuku's own dialog. Authorization can also be completed in Settings → Installation → Advanced Installer.",
                     ready = state.shizukuAllowed,
                     status = when {
                         state.shizukuAllowed -> "Allowed"
                         !state.shizukuInstalled -> "Shizuku app not found"
+                        !state.shizukuRunning -> "Shizuku installed, not running"
                         else -> "Approval needed"
                     },
-                    actionLabel = if (state.shizukuInstalled && !state.shizukuAllowed) {
+                    actionLabel = if (state.shizukuRunning && !state.shizukuAllowed) {
                         "Allow Shizuku"
                     } else null,
                     onAction = onRequestShizuku
@@ -410,23 +420,28 @@ internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityStat
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName)
 
-    val localNetworkAllowed = Build.VERSION.SDK_INT < Android17Support.API_LEVEL ||
+    val targetSdk = context.applicationInfo.targetSdkVersion
+    val localNetworkRequired = Build.VERSION.SDK_INT >= Android17Support.API_LEVEL &&
+        targetSdk >= Android17Support.API_LEVEL
+    val localNetworkAllowed = !localNetworkRequired ||
         ContextCompat.checkSelfPermission(
             context,
             Android17Support.LOCAL_NETWORK_PERMISSION
         ) == PackageManager.PERMISSION_GRANTED
+    // Real Shizuku state from its binder: installed, running, authorized.
+    val shizukuStatus = ShizukuInstaller(context).status(InstallerMode.SHIZUKU)
 
     return AndroidCapabilityState(
         notificationsEnabled = notificationsEnabled,
         apkInstallAllowed = apkInstallAllowed,
         batteryUnrestricted = batteryUnrestricted,
         deviceSdk = Build.VERSION.SDK_INT,
+        targetSdk = targetSdk,
         localNetworkAllowed = localNetworkAllowed,
-        shizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.SHIZUKU_PACKAGE),
-        shizukuAllowed = ContextCompat.checkSelfPermission(
-            context,
-            AndroidCapabilityState.SHIZUKU_PERMISSION
-        ) == PackageManager.PERMISSION_GRANTED,
+        shizukuInstalled = shizukuStatus.availability != PrivilegedAvailability.NOT_INSTALLED,
+        shizukuRunning = shizukuStatus.availability == PrivilegedAvailability.READY ||
+            shizukuStatus.availability == PrivilegedAvailability.RUNNING_NOT_AUTHORIZED,
+        shizukuAllowed = shizukuStatus.availability == PrivilegedAvailability.READY,
         dhizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.DHIZUKU_PACKAGE),
         dhizukuAllowed = ContextCompat.checkSelfPermission(
             context,
