@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Android 17 (API 37): required for self-hosted forges on the local network. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Optional advanced installer: Shizuku/Sui runtime permission. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- Optional Dhizuku device-owner sharing permission. -->
+    <uses-permission android:name="com.rosan.dhizuku.permission.API" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -35,6 +39,8 @@
         </intent>
         <!-- Shizuku/Sui visibility for the optional advanced installer. -->
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Dhizuku visibility for its optional permission/status. -->
+        <package android:name="com.rosan.dhizuku" />
     </queries>
 
     <application

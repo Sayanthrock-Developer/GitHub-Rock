@@ -64,7 +64,11 @@ internal data class AndroidCapabilityState(
     val apkInstallAllowed: Boolean,
     val batteryUnrestricted: Boolean,
     val deviceSdk: Int = Build.VERSION.SDK_INT,
-    val localNetworkAllowed: Boolean = true
+    val localNetworkAllowed: Boolean = true,
+    val shizukuInstalled: Boolean = false,
+    val shizukuAllowed: Boolean = false,
+    val dhizukuInstalled: Boolean = false,
+    val dhizukuAllowed: Boolean = false
 ) {
     val readyCount: Int
         get() = listOf(
@@ -72,8 +76,17 @@ internal data class AndroidCapabilityState(
             notificationsEnabled,
             apkInstallAllowed,
             batteryUnrestricted,
-            localNetworkAllowed
+            localNetworkAllowed,
+            shizukuAllowed,
+            dhizukuAllowed
         ).count { it }
+
+    companion object {
+        const val SHIZUKU_PERMISSION = "moe.shizuku.manager.permission.API_V23"
+        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        const val DHIZUKU_PERMISSION = "com.rosan.dhizuku.permission.API"
+        const val DHIZUKU_PACKAGE = "com.rosan.dhizuku"
+    }
 }
 
 @Composable
@@ -90,6 +103,12 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { refresh() }
+    val shizukuPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { refresh() }
+    val dhizukuPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
 
@@ -116,6 +135,12 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
                 localNetworkPermissionLauncher.launch(Android17Support.LOCAL_NETWORK_PERMISSION)
             }
         },
+        onRequestShizuku = {
+            shizukuPermissionLauncher.launch(AndroidCapabilityState.SHIZUKU_PERMISSION)
+        },
+        onRequestDhizuku = {
+            dhizukuPermissionLauncher.launch(AndroidCapabilityState.DHIZUKU_PERMISSION)
+        },
         onOpenInstallPermission = { openUnknownSourcesSettings(context) },
         onOpenBatterySettings = { openBatterySettings(context) },
         onOpenAppSettings = { openAppDetails(context) }
@@ -129,6 +154,8 @@ private fun AndroidCapabilityCenterContent(
     onBack: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestLocalNetwork: () -> Unit,
+    onRequestShizuku: () -> Unit,
+    onRequestDhizuku: () -> Unit,
     onOpenInstallPermission: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenAppSettings: () -> Unit
@@ -180,7 +207,7 @@ private fun AndroidCapabilityCenterContent(
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                "${state.readyCount} of 5 ready",
+                                "${state.readyCount} of 7 ready",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -264,6 +291,42 @@ private fun AndroidCapabilityCenterContent(
                 )
             }
 
+            item {
+                CapabilityCard(
+                    icon = RockIcon.Security.vector(),
+                    title = "Shizuku / Sui",
+                    description = "Optional advanced installer permission (moe.shizuku.manager.permission.API_V23). " +
+                        "Shizuku must be installed and running; authorization can also be completed in Settings → Installation → Advanced Installer.",
+                    ready = state.shizukuAllowed,
+                    status = when {
+                        state.shizukuAllowed -> "Allowed"
+                        !state.shizukuInstalled -> "Shizuku app not found"
+                        else -> "Approval needed"
+                    },
+                    actionLabel = if (state.shizukuInstalled && !state.shizukuAllowed) {
+                        "Allow Shizuku"
+                    } else null,
+                    onAction = onRequestShizuku
+                )
+            }
+            item {
+                CapabilityCard(
+                    icon = RockIcon.Security.vector(),
+                    title = "Dhizuku",
+                    description = "Optional Dhizuku permission (com.rosan.dhizuku.permission.API) so Dhizuku can list and approve GitHub Rock. " +
+                        "Dhizuku must be installed and active as device owner for privileged operations.",
+                    ready = state.dhizukuAllowed,
+                    status = when {
+                        state.dhizukuAllowed -> "Allowed"
+                        !state.dhizukuInstalled -> "Dhizuku app not found"
+                        else -> "Approval needed"
+                    },
+                    actionLabel = if (state.dhizukuInstalled && !state.dhizukuAllowed) {
+                        "Allow Dhizuku"
+                    } else null,
+                    onAction = onRequestDhizuku
+                )
+            }
             item {
                 OutlinedButton(
                     onClick = onOpenAppSettings,
@@ -357,7 +420,17 @@ internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityStat
         apkInstallAllowed = apkInstallAllowed,
         batteryUnrestricted = batteryUnrestricted,
         deviceSdk = Build.VERSION.SDK_INT,
-        localNetworkAllowed = localNetworkAllowed
+        localNetworkAllowed = localNetworkAllowed,
+        shizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.SHIZUKU_PACKAGE),
+        shizukuAllowed = ContextCompat.checkSelfPermission(
+            context,
+            AndroidCapabilityState.SHIZUKU_PERMISSION
+        ) == PackageManager.PERMISSION_GRANTED,
+        dhizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.DHIZUKU_PACKAGE),
+        dhizukuAllowed = ContextCompat.checkSelfPermission(
+            context,
+            AndroidCapabilityState.DHIZUKU_PERMISSION
+        ) == PackageManager.PERMISSION_GRANTED
     )
 }
 
@@ -407,3 +480,9 @@ private fun openAppDetails(context: Context) {
         )
     }
 }
+
+private fun isPackageInstalled(context: Context, packageName: String): Boolean =
+    runCatching {
+        context.packageManager.getPackageInfo(packageName, 0)
+        true
+    }.getOrDefault(false)
