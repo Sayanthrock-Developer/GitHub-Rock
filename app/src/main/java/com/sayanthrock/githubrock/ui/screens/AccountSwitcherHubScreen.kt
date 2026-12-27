@@ -402,9 +402,17 @@ private fun AccountSwitchPanel(state: AccountSwitcherUiState, searchQuery: Strin
                     AccountManagementRow(
                         avatarUrl = account.avatarUrl,
                         title = account.name ?: account.login ?: "GitHub account",
-                        subtitle = "@${account.login ?: "unknown"}",
-                        active = connected && account.id == state.activeAccountId,
-                        actionLabel = if (connected && account.id == state.activeAccountId) "Active" else "Switch",
+                        subtitle = if (account.needsReauthentication) {
+                            "@${account.login ?: "unknown"} · Sign in again needed"
+                        } else {
+                            "@${account.login ?: "unknown"}"
+                        },
+                        active = connected && !account.needsReauthentication && account.id == state.activeAccountId,
+                        actionLabel = when {
+                            account.needsReauthentication -> "Sign in again"
+                            connected && account.id == state.activeAccountId -> "Active"
+                            else -> "Switch"
+                        },
                         onClick = { onSwitch(account.id) }
                     )
                 }
@@ -530,9 +538,33 @@ private fun AccessPanel(onOpenGitHubUrl: (String) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PanelTitle(RockIcon.Security, "Access & permissions", "Review GitHub-side authorization and security controls.")
             Text(
-                tr("GitHub Rock does not invent or mirror GitHub permission controls. Use GitHub's own security settings for authorization and access management."),
+                tr("GitHub Rock cannot grant itself permissions. On GitHub, install Sayanth Rock Mobile on all repositories and grant organization access so every option can work; only you can approve that there."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            OutlinedButton(
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.installUrl) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(RockIcon.OpenInNew.vector(), null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Install on all repositories"))
+            }
+            OutlinedButton(
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.manageInstallationsUrl) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(RockIcon.OpenInNew.vector(), null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Manage installed repositories"))
+            }
+            OutlinedButton(
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(RockIcon.OpenInNew.vector(), null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Grant organization access on GitHub"))
+            }
             OutlinedButton(
                 onClick = { onOpenGitHubUrl("https://github.com/settings/security") },
                 modifier = Modifier.fillMaxWidth()

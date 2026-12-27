@@ -22,7 +22,13 @@ data class StoredAccount(
     val login: String?,
     val name: String?,
     val avatarUrl: String?,
-    val tokens: StoredTokens
+    val tokens: StoredTokens,
+    /**
+     * True after GitHub stopped accepting this session (expired/revoked).
+     * The saved account itself is kept so the user can sign in again for
+     * the same account; only explicit logout/remove deletes it.
+     */
+    val needsReauthentication: Boolean = false
 )
 
 interface TokenStore {
@@ -37,6 +43,8 @@ interface TokenStore {
     fun updateActiveAccount(login: String, name: String?, avatarUrl: String?) {}
     fun switchAccount(accountId: String): Boolean = false
     fun removeAccount(accountId: String): Boolean = false
+    /** Keep the active account saved, but stop using its dead session. */
+    fun markActiveAccountNeedsReauthentication(): Boolean = false
     fun setActiveOrganization(login: String?) {}
     fun activeOrganization(): String? = null
     fun guestMode(): Boolean = false
@@ -60,13 +68,14 @@ class KeystoreTokenStore internal constructor(
         configuredClientId = BuildConfig.GITHUB_CLIENT_ID.trim()
     )
 
-    override fun read(): StoredTokens? = activeAccount()?.tokens
+    override fun read(): StoredTokens? =
+        activeAccount()?.takeUnless { it.needsReauthentication }?.tokens
     override fun save(tokens: StoredTokens) {
         synchronized(lock) {
             val active = activeAccountLocked()
             if (active == null) addAccountLocked(tokens, login = null, name = null, avatarUrl = null, activate = true)
             else {
-                writeAccount(active.copy(tokens = tokens))
+                writeAccount(active.copy(tokens = tokens, needsReauthentication = false))
                 invalidateCacheLocked()
             }
         }
@@ -74,7 +83,7 @@ class KeystoreTokenStore internal constructor(
     override fun saveForAccount(accountId: String, tokens: StoredTokens): Boolean {
         synchronized(lock) {
             val account = accountsLocked().firstOrNull { it.id == accountId } ?: return false
-            writeAccount(account.copy(tokens = tokens))
+            writeAccount(account.copy(tokens = tokens, needsReauthentication = false))
             invalidateCacheLocked()
             return true
         }
@@ -107,7 +116,7 @@ class KeystoreTokenStore internal constructor(
             accountsLocked().filter { it.id != active.id && it.login.equals(normalized, ignoreCase = true) }
                 .forEach { removeAccountLocked(it.id) }
             preferences.edit().apply {
-                putAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl))
+                putAccount(active.copy(login = normalized, name = name, avatarUrl = avatarUrl, needsReauthentication = false))
                 putString(KEY_ACTIVE_ID, active.id)
             }.commit()
             invalidateCacheLocked()
@@ -124,6 +133,17 @@ class KeystoreTokenStore internal constructor(
     }
 
     override fun removeAccount(accountId: String): Boolean = synchronized(lock) { removeAccountLocked(accountId) }
+
+    override fun markActiveAccountNeedsReauthentication(): Boolean {
+        synchronized(lock) {
+            val active = activeAccountLocked() ?: return false
+            if (!active.needsReauthentication) {
+                writeAccount(active.copy(needsReauthentication = true))
+                invalidateCacheLocked()
+            }
+            return true
+        }
+    }
 
     override fun setActiveOrganization(login: String?) {
         synchronized(lock) {
@@ -220,6 +240,7 @@ class KeystoreTokenStore internal constructor(
             remove(KEY_ACCOUNT_PREFIX + encoded(accountId) + SUFFIX_REFRESH)
             remove(KEY_ACCOUNT_PREFIX + encoded(accountId) + SUFFIX_ACCESS_EXPIRY)
             remove(KEY_ACCOUNT_PREFIX + encoded(accountId) + SUFFIX_REFRESH_EXPIRY)
+            remove(KEY_ACCOUNT_PREFIX + encoded(accountId) + SUFFIX_NEEDS_REAUTH)
             putInt(KEY_COUNT, remaining.size)
             for (i in 0 until current.size) remove(KEY_ID_PREFIX + i)
             remaining.forEachIndexed { newIndex, account -> putString(KEY_ID_PREFIX + newIndex, account.id) }
@@ -248,6 +269,7 @@ class KeystoreTokenStore internal constructor(
         putString(key + SUFFIX_REFRESH, account.tokens.refreshToken)
         putLongOrRemove(key + SUFFIX_ACCESS_EXPIRY, account.tokens.accessExpiresAtEpochSeconds)
         putLongOrRemove(key + SUFFIX_REFRESH_EXPIRY, account.tokens.refreshExpiresAtEpochSeconds)
+        putBoolean(key + SUFFIX_NEEDS_REAUTH, account.needsReauthentication)
         putString(KEY_CLIENT_ID, configuredClientId)
     }
 
@@ -267,7 +289,8 @@ class KeystoreTokenStore internal constructor(
                 refreshToken = preferences.getString(key + SUFFIX_REFRESH, null),
                 accessExpiresAtEpochSeconds = preferences.longOrNull(key + SUFFIX_ACCESS_EXPIRY),
                 refreshExpiresAtEpochSeconds = preferences.longOrNull(key + SUFFIX_REFRESH_EXPIRY)
-            )
+            ),
+            needsReauthentication = preferences.getBoolean(key + SUFFIX_NEEDS_REAUTH, false)
         )
     }
 
@@ -343,6 +366,7 @@ class KeystoreTokenStore internal constructor(
         const val SUFFIX_REFRESH = "_refresh"
         const val SUFFIX_ACCESS_EXPIRY = "_access_expiry"
         const val SUFFIX_REFRESH_EXPIRY = "_refresh_expiry"
+        const val SUFFIX_NEEDS_REAUTH = "_needs_reauth"
         const val LEGACY_ACCESS = "access_token"
         const val LEGACY_REFRESH = "refresh_token"
         const val LEGACY_ACCESS_EXPIRY = "access_expiry"
