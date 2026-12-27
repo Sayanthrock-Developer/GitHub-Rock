@@ -18,9 +18,9 @@ class InstalledAppScanner(private val context: Context) {
         val installed = runCatching {
             if (Build.VERSION.SDK_INT >= 33)
                 pm.getInstalledApplications(
-                    PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                    PackageManager.ApplicationInfoFlags.of(0L)
                 )
-            else pm.getInstalledApplications(PackageManager.MATCH_ALL)
+            else pm.getInstalledApplications(0)
         }.getOrDefault(emptyList())
 
         return installed.mapNotNull { installedInfo ->
