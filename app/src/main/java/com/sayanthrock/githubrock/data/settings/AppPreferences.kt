@@ -28,6 +28,24 @@ import kotlinx.coroutines.flow.retryWhen
 
 private val Context.dataStore by preferencesDataStore(name = "github_rock_preferences")
 
+/**
+ * Stable on-phone keys for unsent issue / pull-request comment drafts.
+ * Owner and repository are case-insensitive on GitHub, so they are stored
+ * lower-case; issue and pull-request drafts never share a key.
+ */
+object CommentDraftKey {
+    fun issue(owner: String, repo: String, number: Int): String? = build("issue", owner, repo, number)
+    fun pull(owner: String, repo: String, number: Int): String? = build("pull", owner, repo, number)
+
+    private fun build(kind: String, owner: String, repo: String, number: Int): String? {
+        val cleanOwner = owner.trim().lowercase()
+        val cleanRepo = repo.trim().lowercase()
+        if (cleanOwner.isBlank() || cleanRepo.isBlank() || number <= 0) return null
+        if ('/' in cleanOwner || '/' in cleanRepo) return null
+        return "$kind:$cleanOwner/$cleanRepo#$number"
+    }
+}
+
 enum class ThemeMode { System, Light, Dark; companion object { fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: System } }
 enum class RockSurfaceStyle { Solid, Soft, Glass, Frosted, Adaptive; companion object { fun fromStored(value: String?): RockSurfaceStyle = entries.firstOrNull { it.name == value } ?: Adaptive } }
 enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: ExtraRounded } }
@@ -551,6 +569,20 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         context.dataStore.edit { preferences -> val current = preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.filter(String::isNotBlank).orEmpty(); val updated = buildList { add(normalized); current.filterNot { it.equals(normalized, ignoreCase = true) }.forEach(::add) }.take(MAX_SEARCH_HISTORY); preferences[REPOSITORY_SEARCH_HISTORY] = updated.joinToString(HISTORY_SEPARATOR) }
     }
     suspend fun clearRepositorySearchHistory() = context.dataStore.edit { it.remove(REPOSITORY_SEARCH_HISTORY) }
+
+    /** Unsent comment draft kept on this phone for one issue or pull request. */
+    fun commentDraft(key: String): Flow<String> =
+        safeData.map { it.safe(stringPreferencesKey("comment_draft_$key")).orEmpty() }
+
+    /** Blank text removes the draft; very long drafts are capped, never sent anywhere. */
+    suspend fun setCommentDraft(key: String, text: String) {
+        val preferenceKey = stringPreferencesKey("comment_draft_$key")
+        context.dataStore.edit { preferences ->
+            if (text.isBlank()) preferences.remove(preferenceKey)
+            else preferences[preferenceKey] = text.take(MAX_COMMENT_DRAFT_LENGTH)
+        }
+    }
+    suspend fun clearCommentDraft(key: String) = setCommentDraft(key, "")
     suspend fun setWhatsNewTranslationLanguage(language: String?) = context.dataStore.edit { preferences ->
         if (language.isNullOrBlank() || language == "en") preferences.remove(WHATS_NEW_TRANSLATION_LANGUAGE)
         else preferences[WHATS_NEW_TRANSLATION_LANGUAGE] = language
@@ -583,6 +615,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     private companion object {
         const val HISTORY_SEPARATOR = "\u001F"
         const val MAX_SEARCH_HISTORY = 8
+        const val MAX_COMMENT_DRAFT_LENGTH = 20_000
         const val MAX_ACCENT_HISTORY = 8
         val APP_LANGUAGE_TAG = stringPreferencesKey("app_language_tag"); val THEME_MODE = stringPreferencesKey("theme_mode"); val SURFACE_STYLE = stringPreferencesKey("surface_style"); val SHAPE_PRESET = stringPreferencesKey("shape_preset"); val SHAPE_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("shape_scale"); val SURFACE_OPACITY = androidx.datastore.preferences.core.floatPreferencesKey("surface_opacity"); val SURFACE_BORDER = androidx.datastore.preferences.core.floatPreferencesKey("surface_border"); val SURFACE_ELEVATION = androidx.datastore.preferences.core.floatPreferencesKey("surface_elevation"); val SURFACE_BLUR = androidx.datastore.preferences.core.floatPreferencesKey("surface_blur"); val SURFACE_CONTRAST = androidx.datastore.preferences.core.floatPreferencesKey("surface_contrast"); val BACKGROUND_DEPTH = androidx.datastore.preferences.core.floatPreferencesKey("background_depth"); val THEME_STYLE = stringPreferencesKey("theme_style"); val GLASS_BLUR = stringPreferencesKey("glass_blur"); val DISPLAY_BACKGROUND_STYLE = stringPreferencesKey("display_background_style"); val GLOW_ANIMATED = booleanPreferencesKey("glow_animated"); val ACCENT_COLOR = stringPreferencesKey("accent_color"); val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex"); val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors"); val DISPLAY_SIZE = stringPreferencesKey("display_size"); val DISPLAY_REFRESH_RATE = stringPreferencesKey("display_refresh_rate"); val FONT_SIZE = stringPreferencesKey("font_size"); val FONT_WEIGHT = stringPreferencesKey("font_weight"); val FONT_FAMILY = stringPreferencesKey("font_family"); val LOADING_STYLE = stringPreferencesKey("loading_style"); val LOADING_STYLE_BY_LOCATION = stringPreferencesKey("loading_style_by_location"); val ANIMATION_STYLE = stringPreferencesKey("animation_style"); val ANIMATION_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("animation_speed"); val CODE_COLOR_STYLE = stringPreferencesKey("code_color_style"); val LOG_DISPLAY_STYLE = stringPreferencesKey("log_display_style"); val NAVIGATION_BAR_STYLE = stringPreferencesKey("navigation_bar_style"); val NAVIGATION_ITEMS = stringPreferencesKey("navigation_items"); val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val TRUE_BLACK = booleanPreferencesKey("true_black"); val SHOW_IMAGES = booleanPreferencesKey("show_images")
         val HIDDEN_REPOSITORIES = stringSetPreferencesKey("hidden_repositories"); val REMOTE_IMAGES_ALL = booleanPreferencesKey("remote_images_all"); val REMOTE_IMAGES_AVATARS = stringPreferencesKey("remote_images_avatars"); val REMOTE_IMAGES_REPOSITORY_ARTWORK = stringPreferencesKey("remote_images_repository_artwork"); val REMOTE_IMAGES_PROFILE_REPOSITORY = stringPreferencesKey("remote_images_profile_repository"); val REMOTE_IMAGES_NETWORK = stringPreferencesKey("remote_images_network"); val REMOTE_IMAGES_QUALITY = stringPreferencesKey("remote_images_quality"); val REMOTE_IMAGES_CACHE = booleanPreferencesKey("remote_images_cache"); val REMOTE_IMAGES_SHAPE = stringPreferencesKey("remote_images_shape"); val REMOTE_IMAGES_SIZE = stringPreferencesKey("remote_images_size"); val REMOTE_IMAGES_PLACEHOLDER = stringPreferencesKey("remote_images_placeholder"); val REMOTE_IMAGES_ANIMATION = stringPreferencesKey("remote_images_animation")
