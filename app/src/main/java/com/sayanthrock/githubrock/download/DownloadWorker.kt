@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -208,6 +209,7 @@ class DownloadWorker @AssistedInject constructor(
             // is labelled as such everywhere; it is never claimed verified.
 
             var signingBlocked = false
+            var downloadedPackage: String? = null
             var signingBlockReason: String? = null
 
             if (name.endsWith(".apk", ignoreCase = true)) {
@@ -220,6 +222,7 @@ class DownloadWorker @AssistedInject constructor(
                     previousPermissions = previous?.permissions?.split("\n")?.filter(String::isNotBlank).orEmpty(),
                     previousCertificateSha256 = previous?.certificateSha256
                 )
+                downloadedPackage = inspection.packageName.takeIf(String::isNotBlank)
                 repository.updateSecurity(
                     id = id,
                     packageName = inspection.packageName,
@@ -331,7 +334,7 @@ class DownloadWorker @AssistedInject constructor(
             if (terminalState == DownloadState.INSTALLABLE) {
                 repository.exportApkIfConfigured(final, name)
             }
-            notifyFinished(id, name, success = true)
+            notifyFinished(id, name, success = true, file = final, packageName = downloadedPackage)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -500,8 +503,8 @@ class DownloadWorker @AssistedInject constructor(
         }
     }
 
-    /** Posts a tappable completion/failure notification once the transfer ends. */
-    private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean) {
+    /** Posts completion/failure notification; success carries Install/Open/Share actions. */
+    private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean, file: File? = null, packageName: String? = null) {
         runCatching {
             ensureDownloadChannel()
             val launchIntent = applicationContext.packageManager
@@ -513,7 +516,7 @@ class DownloadWorker @AssistedInject constructor(
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             }
-            val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
+            val builder = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(if (success) "Download complete" else "Download failed")
                 .setContentText(
@@ -523,9 +526,43 @@ class DownloadWorker @AssistedInject constructor(
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
                 .apply { pendingIntent?.let(::setContentIntent) }
-                .build()
+            if (success && file?.isFile == true) {
+                val uri = FileProvider.getUriForFile(applicationContext, "${applicationContext.packageName}.files", file)
+                val isApk = fileName.endsWith(".apk", ignoreCase = true)
+                val mime = if (isApk) "application/vnd.android.package-archive" else "application/octet-stream"
+                fun action(code: Int, intent: Intent): PendingIntent = PendingIntent.getActivity(
+                    applicationContext, notificationId(downloadId) * 10 + code, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (isApk) {
+                    val install = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        clipData = android.content.ClipData.newRawUri(fileName, uri)
+                    }
+                    builder.addAction(R.drawable.ic_notification, "Install", action(1, install))
+                }
+                val openIntent = packageName?.let {
+                    applicationContext.packageManager.getLaunchIntentForPackage(it)
+                }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    clipData = android.content.ClipData.newRawUri(fileName, uri)
+                }
+                builder.addAction(R.drawable.ic_notification, "Open", action(2, openIntent))
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, fileName)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = android.content.ClipData.newRawUri(fileName, uri)
+                }
+                val chooser = Intent.createChooser(share, "Share $fileName")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                builder.addAction(R.drawable.ic_notification, "Share", action(3, chooser))
+            }
             val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
-            manager.notify(notificationId(downloadId), notification)
+            manager.notify(notificationId(downloadId), builder.build())
         }
     }
 
