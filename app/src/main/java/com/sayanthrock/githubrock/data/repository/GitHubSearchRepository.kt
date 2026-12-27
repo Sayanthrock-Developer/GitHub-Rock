@@ -74,7 +74,7 @@ class GitHubSearchRepository @Inject constructor(
 
     suspend fun issues(query: String, page: Int, perPage: Int = 30): IssueSearchPage =
         withContext(Dispatchers.IO) {
-            val response = api.searchIssues(query, perPage = perPage, page = page)
+            val response = api.searchIssues(issueSearchQuery(query), perPage = perPage, page = page)
             IssueSearchPage(response.items, RepositoryPaging.hasMore(page, perPage, response.totalCount, response.items.size))
         }
 
@@ -112,4 +112,12 @@ class GitHubSearchRepository @Inject constructor(
             )
         }
     }
+}
+
+
+/** GitHub search/issues also returns pull requests; force issue-only results. */
+internal fun issueSearchQuery(query: String): String {
+    val cleaned = query.split(Regex("\\s+")).filterNot { it.startsWith("type:", ignoreCase = true) }
+        .joinToString(" ").trim()
+    return listOf(cleaned, "type:issue").filter { it.isNotBlank() }.joinToString(" ")
 }

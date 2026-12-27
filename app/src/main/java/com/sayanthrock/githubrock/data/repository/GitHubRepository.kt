@@ -309,7 +309,7 @@ class GitHubRepository @Inject constructor(
         owner,
         repo,
         releaseId,
-        UpdateReleaseRequest(name.takeIf { it.isNotBlank() }, body.takeIf { it.isNotBlank() }, draft, prerelease)
+        PatchBodies.release(name, body, draft, prerelease)
     )
 
     suspend fun remember(repository: GitHubRepositoryModel) = recentDao.upsert(
@@ -346,7 +346,7 @@ class GitHubRepository @Inject constructor(
     suspend fun updateIssueState(owner: String, repo: String, issueNumber: Int, state: String): GitHubIssue {
         val normalized = state.trim().lowercase(Locale.ROOT)
         check(normalized in ISSUE_STATES) { "Issue state must be open or closed" }
-        return api.updateIssue(owner, repo, issueNumber, UpdateIssueRequest(state = normalized))
+        return api.updateIssue(owner, repo, issueNumber, PatchBodies.issueState(normalized))
     }
 
     suspend fun updateIssueMetadata(
@@ -360,7 +360,7 @@ class GitHubRepository @Inject constructor(
         owner,
         repo,
         issueNumber,
-        UpdateIssueRequest(labels = labels, assignees = assignees, milestone = milestone)
+        PatchBodies.issueMetadata(labels, assignees, milestone)
     )
 
     suspend fun addIssueReaction(owner: String, repo: String, issueNumber: Int, content: String) =
