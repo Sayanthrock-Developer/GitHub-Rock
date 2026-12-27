@@ -68,7 +68,7 @@ private fun SecurityAdvisoryCard(advisory: SecurityAdvisory, onOpenUrl: (String)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(advisory.summary.ifBlank { advisory.ghsaId }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                advisory.severity?.takeIf(String::isNotBlank)?.let { severity -> AssistChip(onClick = {}, label = { Text(severity.uppercase()) }) }
+                advisory.severity?.takeIf(String::isNotBlank)?.let { severity -> AssistChip(onClick = {}, enabled = false, label = { Text(severity.uppercase()) }) }
                 Text(advisory.ghsaId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 advisory.cveId?.takeIf(String::isNotBlank)?.let { cve -> Text(cve, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }

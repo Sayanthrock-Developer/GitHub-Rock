@@ -110,7 +110,7 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/actions/jobs/{jobId}/logs") suspend fun workflowJobLogs(@Path("owner") owner: String, @Path("repo") repo: String, @Path("jobId") jobId: Long): Response<ResponseBody>
     @GET("repos/{owner}/{repo}/issues") suspend fun issues(@Path("owner") owner: String, @Path("repo") repo: String, @Query("state") state: String = "open", @Query("per_page") perPage: Int = 30): List<GitHubIssue>
     @POST("repos/{owner}/{repo}/issues") suspend fun createIssue(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: CreateIssueRequest): GitHubIssue
-    @PATCH("repos/{owner}/{repo}/issues/{issueNumber}") suspend fun updateIssue(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int, @Body request: UpdateIssueRequest): GitHubIssue
+    @PATCH("repos/{owner}/{repo}/issues/{issueNumber}") suspend fun updateIssue(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int, @Body request: JsonObject): GitHubIssue
     @POST("repos/{owner}/{repo}/issues/{issueNumber}/reactions") suspend fun addIssueReaction(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int, @Body request: IssueReactionRequest): IssueReaction
     @GET("repos/{owner}/{repo}/pulls") suspend fun pullRequests(@Path("owner") owner: String, @Path("repo") repo: String, @Query("state") state: String = "open", @Query("per_page") perPage: Int = 30): List<PullRequestSummary>
     @GET("repos/{owner}/{repo}/actions/workflows") suspend fun workflows(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): WorkflowList
@@ -126,7 +126,7 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/security-advisories") suspend fun securityAdvisories(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<SecurityAdvisory>>
     @GET("repos/{owner}/{repo}/releases/latest") suspend fun latestRelease(@Path("owner") owner: String, @Path("repo") repo: String): Release
     @GET("repos/{owner}/{repo}/releases") suspend fun releases(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30): List<Release>
-    @PATCH("repos/{owner}/{repo}/releases/{releaseId}") suspend fun updateRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Body request: UpdateReleaseRequest): Release
+    @PATCH("repos/{owner}/{repo}/releases/{releaseId}") suspend fun updateRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Body request: JsonObject): Release
     @DELETE("repos/{owner}/{repo}/releases/{releaseId}") suspend fun deleteRelease(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long): Response<Unit>
 
     // --- Sayanth Rock Mobile GitHub App connection state ---
