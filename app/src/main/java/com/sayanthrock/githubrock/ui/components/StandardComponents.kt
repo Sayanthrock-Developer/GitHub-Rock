@@ -82,7 +82,7 @@ import com.sayanthrock.githubrock.ui.theme.tabular
 @Composable
 fun rockTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
     containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
-    scrolledContainerColor = rockSurfaceColor(RockSurfaceRole.Header).copy(alpha = 0.97f),
+    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
     navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
     titleContentColor = MaterialTheme.colorScheme.onSurface,
     actionIconContentColor = MaterialTheme.colorScheme.onSurface,
