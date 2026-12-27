@@ -311,7 +311,10 @@ fun NativeProfileScreen(
                         Icon(Icons.Default.Refresh, contentDescription = tr("Refresh profile"))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+                )
             )
         }
     ) { padding ->

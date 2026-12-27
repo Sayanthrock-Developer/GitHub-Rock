@@ -184,7 +184,10 @@ fun ProfileLibraryScreen(section: ProfileLibrarySection, onBack: () -> Unit, onO
                 }
                 IconButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), "Refresh ${section.title}") }
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+            )
         )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

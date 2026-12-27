@@ -75,6 +75,9 @@ import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.core.util.ExternalActionResult
+import com.sayanthrock.githubrock.core.util.ExternalAppActions
+import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.updates.ExodusPrivacy
 import androidx.core.content.FileProvider
 import java.io.File
@@ -483,6 +486,7 @@ private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Uni
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
     val details by produceState<InstalledAppDetails?>(initialValue = null, app.packageName) {
         value = withContext(Dispatchers.IO) { loadInstalledAppDetails(context, app.packageName) }
     }
@@ -539,11 +543,25 @@ private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Uni
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
-                context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { intent ->
+                val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
+                if (intent == null) {
+                    externalPrompt = ExternalActionResult.Failed(
+                        "This app has no launcher screen to open."
+                    )
+                } else {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { context.startActivity(intent) }
+                        .onFailure {
+                            externalPrompt = ExternalActionResult.Failed(
+                                "Could not open this app: " + (it.message ?: it.javaClass.simpleName)
+                            )
+                        }
                 }
             }) { Text(tr("Open")) }
+            OutlinedButton(onClick = {
+                val result = ExternalAppActions.inspectWithAppManager(context, app.packageName)
+                if (result !is ExternalActionResult.Started) externalPrompt = result
+            }) { Text(tr("Inspect with App Manager")) }
             OutlinedButton(onClick = {
                 runCatching {
                     context.startActivity(
@@ -607,6 +625,7 @@ private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Uni
         }
         Spacer(Modifier.size(12.dp))
     }
+    ExternalActionPrompt(externalPrompt) { externalPrompt = null }
 }
 
 @Composable

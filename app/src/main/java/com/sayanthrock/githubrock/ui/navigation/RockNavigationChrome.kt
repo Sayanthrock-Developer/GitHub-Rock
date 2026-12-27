@@ -73,6 +73,7 @@ import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
 import com.sayanthrock.githubrock.ui.components.liquidGlassSpecular
+import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -170,17 +171,37 @@ internal fun topLevelNavigationRoute(route: String?): String? {
         route == TopDestinationV2.Explore.route -> TopDestinationV2.Repositories.route
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
             route == "settings" || route == "more-options" ||
-            route == "app-customization" || route == "app-information" ||
+            route.startsWith("app-customization") || route == "app-information" ||
             route == "features-preview" || route == "notifications" ||
             route == "forge-connections" || route == "diagnostics" ||
-            route == "advanced-installer" || route == "custom-properties" -> TopDestinationV2.Profile.route
+            route == "advanced-installer" || route == "custom-properties" ||
+            route == "translator-settings" -> TopDestinationV2.Profile.route
         else -> null
     }
 }
 
+private fun isSettingsChildRoute(route: String): Boolean =
+    route.startsWith("app-customization") || route in SETTINGS_CHILD_ROUTES
+
+private val SETTINGS_CHILD_ROUTES = setOf(
+    "settings",
+    "more-options",
+    "app-information",
+    "features-preview",
+    "forge-connections",
+    "diagnostics",
+    "advanced-installer",
+    "custom-properties",
+    "translator-settings",
+    "accounts-organizations",
+)
+
 internal fun selectedNavigationRoute(route: String?, destinations: List<TopDestinationV2>): String? {
     if (destinations.isEmpty()) return null
     if (route != null && destinations.any { it.route == route }) return route
+    if (route != null && isSettingsChildRoute(route) && destinations.any { it == TopDestinationV2.Options }) {
+        return TopDestinationV2.Options.route
+    }
     val mapped = topLevelNavigationRoute(route)
     if (mapped != null && destinations.any { it.route == mapped }) return mapped
     // Customised bars may not contain the mapped tab; highlight Home when it
@@ -226,8 +247,8 @@ private fun PremiumBottomBar(
     val selectedDestination = destinations[selectedIndex]
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val barHeight = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 60.dp
-        NavigationBarStyle.DotIndicator -> 62.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 64.dp
+        NavigationBarStyle.DotIndicator -> 68.dp
         else -> 74.dp
     }
     val horizontalInset = when (style) {
@@ -255,6 +276,7 @@ private fun PremiumBottomBar(
         NavigationBarStyle.PillLabel -> true
         else -> false
     }
+    val liquidGlass = LocalLiquidGlass.current
 
     Box(
         modifier = modifier
@@ -280,11 +302,18 @@ private fun PremiumBottomBar(
             border = when {
                 isTransparentBar -> null
                 style == NavigationBarStyle.GlassDock -> rockSurfaceBorder(RockSurfaceRole.Navigation)
+                style == NavigationBarStyle.GradientBar -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 style == NavigationBarStyle.NeonGlow -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                 else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
             },
             tonalElevation = 0.dp,
-            shadowElevation = if (style == NavigationBarStyle.GlassDock) 10.dp else 8.dp
+            shadowElevation = if (
+                isTransparentBar ||
+                liquidGlass ||
+                style == NavigationBarStyle.GlassDock ||
+                style == NavigationBarStyle.NeonGlow ||
+                style == NavigationBarStyle.GradientBar
+            ) 0.dp else 6.dp
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -349,7 +378,7 @@ private fun PremiumBottomBar(
                     Modifier
                         .offset(
                             x = indicatorOffset,
-                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 13.dp else 0.dp
+                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 10.dp else 0.dp
                         )
                         .width(indicatorWidth)
                         .then(
@@ -507,7 +536,9 @@ private fun PremiumNavItem(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .padding(bottom = if (style == NavigationBarStyle.DotIndicator) 8.dp else 0.dp)
         ) {
             Box(contentAlignment = Alignment.TopEnd) {
                 Icon(
@@ -538,6 +569,17 @@ private fun PremiumNavItem(
             }
             if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
                 if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
+                val computedFontSp = run {
+                    val base = when {
+                        style == NavigationBarStyle.Compact -> 10f
+                        style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
+                        else -> 11f
+                    }
+                    val labelLength = tr(destination.label).length.coerceAtLeast(1)
+                    val fit = (width.value - 10f) / (labelLength * 0.60f)
+                    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    minOf(base, fit / fontScale).coerceIn(8.5f, base)
+                }
                 Text(
                     text = tr(destination.label),
                     maxLines = 1,
@@ -550,19 +592,9 @@ private fun PremiumNavItem(
                     // Auto-fit: shrink the label so long names ("Downloads")
                     // are never truncated ("Downlo...") on narrow tabs or at
                     // large font scales / high DPI.
-                    fontSize = run {
-                        val base = when {
-                            style == NavigationBarStyle.Compact -> 10f
-                            style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
-                            else -> 11f
-                        }
-                        val labelLength = tr(destination.label).length.coerceAtLeast(1)
-                        val fit = (width.value - 10f) / (labelLength * 0.60f)
-                        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                        minOf(base, fit / fontScale).coerceIn(8.5f, base).sp
-                    },
+                    fontSize = computedFontSp.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    lineHeight = 13.sp
+                    lineHeight = (computedFontSp + 2f).sp
                 )
             }
         }

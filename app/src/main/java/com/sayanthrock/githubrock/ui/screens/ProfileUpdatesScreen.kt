@@ -116,7 +116,8 @@ fun ProfileUpdatesScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
                 )
             )
         }
@@ -361,7 +362,10 @@ private fun GitHubNotificationsScreen(
                 title = { Column { Text(tr("Notifications"), fontWeight = FontWeight.Bold); Text(if (state.unreadCount == 0) "All caught up" else "${state.unreadCount} unread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = "Back") } },
                 actions = { IconButton(onClick = viewModel::refresh) { Icon(RockIcon.Refresh.vector(), contentDescription = "Refresh") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+                )
             )
         }
     ) { padding ->

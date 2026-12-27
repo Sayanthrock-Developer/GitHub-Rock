@@ -79,7 +79,7 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceTokens
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(RockSpacing.md),
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     selected: Boolean = false,
     enabled: Boolean = true,
@@ -121,8 +121,8 @@ fun GlassCard(
     )
     val shadow by animateDpAsState(
         targetValue = when {
-            selected -> 7.dp
-            liquid -> 4.dp
+            liquid -> 0.dp
+            selected -> 5.dp
             else -> 3.dp
         },
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else RockMotion.Standard),

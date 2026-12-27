@@ -50,6 +50,7 @@ class SetupExperienceTest {
         SetupNavigationChoice.entries.forEach { choice ->
             assertEquals(choice, setupNavigationChoiceFor(choice.style))
         }
+        assertEquals(SetupNavigationChoice.Glass, setupNavigationChoiceFor(NavigationBarStyle.NeonGlow))
     }
 
     @Test

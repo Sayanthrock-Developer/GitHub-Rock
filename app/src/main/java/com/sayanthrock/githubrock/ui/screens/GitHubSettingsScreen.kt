@@ -62,6 +62,7 @@ import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
 import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
+import com.sayanthrock.githubrock.ui.components.rockTopAppBarColors
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
@@ -82,6 +83,7 @@ fun GitHubSettingsScreen(
     @Suppress("UNUSED_PARAMETER") onOpenDiagnostics: () -> Unit = {},
     onOpenCustomProperties: () -> Unit = {},
     onOpenTranslator: () -> Unit = {},
+    onOpenNavigationBar: () -> Unit = onOpenAppearance,
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
     notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
 ) {
@@ -108,17 +110,17 @@ fun GitHubSettingsScreen(
             TopAppBar(
                 title = { Text(tr("Account settings"), fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = rockTopAppBarColors()
             )
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(
-                start = RockSpacing.screen,
+                start = 16.dp,
                 top = RockSpacing.sm,
-                end = RockSpacing.screen,
-                bottom = RockSpacing.xxl + RockSpacing.xxs
+                end = 16.dp,
+                bottom = RockSpacing.xxl
             ),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
@@ -266,7 +268,7 @@ fun GitHubSettingsScreen(
             item { StandardSectionHeader("Navigation") }
             item {
                 StandardSettingsGroup {
-                    SettingsRow(RockIcon.ViewCompact, "Navigation bar", "Customize the navigation bar style and presentation") { onOpenAppearance() }
+                    SettingsRow(RockIcon.ViewCompact, "Navigation bar", "Customize the navigation bar style and presentation") { onOpenNavigationBar() }
                 }
             }
 

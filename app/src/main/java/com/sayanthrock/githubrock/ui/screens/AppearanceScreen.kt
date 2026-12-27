@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -131,6 +132,7 @@ import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
 import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
+import com.sayanthrock.githubrock.ui.components.rockTopAppBarColors
 import com.sayanthrock.githubrock.ui.navigation.TopDestinationV2
 import com.sayanthrock.githubrock.ui.navigation.customizableTopDestinations
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
@@ -142,7 +144,11 @@ import com.sayanthrock.githubrock.ui.theme.parseAccentHex
 import java.util.Locale
 
 @Composable
-fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltViewModel()) {
+fun AppearanceScreen(
+    onBack: () -> Unit,
+    startAtNavigation: Boolean = false,
+    viewModel: AppearanceViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val forgeHosts by viewModel.forgeHosts.collectAsStateWithLifecycle()
     val downloadsWifiOnly by viewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
@@ -155,6 +161,7 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
     AppearanceContent(
         state = state,
         onBack = onBack,
+        startAtNavigation = startAtNavigation,
         onThemeMode = viewModel::setThemeMode,
         onDesignPreset = viewModel::applyDesignPreset,
         onSurfaceStyle = viewModel::setSurfaceStyle,
@@ -275,10 +282,17 @@ fun AppearanceContent(
     downloadMirror: DownloadMirrorSettings = DownloadMirrorSettings(),
     onDownloadMirror: (DownloadMirrorSettings) -> Unit = {},
     onResetDownloadMirror: () -> Unit = {},
+    startAtNavigation: Boolean = false,
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var showAccentPicker by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(startAtNavigation) {
+        if (startAtNavigation) {
+            listState.scrollToItem(12)
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -297,13 +311,14 @@ fun AppearanceContent(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = rockTopAppBarColors(),
             )
         },
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(RockSpacing.md, RockSpacing.sm, RockSpacing.md, RockSpacing.xxl + RockSpacing.xxl),
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp, RockSpacing.sm, 16.dp, RockSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md),
         ) {
             item {

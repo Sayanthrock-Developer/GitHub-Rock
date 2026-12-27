@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -134,98 +135,94 @@ fun FeaturePreviewScreen(
     val totalWebDestinations = webSections.sumOf { it.destinations.size }
     val visibleWebDestinations = visibleWebSections.sumOf { it.destinations.size }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = {
-                TopAppBar(
-                    title = { Text(tr("All GitHub")) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = tr("Back"))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
-                    )
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(tr("All GitHub")) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = tr("Back"))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+                )
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                FeaturePreviewHero(
+                    webDestinationCount = totalWebDestinations,
+                    onOpenGitHubUrl = onOpenGitHubUrl
                 )
             }
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 44.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                item {
-                    FeaturePreviewHero(
-                        webDestinationCount = totalWebDestinations,
+            item { CopilotFusionEntryCard(onClick = { showCopilotFusion = true }) }
+            item { GitHubWebAccessNote() }
+            item {
+                GitHubWebSearch(
+                    query = webQuery,
+                    visibleCount = visibleWebDestinations,
+                    totalCount = totalWebDestinations,
+                    onQueryChange = { webQuery = it }
+                )
+            }
+
+            visibleWebSections.forEach { section ->
+                item(key = "web-${section.id}") {
+                    GitHubWebSectionCard(
+                        section = section,
                         onOpenGitHubUrl = onOpenGitHubUrl
                     )
                 }
-                item { CopilotFusionEntryCard(onClick = { showCopilotFusion = true }) }
-                item { GitHubWebAccessNote() }
-                item {
-                    GitHubWebSearch(
-                        query = webQuery,
-                        visibleCount = visibleWebDestinations,
-                        totalCount = totalWebDestinations,
-                        onQueryChange = { webQuery = it }
+            }
+            if (visibleWebSections.isEmpty()) {
+                item { EmptyGitHubWebSearch(query = webQuery) }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        tr("Native product coverage"),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        tr("See which workflows are native today, require a connected account, or are not supported natively and open on GitHub web instead."),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
-
-                visibleWebSections.forEach { section ->
-                    item(key = "web-${section.id}") {
-                        GitHubWebSectionCard(
-                            section = section,
-                            onOpenGitHubUrl = onOpenGitHubUrl
-                        )
-                    }
-                }
-                if (visibleWebSections.isEmpty()) {
-                    item { EmptyGitHubWebSearch(query = webQuery) }
-                }
-
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            tr("Native product coverage"),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            tr("See which workflows are native today, require a connected account, or are not supported natively and open on GitHub web instead."),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-                item { FeatureFilterRow(selected = filter, onSelected = { filter = it }) }
-
-                categories.forEach { category ->
-                    val visible = category.features.filter { feature ->
-                        when (filter) {
-                            FeatureFilter.All -> true
-                            FeatureFilter.Ready -> feature.availability == FeatureAvailability.Ready
-                            FeatureFilter.Connected -> feature.availability == FeatureAvailability.Connected
-                            FeatureFilter.NotSupported -> feature.availability == FeatureAvailability.NotSupported
-                        }
-                    }
-                    if (visible.isNotEmpty()) {
-                        item(key = category.title) {
-                            FeatureCategoryCard(category = category, features = visible)
-                        }
-                    }
-                }
-
-                item { CustomerWorkflowSection() }
-                item { HonestPreviewNote() }
             }
+            item { FeatureFilterRow(selected = filter, onSelected = { filter = it }) }
+
+            categories.forEach { category ->
+                val visible = category.features.filter { feature ->
+                    when (filter) {
+                        FeatureFilter.All -> true
+                        FeatureFilter.Ready -> feature.availability == FeatureAvailability.Ready
+                        FeatureFilter.Connected -> feature.availability == FeatureAvailability.Connected
+                        FeatureFilter.NotSupported -> feature.availability == FeatureAvailability.NotSupported
+                    }
+                }
+                if (visible.isNotEmpty()) {
+                    item(key = category.title) {
+                        FeatureCategoryCard(category = category, features = visible)
+                    }
+                }
+            }
+
+            item { CustomerWorkflowSection() }
+            item { HonestPreviewNote() }
         }
     }
 }

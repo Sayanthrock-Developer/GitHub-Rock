@@ -7,19 +7,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
+import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 /** Native capability hub. It deliberately reports unsupported/permission-gated work instead of exposing fake actions. */
 @Composable
@@ -32,12 +35,12 @@ fun GitHubToolsScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = StandardScreenPadding,
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.IconButton(onClick = onBack) {
+                androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
                     androidx.compose.material3.Icon(RockIcon.Back.vector(), contentDescription = "Back")
                 }
                 Column(Modifier.weight(1f)) {
@@ -48,12 +51,8 @@ fun GitHubToolsScreen(
         }
 
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                     Text("Capability status", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Available means a native user path exists. Permission required, Partial, and Unsupported states are shown explicitly instead of behaving like fake buttons.",
@@ -66,7 +65,7 @@ fun GitHubToolsScreen(
 
         GitHubCapability.Group.entries.forEach { group ->
             item {
-                Text(group.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
+                Text(group.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = RockSpacing.xs))
             }
             items(GitHubCapabilityRegistry.all.filter { it.group == group }, key = { it.name }) { capability ->
                 CapabilityRow(capability)
@@ -74,18 +73,14 @@ fun GitHubToolsScreen(
         }
 
         item {
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.height(RockSpacing.xs))
+            GlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Open existing native workspaces", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onOpenRepositories) { Text("Repositories") }
-                    TextButton(onClick = onOpenBuilds) { Text("Builds / Actions") }
-                    TextButton(onClick = onOpenAccounts) { Text("Accounts & organizations") }
-                    TextButton(onClick = onOpenProfile) { Text("Profile") }
+                    TextButton(onClick = onOpenRepositories, modifier = Modifier.heightIn(min = 48.dp)) { Text("Repositories") }
+                    TextButton(onClick = onOpenBuilds, modifier = Modifier.heightIn(min = 48.dp)) { Text("Builds / Actions") }
+                    TextButton(onClick = onOpenAccounts, modifier = Modifier.heightIn(min = 48.dp)) { Text("Accounts & organizations") }
+                    TextButton(onClick = onOpenProfile, modifier = Modifier.heightIn(min = 48.dp)) { Text("Profile") }
                 }
             }
         }
@@ -102,12 +97,8 @@ private fun CapabilityRow(capability: GitHubCapability) {
         GitHubCapabilityState.Unauthenticated -> "Sign in required"
         GitHubCapabilityState.Error -> "Unavailable"
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(capability.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(stateLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)

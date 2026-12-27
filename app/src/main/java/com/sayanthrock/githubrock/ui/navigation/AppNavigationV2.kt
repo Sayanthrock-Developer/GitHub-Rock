@@ -71,6 +71,7 @@ sealed class TopDestinationV2(
 private const val FEATURES_PREVIEW_ROUTE = "features-preview"
 private const val SETTINGS_ROUTE = "settings"
 private const val APP_CUSTOMIZATION_ROUTE = "app-customization"
+private const val APP_CUSTOMIZATION_NAVIGATION_ROUTE = "app-customization/navigation"
 private const val APP_INFORMATION_ROUTE = "app-information"
 private const val ACCOUNT_SWITCHER_ROUTE = "accounts-organizations"
 private const val NOTIFICATIONS_ROUTE = "notifications"
@@ -248,9 +249,7 @@ fun MainNavigationV2(
             }
         } }
 
-    // Solid themed background: screens are transparent, so without this the
-    // previous screen shows through during transitions (visual clutter).
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize()) {
         val motion = LocalRockMotion.current
         val currentEntry by navController.currentBackStackEntryAsState()
         ProvideLoadingLocation(loadingLocationForRoute(currentEntry?.destination?.route)) {
@@ -358,7 +357,8 @@ fun MainNavigationV2(
                 onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
                 onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
                 onOpenCustomProperties = { navController.navigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } },
-                onOpenTranslator = { navController.navigate(TRANSLATOR_ROUTE) { launchSingleTop = true } }) }
+                onOpenTranslator = { navController.navigate(TRANSLATOR_ROUTE) { launchSingleTop = true } },
+                onOpenNavigationBar = { navController.navigate(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 LaunchedEffect(Unit) {
                     navController.navigate(TopDestinationV2.Options.route) {
@@ -387,6 +387,7 @@ fun MainNavigationV2(
             composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::navigateUp) }
             composable(TRANSLATOR_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://translator" })) { TranslatorSettingsScreen(onBack = navController::navigateUp) }
             composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::navigateUp) }
+            composable(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { AppearanceScreen(navController::navigateUp, startAtNavigation = true) }
             composable(APP_INFORMATION_ROUTE) {
                 AppInformationScreen(
                     onBack = navController::navigateUp,
@@ -408,7 +409,10 @@ fun MainNavigationV2(
             }
         }
         }
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(
+            snackbarHostState,
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).padding(horizontal = 16.dp, vertical = 12.dp)
+        )
     }
 }
 
