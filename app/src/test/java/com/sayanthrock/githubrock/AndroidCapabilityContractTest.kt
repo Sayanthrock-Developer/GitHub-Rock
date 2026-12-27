@@ -21,6 +21,8 @@ class AndroidCapabilityContractTest {
         assertTrue("android.permission.REQUEST_INSTALL_PACKAGES" in manifest)
         assertTrue("android.permission.REQUEST_DELETE_PACKAGES" in manifest)
         assertTrue("android.permission.ACCESS_LOCAL_NETWORK" in manifest)
+        assertTrue("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest)
+        assertTrue("android.permission.QUERY_ALL_PACKAGES" in manifest)
         assertTrue("moe.shizuku.manager.permission.API_V23" in manifest)
         assertTrue("com.rosan.dhizuku.permission.API" in manifest)
         assertTrue("<package android:name=\"com.rosan.dhizuku\" />" in manifest)
@@ -34,15 +36,15 @@ class AndroidCapabilityContractTest {
 
         assertTrue("android.intent.action.MAIN" in manifest)
         assertTrue("android.intent.category.LAUNCHER" in manifest)
-        assertFalse("android.permission.QUERY_ALL_PACKAGES" in manifest)
+        assertTrue("android.permission.QUERY_ALL_PACKAGES" in manifest)
         assertFalse("<package android:name=\"com.termux\" />" in manifest)
     }
 
-    @Test fun broadOrUnimplementedPrivilegesRemainAbsent() {
+    @Test fun requestedBroadPermissionsAreDeclared() {
         val manifest = androidManifestText()
 
-        assertFalse("android.permission.QUERY_ALL_PACKAGES" in manifest)
-        assertFalse("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest)
+        assertTrue("android.permission.QUERY_ALL_PACKAGES" in manifest)
+        assertTrue("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest)
     }
 
     @Test fun capabilityReadinessCountsCoreDownloadSupportAndGrantedOptions() {

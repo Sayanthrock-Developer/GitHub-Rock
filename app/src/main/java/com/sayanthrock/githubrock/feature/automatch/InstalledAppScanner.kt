@@ -1,32 +1,30 @@
 package com.sayanthrock.githubrock.feature.automatch
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import java.security.MessageDigest
 
 /**
- * Scans user-visible, non-system apps WITHOUT QUERY_ALL_PACKAGES.
- * Relies on the existing manifest <queries> for MAIN/LAUNCHER, so Android
- * package-visibility rules are respected: only launcher-visible apps appear.
- * Apps without a launcher entry will not be found (documented limitation).
+ * Scans non-system installed apps using QUERY_ALL_PACKAGES, including apps
+ * without a launcher entry, for auto-match/update tracking.
  */
 class InstalledAppScanner(private val context: Context) {
 
     fun scan(): List<InstalledAppInfo> {
         val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION")
-        val resolved = runCatching {
+        val installed = runCatching {
             if (Build.VERSION.SDK_INT >= 33)
-                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
-            else pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                pm.getInstalledApplications(
+                    PackageManager.ApplicationInfoFlags.of(PackageManager.MATCH_ALL.toLong())
+                )
+            else pm.getInstalledApplications(PackageManager.MATCH_ALL)
         }.getOrDefault(emptyList())
 
-        return resolved.mapNotNull { resolve ->
-            val pkg = resolve.activityInfo?.packageName ?: return@mapNotNull null
+        return installed.mapNotNull { installedInfo ->
+            val pkg = installedInfo.packageName
             if (pkg == context.packageName) return@mapNotNull null
             val info = runCatching {
                 @Suppress("DEPRECATION")
@@ -40,8 +38,8 @@ class InstalledAppScanner(private val context: Context) {
                 (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
             if (isSystem) return@mapNotNull null
             InstalledAppInfo(
-                label = resolve.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
-                    ?: pm.getApplicationLabel(appInfo).toString(),
+                label = pm.getApplicationLabel(appInfo).toString()
+                    .takeIf { it.isNotBlank() } ?: pkg,
                 packageName = pkg,
                 versionName = info.versionName,
                 versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode

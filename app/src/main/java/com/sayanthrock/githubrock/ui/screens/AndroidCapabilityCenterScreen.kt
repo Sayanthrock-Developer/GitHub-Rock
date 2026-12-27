@@ -263,7 +263,7 @@ private fun AndroidCapabilityCenterContent(
                     },
                     ready = true,
                     status = if (state.batteryUnrestricted) "Unrestricted (optional)" else "System managed",
-                    actionLabel = "Open battery settings",
+                    actionLabel = if (state.batteryUnrestricted) "Open battery settings" else "Allow unrestricted battery",
                     onAction = onOpenBatterySettings
                 )
             }
@@ -461,6 +461,19 @@ private fun openNotificationSettings(context: Context) {
 }
 
 private fun openBatterySettings(context: Context) {
+    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    if (!powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
+        // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: ask Android directly for this app.
+        val requested = runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+        if (requested) return
+    }
     val opened = runCatching {
         context.startActivity(
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
