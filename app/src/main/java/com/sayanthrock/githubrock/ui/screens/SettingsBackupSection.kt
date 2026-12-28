@@ -95,11 +95,11 @@ fun SettingsBackupRows(
                         ?: throw SettingsBackupException("Could not open the chosen file.")
                     stream.bufferedWriter().use { it.write(payload) }
                 }
-                tr("Settings backup saved. Tokens, search history, biometric lock and forge hosts are not included.")
+                "Settings backup saved. Tokens, search history, biometric lock and forge hosts are not included."
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                error.message ?: tr("Could not save the settings backup.")
+                error.message ?: "Could not save the settings backup."
             } finally {
                 busy = false
             }
@@ -132,7 +132,7 @@ fun SettingsBackupRows(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                message = error.message ?: tr("This file is not a valid settings backup.")
+                message = error.message ?: "This file is not a valid settings backup."
             } finally {
                 busy = false
             }
@@ -179,8 +179,8 @@ fun SettingsBackupRows(
                     }
                     Text(
                         buildString {
-                            append(tr("These settings will replace your current ones:"))
-                            if (exported != null) append("\n").append(tr("Exported")).append(": ").append(exported)
+                            append("These settings will replace your current ones:")
+                            if (exported != null) append("\n").append("Exported").append(": ").append(exported)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -221,11 +221,11 @@ fun SettingsBackupRows(
                             message = try {
                                 val applied = viewModel.importSettings(pending)
                                 preview = null
-                                tr("Settings imported") + " ($applied)"
+                                "Settings imported ($applied)"
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
-                                error.message ?: tr("Could not import the settings backup.")
+                                error.message ?: "Could not import the settings backup."
                             } finally {
                                 busy = false
                             }
