@@ -18,8 +18,25 @@ class ProfileLibraryRepository @Inject constructor(
     private val repositoryDao: RepositoryDao,
     private val preferences: AppPreferences
 ) {
+    /**
+     * All starred repositories, page by page (Komi #1210). The old single
+     * call silently stopped at the first 100, so long star lists looked
+     * stuck/incomplete. Bounded at [MAX_STARRED_PAGES] pages (1,000 repos)
+     * so a huge account cannot spin forever; duplicates across pages
+     * (stars added while paging) are de-duplicated by id.
+     */
     suspend fun starredRepositories(): List<GitHubRepositoryModel> =
-        withContext(Dispatchers.IO) { api.starredRepositories() }
+        withContext(Dispatchers.IO) {
+            val all = LinkedHashMap<Long, GitHubRepositoryModel>()
+            var page = 1
+            while (page <= MAX_STARRED_PAGES) {
+                val batch = api.starredRepositories(perPage = STARRED_PAGE_SIZE, page = page)
+                batch.forEach { all.putIfAbsent(it.id, it) }
+                if (batch.size < STARRED_PAGE_SIZE) break
+                page++
+            }
+            all.values.toList()
+        }
 
     suspend fun repository(owner: String, name: String): GitHubRepositoryModel? =
         withContext(Dispatchers.IO) { runCatching { api.repository(owner, name) }.getOrNull() }
@@ -61,3 +78,6 @@ class ProfileLibraryRepository @Inject constructor(
         )
     }
 }
+
+private const val STARRED_PAGE_SIZE = 100
+private const val MAX_STARRED_PAGES = 10

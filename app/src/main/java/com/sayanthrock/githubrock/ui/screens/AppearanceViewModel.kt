@@ -34,6 +34,7 @@ import com.sayanthrock.githubrock.updates.UpdateCheckScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
@@ -112,6 +113,11 @@ class AppearanceViewModel @Inject constructor(
     fun setAnimationSpeed(speed: Float) = launchSafe { preferences.setAnimationSpeed(speed) }
     fun setNavigationBarStyle(style: NavigationBarStyle) = launchSafe { preferences.setNavigationBarStyle(style) }
     fun setNavigationItems(routes: List<String>) = launchSafe { preferences.setNavigationItems(routes) }
+    fun setStartTab(route: String) = launchSafe { preferences.setStartTab(route) }
+    /** True once the stored appearance (incl. start tab) has actually loaded. */
+    val appearanceLoaded: StateFlow<Boolean> = preferences.appearance
+        .map { true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     fun resetNavigation() = launchSafe { preferences.resetNavigation() }
     fun setDynamicColor(enabled: Boolean) = launchSafe { preferences.setDynamicColor(enabled) }
     fun setTrueBlack(enabled: Boolean) = launchSafe { preferences.setTrueBlack(enabled) }

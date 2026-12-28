@@ -8,15 +8,26 @@ import okhttp3.Response
  * Network interceptor for the download client (add with addNetworkInterceptor so it
  * also runs for every redirect hop, after AuthInterceptor has run):
  *  - strips Authorization/Cookie for any non-GitHub host, so a mirror (or a redirect
- *    to one) can never receive the user's GitHub token;
+ *    to one) can never receive the user's GitHub token; the only exception is a
+ *    DownloadWorker-tagged forge PAT still on its exact host over HTTPS (#1275),
+ *    which is stripped again the moment a redirect leaves that host;
  *  - refuses unsafe redirects: non-https targets, embedded credentials, or
  *    loopback/private hosts (host-confusion / downgrade protection).
  */
 class MirrorSafeDownloadInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
+        val preserveForgeToken = DownloadTokenPolicy.shouldPreserveForgeToken(
+            taggedHost = original.tag(ForgeDownloadTag::class.java)?.credentialHost,
+            requestHost = original.url.host,
+            requestPort = original.url.port,
+            isHttps = original.url.isHttps,
+            authorization = original.header("Authorization")
+        )
         val request = if (DownloadTokenPolicy.shouldStripCredentials(original.url.host)) {
-            original.newBuilder().removeHeader("Authorization").removeHeader("Cookie").build()
+            original.newBuilder()
+                .apply { if (!preserveForgeToken) removeHeader("Authorization") }
+                .removeHeader("Cookie").build()
         } else {
             original
         }

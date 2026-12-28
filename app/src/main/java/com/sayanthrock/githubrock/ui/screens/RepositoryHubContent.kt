@@ -1053,6 +1053,8 @@ private fun ReleaseProtectionCard(
             "This publisher-supplied checksum or signature file is saved beside your other downloads."
         platform == ReleasePlatform.Android && assetInfo?.format == "APK" ->
             "A SHA-256 fingerprint is recorded after download. APK package details, permissions, SDK levels, and signing certificate are inspected before Android's installer opens."
+        assetInfo?.format?.endsWith("module") == true ->
+            "A SHA-256 fingerprint is recorded after download. This is a root module, not an app: install it from the Magisk, Zygisk or KernelSU app on a rooted device. GitHub Rock cannot flash it."
         platform == ReleasePlatform.Android && assetInfo?.format == "AAB" ->
             "A SHA-256 fingerprint is recorded after download. Android App Bundles are publishing artifacts and cannot be installed directly on a device."
         assetInfo != null ->
