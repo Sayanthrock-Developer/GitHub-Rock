@@ -90,6 +90,7 @@ private const val DIAGNOSTICS_ROUTE = "diagnostics"
 private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
 private const val CUSTOM_PROPERTIES_ROUTE = "custom-properties"
 private const val TRANSLATOR_ROUTE = "translator-settings"
+private const val MARKET_ROUTE = "market/{packageId}"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -173,7 +174,8 @@ fun MainNavigationV2(
     onRememberRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
     onRefresh: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    startDestination: String = TopDestinationV2.Home.route
 ) {
     val mode = requireNotNull(state.mode)
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
@@ -230,7 +232,7 @@ fun MainNavigationV2(
     val openTopLevel: (String) -> Unit = remember(navController) { { route ->
         if (navController.currentBackStackEntry?.destination?.route != route) {
             navController.navigate(route) {
-                popUpTo(TopDestinationV2.Home.route) { saveState = true }
+                popUpTo(navController.graph.startDestinationId) { saveState = true }
                 launchSingleTop = true
                 restoreState = true
             }
@@ -255,7 +257,7 @@ fun MainNavigationV2(
         ProvideLoadingLocation(loadingLocationForRoute(currentEntry?.destination?.route)) {
         NavHost(
             navController,
-            TopDestinationV2.Home.route,
+            startDestination.takeIf { it in TOP_LEVEL_ROUTES } ?: TopDestinationV2.Home.route,
             Modifier.fillMaxSize().widthIn(max = 1200.dp),
             enterTransition = { rockNavEnter(motion) },
             exitTransition = { rockNavExit(motion) },
@@ -403,6 +405,28 @@ fun MainNavigationV2(
             composable("build/{owner}/{repo}/{runId}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://build/{owner}/{repo}/{runId}" })) { e ->
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
                     initialRepository = buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, initialRunId = e.arguments?.getLong("runId"))
+            }
+            composable(
+                MARKET_ROUTE,
+                arguments = listOf(navArgument("packageId") { type = NavType.StringType }),
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = "market://details?id={packageId}" },
+                    navDeepLink { uriPattern = "https://play.google.com/store/apps/details?id={packageId}" }
+                )
+            ) { e ->
+                val packageId = e.arguments?.getString("packageId").orEmpty()
+                MarketLinkScreen(
+                    packageId = packageId,
+                    onBack = navController::navigateUp,
+                    onOpenRepository = { owner, repo ->
+                        navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true }
+                    },
+                    onSearchPackage = { id ->
+                        onSearch(com.sayanthrock.githubrock.core.model.RepositorySearchOptions(query = id))
+                        openTopLevel(TopDestinationV2.Repositories.route)
+                    },
+                    onOpenDownloads = { openTopLevel(TopDestinationV2.Downloads.route) }
+                )
             }
             composable("release/{owner}/{repo}/{tag}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("tag") { type = NavType.StringType })) { e ->
                 RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp, e.arguments?.getString("tag"))
