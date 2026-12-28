@@ -24,17 +24,25 @@ class ScheduledUpdateChecksTest {
     @Test fun defaultsAndIntervalNormalization() {
         val defaults = ScheduledUpdateCheckSettings()
         assertTrue(defaults.enabled)
-        assertEquals(24, defaults.normalizedIntervalHours)
-        assertEquals(12, ScheduledUpdateCheckSettings(true, 12).normalizedIntervalHours)
-        assertEquals(48, ScheduledUpdateCheckSettings(true, 48).normalizedIntervalHours)
-        assertEquals(24, ScheduledUpdateCheckSettings(true, 7).normalizedIntervalHours)
-        assertEquals(24, ScheduledUpdateCheckSettings.fromStored(true, null, false).intervalHours)
+        // Fastest free background path: Android WorkManager minimum is 15 min.
+        assertEquals(15, defaults.normalizedIntervalMinutes)
+        assertEquals(15, ScheduledUpdateCheckSettings(true, 15).normalizedIntervalMinutes)
+        assertEquals(30, ScheduledUpdateCheckSettings(true, 30).normalizedIntervalMinutes)
+        assertEquals(48 * 60, ScheduledUpdateCheckSettings(true, 48 * 60).normalizedIntervalMinutes)
+        assertEquals(15, ScheduledUpdateCheckSettings(true, 7).normalizedIntervalMinutes)
+        assertEquals(15, ScheduledUpdateCheckSettings.fromStored(true, null, false).intervalMinutes)
+        // Legacy hour settings migrate (24 h -> 1440 min).
+        assertEquals(24 * 60, ScheduledUpdateCheckSettings.fromStored(true, null, false, legacyIntervalHours = 24).intervalMinutes)
+        assertEquals("15 min", ScheduledUpdateCheckSettings.labelFor(15))
+        assertEquals("12 h", ScheduledUpdateCheckSettings.labelFor(12 * 60))
+        // Foreground must not hold the check: badge/popup update live.
+        assertFalse(ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual = false, appInForeground = true))
     }
 
     @Test fun wifiOnlyUsesUnmeteredAndBatteryConstraint() {
-        assertEquals(NetworkType.UNMETERED, ScheduledUpdateCheckPolicy.networkType(ScheduledUpdateCheckSettings(true, 24, wifiOnly = true)))
-        assertEquals(NetworkType.CONNECTED, ScheduledUpdateCheckPolicy.networkType(ScheduledUpdateCheckSettings(true, 24, wifiOnly = false)))
-        val constraints = ScheduledUpdateCheckPolicy.constraints(ScheduledUpdateCheckSettings(true, 24, wifiOnly = true))
+        assertEquals(NetworkType.UNMETERED, ScheduledUpdateCheckPolicy.networkType(ScheduledUpdateCheckSettings(true, 15, wifiOnly = true)))
+        assertEquals(NetworkType.CONNECTED, ScheduledUpdateCheckPolicy.networkType(ScheduledUpdateCheckSettings(true, 15, wifiOnly = false)))
+        val constraints = ScheduledUpdateCheckPolicy.constraints(ScheduledUpdateCheckSettings(true, 15, wifiOnly = true))
         assertEquals(NetworkType.UNMETERED, constraints.requiredNetworkType)
         assertTrue(constraints.requiresBatteryNotLow())
     }

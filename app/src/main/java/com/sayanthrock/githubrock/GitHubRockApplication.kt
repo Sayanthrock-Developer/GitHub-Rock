@@ -76,6 +76,11 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             }
             // Scheduled tracked-app update checks (on by default; Settings can turn off).
             updateCheckScheduler.syncFromPreferences()
+            // Refresh on launch: a release published while the app was closed
+            // shows in the badge/popup/notification without waiting a period.
+            if (appPreferences.scheduledUpdateChecks.first().enabled) {
+                updateCheckScheduler.checkNow()
+            }
         }
     }
 
