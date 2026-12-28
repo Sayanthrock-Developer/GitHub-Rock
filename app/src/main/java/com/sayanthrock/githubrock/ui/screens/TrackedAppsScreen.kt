@@ -127,7 +127,15 @@ fun TrackedAppsScreen(
     val hideNonInstalled by viewModel.hideNonInstalledApps.collectAsStateWithLifecycle()
     val downloadRows by viewModel.downloadRows.collectAsStateWithLifecycle()
     val updateSession by viewModel.updateSession.collectAsStateWithLifecycle()
+    val linkAttempt by viewModel.linkAttempt.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
+    // Clear the link only after a fully successful attempt. Clearing it on
+    // tap (the old behaviour) greyed the button out after any failure and
+    // forced retyping the same link to retry.
+    LaunchedEffect(linkAttempt.succeededUrl) {
+        val succeeded = linkAttempt.succeededUrl
+        if (succeeded != null && sourceUrl == succeeded) sourceUrl = ""
+    }
     var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
     var installedVersion by rememberSaveable(initialInstalledVersion) { mutableStateOf(initialInstalledVersion.orEmpty()) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -511,29 +519,55 @@ fun TrackedAppsScreen(
                     Text("Link app to repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 Text("Choose an installed app, then add its public GitHub, GitLab, Codeberg, Forgejo or Gitea repository, its F-Droid or IzzyOnDroid package page, or a direct HTTPS APK link.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { showInstalledPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { showInstalledPicker = true },
+                    enabled = !linkAttempt.running,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.Default.Android, contentDescription = null)
                     Text(if (packageName.isBlank()) "Scan installed apps" else "Selected: $packageName")
                 }
                 OutlinedTextField(
                     value = sourceUrl,
-                    onValueChange = { sourceUrl = it },
+                    onValueChange = {
+                        sourceUrl = it
+                        if (linkAttempt.error != null) viewModel.clearLinkError()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    enabled = !linkAttempt.running,
+                    isError = linkAttempt.error != null,
+                    supportingText = linkAttempt.error?.let { error -> { Text(error) } },
                     label = { Text("Source URL (GitHub / GitLab / Codeberg / F-Droid / IzzyOnDroid / direct APK)") },
                     placeholder = { Text("https://github.com/owner/repository") }
                 )
                 if (installedVersion.isNotBlank()) {
                     Text("Installed version: $installedVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                // After a failure the entered link and selected app stay in
+                // place and this becomes an enabled Retry for the identical
+                // attempt; it is disabled only while an attempt is running
+                // (or the field is empty), never as a greyed-out dead end.
                 Button(
                     onClick = {
-                        viewModel.addRepository(sourceUrl, packageName, installedVersion)
-                        sourceUrl = ""
+                        if (linkAttempt.isRetryFor(sourceUrl)) viewModel.retryLink()
+                        else viewModel.addRepository(sourceUrl, packageName, installedVersion)
                     },
-                    enabled = sourceUrl.isNotBlank(),
+                    enabled = sourceUrl.isNotBlank() && !linkAttempt.running,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Link and check releases") }
+                ) {
+                    if (linkAttempt.running) {
+                        CircularProgressIndicator(Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text("Linking…")
+                    } else if (linkAttempt.isRetryFor(sourceUrl)) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(Modifier.size(6.dp))
+                        Text("Retry")
+                    } else {
+                        Text("Link and check releases")
+                    }
+                }
             }
         }
         }
