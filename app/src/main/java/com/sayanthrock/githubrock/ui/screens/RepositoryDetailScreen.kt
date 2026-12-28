@@ -290,6 +290,17 @@ fun RepositoryDetailScreen(
                     }
                 }
                 RepoSection.Pulls -> {
+                    item {
+                        CopilotCodeReviewCard(
+                            repository = repository,
+                            state = state.copilotReview,
+                            busy = state.copilotReviewBusy,
+                            onUpdate = viewModel::updateCopilotCodeReview,
+                            onOpenUrl = { url ->
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            }
+                        )
+                    }
                     item { OutlinedButton(onClick = { showCreatePull = true }, Modifier.fillMaxWidth()) { Text(tr("New pull request")) } }
                     items(state.pulls, key = { it.id }) { pull ->
                         SummaryCard("#${pull.number} ${pull.title}", if (pull.draft) "Draft • ${pull.user.login}" else "${pull.state} • ${pull.user.login}")

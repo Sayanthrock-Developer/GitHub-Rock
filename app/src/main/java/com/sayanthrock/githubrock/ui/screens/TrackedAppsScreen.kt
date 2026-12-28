@@ -117,6 +117,7 @@ fun TrackedAppsScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
     val olderVersions by viewModel.olderVersions.collectAsStateWithLifecycle()
+    val downgrade by viewModel.downgrade.collectAsStateWithLifecycle()
     val hideNonInstalled by viewModel.hideNonInstalledApps.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
     var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
@@ -219,6 +220,92 @@ fun TrackedAppsScreen(
                 TextButton(onClick = viewModel::dismissOlderVersions) { Text("Close") }
             }
         )
+    }
+
+    downgrade?.let { state ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDowngrade,
+            title = { Text("Downgrade · ${state.app.repository}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Installed version: ${state.app.installedVersionName ?: "unknown"}. " +
+                            "Only older releases are listed. This is separate from updates: " +
+                            "nothing here is installed automatically. Versions are compared " +
+                            "by release tag; the real version code is verified after download.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when {
+                        state.loading -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(Modifier.size(22.dp))
+                            Text("Loading older releases…")
+                        }
+                        state.error != null -> Text(state.error)
+                        else -> LazyColumn(
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(state.options.withIndex().toList(), key = { (index, option) -> "downgrade-" + index.toString() + "|" + option.tag + "|" + option.assetName }) { (_, option) ->
+                                TextButton(
+                                    onClick = { viewModel.requestDowngrade(option) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(
+                                            option.tag +
+                                                (if (option.prerelease) " · prerelease" else "") +
+                                                (releaseDateLabel(option.publishedAt)?.let { " · $it" } ?: ""),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            option.assetName + " · " +
+                                                GitHubAppUpdateRepository.formatAssetSize(option.assetSize) +
+                                                " · downgrade",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissDowngrade) { Text("Close") }
+            }
+        )
+        state.pendingConfirmation?.let { option ->
+            AlertDialog(
+                onDismissRequest = viewModel::cancelDowngradeConfirmation,
+                title = { Text("Downgrade to ${option.tag}?") },
+                text = {
+                    Text(
+                        "Android does not allow installing an older version over a newer one. " +
+                            "After the download, approve the downgrade review in Downloads, " +
+                            "uninstall the newer app first, then install this APK. " +
+                            "Uninstalling usually deletes the app's data. The APK must have " +
+                            "the same signing certificate as the installed app, and its real " +
+                            "version code is verified after download. GitHub Rock will not " +
+                            "uninstall anything for you."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = viewModel::confirmDowngrade) { Text("Download downgrade") }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::cancelDowngradeConfirmation) { Text("Cancel") }
+                }
+            )
+        }
     }
 
     externalActionMessage?.let { message ->
@@ -690,6 +777,7 @@ fun TrackedAppsScreen(
                         onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
+                        onDowngrade = { viewModel.loadDowngrades(app) },
                         onOpen = {
                             val pkg = app.packageName
                             val launchIntent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
@@ -749,6 +837,7 @@ fun TrackedAppsScreen(
                         onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
+                        onDowngrade = { viewModel.loadDowngrades(app) },
                         onOpen = {
                             val pkg = app.packageName
                             val launchIntent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
@@ -896,7 +985,8 @@ private fun TrackedAppCard(
     onUninstall: () -> Unit,
     onSetChannel: (Boolean, String?) -> Unit = { _, _ -> },
     onSetChecksEnabled: (Boolean) -> Unit = {},
-    onOlderVersions: () -> Unit = {}
+    onOlderVersions: () -> Unit = {},
+    onDowngrade: () -> Unit = {}
 ) {
     val hasUpdate = hasPendingAppUpdate(app)
     val context = LocalContext.current
@@ -1070,6 +1160,9 @@ private fun TrackedAppCard(
                             onClick = { showCardMenu = false; showAssetFilter = true }
                         )
                         DropdownMenuItem(text = { Text("Older versions…") }, onClick = { showCardMenu = false; onOlderVersions() })
+                        if (!app.installedVersionName.isNullOrBlank() && !app.packageName.isNullOrBlank()) {
+                            DropdownMenuItem(text = { Text("Downgrade…") }, onClick = { showCardMenu = false; onDowngrade() })
+                        }
                         DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
                     }
                 }

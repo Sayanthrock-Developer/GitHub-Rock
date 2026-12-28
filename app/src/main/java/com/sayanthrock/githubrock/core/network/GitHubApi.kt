@@ -125,6 +125,12 @@ interface GitHubRestApi {
     @POST("repos/{owner}/{repo}/actions/runs/{runId}/rerun") suspend fun rerunWorkflow(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): Response<Unit>
     @GET("repos/{owner}/{repo}/code-scanning/ai-scan") suspend fun aiScanEnablement(@Path("owner") owner: String, @Path("repo") repo: String): Response<AiScanEnablement>
     @PATCH("repos/{owner}/{repo}/code-scanning/ai-scan") suspend fun updateAiScanEnablement(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: AiScanUpdateRequest): Response<AiScanEnablement>
+    // Copilot code review repository settings need the 2026-03-10 API
+    // version; Administration: read for GET, Administration: write for PATCH.
+    @Headers("X-GitHub-Api-Version: 2026-03-10")
+    @GET("repos/{owner}/{repo}/copilot/code-review/settings") suspend fun copilotCodeReviewSettings(@Path("owner") owner: String, @Path("repo") repo: String): Response<CopilotCodeReviewSettings>
+    @Headers("X-GitHub-Api-Version: 2026-03-10")
+    @PATCH("repos/{owner}/{repo}/copilot/code-review/settings") suspend fun updateCopilotCodeReviewSettings(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: CopilotCodeReviewUpdateRequest): Response<CopilotCodeReviewSettings>
     @GET("repos/{owner}/{repo}/security-advisories") suspend fun securityAdvisories(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<SecurityAdvisory>>
     @GET("repos/{owner}/{repo}/releases/latest") suspend fun latestRelease(@Path("owner") owner: String, @Path("repo") repo: String): Release
     @GET("repos/{owner}/{repo}/releases") suspend fun releases(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30): List<Release>

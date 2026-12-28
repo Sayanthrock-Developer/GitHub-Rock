@@ -75,6 +75,7 @@ class DownloadWorker @AssistedInject constructor(
             checksumSource = ChecksumSource.CALLER_SUPPLIED
         }
         val expectedPackage = inputData.getString(KEY_EXPECTED_PACKAGE)?.takeIf(String::isNotBlank)
+        val deliberateDowngrade = inputData.getBoolean(KEY_DELIBERATE_DOWNGRADE, false)
         val directory = File(applicationContext.filesDir, "downloads").apply { mkdirs() }
         val resumedPath = inputData.getString(KEY_PARTIAL_PATH)?.let(::File)
             ?.takeIf { it.canonicalFile.parentFile == directory.canonicalFile && it.name.endsWith(".part") }
@@ -270,7 +271,8 @@ class DownloadWorker @AssistedInject constructor(
                     versionCode = inspection.versionCode,
                     installedVersionCode = installed?.versionCode,
                     previousVersionCode = previous?.versionCode,
-                    checksumVerified = verification.isVerified
+                    checksumVerified = verification.isVerified,
+                    deliberateDowngrade = deliberateDowngrade
                 )
                 repository.recordSigningAssessment(id, assessment)
                 if (assessment.decision == InstallDecision.ALLOW &&
@@ -626,6 +628,7 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_CHECKSUM_URL = "download_checksum_url"
         const val KEY_PARTIAL_PATH = "download_partial_path"
         const val KEY_EXPECTED_PACKAGE = "download_expected_package"
+        const val KEY_DELIBERATE_DOWNGRADE = "download_deliberate_downgrade"
         private const val DOWNLOAD_CHANNEL_ID = "github_rock_downloads"
         private const val PROGRESS_UPDATE_BYTES = 256 * 1024L
         private const val PROGRESS_UPDATE_NANOS = 1_000_000_000L

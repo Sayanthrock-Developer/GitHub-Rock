@@ -476,6 +476,90 @@ class GitHubRepository @Inject constructor(
             }
         }
 
+    /**
+     * Repository Copilot code review settings from the documented API.
+     * 403/404 are honest unavailable states (Administration permission or
+     * eligible Copilot plan missing), never fake data.
+     */
+    suspend fun copilotCodeReviewSettings(owner: String, repo: String): CopilotCodeReviewState =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val response = api.copilotCodeReviewSettings(owner, repo)
+                when {
+                    response.isSuccessful -> response.body()?.let { CopilotCodeReviewState.Available(it) }
+                        ?: CopilotCodeReviewState.Unavailable(
+                            "GitHub returned no Copilot code review settings for this repository."
+                        )
+                    response.code() == 401 -> CopilotCodeReviewState.Unavailable(
+                        "Sign in again to load Copilot code review settings (HTTP 401)."
+                    )
+                    response.code() == 403 -> CopilotCodeReviewState.Unavailable(
+                        "Copilot code review settings are not available to your account for this " +
+                            "repository (HTTP 403). Reading them needs repository administrator " +
+                            "access (Administration: read), and Copilot needs an eligible plan " +
+                            "(Pro, Pro+, Max, Business or Enterprise)."
+                    )
+                    response.code() == 404 -> CopilotCodeReviewState.Unavailable(
+                        "Copilot code review settings were not found for this repository " +
+                            "(HTTP 404). Copilot code review may not be available for this " +
+                            "plan or repository, or your account may not have Administration access."
+                    )
+                    else -> CopilotCodeReviewState.Unavailable(
+                        "Could not load Copilot code review settings (HTTP ${response.code()})."
+                    )
+                }
+            }.getOrElse { error ->
+                CopilotCodeReviewState.Unavailable(
+                    error.message ?: "Could not load Copilot code review settings."
+                )
+            }
+        }
+
+    /**
+     * Update repository Copilot code review settings; explicit user action
+     * only. After a successful PATCH the settings are re-read so the UI
+     * shows what GitHub actually stored.
+     */
+    suspend fun updateCopilotCodeReviewSettings(
+        owner: String,
+        repo: String,
+        request: CopilotCodeReviewUpdateRequest
+    ): CopilotCodeReviewState = withContext(Dispatchers.IO) {
+        runCatching {
+            val response = api.updateCopilotCodeReviewSettings(owner, repo, request)
+            when {
+                response.isSuccessful -> {
+                    val reread = copilotCodeReviewSettings(owner, repo)
+                    if (reread is CopilotCodeReviewState.Available) reread
+                    else response.body()?.let { CopilotCodeReviewState.Available(it) } ?: reread
+                }
+                response.code() == 401 -> CopilotCodeReviewState.Unavailable(
+                    "Sign in again to change Copilot code review settings (HTTP 401)."
+                )
+                response.code() == 403 -> CopilotCodeReviewState.Unavailable(
+                    "GitHub refused the change (HTTP 403). Changing these settings needs " +
+                        "repository administrator access (Administration: write), and Copilot " +
+                        "needs an eligible plan (Pro, Pro+, Max, Business or Enterprise)."
+                )
+                response.code() == 404 -> CopilotCodeReviewState.Unavailable(
+                    "Copilot code review settings were not found for this repository (HTTP 404)."
+                )
+                response.code() == 422 -> CopilotCodeReviewState.Unavailable(
+                    "GitHub could not apply the change (HTTP 422). The chosen value may not " +
+                        "be available for this repository, or an organization or enterprise " +
+                        "policy may control it. Nothing was changed."
+                )
+                else -> CopilotCodeReviewState.Unavailable(
+                    "Could not update Copilot code review settings (HTTP ${response.code()})."
+                )
+            }
+        }.getOrElse { error ->
+            CopilotCodeReviewState.Unavailable(
+                error.message ?: "Could not update Copilot code review settings."
+            )
+        }
+    }
+
     suspend fun securityPolicy(owner: String, repo: String): String? = withContext(Dispatchers.IO) {
         runCatching { SourceFileDecoder.decode(api.file(owner, repo, "SECURITY.md", null)) }
             .getOrNull()
