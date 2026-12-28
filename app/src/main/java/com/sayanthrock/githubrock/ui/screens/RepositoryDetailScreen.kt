@@ -37,13 +37,9 @@ import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,16 +55,14 @@ import com.sayanthrock.githubrock.core.util.DiffLineKind
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.ReleaseNotes
-import com.sayanthrock.githubrock.core.util.SyntaxHighlighter
-import com.sayanthrock.githubrock.core.util.SyntaxTokenKind
 import com.sayanthrock.githubrock.core.util.TextDiff
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.CodeEditor
 import com.sayanthrock.githubrock.ui.components.WorkflowLogViewer
-import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 @Composable
@@ -270,7 +264,8 @@ fun RepositoryDetailScreen(
                                 demo = repository?.id?.let { it < 0 } == true,
                                 onContentChange = viewModel::updateEditorContent,
                                 onClose = viewModel::closeEditor,
-                                onSave = viewModel::saveEditor
+                                onSave = viewModel::saveEditor,
+                                onSaveDirect = viewModel::saveEditorDirectly
                             )
                         }
                     }
@@ -759,13 +754,20 @@ private fun CodeEditorCard(
     demo: Boolean,
     onContentChange: (String) -> Unit,
     onClose: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String, String) -> Unit,
+    onSaveDirect: (String) -> Unit
 ) {
     var featureBranch by remember(editor.path) { mutableStateOf("github-rock/edit-${System.currentTimeMillis() / 1000}") }
     var commitMessage by remember(editor.path) { mutableStateOf("Update ${editor.path}") }
     var showDiff by remember(editor.path) { mutableStateOf(true) }
     var showMarkdownPreview by remember(editor.path) { mutableStateOf(false) }
-    var showSyntaxPreview by remember(editor.path) { mutableStateOf(true) }
+    // Direct commit is opt-in per edit; the pull-request flow stays default.
+    // `== false` also keeps this correct if branch protection becomes
+    // unknown (null) instead of a plain Boolean.
+    var commitDirectly by remember(editor.path, editor.branch) { mutableStateOf(false) }
+    var showDirectConfirm by remember(editor.path) { mutableStateOf(false) }
+    var showCloseConfirm by remember(editor.path) { mutableStateOf(false) }
+    val canCommitDirectly = editor.branchProtected == false && editor.branch.isNotBlank()
     val changed = editor.content != editor.originalContent
     val isMarkdown = editor.path.endsWith(".md", ignoreCase = true) || editor.path.endsWith(".markdown", ignoreCase = true)
     val markdownBlocks = remember(editor.content) { MarkdownRenderer.render(editor.content) }
@@ -776,8 +778,14 @@ private fun CodeEditorCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(editor.path, style = MaterialTheme.typography.titleLarge)
             Text(
-                if (editor.branchProtected) "Protected default branch: changes require review."
-                else "Changes are still isolated on a new branch before the pull request.",
+                when {
+                    editor.branchProtected == true ->
+                        "Protected default branch: changes require review."
+                    commitDirectly && canCommitDirectly ->
+                        "This will commit directly to ${editor.branch}. No pull request will be opened."
+                    else ->
+                        "Changes are still isolated on a new branch before the pull request."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text("${editor.content.length} characters • ${if (changed) "unsaved changes" else "unchanged"}", style = MaterialTheme.typography.bodySmall)
@@ -792,10 +800,6 @@ private fun CodeEditorCard(
             if (showMarkdownPreview && isMarkdown) {
                 MarkdownPreviewCard(markdownBlocks)
             } else {
-                TextButton(onClick = { showSyntaxPreview = !showSyntaxPreview }) {
-                    Text(if (showSyntaxPreview) "Hide syntax preview" else "Show syntax preview")
-                }
-                if (showSyntaxPreview) SyntaxPreviewCard(editor.path, editor.content)
                 if (changed) {
                     if (!isMarkdown) {
                         TextButton(onClick = { showDiff = !showDiff }) {
@@ -827,23 +831,43 @@ private fun CodeEditorCard(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = editor.content,
-                    onValueChange = onContentChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 16,
-                    maxLines = 28,
-                    textStyle = LocalTextStyle.current.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                    label = { Text(tr("File contents")) }
+                CodeEditor(
+                    fileName = editor.path,
+                    content = editor.content,
+                    onContentChange = onContentChange,
+                    enabled = !loading
                 )
             }
-            OutlinedTextField(
-                value = featureBranch,
-                onValueChange = { featureBranch = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(tr("Review branch")) }
-            )
+            if (canCommitDirectly) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Commit directly to") + " ${editor.branch}")
+                        Text(
+                            tr("Skip the review branch and pull request."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = commitDirectly,
+                        onCheckedChange = { commitDirectly = it },
+                        enabled = !loading
+                    )
+                }
+            }
+            if (!commitDirectly || !canCommitDirectly) {
+                OutlinedTextField(
+                    value = featureBranch,
+                    onValueChange = { featureBranch = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(tr("Review branch")) }
+                )
+            }
             OutlinedTextField(
                 value = commitMessage,
                 onValueChange = { commitMessage = it },
@@ -852,59 +876,73 @@ private fun CodeEditorCard(
                 label = { Text(tr("Commit message")) }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(tr("Close")) }
-                Button(
-                    onClick = { onSave(featureBranch, commitMessage) },
-                    enabled = changed && editor.pullRequestUrl == null && !loading && featureBranch.isNotBlank() && commitMessage.isNotBlank(),
+                OutlinedButton(
+                    onClick = { if (changed) showCloseConfirm = true else onClose() },
                     modifier = Modifier.weight(1f)
-                ) { Text(if (loading) "Saving…" else if (editor.pullRequestUrl != null) "Pull request created" else "Open pull request") }
+                ) { Text(tr("Close")) }
+                Button(
+                    onClick = {
+                        if (commitDirectly && canCommitDirectly) showDirectConfirm = true
+                        else onSave(featureBranch, commitMessage)
+                    },
+                    enabled = changed && editor.pullRequestUrl == null && !loading &&
+                        commitMessage.isNotBlank() &&
+                        ((commitDirectly && canCommitDirectly) || featureBranch.isNotBlank()),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        when {
+                            loading -> "Saving…"
+                            editor.pullRequestUrl != null -> "Pull request created"
+                            commitDirectly && canCommitDirectly -> "Commit directly"
+                            else -> "Open pull request"
+                        }
+                    )
+                }
+            }
+            if (showDirectConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showDirectConfirm = false },
+                    title = { Text(tr("Commit directly to") + " ${editor.branch}?") },
+                    text = {
+                        Text(
+                            tr("This writes") + " ${editor.path} " +
+                                tr("straight to") + " ${editor.branch} " +
+                                tr("with no review branch or pull request.")
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showDirectConfirm = false
+                            onSaveDirect(commitMessage)
+                        }) { Text(tr("Commit directly")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDirectConfirm = false }) { Text(tr("Cancel")) }
+                    }
+                )
+            }
+            if (showCloseConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showCloseConfirm = false },
+                    title = { Text(tr("Discard unsaved changes?")) },
+                    text = { Text(tr("Your edits to") + " ${editor.path} " + tr("have not been saved.")) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showCloseConfirm = false
+                            onClose()
+                        }) { Text(tr("Discard")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCloseConfirm = false }) { Text(tr("Keep editing")) }
+                    }
+                )
             }
             editor.pullRequestUrl?.let { url ->
                 val context = LocalContext.current
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) { Text(tr("Open created pull request")) }
             }
         }
-    }
-}
-
-@Composable
-private fun SyntaxPreviewCard(path: String, source: String) {
-    val spans = remember(path, source) { SyntaxHighlighter.highlight(path, source) }
-    val annotated = AnnotatedString.Builder(source).apply {
-        addStyle(SpanStyle(fontFamily = FontFamily.Monospace), 0, source.length)
-        spans.forEach { span ->
-            addStyle(SpanStyle(color = syntaxColor(span.kind)), span.start, span.end)
-        }
-    }.toAnnotatedString()
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f)
-    ) {
-        SelectionContainer {
-            Text(
-                annotated,
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 18,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun syntaxColor(kind: SyntaxTokenKind): Color {
-    val colors = LocalCodeColors.current
-    return when (kind) {
-        SyntaxTokenKind.Keyword -> colors.keyword
-        SyntaxTokenKind.String -> colors.string
-        SyntaxTokenKind.Comment -> colors.comment
-        SyntaxTokenKind.Number -> colors.number
-        SyntaxTokenKind.Type -> colors.type
-        SyntaxTokenKind.Tag -> colors.type
-        SyntaxTokenKind.Attribute -> colors.property
-        SyntaxTokenKind.Property -> colors.property
-        SyntaxTokenKind.Markdown -> colors.keyword
     }
 }
 
