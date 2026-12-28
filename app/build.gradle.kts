@@ -62,7 +62,7 @@ val buildTimestampUtc = System.getenv("GITHUB_RUN_STARTED_AT")?.takeIf { it.isNo
 
 android {
     namespace = "com.sayanthrock.githubrock"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.sayanthrock.githubrock"
         minSdk = 29
