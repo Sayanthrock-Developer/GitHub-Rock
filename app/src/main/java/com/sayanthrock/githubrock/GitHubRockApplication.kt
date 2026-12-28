@@ -14,6 +14,7 @@ import com.sayanthrock.githubrock.build.BuildNotificationManager
 import com.sayanthrock.githubrock.data.repository.PackageInstallTracker
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
 import com.sayanthrock.githubrock.core.network.RemoteImageInterceptor
+import com.sayanthrock.githubrock.core.network.RemoteImagePolicy
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.RemoteImageSettings
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
@@ -31,6 +32,7 @@ import coil3.intercept.Interceptor
 import coil3.request.CachePolicy
 import coil3.svg.SvgDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 
@@ -103,11 +105,16 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         ImageLoader.Builder(context)
             .components {
                 add(SvgDecoder.Factory())
-                // "Cache images" OFF: skip Coil's memory and disk caches for every
-                // request, so previously cached images are not served either.
+                // Skip Coil's memory and disk caches for requests the saved settings block
+                // (or any request before they load), so cached images are not served either.
+                // "Cache images" OFF applies the same way to every request.
                 add(
                     Interceptor { chain ->
-                        if (remoteImageSettings?.cacheImages ?: true) {
+                        val settings = remoteImageSettings
+                        val url = chain.request.data.toString().toHttpUrlOrNull()
+                        val cacheAllowed = settings != null && settings.cacheImages &&
+                            (url == null || !RemoteImagePolicy.shouldBlock(settings, url, isOnUnmeteredNetwork(context)))
+                        if (cacheAllowed) {
                             chain.proceed()
                         } else {
                             chain.withRequest(
