@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -54,8 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.remember
@@ -338,21 +337,25 @@ private fun GitHubNotificationsScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    // True only when a system notification would really be shown (runtime
+    // permission plus the app-level system toggle).
     var notificationPermissionGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(NotificationPermission.canPost(context))
     }
+    var notificationDeniedInSession by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        notificationPermissionGranted = granted
+        if (!granted) notificationDeniedInSession = true
+        notificationPermissionGranted = NotificationPermission.canPost(context)
     }
+    val notificationAction = NotificationPermission.decideAction(
+        state = NotificationPermission.state(context),
+        deniedInSession = notificationDeniedInSession,
+        showRationale = NotificationPermission.showRationale(context)
+    )
     // Returning to the screen (or from a system notification) reloads the
     // list so unread state and the badge never go stale.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notificationPermissionGranted =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        notificationPermissionGranted = NotificationPermission.canPost(context)
         viewModel.refresh()
     }
     Scaffold(
@@ -392,10 +395,25 @@ private fun GitHubNotificationsScreen(
                             Text(tr("Allow notifications so new GitHub activity reaches this device."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         AssistChip(onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            when (notificationAction) {
+                                NotificationPermission.Action.REQUEST_PERMISSION ->
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                NotificationPermission.Action.OPEN_SETTINGS ->
+                                    NotificationPermission.openSettings(context)
+                                NotificationPermission.Action.NONE ->
+                                    notificationPermissionGranted = NotificationPermission.canPost(context)
                             }
-                        }, label = { Text(tr("Enable notifications")) })
+                        }, label = {
+                            Text(
+                                tr(
+                                    if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
+                                        "Open notification settings"
+                                    } else {
+                                        "Enable notifications"
+                                    }
+                                )
+                            )
+                        })
                     }
                 }
             }

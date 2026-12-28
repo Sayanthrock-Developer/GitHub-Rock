@@ -19,6 +19,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
+import com.sayanthrock.githubrock.ui.components.ContentTranslateText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -349,7 +350,13 @@ private fun IssueDetailsScreen(
                     if (state.actionLoading) CircularProgressIndicator(Modifier.size(22.dp))
                 }
             }
-            item { androidx.compose.material3.Card(Modifier.fillMaxWidth()) { Text(issue.body?.ifBlank { "No description." } ?: "No description.", Modifier.padding(16.dp)) } }
+            item {
+                androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+                    val body = issue.body?.takeIf(String::isNotBlank)
+                    if (body == null) Text("No description.", Modifier.padding(16.dp))
+                    else ContentTranslateText(body, Modifier.padding(16.dp))
+                }
+            }
             item { ReactionRow(issue.reactions, enabled = !state.actionLoading) { viewModel.addReaction(it) } }
             item { IssueArtifactsSection(state, viewModel) }
             item { Text("Comments (${issue.commentCount})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
@@ -360,7 +367,7 @@ private fun IssueDetailsScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(comment.user.login, fontWeight = FontWeight.SemiBold)
                         Text(formatIst(comment.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(comment.body)
+                        ContentTranslateText(comment.body)
                         ReactionRow(comment.reactions, enabled = !state.actionLoading) { viewModel.addCommentReaction(comment.id, it) }
                     }
                 }

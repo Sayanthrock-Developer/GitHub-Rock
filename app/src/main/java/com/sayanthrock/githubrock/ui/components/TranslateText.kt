@@ -25,7 +25,17 @@ import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.core.translation.TranslationException
 import com.sayanthrock.githubrock.core.translation.TranslatorProvider
 import com.sayanthrock.githubrock.core.translation.TranslatorService
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.translation.TranslatorSettings
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -150,4 +160,37 @@ fun TranslateText(
             )
         }
     }
+}
+
+/** Supplies the saved translator settings + service to content screens. */
+@HiltViewModel
+class ContentTranslateViewModel @Inject constructor(
+    preferences: AppPreferences,
+    val translatorService: TranslatorService,
+) : ViewModel() {
+    val settings: StateFlow<TranslatorSettings> = preferences.translatorSettings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranslatorSettings())
+}
+
+/**
+ * [TranslateText] wired to the saved translator settings, for real content
+ * such as issue bodies. Before this, the translator provider / target
+ * language / auto-translate choices only affected the sample text on the
+ * Translator settings screen itself; issue and pull-request text could not
+ * be translated at all. Auto-translate starts only when the user turned it
+ * on in Settings; otherwise a Translate button is shown.
+ */
+@Composable
+fun ContentTranslateText(
+    text: String,
+    modifier: Modifier = Modifier,
+    viewModel: ContentTranslateViewModel = hiltViewModel(),
+) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    TranslateText(
+        text = text,
+        settings = settings,
+        service = viewModel.translatorService,
+        modifier = modifier,
+    )
 }
