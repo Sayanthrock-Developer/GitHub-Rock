@@ -414,6 +414,7 @@ private fun OrganiseIssueDialog(
                     if (options.assignees.isNotEmpty()) Text("Assignable: ${options.assignees.joinToString()}", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(milestone, { milestone = it.filter(Char::isDigit) }, label = { Text(tr("Milestone number")) }, singleLine = true)
                     if (options.milestones.isNotEmpty()) Text("Milestones: ${options.milestones.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    options.optionsError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Text(tr("Projects"), fontWeight = FontWeight.SemiBold)
                     options.projectError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     if (options.projects.isEmpty() && options.projectError == null) {

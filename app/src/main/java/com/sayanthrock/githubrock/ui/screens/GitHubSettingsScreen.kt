@@ -142,9 +142,9 @@ fun GitHubSettingsScreen(
             item { StandardSectionHeader("Account") }
             item {
                 StandardSettingsGroup {
-                    SettingsRow(RockIcon.AccountCircle, "Username", profile?.let { "@${it.login}" } ?: "Not signed in") { }
+                    SettingsRow(RockIcon.AccountCircle, "Username", profile?.let { "@${it.login}" } ?: "Not signed in") { profile?.login?.let(onOpenProfile) }
                     StandardSettingsDivider()
-                    SettingsRow(RockIcon.Person, "Email", profile?.email ?: "Not available from the current GitHub response") { }
+                    SettingsRow(RockIcon.Person, "Email", profile?.email ?: "Manage email addresses on GitHub") { onOpenGitHubUrl("https://github.com/settings/emails") }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Settings, "Connected GitHub accounts", "Add, switch, and remove accounts") { onOpenAccounts() }
                 }
@@ -243,7 +243,7 @@ fun GitHubSettingsScreen(
                         showEnterpriseInstallations = true
                     }
                     StandardSettingsDivider()
-                    SettingsRow(RockIcon.Lock, "Re-authentication", "Sensitive actions continue to use the app's secure authentication flow") { }
+                    SettingsRow(RockIcon.Lock, "Re-authentication", "Manage two-factor authentication and sessions on GitHub") { onOpenGitHubUrl("https://github.com/settings/security") }
                 }
             }
 
@@ -295,7 +295,7 @@ fun GitHubSettingsScreen(
 
             item { StandardSectionHeader("Sign Out") }
             item {
-                GlassCard {
+                GlassCard(onClick = onOpenAccounts) {
                     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                         Text(tr("Selected account"), fontWeight = FontWeight.Bold)
                         Text(profile?.let { "@${it.login}" } ?: "No authenticated account", color = MaterialTheme.colorScheme.onSurfaceVariant)

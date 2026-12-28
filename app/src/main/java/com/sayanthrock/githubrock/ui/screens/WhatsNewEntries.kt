@@ -16,6 +16,26 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.2.9",
+        date = "28 Dec 2026",
+        title = "Login, notifications and permissions fixed",
+        highlights = listOf(
+            "Your saved account is kept when a session expires, with a clear Sign in again option instead of deleting the account.",
+            "Login now requests the full usable GitHub permissions, with real Access and permissions buttons for all repositories and organizations.",
+            "Notifications mark-read and mark-all-read now work correctly.",
+            "Download-complete notifications have Install, Open and Share buttons, and unsent issue and pull request comments are saved as drafts on your phone.",
+            "Settings rows that did nothing now open the right screens, and the local network and Shizuku permission status is shown truthfully."
+        )
+    ),
+    WhatsNewEntry(
+        version = "v0.2.8",
+        date = "26 Dec 2026",
+        title = "What's New with real release entries",
+        highlights = listOf(
+            "What's New now shows real release entries for v0.2.4 to v0.2.7, and all of its content can be translated."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.2.7",
         date = "26 Dec 2026",
         title = "Other apps download and update properly",

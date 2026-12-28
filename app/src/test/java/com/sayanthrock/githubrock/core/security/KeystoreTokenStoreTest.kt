@@ -155,6 +155,30 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `expired session keeps the saved account for sign in again`() {
+        val prefs = FakeSharedPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        store.addAccount(tokens(), login = "alice", name = "Alice")
+
+        assertTrue(store.markActiveAccountNeedsReauthentication())
+
+        // Account stays saved, but its dead session is no longer used.
+        assertEquals(1, store.accounts().size)
+        assertTrue(store.accounts().single().needsReauthentication)
+        assertNull(store.read())
+        // The kept state survives reopening the store.
+        val reopened = KeystoreTokenStore(prefs, "configured_client")
+        assertTrue(reopened.accounts().single().needsReauthentication)
+        assertNull(reopened.read())
+
+        // Signing in again for the same account clears the flag.
+        reopened.addAccount(tokens("fresh"), login = "alice")
+        assertEquals(1, reopened.accounts().size)
+        assertFalse(reopened.accounts().single().needsReauthentication)
+        assertEquals(tokens("fresh"), reopened.read())
+    }
+
+    @Test
     fun `clear removes all accounts`() {
         val prefs = FakeSharedPreferences()
         val store = KeystoreTokenStore(prefs, "configured_client")

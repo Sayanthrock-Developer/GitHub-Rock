@@ -11,8 +11,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <!-- Android 17 (API 37): required for self-hosted forges on the local network. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- ACCESS_LOCAL_NETWORK is intentionally not declared yet: it only
+         exists on Android 17 (API 37) for apps targeting API 37, and
+         declaring it now shows as an "Unknown" permission on older
+         Android versions. Re-add it together with targetSdk 37. -->
     <!-- Optional advanced installer: Shizuku/Sui runtime permission. -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <!-- Optional Dhizuku device-owner sharing permission. -->

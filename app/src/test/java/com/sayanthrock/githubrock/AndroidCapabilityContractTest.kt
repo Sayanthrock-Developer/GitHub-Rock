@@ -20,7 +20,9 @@ class AndroidCapabilityContractTest {
         assertTrue("android.permission.RECEIVE_BOOT_COMPLETED" in manifest)
         assertTrue("android.permission.REQUEST_INSTALL_PACKAGES" in manifest)
         assertTrue("android.permission.REQUEST_DELETE_PACKAGES" in manifest)
-        assertTrue("android.permission.ACCESS_LOCAL_NETWORK" in manifest)
+        // Not declared until targetSdk 37: on older Android it shows as
+        // an "Unknown" permission and cannot be granted.
+        assertFalse("android.permission.ACCESS_LOCAL_NETWORK" in manifest)
         assertTrue("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest)
         assertTrue("android.permission.QUERY_ALL_PACKAGES" in manifest)
         assertTrue("moe.shizuku.manager.permission.API_V23" in manifest)
@@ -66,6 +68,27 @@ class AndroidCapabilityContractTest {
                 batteryUnrestricted = false,
                 localNetworkAllowed = false
             ).readyCount
+        )
+    }
+
+    @Test fun localNetworkOnlyRequiredOnAndroid17Target() {
+        assertFalse(
+            AndroidCapabilityState(
+                notificationsEnabled = true, apkInstallAllowed = true,
+                batteryUnrestricted = true, deviceSdk = 35, targetSdk = 36
+            ).localNetworkRequired
+        )
+        assertFalse(
+            AndroidCapabilityState(
+                notificationsEnabled = true, apkInstallAllowed = true,
+                batteryUnrestricted = true, deviceSdk = 37, targetSdk = 36
+            ).localNetworkRequired
+        )
+        assertTrue(
+            AndroidCapabilityState(
+                notificationsEnabled = true, apkInstallAllowed = true,
+                batteryUnrestricted = true, deviceSdk = 37, targetSdk = 37
+            ).localNetworkRequired
         )
     }
 

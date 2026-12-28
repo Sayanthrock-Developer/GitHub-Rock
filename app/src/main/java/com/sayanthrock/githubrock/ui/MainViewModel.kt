@@ -508,7 +508,10 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         savedStateHandle[OAUTH_CREATED_AT_KEY] = null
     }
     private fun expireSession(message: String) {
-        monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth()
+        // Keep the saved account for sign-in again; only explicit
+        // logout/remove deletes it. Another usable saved account, when
+        // present, becomes active instead.
+        monitorScheduler.cancelAll(); authRepository.markSessionExpired(); clearPendingWebOAuth()
         if (authRepository.hasSession) {
             _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, message = message)
             connectExistingSession()
