@@ -9,16 +9,27 @@ import java.io.IOException
 /** Scheduled background update checks. Discovery only: never downloads or installs. */
 data class ScheduledUpdateCheckSettings(
     val enabled: Boolean = true,
-    val intervalHours: Int = DEFAULT_INTERVAL_HOURS,
+    val intervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
     val wifiOnly: Boolean = false
 ) {
-    val normalizedIntervalHours: Int get() = intervalHours.takeIf { it in ALLOWED_INTERVALS } ?: DEFAULT_INTERVAL_HOURS
+    val normalizedIntervalMinutes: Int get() = intervalMinutes.takeIf { it in ALLOWED_INTERVALS_MINUTES } ?: DEFAULT_INTERVAL_MINUTES
+    val intervalLabel: String get() = labelFor(normalizedIntervalMinutes)
 
     companion object {
-        const val DEFAULT_INTERVAL_HOURS = 24
-        val ALLOWED_INTERVALS = listOf(12, 24, 48)
-        fun fromStored(enabled: Boolean, intervalHours: Int?, wifiOnly: Boolean) =
-            ScheduledUpdateCheckSettings(enabled, intervalHours ?: DEFAULT_INTERVAL_HOURS, wifiOnly)
+        const val DEFAULT_INTERVAL_MINUTES = 15
+        // 15 minutes is Android WorkManager's minimum periodic interval.
+        val ALLOWED_INTERVALS_MINUTES = listOf(15, 30, 60, 12 * 60, 24 * 60, 48 * 60)
+        fun labelFor(minutes: Int): String = when {
+            minutes < 60 -> "$minutes min"
+            minutes % 60 == 0 -> "${minutes / 60} h"
+            else -> "$minutes min"
+        }
+        fun fromStored(enabled: Boolean, intervalMinutes: Int?, wifiOnly: Boolean, legacyIntervalHours: Int? = null) =
+            ScheduledUpdateCheckSettings(
+                enabled,
+                intervalMinutes ?: legacyIntervalHours?.times(60) ?: DEFAULT_INTERVAL_MINUTES,
+                wifiOnly
+            )
     }
 }
 
@@ -53,12 +64,11 @@ object ScheduledUpdateCheckPolicy {
             notificationKey(app) !in alreadyNotified
 
     /**
-     * Hold a periodic background check while the user is actively using
-     * GitHub Rock; WorkManager retries it later. A manual check the user
-     * asked for always runs.
+     * Never hold a check just because GitHub Rock is in the foreground:
+     * the user asked for a new release to appear in-app at once, and the
+     * Downloads badge/popup read the same database the worker updates.
      */
-    fun shouldHoldBackgroundCheck(manual: Boolean, appInForeground: Boolean): Boolean =
-        !manual && appInForeground
+    fun shouldHoldBackgroundCheck(manual: Boolean, appInForeground: Boolean): Boolean = false
 
     fun isRateLimit(error: Throwable): Boolean {
         val message = generateSequence(error) { it.cause }.joinToString(" ") { it.message.orEmpty() }

@@ -41,6 +41,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -79,8 +80,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.util.ExternalActionResult
 import com.sayanthrock.githubrock.core.util.ExternalAppActions
+import com.sayanthrock.githubrock.data.local.DownloadEntity
+import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
+import com.sayanthrock.githubrock.data.local.state
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import com.sayanthrock.githubrock.data.repository.isInstallableDownload
@@ -109,6 +113,8 @@ fun TrackedAppsScreen(
     initialInstalledVersion: String? = null,
     onOpenIgnoredUpdates: () -> Unit = {},
     onOpenUpdateHistory: () -> Unit = {},
+    onManageAllApps: () -> Unit = {},
+    onScanPhoneApps: () -> Unit = {},
     viewModel: TrackedAppsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -118,6 +124,8 @@ fun TrackedAppsScreen(
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
     val olderVersions by viewModel.olderVersions.collectAsStateWithLifecycle()
     val hideNonInstalled by viewModel.hideNonInstalledApps.collectAsStateWithLifecycle()
+    val downloadRows by viewModel.downloadRows.collectAsStateWithLifecycle()
+    val updateSession by viewModel.updateSession.collectAsStateWithLifecycle()
     var sourceUrl by rememberSaveable { mutableStateOf("") }
     var packageName by rememberSaveable(initialPackageName) { mutableStateOf(initialPackageName.orEmpty()) }
     var installedVersion by rememberSaveable(initialInstalledVersion) { mutableStateOf(initialInstalledVersion.orEmpty()) }
@@ -127,11 +135,11 @@ fun TrackedAppsScreen(
     var showInstalledPicker by rememberSaveable { mutableStateOf(false) }
     var installedSearch by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
-    var hideUpdateList by rememberSaveable { mutableStateOf(false) }
     var showLinkForm by rememberSaveable(initialPackageName) { mutableStateOf(!initialPackageName.isNullOrBlank()) }
     var showLibraryMenu by remember { mutableStateOf(false) }
     var externalActionMessage by remember { mutableStateOf<String?>(null) }
     var obtainiumExport by remember { mutableStateOf(false) }
+    var versionChannelFilter by rememberSaveable { mutableStateOf("All") }
     val scope = rememberCoroutineScope()
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -162,7 +170,7 @@ fun TrackedAppsScreen(
     olderVersions?.let { state ->
         AlertDialog(
             onDismissRequest = viewModel::dismissOlderVersions,
-            title = { Text("Older versions · ${state.app.repository}") },
+            title = { Text("All versions · ${state.app.repository}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -172,6 +180,15 @@ fun TrackedAppsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("All", "Stable", "Beta").forEach { channel ->
+                            RockFilterPill(selected = versionChannelFilter == channel,
+                                label = channel, onClick = { versionChannelFilter = channel })
+                        }
+                    }
+                    Text("Stable = normal release. Beta = prerelease. Tap any version to download that exact version.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when {
                         state.loading -> Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +202,7 @@ fun TrackedAppsScreen(
                             Modifier.fillMaxWidth().heightIn(max = 420.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            items(state.options.withIndex().toList(), key = { (index, option) -> index.toString() + "|" + option.tag + "|" + option.assetName }) { (_, option) ->
+                            items(state.options.filter { option -> when (versionChannelFilter) { "Stable" -> !option.prerelease; "Beta" -> option.prerelease; else -> true } }.withIndex().toList(), key = { (index, option) -> index.toString() + "|" + option.tag + "|" + option.assetName }) { (_, option) ->
                                 TextButton(
                                     onClick = { viewModel.downloadOlderVersion(state.app, option) },
                                     modifier = Modifier.fillMaxWidth()
@@ -193,7 +210,7 @@ fun TrackedAppsScreen(
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(
                                             option.tag +
-                                                (if (option.prerelease) " · prerelease" else "") +
+                                                (if (option.prerelease) " · Beta" else " · Stable") +
                                                 (releaseDateLabel(option.publishedAt)?.let { " · $it" } ?: ""),
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
@@ -334,7 +351,7 @@ fun TrackedAppsScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "Last checked: " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
+                        "Checked " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -434,74 +451,6 @@ fun TrackedAppsScreen(
         }
         }
         }
-        item(key = "app-updates-actions") {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stackActions = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.25f
-            if (stackActions) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { showInstalledPicker = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Android, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Add installed app", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::checkAll,
-                        enabled = busyIds.isEmpty(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Check all apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { showInstalledPicker = true },
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Android, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Add installed app", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = viewModel::checkAll,
-                        enabled = busyIds.isEmpty(),
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Check all apps", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        }
-        item(key = "app-updates-info") {
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .6f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-        ) {
-            Text(
-                "Every linked app is checked against its linked source: GitHub/forge " +
-                    "releases, F-Droid, IzzyOnDroid or a direct APK link. Installed apps " +
-                    "without a linked source are listed under Add installed app.",
-                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        }
         item(key = "app-updates-search") {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         RockSearchBar(
@@ -594,52 +543,88 @@ fun TrackedAppsScreen(
 
         }
         item(key = "app-updates-update-all") {
-        if (updateCount > 0) {
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "$updateCount update${if (updateCount == 1) "" else "s"} available",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Review or update everything at once",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = viewModel::updateAll,
-                            enabled = busyIds.isEmpty(),
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(50)
-                        ) { Text("Update All", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        OutlinedButton(
-                            onClick = { hideUpdateList = !hideUpdateList },
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(50)
-                        ) { Text(if (hideUpdateList) "Show list" else "Hide list", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
-                }
-            }
-        } else if (apps.isNotEmpty()) {
-            Button(
-                onClick = viewModel::updateAll,
-                enabled = busyIds.isEmpty(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = RoundedCornerShape(50)
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Check & update all", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val upToDateCount = apps.count { !hasPendingAppUpdate(it) }
+        val currentRow = updateSession.currentAppId?.let { id ->
+            apps.firstOrNull { it.id == id }?.let { app ->
+                downloadRows.firstOrNull { TrackedAppsViewModel.matchesApp(it, app) }
             }
         }
-
+        val currentPercent = currentRow?.let { row ->
+            if (row.totalBytes > 0) ((row.downloadedBytes * 100) / row.totalBytes).toInt().coerceIn(0, 100) else null
+        }
+        Surface(
+            Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    when {
+                        updateSession.checking -> "Checking for updates…"
+                        updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available"
+                        apps.isEmpty() -> "No linked apps yet"
+                        else -> "All linked apps are up to date"
+                    },
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold
+                )
+                Text("Checked " + lastCheckedLabel(apps.mapNotNull { it.lastCheckedAt }.maxOrNull()) +
+                    " · Review or update everything at once",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (updateSession.running && updateSession.total > 0) {
+                    Text("Updating ${updateSession.currentIndex} of ${updateSession.total}" +
+                        (updateSession.currentName?.let { " · Currently: $it" } ?: "") +
+                        (currentPercent?.let { " · $it%" } ?: ""),
+                        fontWeight = FontWeight.Bold)
+                    if (currentPercent != null) {
+                        LinearProgressIndicator(progress = { currentPercent / 100f },
+                            modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedButton(onClick = viewModel::cancelUpdateAll,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(50)) { Text("Cancel") }
+                } else if (updateCount > 0) {
+                    Button(onClick = viewModel::updateAll, enabled = busyIds.isEmpty() && !updateSession.checking,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(50)) { Text("Update all") }
+                } else if (apps.isNotEmpty()) {
+                    OutlinedButton(onClick = viewModel::checkAll, enabled = busyIds.isEmpty() && !updateSession.checking,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(50)) { Text("Check again") }
+                }
+                if (apps.isNotEmpty()) {
+                    Text("$upToDateCount other app${if (upToDateCount == 1) " is" else "s are"} up to date",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        }
+        item(key = "app-updates-scope") {
+        Surface(
+            Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Update detection scope", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Updates are checked for apps installed on this phone and linked to a GitHub, GitLab, Codeberg, Forgejo or Gitea repository, F-Droid, IzzyOnDroid, or a direct APK link. " +
+                    "Choose Stable or Beta on each app. Downloads show the same progress here and on the Downloads page. " +
+                    "Android installs are completed by the system installer after your confirmation.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onManageAllApps, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(50)) { Text("Manage all apps", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Button(onClick = onScanPhoneApps, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(50)) { Text("Scan phone apps", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
         }
         if (visibleApps.isEmpty()) {
             item(key = "app-updates-empty") {
@@ -654,7 +639,7 @@ fun TrackedAppsScreen(
         } else {
             val updateApps = visibleApps.filter(::hasPendingAppUpdate)
             val otherApps = visibleApps - updateApps.toSet()
-            if (updateApps.isNotEmpty() && !hideUpdateList) {
+            if (updateApps.isNotEmpty()) {
                 item(key = "updates-header") {
                     Row(
                         Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -674,11 +659,13 @@ fun TrackedAppsScreen(
                     }
                 }
             }
-            if (!hideUpdateList) {
+            run {
                 items(updateApps, key = { "update-" + it.id }) { app ->
                     TrackedAppCard(
                         app = app,
                         busy = app.id in busyIds,
+                        download = downloadRows.firstOrNull { TrackedAppsViewModel.matchesApp(it, app) },
+                        onCancelDownload = { viewModel.cancelDownload(app) },
                         onCheck = { viewModel.check(app) },
                         onDownload = { viewModel.download(app) },
                         onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
@@ -738,6 +725,8 @@ fun TrackedAppsScreen(
                     TrackedAppCard(
                         app = app,
                         busy = app.id in busyIds,
+                        download = downloadRows.firstOrNull { TrackedAppsViewModel.matchesApp(it, app) },
+                        onCancelDownload = { viewModel.cancelDownload(app) },
                         onCheck = { viewModel.check(app) },
                         onDownload = { viewModel.download(app) },
                         onIgnoreUpdate = { viewModel.ignoreUpdate(app) },
@@ -884,6 +873,8 @@ private fun InstalledAppIcon(packageName: String) {
 private fun TrackedAppCard(
     app: TrackedAppEntity,
     busy: Boolean,
+    download: DownloadEntity? = null,
+    onCancelDownload: () -> Unit = {},
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onIgnoreUpdate: () -> Unit,
@@ -989,18 +980,6 @@ private fun TrackedAppCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    app.trustedCertificateSha256?.takeIf(String::isNotBlank)?.let { signature ->
-                        Text(
-                            "Signature " + signature.take(16) + "… · tap to copy",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable {
-                                clipboard.setText(AnnotatedString(signature))
-                            }
-                        )
-                    }
                     if (app.packageName != null) {
                         Text("${app.owner} · ${app.repository}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -1062,14 +1041,14 @@ private fun TrackedAppCard(
                             DropdownMenuItem(text = { Text("Ignore permanently") }, onClick = { showCardMenu = false; onIgnorePermanently() })
                         }
                         DropdownMenuItem(
-                            text = { Text(if (app.includePrereleases) "Prerelease updates: On" else "Prerelease updates: Off") },
+                            text = { Text(if (app.includePrereleases) "Channel: Beta (tap for Stable)" else "Channel: Stable (tap for Beta)") },
                             onClick = { showCardMenu = false; onSetChannel(!app.includePrereleases, app.assetPattern) }
                         )
                         DropdownMenuItem(
                             text = { Text(if (app.assetPattern.isNullOrBlank()) "Set APK file filter…" else "APK filter: ${app.assetPattern}") },
                             onClick = { showCardMenu = false; showAssetFilter = true }
                         )
-                        DropdownMenuItem(text = { Text("Older versions…") }, onClick = { showCardMenu = false; onOlderVersions() })
+                        DropdownMenuItem(text = { Text("All versions (Stable / Beta)…") }, onClick = { showCardMenu = false; onOlderVersions() })
                         DropdownMenuItem(text = { Text("Unlink update source") }, onClick = { showCardMenu = false; onRemove() })
                     }
                 }
@@ -1144,14 +1123,6 @@ private fun TrackedAppCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            app.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
-                ReleaseNotesActions(
-                    title = app.latestVersionName ?: app.repository,
-                    tag = app.latestVersionName,
-                    body = notes,
-                    url = app.latestReleaseUrl
-                )
-            }
             app.lastCheckedAt?.let { checkedAt ->
                 Text(
                     "Last checked " + java.time.format.DateTimeFormatter
@@ -1180,9 +1151,31 @@ private fun TrackedAppCard(
                     )
                 }
             }
-            app.packageName?.let { Text("Linked package: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (app.latestApkUrl == null && app.latestVersionName != null) {
                 Text("No APK asset found in the latest stable release.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Channel", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                RockFilterPill(selected = !app.includePrereleases, label = "Stable",
+                    onClick = { if (app.includePrereleases) onSetChannel(false, app.assetPattern) })
+                RockFilterPill(selected = app.includePrereleases, label = "Beta",
+                    onClick = { if (!app.includePrereleases) onSetChannel(true, app.assetPattern) })
+                Text(if (app.latestIsPrerelease) "Latest: Beta" else "Latest: Stable",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            download?.takeIf { it.state in TrackedAppsViewModel.ACTIVE_DOWNLOAD_STATES }?.let { row ->
+                val percent = if (row.totalBytes > 0)
+                    ((row.downloadedBytes * 100) / row.totalBytes).toInt().coerceIn(0, 100) else null
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (percent != null) "Downloading $percent%" else "Downloading…",
+                        fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = onCancelDownload) { Text("Cancel") }
+                }
+                if (percent != null) LinearProgressIndicator(progress = { percent / 100f },
+                    modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
@@ -1216,7 +1209,7 @@ private fun TrackedAppCard(
                         Text("Release notes")
                     }
                 }
-                TextButton(onClick = onOlderVersions) { Text("Older versions") }
+                TextButton(onClick = onOlderVersions) { Text("All versions (Stable / Beta)") }
                 ExodusPrivacy.reportUrl(app.packageName)?.let { url ->
                     TextButton(onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

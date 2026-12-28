@@ -12,7 +12,7 @@ import java.security.MessageDigest
  */
 class InstalledAppScanner(private val context: Context) {
 
-    fun scan(): List<InstalledAppInfo> {
+    fun scan(onLookedAt: (Int) -> Unit = {}): List<InstalledAppInfo> {
         val pm = context.packageManager
         @Suppress("DEPRECATION")
         val installed = runCatching {
@@ -23,7 +23,9 @@ class InstalledAppScanner(private val context: Context) {
             else pm.getInstalledApplications(0)
         }.getOrDefault(emptyList())
 
+        var lookedAt = 0
         return installed.mapNotNull { installedInfo ->
+            lookedAt++; onLookedAt(lookedAt)
             val pkg = installedInfo.packageName
             if (pkg == context.packageName) return@mapNotNull null
             val info = runCatching {

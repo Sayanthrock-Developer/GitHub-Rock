@@ -5,6 +5,7 @@ import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -32,7 +33,7 @@ class UpdateCheckScheduler @Inject constructor(
             return
         }
         val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
-            settings.normalizedIntervalHours.toLong(), TimeUnit.HOURS
+            settings.normalizedIntervalMinutes.toLong(), TimeUnit.MINUTES
         )
             .setConstraints(ScheduledUpdateCheckPolicy.constraints(settings))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
@@ -48,6 +49,7 @@ class UpdateCheckScheduler @Inject constructor(
         val request = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
             .setInputData(workDataOf(UpdateCheckWorker.KEY_MANUAL to true))
             .setConstraints(ScheduledUpdateCheckPolicy.constraints(settings.copy(enabled = true)))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .addTag(WORK_NAME)
             .build()
