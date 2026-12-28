@@ -68,7 +68,9 @@ data class DownloadEntity(
     val installBlocked: Boolean = false,
     val signingReviewable: Boolean = false,
     /** Human-readable origin/mirror label shown with the download (v11). */
-    val downloadSource: String? = null
+    val downloadSource: String? = null,
+    /** True only when queued from the separate, confirmed Downgrade flow (v13). */
+    val deliberateDowngrade: Boolean = false
 )
 
 @Dao
@@ -264,7 +266,14 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 12, exportSchema = false)
+/** v12 -> v13: deliberate-downgrade intent on downloads. Additive only. */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE downloads ADD COLUMN deliberateDowngrade INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 13, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao

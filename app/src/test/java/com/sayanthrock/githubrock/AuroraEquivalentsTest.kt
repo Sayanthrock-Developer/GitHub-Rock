@@ -5,6 +5,7 @@ import com.sayanthrock.githubrock.core.model.ReleaseAsset
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.updates.ExodusPrivacy
 import com.sayanthrock.githubrock.updates.OlderVersions
+import com.sayanthrock.githubrock.updates.VersionRelation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,6 +56,27 @@ class AuroraEquivalentsTest {
         assertEquals(listOf("v2.0", "v1.5"), options.map { it.tag })
         assertFalse(options[0].isDowngradeOrSame)
         assertTrue(options[1].isDowngradeOrSame)
+    }
+
+    @Test
+    fun downgradeOptionsOnlyStrictlyOlder() {
+        val releases = listOf(
+            Release(id = 4, tagName = "v2.0", assets = listOf(asset(4, "app-2.0.apk"))),
+            Release(id = 3, tagName = "v1.5", assets = listOf(asset(3, "app-1.5.apk"))),
+            Release(id = 2, tagName = "v1.4", assets = listOf(asset(2, "app-1.4.apk"))),
+            Release(id = 1, tagName = "v1.0", assets = listOf(asset(1, "app-1.0.apk")))
+        )
+        val all = OlderVersions.options(releases, app(installed = "1.5"))
+        assertEquals(
+            listOf(VersionRelation.NEWER, VersionRelation.SAME,
+                VersionRelation.DOWNGRADE, VersionRelation.DOWNGRADE),
+            all.map { it.relation }
+        )
+        val downgrades = OlderVersions.downgradeOptions(releases, app(installed = "1.5"))
+        assertEquals(listOf("v1.4", "v1.0"), downgrades.map { it.tag })
+        // No installed version: nothing is offered as a downgrade.
+        assertTrue(OlderVersions.downgradeOptions(releases, app(installed = null)).isEmpty())
+        assertEquals(VersionRelation.UNKNOWN, OlderVersions.relation("nightly", "1.5"))
     }
 
     @Test

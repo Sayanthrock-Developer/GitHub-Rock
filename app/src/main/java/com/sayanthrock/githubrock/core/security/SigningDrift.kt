@@ -71,8 +71,12 @@ fun certificatesEqual(a: String?, b: String?): Boolean {
  * [ApkSigningInspector]; everything here is unit-testable on the JVM.
  *
  * Policy:
- * - package mismatch / downgrade -> BLOCK (approval cannot fix either;
- *   Android itself would reject the update).
+ * - package mismatch -> BLOCK (approval cannot fix it).
+ * - downgrade -> BLOCK, unless the user deliberately chose this downgrade
+ *   (separate Downgrade flow, explicit confirmation): then, with a matching
+ *   certificate, REQUIRE_REVIEW with uninstall-then-install guidance.
+ *   Android still refuses to install it over the newer app; the installer
+ *   pre-check enforces that until the newer app is uninstalled.
  * - cert change without lineage -> REQUIRE_REVIEW (blocked by default;
  *   only an explicit, informed user approval may proceed, and that approval
  *   re-baselines trust).
@@ -95,7 +99,9 @@ object SigningDriftPolicy {
         versionCode: Long? = null,
         installedVersionCode: Long? = null,
         previousVersionCode: Long? = null,
-        checksumVerified: Boolean = false
+        checksumVerified: Boolean = false,
+        /** True only from the separate, explicitly confirmed Downgrade flow. */
+        deliberateDowngrade: Boolean = false
     ): SigningAssessment {
         val current = normaliseCertificateSha256(currentCertificateSha256)
         val trusted = normaliseCertificateSha256(trustedCertificateSha256)
@@ -123,12 +129,30 @@ object SigningDriftPolicy {
 
         val floor = listOfNotNull(installedVersionCode, previousVersionCode).maxOrNull()
         if (versionCode != null && floor != null && versionCode < floor) {
-            return result(
-                SigningDriftStatus.DOWNGRADE, InstallDecision.BLOCK,
-                "This APK (version code $versionCode) is older than the installed/previous " +
-                    "version (version code $floor). Android does not allow downgrading; " +
-                    "uninstall the app first if you really want the older version."
-            )
+            if (!deliberateDowngrade) {
+                return result(
+                    SigningDriftStatus.DOWNGRADE, InstallDecision.BLOCK,
+                    "This APK (version code $versionCode) is older than the installed/previous " +
+                        "version (version code $floor). Android does not allow downgrading; " +
+                        "uninstall the app first if you really want the older version."
+                )
+            }
+            // Deliberate downgrade: a changed/unreadable certificate still
+            // goes through the certificate checks below (never waved
+            // through); only a matching/lineage certificate reaches the
+            // reviewable downgrade result here.
+            val certMatches = current != null &&
+                (baseline == null || certificatesEqual(current, baseline) || baseline in lineage)
+            if (certMatches) {
+                return result(
+                    SigningDriftStatus.DOWNGRADE, InstallDecision.REQUIRE_REVIEW,
+                    "You chose to downgrade to version code $versionCode (installed/previous " +
+                        "version code $floor). Android will not install it over the newer app: " +
+                        "uninstall the newer app first (its data is usually deleted), then " +
+                        "install this APK from Downloads. Approve here only if that is what " +
+                        "you want."
+                )
+            }
         }
 
         if (current == null) {

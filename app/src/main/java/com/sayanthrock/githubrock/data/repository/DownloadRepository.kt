@@ -94,7 +94,9 @@ class DownloadRepository @Inject constructor(
         checksumUrl: String? = null,
         /** Raw asset digest, e.g. GitHub/Forge `sha256:<hex>`; parsed strictly. */
         assetDigest: String? = null,
-        assetDigestSource: ChecksumSource = ChecksumSource.GITHUB_ASSET_DIGEST
+        assetDigestSource: ChecksumSource = ChecksumSource.GITHUB_ASSET_DIGEST,
+        /** True only from the separate, explicitly confirmed Downgrade flow. */
+        deliberateDowngrade: Boolean = false
     ): DownloadEnqueueResult = enqueueMutex.withLock {
         val requestedUrl = url.trim().takeIf(String::isNotBlank) ?: return@withLock DownloadEnqueueResult.InvalidUrl
         val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
@@ -170,13 +172,20 @@ class DownloadRepository @Inject constructor(
                     (!releaseName.isNullOrBlank() && !existing.releaseName.isNullOrBlank() &&
                         releaseName != existing.releaseName)
                 )
-            if (!superseded && existing.status in TERMINAL_STATES &&
+            // A row blocked as a non-deliberate downgrade must be re-checked
+            // when the user now deliberately chooses that same downgrade;
+            // returning the blocked file as "already downloaded" would keep
+            // it blocked forever. Re-queue it so the worker reassesses with
+            // the deliberate intent recorded.
+            val deliberateRequeue = deliberateDowngrade && !existing.deliberateDowngrade &&
+                existing.installBlocked
+            if (!superseded && !deliberateRequeue && existing.status in TERMINAL_STATES &&
                 existingFile?.isFile == true && existingFile.length() > 0L
             ) {
                 return@withLock DownloadEnqueueResult.AlreadyDownloaded(existing)
             }
-            if (superseded) deleteOwnedFile(existing.localPath)
-            val resetProgress = superseded ||
+            if (superseded || deliberateRequeue) deleteOwnedFile(existing.localPath)
+            val resetProgress = superseded || deliberateRequeue ||
                 existing.status == DownloadState.CANCELLED.wireValue ||
                 (existing.status in TERMINAL_STATES && (existingFile == null || !existingFile.isFile || existingFile.length() <= 0L))
             val resumed = existing.copy(
@@ -209,6 +218,7 @@ class DownloadRepository @Inject constructor(
                 releaseName = releaseName ?: existing.releaseName,
                 releaseUrl = releaseUrl ?: existing.releaseUrl,
                 assetId = resolvedAssetId ?: existing.assetId,
+                deliberateDowngrade = deliberateDowngrade,
                 errorMessage = null
             )
             dao.upsert(resumed)
@@ -230,7 +240,8 @@ class DownloadRepository @Inject constructor(
             repositoryFullName = repositoryName,
             releaseName = releaseName,
             releaseUrl = releaseUrl,
-            assetId = resolvedAssetId
+            assetId = resolvedAssetId,
+            deliberateDowngrade = deliberateDowngrade
         )
         val id = dao.upsert(queued)
         schedule(queued.copy(id = id))
@@ -397,7 +408,10 @@ class DownloadRepository @Inject constructor(
     /**
      * Explicit user approval after reviewing a signing change. Only
      * reviewable blocks can be approved; hard blocks (package mismatch,
-     * downgrade, checksum failure) stay blocked. On approval the downloaded
+     * non-deliberate downgrade, checksum failure) stay blocked. A deliberate
+     * downgrade with a matching certificate is reviewable; approving it
+     * makes the APK installable, and the installer pre-check still refuses
+     * until the newer app is uninstalled. On approval the downloaded
      * certificate becomes trusted and the APK becomes installable again.
      */
     suspend fun approveSigningChange(download: DownloadEntity): Boolean {
@@ -501,7 +515,8 @@ class DownloadRepository @Inject constructor(
                     DownloadWorker.KEY_CHECKSUM_SOURCE to download.checksumSource,
                     DownloadWorker.KEY_CHECKSUM_URL to download.checksumUrl,
                     DownloadWorker.KEY_PARTIAL_PATH to download.localPath?.takeIf { it.endsWith(".part") },
-                    DownloadWorker.KEY_EXPECTED_PACKAGE to download.packageName
+                    DownloadWorker.KEY_EXPECTED_PACKAGE to download.packageName,
+                    DownloadWorker.KEY_DELIBERATE_DOWNGRADE to download.deliberateDowngrade
                 )
             )
             .setConstraints(

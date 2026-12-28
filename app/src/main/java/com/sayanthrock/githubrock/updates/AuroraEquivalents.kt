@@ -25,6 +25,9 @@ object ExodusPrivacy {
 }
 
 /** One real older (or current) release the user can download. */
+/** How a release tag compares with the installed version name. */
+enum class VersionRelation { DOWNGRADE, SAME, NEWER, UNKNOWN }
+
 data class OlderVersionOption(
     val tag: String,
     val publishedAt: String?,
@@ -36,7 +39,12 @@ data class OlderVersionOption(
     val assetDigest: String?,
     val apkUrl: String,
     /** True when this version is not newer than the installed one. */
-    val isDowngradeOrSame: Boolean
+    val isDowngradeOrSame: Boolean,
+    /**
+     * Tag-vs-installedVersionName comparison only. Release assets carry no
+     * versionCode, so the real versionCode is verified after download.
+     */
+    val relation: VersionRelation = VersionRelation.UNKNOWN
 )
 
 object OlderVersions {
@@ -64,7 +72,27 @@ object OlderVersions {
                 assetDigest = asset.digest,
                 apkUrl = apkUrl,
                 isDowngradeOrSame = !app.installedVersionName.isNullOrBlank() &&
-                    !GitHubAppUpdateRepository.isNewerVersion(tag, app.installedVersionName)
+                    !GitHubAppUpdateRepository.isNewerVersion(tag, app.installedVersionName),
+                relation = relation(tag, app.installedVersionName)
             )
         }
+
+    /**
+     * Deliberate-downgrade choices: only releases strictly older than the
+     * installed version (by tag comparison). Same/newer/unknown releases
+     * are never offered as a downgrade.
+     */
+    fun downgradeOptions(releases: List<Release>, app: TrackedAppEntity): List<OlderVersionOption> =
+        options(releases, app).filter { it.relation == VersionRelation.DOWNGRADE }
+
+    fun relation(tag: String, installedVersionName: String?): VersionRelation {
+        val installed = installedVersionName?.trim().orEmpty()
+        if (installed.isBlank()) return VersionRelation.UNKNOWN
+        if (GitHubAppUpdateRepository.isNewerVersion(tag, installed)) return VersionRelation.NEWER
+        if (GitHubAppUpdateRepository.isNewerVersion(installed, tag)) return VersionRelation.DOWNGRADE
+        val normalise = { v: String -> v.trim().removePrefix("v").removePrefix("V") }
+        return if (normalise(tag).equals(normalise(installed), ignoreCase = true)) {
+            VersionRelation.SAME
+        } else VersionRelation.UNKNOWN
+    }
 }

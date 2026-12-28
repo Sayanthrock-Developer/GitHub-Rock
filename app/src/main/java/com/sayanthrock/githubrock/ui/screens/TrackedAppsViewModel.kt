@@ -649,6 +649,97 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Deliberate downgrade: separate from Older versions and from the
+     * normal update path. Only releases strictly older than the installed
+     * version are listed, and queueing needs an explicit confirmation.
+     */
+    data class DowngradeState(
+        val app: TrackedAppEntity,
+        val loading: Boolean = true,
+        val options: List<OlderVersionOption> = emptyList(),
+        val error: String? = null,
+        val pendingConfirmation: OlderVersionOption? = null
+    )
+
+    private val _downgrade = MutableStateFlow<DowngradeState?>(null)
+    val downgrade = _downgrade.asStateFlow()
+
+    fun loadDowngrades(app: TrackedAppEntity) {
+        _downgrade.value = DowngradeState(app)
+        val github = GitHubAppUpdateRepository.parseGitHubRepository(app.sourceUrl)
+        if (github == null) {
+            _downgrade.value = DowngradeState(
+                app,
+                loading = false,
+                error = "Downgrade can be picked here for GitHub sources. " +
+                    "For this source, open its releases page and download the older version you want."
+            )
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val releases = withContext(Dispatchers.IO) { api.releases(github.first, github.second, perPage = 30) }
+                OlderVersions.downgradeOptions(releases, app)
+            }.onSuccess { options ->
+                _downgrade.value = DowngradeState(
+                    app,
+                    loading = false,
+                    options = options,
+                    error = if (options.isEmpty()) {
+                        "No release older than the installed version " +
+                            "(${app.installedVersionName ?: "unknown"}) with a matching APK " +
+                            "was found for ${app.repository}."
+                    } else null
+                )
+            }.onFailure { error ->
+                _downgrade.value = DowngradeState(
+                    app,
+                    loading = false,
+                    error = error.message ?: "Could not load downgrade versions."
+                )
+            }
+        }
+    }
+
+    fun dismissDowngrade() { _downgrade.value = null }
+
+    fun requestDowngrade(option: OlderVersionOption) {
+        _downgrade.value = _downgrade.value?.copy(pendingConfirmation = option)
+    }
+
+    fun cancelDowngradeConfirmation() {
+        _downgrade.value = _downgrade.value?.copy(pendingConfirmation = null)
+    }
+
+    fun confirmDowngrade() {
+        val state = _downgrade.value ?: return
+        val option = state.pendingConfirmation ?: return
+        val app = state.app
+        viewModelScope.launch {
+            runCatching {
+                withContext(NonCancellable) {
+                    downloads.enqueue(
+                        url = option.apkUrl,
+                        fileName = option.assetName,
+                        expectedPackage = app.packageName,
+                        repositoryFullName = "${app.owner}/${app.repository}",
+                        releaseName = option.tag,
+                        releaseUrl = option.releaseUrl ?: app.latestReleaseUrl,
+                        assetId = option.assetId,
+                        assetDigest = option.assetDigest,
+                        deliberateDowngrade = true
+                    )
+                }
+            }.onSuccess {
+                _downgrade.value = null
+                _message.value = "Downloading downgrade ${app.repository} ${option.tag}. " +
+                    "When it finishes, open Downloads, approve the downgrade review, " +
+                    "uninstall the newer app first, then tap Install."
+            }.onFailure { _message.value = it.message ?: "Could not queue this downgrade." }
+        }
+    }
+
     fun dismissMessage() { _message.value = null }
 }
 
