@@ -1,10 +1,10 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -178,27 +178,33 @@ fun PremiumSetupScreen(
     val palette = setupPalette(dark, appearance.trueBlack && dark)
     val reduceMotion = appearance.reduceMotion
 
+    // "Granted" here means a notification would really be shown: runtime
+    // permission plus the app-level system notification toggle.
     var notificationGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(NotificationPermission.canPost(context))
     }
+    var notificationDeniedInSession by rememberSaveable { mutableStateOf(false) }
     var canInstallPackages by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
         )
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notificationGranted =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        notificationGranted = NotificationPermission.canPost(context)
         canInstallPackages =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
     }
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { notificationGranted = it }
+    ) { granted ->
+        if (!granted) notificationDeniedInSession = true
+        notificationGranted = NotificationPermission.canPost(context)
+    }
+    val notificationAction = NotificationPermission.decideAction(
+        state = NotificationPermission.state(context),
+        deniedInSession = notificationDeniedInSession,
+        showRationale = NotificationPermission.showRationale(context)
+    )
 
     // Copy the one-time code exactly once when a fresh code arrives.
     var copiedCode by rememberSaveable { mutableStateOf<String?>(null) }
@@ -283,10 +289,18 @@ fun PremiumSetupScreen(
                             connected = connected,
                             profileLogin = profileLogin,
                             notificationGranted = notificationGranted,
+                            notificationActionLabel = if (
+                                notificationAction == NotificationPermission.Action.OPEN_SETTINGS
+                            ) "Open settings" else "Allow",
                             canInstallPackages = canInstallPackages,
                             onAllowNotifications = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                when (notificationAction) {
+                                    NotificationPermission.Action.REQUEST_PERMISSION ->
+                                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    NotificationPermission.Action.OPEN_SETTINGS ->
+                                        NotificationPermission.openSettings(context)
+                                    NotificationPermission.Action.NONE ->
+                                        notificationGranted = NotificationPermission.canPost(context)
                                 }
                             },
                             onSetupInstall = {
@@ -814,6 +828,7 @@ private fun PermissionsStep(
     connected: Boolean,
     profileLogin: String?,
     notificationGranted: Boolean,
+    notificationActionLabel: String = "Allow",
     canInstallPackages: Boolean,
     onAllowNotifications: () -> Unit,
     onSetupInstall: () -> Unit
@@ -830,7 +845,7 @@ private fun PermissionsStep(
             tr("Notifications"),
             tr("Build and download updates. Optional."),
             notificationGranted,
-            tr("Allow"),
+            tr(notificationActionLabel),
             onAllowNotifications
         )
         PermissionRow(
