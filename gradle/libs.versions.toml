@@ -27,7 +27,7 @@ espresso = "3.6.1"
 mlkitTranslate = "17.0.3"
 mlkitLanguageId = "17.0.6"
 firebaseBom = "34.19.0"
-googleServices = "4.4.2"
+googleServices = "4.6.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
