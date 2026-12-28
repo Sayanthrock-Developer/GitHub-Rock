@@ -2,6 +2,8 @@ package com.sayanthrock.githubrock.data.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -698,8 +700,6 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val UPDATE_CHECKS_ENABLED = booleanPreferencesKey("scheduled_update_checks_enabled")
         val UPDATE_CHECKS_INTERVAL_HOURS = androidx.datastore.preferences.core.intPreferencesKey("scheduled_update_checks_interval_hours")
         val UPDATE_CHECKS_INTERVAL_MINUTES = androidx.datastore.preferences.core.intPreferencesKey("scheduled_update_checks_interval_minutes")
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
         val UPDATE_CHECKS_WIFI_ONLY = booleanPreferencesKey("scheduled_update_checks_wifi_only")
         val DOWNLOAD_MIRROR_ENABLED = booleanPreferencesKey("download_mirror_enabled")
         val DOWNLOAD_MIRROR_PREFIX = stringPreferencesKey("download_mirror_prefix")
