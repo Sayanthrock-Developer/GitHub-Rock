@@ -1,6 +1,6 @@
 {
-  "version": "0.2.8",
+  "version": "0.2.9",
   "prerelease": false,
   "public": true,
-  "note": "Whats New real release entries v0.2.4-v0.2.7 with full translation coverage (PR #547, 2026-12-26)."
+  "note": "New APK release from current main: login/permissions, notifications, download buttons, comment drafts, Settings fixes (PRs #549-#555, 2026-12-28)."
 }
