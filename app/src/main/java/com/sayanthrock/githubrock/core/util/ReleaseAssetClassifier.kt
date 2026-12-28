@@ -295,9 +295,16 @@ object ReleaseAssetClassifier {
                 }
                 val base = when {
                     info.format == "APK" && deviceArchitectures.isNotEmpty() -> when {
-                        info.architecture in deviceArchitectures -> 0
+                        // ABI preference order matters: an arm64 phone also
+                        // runs ARMv7, but the arm64 build must win over it
+                        // (BraveMonoarm vs Bravearm64Universal). A universal
+                        // build carries the primary ABI, so it ranks above
+                        // a secondary-ABI-only build.
+                        info.architecture == deviceArchitectures.first() -> 0
                         info.architecture == "Universal" -> 1
-                        info.architecture == "Architecture not specified" -> 2
+                        info.architecture in deviceArchitectures ->
+                            1 + deviceArchitectures.indexOf(info.architecture)
+                        info.architecture == "Architecture not specified" -> 10
                         else -> 50 // known-incompatible ABI: last resort only
                     }
                     info.format == "APK" && info.architecture == "ARM64" -> 0
