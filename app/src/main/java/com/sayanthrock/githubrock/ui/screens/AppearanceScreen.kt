@@ -103,7 +103,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.settings.AccentColor
-import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
@@ -165,7 +164,6 @@ fun AppearanceScreen(
         onBack = onBack,
         startAtNavigation = startAtNavigation,
         onThemeMode = viewModel::setThemeMode,
-        onDesignPreset = viewModel::applyDesignPreset,
         onSurfaceStyle = viewModel::setSurfaceStyle,
         onShapePreset = viewModel::setShapePreset,
         onShapeScale = viewModel::setShapeScale,
@@ -230,7 +228,6 @@ fun AppearanceContent(
     state: AppearancePreferences,
     onBack: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
-    onDesignPreset: (DesignPreset) -> Unit = {},
     onSurfaceStyle: (RockSurfaceStyle) -> Unit = {},
     onShapePreset: (RockShapePreset) -> Unit = {},
     onShapeScale: (Float) -> Unit = {},
