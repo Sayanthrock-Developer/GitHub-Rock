@@ -49,6 +49,7 @@ fun GitHubRockRoot(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appearanceState by appearanceViewModel.state.collectAsStateWithLifecycle()
+    val appearanceLoaded by appearanceViewModel.appearanceLoaded.collectAsStateWithLifecycle()
     val setupComplete by setupViewModel.setupComplete.collectAsStateWithLifecycle()
     val pendingAppUpdateCount by pendingUpdatesBadgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val activeDownloadCount by pendingUpdatesBadgeViewModel.activeDownloadCount.collectAsStateWithLifecycle()
@@ -194,10 +195,16 @@ fun GitHubRockRoot(
                 Box(Modifier.fillMaxSize()) {
                     ProvideRockMotion(motionConfig) {
                         CompositionLocalProvider(LocalNavigationBottomInset provides navigationContentBottomPadding) {
-                            NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
-                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
+                            if (!appearanceLoaded) {
+                                // Brief gate so the NavHost start tab is the stored
+                                // start-tab preference, not the Home default (#1048).
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            } else NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
+                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
                             }
-                            RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
+                            if (appearanceLoaded) RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                         }
                     }
                 }
