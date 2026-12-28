@@ -5,13 +5,12 @@ import com.sayanthrock.githubrock.core.translation.tr
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.repeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -547,20 +547,25 @@ private fun PremiumNavItem(
         animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 440f, dampingRatio = 0.78f),
         label = "nav-icon-scale"
     )
-    val downloadMotionState = if (isDownloading && !reduceMotion && !lowPerformance) {
-        val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
-        infiniteTransition.animateFloat(
-            initialValue = -2.2f,
-            targetValue = 2.2f,
-            animationSpec = repeatable(
-                iterations = 6,
-                animation = tween(durationMillis = 650, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "navDownloadFloat"
-        )
-    } else {
-        null
+    // Finite download bounce: a few gentle cycles, then it stops instead of
+    // animating forever. Animatable (not an infinite transition) so the
+    // repeatable spec can actually finish.
+    val downloadOffset = remember { Animatable(0f) }
+    LaunchedEffect(isDownloading, reduceMotion, lowPerformance) {
+        if (isDownloading && !reduceMotion && !lowPerformance) {
+            downloadOffset.snapTo(-2.2f)
+            downloadOffset.animateTo(
+                targetValue = 2.2f,
+                animationSpec = repeatable(
+                    iterations = 6,
+                    animation = tween(durationMillis = 650, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                )
+            )
+            downloadOffset.snapTo(0f)
+        } else {
+            downloadOffset.snapTo(0f)
+        }
     }
 
     Box(
@@ -596,7 +601,7 @@ private fun PremiumNavItem(
                     modifier = Modifier.size(iconSize).graphicsLayer {
                         scaleX = iconScale
                         scaleY = iconScale
-                        translationY = downloadMotionState?.value ?: 0f
+                        translationY = downloadOffset.value
                     },
                     tint = iconTint
                 )
