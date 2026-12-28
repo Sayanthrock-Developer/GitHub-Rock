@@ -43,9 +43,12 @@ class NavigationRoutingTest {
     }
 
     @Test
-    fun selectedRouteFallsBackWhenMappedTabIsNotInBar() {
+    fun selectedRouteIsNullWhenMappedTabIsNotInBar() {
         val bar = listOf(TopDestinationV2.Home, TopDestinationV2.Downloads)
-        assertEquals(TopDestinationV2.Home.route, selectedNavigationRoute("build-details/{owner}/{repo}/{runId}", bar))
+        // Highlight nothing rather than a tab the user is not in.
+        assertNull(selectedNavigationRoute("build-details/{owner}/{repo}/{runId}", bar))
+        assertNull(selectedNavigationRoute("unknown-route", bar))
+        assertNull(selectedNavigationRoute(null, bar))
         assertEquals(TopDestinationV2.Downloads.route, selectedNavigationRoute("downloads", bar))
     }
 
@@ -81,6 +84,23 @@ class NavigationRoutingTest {
             TopDestinationV2.Options.route,
             navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Options))
         )
-        assertNull(navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Downloads)))
+        // Badge still lands on a visible tab instead of vanishing.
+        assertEquals(
+            TopDestinationV2.Home.route,
+            navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Downloads))
+        )
+    }
+
+    @Test
+    fun badgeCountsMoveToVisibleTabsWhenTheirTabIsHidden() {
+        val bar = listOf(TopDestinationV2.Home, TopDestinationV2.Builds)
+        val counts = navigationBadgeCounts(bar, profileBadgeCount = 3, downloadsBadgeCount = 2)
+        assertEquals(5, counts[TopDestinationV2.Home.route])
+        val full = navigationBadgeCounts(
+            listOf(TopDestinationV2.Home, TopDestinationV2.Downloads, TopDestinationV2.Profile),
+            profileBadgeCount = 3, downloadsBadgeCount = 2
+        )
+        assertEquals(3, full[TopDestinationV2.Profile.route])
+        assertEquals(2, full[TopDestinationV2.Downloads.route])
     }
 }
