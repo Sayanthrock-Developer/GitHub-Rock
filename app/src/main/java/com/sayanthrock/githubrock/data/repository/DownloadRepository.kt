@@ -172,11 +172,6 @@ class DownloadRepository @Inject constructor(
                     (!releaseName.isNullOrBlank() && !existing.releaseName.isNullOrBlank() &&
                         releaseName != existing.releaseName)
                 )
-            if (!superseded && !deliberateRequeue && existing.status in TERMINAL_STATES &&
-                existingFile?.isFile == true && existingFile.length() > 0L
-            ) {
-                return@withLock DownloadEnqueueResult.AlreadyDownloaded(existing)
-            }
             // A row blocked as a non-deliberate downgrade must be re-checked
             // when the user now deliberately chooses that same downgrade;
             // returning the blocked file as "already downloaded" would keep
@@ -184,6 +179,11 @@ class DownloadRepository @Inject constructor(
             // the deliberate intent recorded.
             val deliberateRequeue = deliberateDowngrade && !existing.deliberateDowngrade &&
                 existing.installBlocked
+            if (!superseded && !deliberateRequeue && existing.status in TERMINAL_STATES &&
+                existingFile?.isFile == true && existingFile.length() > 0L
+            ) {
+                return@withLock DownloadEnqueueResult.AlreadyDownloaded(existing)
+            }
             if (superseded || deliberateRequeue) deleteOwnedFile(existing.localPath)
             val resetProgress = superseded || deliberateRequeue ||
                 existing.status == DownloadState.CANCELLED.wireValue ||
