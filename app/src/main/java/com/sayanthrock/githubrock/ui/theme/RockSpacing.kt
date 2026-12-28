@@ -6,8 +6,9 @@ import androidx.compose.ui.unit.dp
  * One spacing scale for the whole app.
  *
  * Screens and components should reach for these tokens instead of inventing
- * one-off padding values. The scale follows a 4 dp grid with a slightly larger
- * jump between sections, which keeps the interface calm and predictable.
+ * one-off padding values. The scale follows a 4 dp grid and is tuned for a
+ * typical phone: compact enough that cards and headers do not take over
+ * the screen, while related controls still stay clearly separated.
  */
 object RockSpacing {
     /** 4 dp — icon-to-label gaps, tiny optical adjustments. */
@@ -20,17 +21,17 @@ object RockSpacing {
     val sm = 12.dp
 
     /** 16 dp — default screen gutter and card content padding. */
-    val md = 18.dp
+    val md = 16.dp
 
-    /** 20 dp — breathing room inside generous cards. */
-    val lg = 20.dp
+    /** 18 dp — breathing room inside generous cards. */
+    val lg = 18.dp
 
-    /** 24 dp — separation between content groups. */
-    val xl = 24.dp
+    /** 20 dp — separation between content groups. */
+    val xl = 20.dp
 
-    /** 32 dp — page-level section breaks and bottom breathing room. */
-    val xxl = 32.dp
+    /** 24 dp — page-level section breaks and bottom breathing room. */
+    val xxl = 24.dp
 
     /** The 16 dp gutter used by every top-level screen. */
-    val screen = 20.dp
+    val screen = 16.dp
 }
