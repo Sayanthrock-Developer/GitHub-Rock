@@ -41,7 +41,11 @@ class AuthInterceptor @Inject constructor(
                     header("Accept", "application/vnd.github+json")
                 }
                 if (gitHubHost) {
-                    header("X-GitHub-API-Version", BuildConfig.GITHUB_API_VERSION)
+                    // Preserve an endpoint-specific API version (for example
+                    // Copilot code review settings need 2026-03-10).
+                    if (original.header("X-GitHub-Api-Version") == null) {
+                        header("X-GitHub-API-Version", BuildConfig.GITHUB_API_VERSION)
+                    }
                 } else {
                     removeHeader("X-GitHub-API-Version")
                 }

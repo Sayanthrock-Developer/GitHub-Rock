@@ -36,6 +36,8 @@ data class RepositoryDetailState(
     val securityPolicy: String? = null,
     val aiScan: AiScanState? = null,
     val aiScanBusy: Boolean = false,
+    val copilotReview: CopilotCodeReviewState? = null,
+    val copilotReviewBusy: Boolean = false,
     val issueComments: List<IssueComment> = emptyList(),
     val pullReviews: List<PullRequestReview> = emptyList(),
     val currentPath: String = "",
@@ -560,6 +562,31 @@ class RepositoryDetailViewModel @Inject constructor(
         }
     }
 
+    /** Explicit user action only; confirmed in UI before calling. */
+    fun updateCopilotCodeReview(request: CopilotCodeReviewUpdateRequest) {
+        if (_state.value.copilotReviewBusy) return
+        _state.update { it.copy(copilotReviewBusy = true) }
+        viewModelScope.launch {
+            val result = runCatching { repository.updateCopilotCodeReviewSettings(owner, repo, request) }
+                .getOrElse {
+                    CopilotCodeReviewState.Unavailable(
+                        it.message ?: "Could not update Copilot code review settings."
+                    )
+                }
+            _state.update {
+                it.copy(
+                    copilotReview = result,
+                    copilotReviewBusy = false,
+                    message = when (result) {
+                        is CopilotCodeReviewState.Available -> "Copilot code review settings saved."
+                        is CopilotCodeReviewState.Unavailable -> null
+                    },
+                    error = (result as? CopilotCodeReviewState.Unavailable)?.reason
+                )
+            }
+        }
+    }
+
     private fun load(section: RepoSection) = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null) }
         runCatching {
@@ -573,7 +600,18 @@ class RepositoryDetailViewModel @Inject constructor(
                     )
                 }
                 RepoSection.Issues -> _state.update { it.copy(issues = repository.issues(owner, repo)) }
-                RepoSection.Pulls -> _state.update { it.copy(pulls = repository.pulls(owner, repo)) }
+                RepoSection.Pulls -> {
+                    val pulls = repository.pulls(owner, repo)
+                    // Isolated: Copilot settings unavailability (plan or
+                    // Administration permission) must not hide pull requests.
+                    val copilotReview = runCatching { repository.copilotCodeReviewSettings(owner, repo) }
+                        .getOrElse {
+                            CopilotCodeReviewState.Unavailable(
+                                it.message ?: "Copilot code review settings unavailable."
+                            )
+                        }
+                    _state.update { it.copy(pulls = pulls, copilotReview = copilotReview) }
+                }
                 RepoSection.Actions -> {
                     val runs = repository.runs(owner, repo)
                     val latest = runs.firstOrNull()
