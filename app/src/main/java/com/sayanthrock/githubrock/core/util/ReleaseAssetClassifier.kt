@@ -41,7 +41,13 @@ object ReleaseAssetClassifier {
         val normalized = name.trim().lowercase()
         val supportSuffix = supportSuffixes.firstOrNull(normalized::endsWith)
         val packageName = supportSuffix?.let { normalized.removeSuffix(it) } ?: normalized
-        val platform = explicitPlatform(packageName) ?: when {
+        // Root-module zips (Magisk/Zygisk/KernelSU) are Android files, but
+        // they are flashed from the root manager app — never installable
+        // APKs. Name tokens are the only signal available before download,
+        // so a module zip without one stays a plain ZIP.
+        val platform = if (rootModuleFormat(packageName) != null) {
+            ReleasePlatform.Android
+        } else explicitPlatform(packageName) ?: when {
             isAndroidFile(packageName) -> ReleasePlatform.Android
             isMacOSFile(packageName) -> ReleasePlatform.MacOS
             isWindowsFile(packageName) -> ReleasePlatform.Windows
@@ -136,6 +142,22 @@ object ReleaseAssetClassifier {
         }
     }
 
+    /**
+     * Label for a root-module zip named for its root manager, or null when
+     * the name carries no such token. Only `.zip` counts: the Magisk app
+     * itself ships as `Magisk-vXX.apk` and must stay an installable APK.
+     */
+    fun rootModuleFormat(name: String): String? {
+        val normalized = name.trim().lowercase()
+        if (!normalized.endsWith(".zip")) return null
+        return when {
+            hasToken(normalized, "magisk") -> "Magisk module"
+            hasToken(normalized, "zygisk") -> "Zygisk module"
+            hasToken(normalized, "kernelsu") -> "KernelSU module"
+            else -> null
+        }
+    }
+
     private fun hasToken(name: String, token: String): Boolean =
         Regex("(^|[._\\- ])${Regex.escape(token)}([._\\- ]|$)").containsMatchIn(name)
 
@@ -178,6 +200,7 @@ object ReleaseAssetClassifier {
         name.endsWith(".deb") -> "DEB"
         name.endsWith(".rpm") -> "RPM"
         name.endsWith(".snap") -> "Snap"
+        rootModuleFormat(name) != null -> rootModuleFormat(name)!!
         name.endsWith(".zip") -> "ZIP"
         name.endsWith(".7z") -> "7Z"
         name.endsWith(".gz") -> "GZIP"

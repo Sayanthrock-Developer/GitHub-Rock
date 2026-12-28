@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -195,6 +196,7 @@ fun AppearanceScreen(
         onShowImages = viewModel::setShowImages,
         onNavigationBarStyle = viewModel::setNavigationBarStyle,
         onNavigationItems = viewModel::setNavigationItems,
+        onStartTab = viewModel::setStartTab,
         onResetNavigation = viewModel::resetNavigation,
         onReset = viewModel::resetAppearance,
         forgeHosts = forgeHosts,
@@ -258,6 +260,7 @@ fun AppearanceContent(
     onShowImages: (Boolean) -> Unit = {},
     onNavigationBarStyle: (NavigationBarStyle) -> Unit = {},
     onNavigationItems: (List<String>) -> Unit = {},
+    onStartTab: (String) -> Unit = {},
     onResetNavigation: () -> Unit = {},
     onReset: () -> Unit = {},
     forgeHosts: Set<String> = emptySet(),
@@ -348,6 +351,7 @@ fun AppearanceContent(
             item { AppearanceSectionHeader(tr("Navigation")) }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
             item { NavigationBarItemsControl(state.navigationItems, onNavigationItems, onResetNavigation) }
+            item { ChoiceCard(tr("Start tab"), tr("Tab shown first when GitHub Rock opens"), Icons.Default.Home, listOf("home" to "Home", "explore" to "Explore", "repositories" to "Repositories", "builds" to "Builds", "downloads" to "Downloads", "profile" to "Profile", "settings" to "Settings"), state.startTab, onStartTab) }
             item { GlassCard { ToggleRow(Icons.Default.Download, tr("Pending updates badge"), tr("Show the number of pending app updates on the Downloads tab"), pendingUpdatesBadge, onPendingUpdatesBadge) } }
             item { AppearanceSectionHeader(tr("Display size")) }
             item { ChoiceCard(tr("Interface scale"), tr("Changes controls, cards, spacing, and navigation app-wide"), Icons.Default.ViewCompact, listOf(DisplaySize.Large to "Large", DisplaySize.Standard to "Standard", DisplaySize.Small to "Small"), state.displaySize, onDisplaySize) }

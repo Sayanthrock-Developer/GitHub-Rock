@@ -186,9 +186,18 @@ object DownloadMirror {
 }
 
 /**
+ * Request tag set only by DownloadWorker after an exact-host forge credential
+ * lookup. Interceptors preserve a forge `token …` header only while the
+ * request (including every redirect hop) stays on that exact host over HTTPS.
+ */
+data class ForgeDownloadTag(val credentialHost: String)
+
+/**
  * Token isolation for downloads: GitHub credentials may only ever be sent to GitHub's
- * own API/download hosts. Every other host — mirrors, forges, redirect targets — gets
- * Authorization/Cookie stripped before the request leaves the device.
+ * own API/download hosts. Every other host — mirrors, redirect targets — gets
+ * Authorization/Cookie stripped before the request leaves the device. The one
+ * exception is a forge PAT tagged for that exact host (private
+ * Forgejo/Gitea/Codeberg release assets, Komi issue #1275).
  */
 object DownloadTokenPolicy {
     // Signed asset hosts (objects/release-assets/github-releases
@@ -206,4 +215,34 @@ object DownloadTokenPolicy {
     }
 
     fun shouldStripCredentials(host: String?): Boolean = !maySendGitHubToken(host)
+
+    /**
+     * True only for a DownloadWorker-tagged forge PAT (`token …`, never a
+     * GitHub `Bearer …`) still on its exact credential host[:port] over
+     * HTTPS. A redirect to any other host, a port change, or plaintext
+     * makes this false, so the header is stripped on that hop.
+     */
+    fun shouldPreserveForgeToken(
+        taggedHost: String?,
+        requestHost: String?,
+        requestPort: Int,
+        isHttps: Boolean,
+        authorization: String?
+    ): Boolean {
+        if (!isHttps || taggedHost.isNullOrBlank() || requestHost.isNullOrBlank()) return false
+        if (authorization == null || !authorization.startsWith("token ") ||
+            authorization.removePrefix("token ").isBlank()
+        ) return false
+        val host = requestHost.lowercase().removeSuffix(".")
+        if (maySendGitHubToken(host) || host == "github.com" ||
+            host.endsWith(".github.com") || host.endsWith(".githubusercontent.com")
+        ) return false
+        val tagged = taggedHost.trim().lowercase().removeSuffix(".")
+        // Default HTTPS port may be written either way; any other port must
+        // match exactly, mirroring ForgeAuth.hostMatches.
+        val request = if (requestPort == 443) host else "$host:$requestPort"
+        val normalizedTagged = tagged.removeSuffix(":443")
+        return normalizedTagged == request.removeSuffix(":443") &&
+            (tagged == request || normalizedTagged == host && requestPort == 443)
+    }
 }
