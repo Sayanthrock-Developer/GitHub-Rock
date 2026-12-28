@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -17,11 +16,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.WorkflowJob
+import com.sayanthrock.githubrock.core.util.WorkflowLogHighlighter
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
+import com.sayanthrock.githubrock.ui.components.WorkflowLogViewer
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.theme.LocalLogDisplayStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +54,8 @@ fun BuildJobDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runI
     val state by viewModel.state.collectAsState()
     LaunchedEffect(repository.id, runId, jobId, mode) { if (mode == AppMode.Connected) viewModel.load(repository, runId, jobId) }
     val clipboard = LocalClipboardManager.current
+    var showLogs by remember { mutableStateOf(false) }
+    val logStyle = LocalLogDisplayStyle.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = StandardScreenPadding, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -68,7 +72,32 @@ fun BuildJobDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runI
         }
         state.logs?.let { logs ->
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(tr("Logs"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); IconButton(onClick = { clipboard.setText(AnnotatedString(logs)) }) { Icon(RockIcon.Copy.vector(), "Copy logs") } } }
-            item { GlassCard { Text(logs, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) } }
+            item {
+                val summary = remember(logs) { WorkflowLogHighlighter.summary(logs) }
+                GlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "${summary.lines} lines · ${summary.warnings} warnings · ${summary.errors} errors",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { showLogs = true }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(RockIcon.Search.vector(), contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(tr("Open logs"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showLogs) {
+        state.logs?.let { logs ->
+            WorkflowLogViewer(
+                title = "Logs • ${state.job?.name ?: repository.name}",
+                log = logs,
+                style = logStyle,
+                onDismiss = { showLogs = false }
+            )
         }
     }
 }
