@@ -60,7 +60,9 @@ data class FileEditorState(
     val content: String,
     val originalContent: String,
     val branchProtected: Boolean,
-    val pullRequestUrl: String? = null
+    val pullRequestUrl: String? = null,
+    /** Branch the file was opened from; direct commits go here. */
+    val branch: String = ""
 )
 
 @HiltViewModel
@@ -139,12 +141,13 @@ class RepositoryDetailViewModel @Inject constructor(
                         sha = entry.sha.takeIf(String::isNotBlank),
                         content = content,
                         originalContent = content,
-                        branchProtected = branchProtected
+                        branchProtected = branchProtected,
+                        branch = baseBranch
                     ),
                     message = if (branchProtected) {
                         "${baseBranch} is protected. Changes will be proposed through a new branch and pull request."
                     } else {
-                        "Changes always use a new branch and pull request."
+                        "Changes use a new branch and pull request, or commit directly if you choose."
                     }
                 )
             }
@@ -164,8 +167,12 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update {
             it.copy(
                 error = null,
-                message = "New file will be created on a review branch.",
-                editor = FileEditorState(path, null, "", "", protected)
+                message = if (protected) {
+                    "New file will be created on a review branch."
+                } else {
+                    "New file will be created on a review branch, or directly if you choose."
+                },
+                editor = FileEditorState(path, null, "", "", protected, branch = baseBranch)
             )
         }
     }
@@ -210,6 +217,62 @@ class RepositoryDetailViewModel @Inject constructor(
                     editor = it.editor?.copy(
                         originalContent = it.editor.content,
                         pullRequestUrl = pull.htmlUrl
+                    )
+                )
+            }
+        }.onFailure { error ->
+            _state.update { it.copy(error = error.message ?: "Unable to commit this file") }
+        }
+        _state.update { it.copy(loading = false) }
+    }
+
+    /**
+     * Commits straight to the branch the file was opened from. Only offered
+     * when that branch is not protected; GitHub still has the final say and
+     * a refusal is shown, never hidden. New files (no sha) are created.
+     */
+    fun saveEditorDirectly(commitMessage: String) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        val editor = _state.value.editor ?: return@launch
+        if (commitMessage.isBlank()) {
+            _state.update { it.copy(error = "A commit message is required") }
+            return@launch
+        }
+        if (editor.branchProtected == true) {
+            _state.update {
+                it.copy(error = "${editor.branch} is protected. Open a pull request instead.")
+            }
+            return@launch
+        }
+        if (editor.branch.isBlank()) {
+            _state.update { it.copy(error = "Reopen this file, then try again.") }
+            return@launch
+        }
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching {
+            val sha = editor.sha
+            if (sha.isNullOrBlank()) {
+                repository.createFileOnBranch(
+                    owner, repo, editor.path, editor.content, editor.branch, commitMessage.trim()
+                )
+            } else {
+                repository.updateFileOnBranch(
+                    owner, repo, editor.path, editor.content, sha, editor.branch, commitMessage.trim()
+                )
+            }
+            // Refresh the sha so the next direct commit does not conflict
+            // with the commit we just made.
+            runCatching {
+                repository.file(owner, repo, editor.path, editor.branch).sha
+                    .takeIf(String::isNotBlank)
+            }.getOrNull()
+        }.onSuccess { newSha ->
+            _state.update {
+                it.copy(
+                    message = "Committed directly to ${editor.branch}",
+                    editor = it.editor?.copy(
+                        originalContent = it.editor.content,
+                        sha = newSha ?: it.editor.sha
                     )
                 )
             }
