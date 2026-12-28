@@ -301,7 +301,7 @@ fun NativeProfileScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, "https://github.com/$login")
                                 }
-                                context.startActivity(Intent.createChooser(share, "Share profile"))
+                                runCatching { context.startActivity(Intent.createChooser(share, "Share profile")) }
                             }
                         ) {
                             Icon(Icons.Default.Share, contentDescription = tr("Share profile"))
@@ -311,7 +311,10 @@ fun NativeProfileScreen(
                         Icon(Icons.Default.Refresh, contentDescription = tr("Refresh profile"))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+                )
             )
         }
     ) { padding ->

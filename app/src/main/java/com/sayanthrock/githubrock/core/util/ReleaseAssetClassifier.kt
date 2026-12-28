@@ -71,9 +71,10 @@ object ReleaseAssetClassifier {
 
     fun preferredAsset(
         assets: List<ReleaseAsset>,
-        platform: ReleasePlatform
+        platform: ReleasePlatform,
+        supportedAbis: List<String> = emptyList()
     ): ReleaseAsset? = assetsForPlatform(assets, platform)
-        .minByOrNull { assetPreferenceScore(it.name, platform) }
+        .minByOrNull { assetPreferenceScore(it.name, platform, supportedAbis) }
 
     private fun explicitPlatform(name: String): ReleasePlatform? = when {
         listOf("android").any { hasToken(name, it) } -> ReleasePlatform.Android
@@ -207,18 +208,51 @@ object ReleaseAssetClassifier {
         }
     }
 
-    private fun assetPreferenceScore(name: String, platform: ReleasePlatform): Int {
+    private fun assetPreferenceScore(
+        name: String,
+        platform: ReleasePlatform,
+        supportedAbis: List<String> = emptyList()
+    ): Int {
         val info = classify(name)
         val normalized = name.lowercase()
         if (info.isSupportFile) return 1_000
         return when (platform) {
-            ReleasePlatform.Android -> when {
-                info.format == "APK" && info.architecture == "ARM64" -> 0
-                info.format == "APK" && info.architecture == "Universal" -> 1
-                info.format == "APK" -> 2
-                info.format in setOf("APKS", "APKM", "XAPK") -> 3
-                info.format == "AAB" -> 4
-                else -> 20
+            ReleasePlatform.Android -> {
+                // Device-ABI aware: an arm64-only APK cannot install on a
+                // 32-bit ARM or x86 device (INSTALL_FAILED_NO_MATCHING_ABIS),
+                // so a universal/unspecified build must win there. Debug,
+                // unsigned and split-config APKs are never the update a user
+                // wants when a normal release APK exists (wrong signer /
+                // missing splits), so they are heavily deprioritised.
+                val tokens = normalized.split(Regex("[^a-z0-9]+")).filter(String::isNotBlank)
+                var penalty = 0
+                if (tokens.any { it in setOf("debug", "unsigned") }) penalty += 40
+                if (tokens.firstOrNull() == "config" || "split" in tokens) penalty += 30
+                val deviceArchitectures = supportedAbis.mapNotNull { abi ->
+                    when (abi.lowercase()) {
+                        "arm64-v8a" -> "ARM64"
+                        "armeabi-v7a", "armeabi" -> "ARMv7"
+                        "x86_64" -> "x64"
+                        "x86" -> "x86"
+                        "riscv64" -> "RISC-V 64"
+                        else -> null
+                    }
+                }
+                val base = when {
+                    info.format == "APK" && deviceArchitectures.isNotEmpty() -> when {
+                        info.architecture in deviceArchitectures -> 0
+                        info.architecture == "Universal" -> 1
+                        info.architecture == "Architecture not specified" -> 2
+                        else -> 50 // known-incompatible ABI: last resort only
+                    }
+                    info.format == "APK" && info.architecture == "ARM64" -> 0
+                    info.format == "APK" && info.architecture == "Universal" -> 1
+                    info.format == "APK" -> 2
+                    info.format in setOf("APKS", "APKM", "XAPK") -> 3
+                    info.format == "AAB" -> 4
+                    else -> 20
+                }
+                base + penalty
             }
             ReleasePlatform.MacOS -> when (info.format) {
                 "DMG" -> 0

@@ -48,7 +48,14 @@ class GitHubAppUpdateRepository @Inject constructor(
     private val forgeApi: ForgeApiClient
 ) {
     private val checkMutex = Mutex()
-    suspend fun addRepository(sourceUrl: String): TrackedAppEntity {
+    // Serializes find-then-insert so concurrent ensure/add (duplicate badge
+    // ViewModels, SelfUpdateCard, double taps) cannot create duplicate rows.
+    private val addMutex = Mutex()
+
+    suspend fun addRepository(sourceUrl: String): TrackedAppEntity =
+        addMutex.withLock { addRepositoryLocked(sourceUrl) }
+
+    private suspend fun addRepositoryLocked(sourceUrl: String): TrackedAppEntity {
         val sourceKind = AppSourceProviders.detect(sourceUrl)
         val storePackage = if (sourceKind == AppSourceKind.FDROID ||
             sourceKind == AppSourceKind.IZZYONDROID
@@ -114,13 +121,24 @@ class GitHubAppUpdateRepository @Inject constructor(
         packageName: String,
         versionName: String?,
         versionCode: Long?
-    ): TrackedAppEntity {
-        val existing = trackedApps.findBySource(SELF_OWNER, SELF_REPOSITORY)
-        val app = existing ?: addRepository("https://github.com/$SELF_OWNER/$SELF_REPOSITORY")
-        if (packageName.isNotBlank()) {
+    ): TrackedAppEntity = addMutex.withLock {
+        // Identity is the GitHub source URL, not just owner/repo: a tracked
+        // Codeberg/forge mirror with the same owner/repo must not be hijacked
+        // as the self row (its package would be overwritten and self-update
+        // would be checked against the wrong host).
+        val selfUrl = "https://github.com/$SELF_OWNER/$SELF_REPOSITORY"
+        val existing = trackedApps.findAllBySource(SELF_OWNER, SELF_REPOSITORY)
+            .firstOrNull { it.sourceUrl.equals(selfUrl, ignoreCase = true) }
+        val app = existing ?: addRepositoryLocked(selfUrl)
+        if (packageName.isNotBlank() && versionName != null) {
             setInstalledVersion(app.id, packageName, versionName, versionCode)
+            return@withLock app.copy(
+                packageName = packageName,
+                installedVersionName = versionName,
+                installedVersionCode = versionCode
+            )
         }
-        return app
+        app
     }
 
     suspend fun checkForUpdate(id: Long): AppReleaseCheck = checkMutex.withLock {
@@ -131,12 +149,20 @@ class GitHubAppUpdateRepository @Inject constructor(
     suspend fun checkForUpdates(ids: List<Long>): List<Result<AppReleaseCheck>> =
         checkMutex.withLock {
             val releaseCache = mutableMapOf<String, Result<Release>>()
+            var rateLimited: Exception? = null
             ids.map { id ->
+                // Once GitHub rate-limits the batch, every further check is
+                // doomed and only burns quota/time (101-app check-all showed
+                // 24 failures). Fail the rest fast with the same reason.
+                rateLimited?.let { return@map Result.failure(it) }
                 try {
                     Result.success(checkForUpdateLocked(id, releaseCache))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
+                    if (error.message?.contains("rate limit", ignoreCase = true) == true) {
+                        rateLimited = error
+                    }
                     Result.failure(error)
                 }
             }
@@ -148,7 +174,7 @@ class GitHubAppUpdateRepository @Inject constructor(
     ): AppReleaseCheck {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
-        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases
+        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases + "|" + app.assetPattern.orEmpty()
         val cached = releaseCache[cacheKey]
         if (cached != null) return finishCheck(app, forge, cached.getOrThrow())
         val fetched = try {
@@ -167,11 +193,18 @@ class GitHubAppUpdateRepository @Inject constructor(
         forge: com.sayanthrock.githubrock.core.forge.ForgeRepositoryRef?
     ): Release {
         val release = when {
-            forge != null -> pickRelease(forgeApi.releases(forge), app.includePrereleases)
-                ?: throw IllegalStateException(
-                    if (app.includePrereleases) "No release found on ${forge.host}."
-                    else "No stable release found on ${forge.host}."
-                )
+            forge != null -> {
+                val releases = forgeApi.releases(forge)
+                // Obtainium-style fallback: if the newest release has no APK
+                // matching this app's filter, use the newest older release
+                // that does, instead of reporting no update file.
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                    ?: pickRelease(releases, app.includePrereleases)
+                    ?: throw IllegalStateException(
+                        if (app.includePrereleases) "No release found on ${forge.host}."
+                        else "No stable release found on ${forge.host}."
+                    )
+            }
             AppSourceProviders.detect(app.sourceUrl) in setOf(
                 AppSourceKind.GITLAB_RELEASES,
                 AppSourceKind.FDROID,
@@ -182,7 +215,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 // ever sent to GitLab, F-Droid, IzzyOnDroid or direct hosts.
                 val provider = AppSourceProviders.provider(app.sourceUrl)
                     ?: throw IllegalStateException("Update provider is unavailable for this source.")
-                val metadata = provider.latestRelease(app.sourceUrl, publicSourceClient)
+                val metadata = provider.latestRelease(app.sourceUrl, publicSourceClient, app.assetPattern)
                 val apkAsset = metadata.apkUrl?.let { url ->
                     ReleaseAsset(
                         id = 0L,
@@ -227,6 +260,25 @@ class GitHubAppUpdateRepository @Inject constructor(
             ?: forge?.releaseUrl(release.tagName)
             ?: "https://github.com/${app.owner}/${app.repository}/releases/tag/${release.tagName}"
         val checkedAt = System.currentTimeMillis()
+        if (apkAsset == null && !app.latestApkUrl.isNullOrBlank()) {
+            // The newest release has no installable APK (source-only release,
+            // asset-filter mismatch, or the rate-limit Atom fallback which
+            // carries no assets). Do not erase a previously found,
+            // still-downloadable update or its rebuilt-detection identity.
+            trackedApps.updateRelease(
+                app.id, app.latestVersionName ?: version, app.latestReleaseUrl ?: releaseUrl,
+                app.latestReleasePublishedAt, app.latestApkUrl, app.releaseNotes, checkedAt,
+                assetId = app.latestAssetId, assetName = app.latestAssetName,
+                assetSize = app.latestAssetSize, assetUpdatedAt = app.latestAssetUpdatedAt,
+                assetDigest = app.latestAssetDigest, rebuilt = app.rebuiltUpdateAvailable
+            )
+            val preserved = app.copy(lastCheckedAt = checkedAt)
+            return AppReleaseCheck(
+                preserved, release, preserved.latestApkUrl,
+                isNewerVersion(preserved.latestVersionName, app.installedVersionName) ||
+                    preserved.rebuiltUpdateAvailable
+            )
+        }
         val rebuilt = isRebuiltRelease(app, version, apkAsset)
         trackedApps.updateRelease(
             app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt,
@@ -262,13 +314,26 @@ class GitHubAppUpdateRepository @Inject constructor(
     private suspend fun githubReleaseWithFallback(app: TrackedAppEntity): Release {
         try {
             return if (app.includePrereleases) {
-                pickRelease(api.releases(app.owner, app.repository), true)
+                val releases = api.releases(app.owner, app.repository)
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                    ?: pickRelease(releases, true)
                     ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             } else try {
-                api.latestRelease(app.owner, app.repository)
+                val latest = api.latestRelease(app.owner, app.repository)
+                if (selectApkAsset(latest.assets, app.assetPattern) != null) latest
+                else {
+                    // Latest release has no matching APK (e.g. source-only
+                    // release): fall back to the newest older stable
+                    // release that has one.
+                    val releases = runCatching { api.releases(app.owner, app.repository) }
+                        .getOrDefault(emptyList())
+                    pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern) ?: latest
+                }
             } catch (notFound: HttpException) {
                 if (notFound.code() != 404) throw notFound
-                pickRelease(api.releases(app.owner, app.repository), false)
+                val releases = api.releases(app.owner, app.repository)
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                    ?: pickRelease(releases, false)
                     ?: throw IllegalStateException("No stable release found for ${app.owner}/${app.repository}.")
             }
         } catch (error: HttpException) {
@@ -303,6 +368,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 val url = UpdateManifests.latestDownloadUrl(app.owner, app.repository, name)
                 val body = runCatching { getTextConditional(url, 256 * 1024) }.getOrNull() ?: continue
                 val manifest = UpdateManifests.parse(body) ?: continue
+                if (!matchesAssetPattern(manifest.asset, app.assetPattern)) continue
                 val assetUrl = UpdateManifests.latestDownloadUrl(app.owner, app.repository, manifest.asset)
                 return@withContext Release(
                     id = 0L,
@@ -327,7 +393,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                     512 * 1024
                 )
             }.getOrNull()
-            val tag = feed?.let { UpdateManifests.latestTagFromAtom(it) } ?: return@withContext null
+            val tag = feed?.let { UpdateManifests.latestTagFromAtom(it, app.includePrereleases) } ?: return@withContext null
             Release(
                 id = 0L,
                 tagName = tag,
@@ -441,18 +507,26 @@ class GitHubAppUpdateRepository @Inject constructor(
                     leftNumber != null && rightNumber != null -> leftNumber > rightNumber
                     leftNumber != null -> false
                     rightNumber != null -> true
-                    else -> left > right
+                    // Natural compare so beta10 > beta2 and rc10 > rc2;
+                    // plain lexical order got those backwards.
+                    else -> compareNatural(left, right) > 0
                 }
             }
             return latestPre.size > installedPre.size
         }
 
-        /**
-         * Pick the installable Android APK from a release: prefer the device
-         * architecture/universal build (via the shared classifier) instead of
-         * simply the largest file, and never pick Alpine/apk-tools packages.
-         */
+        /** Newest release (channel rules applied) that actually has a selectable APK. */
+        fun pickReleaseWithApk(
+            releases: List<Release>,
+            includePrereleases: Boolean,
+            assetPattern: String?
+        ): Release? = releases.firstOrNull { release ->
+            !release.draft && (includePrereleases || !release.prerelease) &&
+                selectApkAsset(release.assets, assetPattern) != null
+        }
+
         /** First non-draft release; prereleases only when the app's channel allows them. */
+
         fun pickRelease(releases: List<Release>, includePrereleases: Boolean): Release? =
             releases.firstOrNull { !it.draft && (includePrereleases || !it.prerelease) }
 
@@ -465,18 +539,32 @@ class GitHubAppUpdateRepository @Inject constructor(
             return Regex(regex, RegexOption.IGNORE_CASE).matches(name)
         }
 
-        fun selectApkAsset(assets: List<ReleaseAsset>, assetPattern: String? = null): ReleaseAsset? {
+        /**
+         * Pick the installable Android APK from a release: prefer the device
+         * architecture/universal build (via the shared classifier) instead of
+         * simply the largest file, and never pick Alpine/apk-tools packages.
+         */
+        fun selectApkAsset(
+            assets: List<ReleaseAsset>,
+            assetPattern: String? = null,
+            supportedAbis: List<String> = deviceAbis()
+        ): ReleaseAsset? {
             val apks = assets.filter { asset ->
                 asset.name.endsWith(".apk", ignoreCase = true) &&
-                    !asset.name.contains("alpine", ignoreCase = true) &&
+                    ReleaseAssetClassifier.classify(asset.name).platform == ReleasePlatform.Android &&
                     !asset.name.contains("apk-tools", ignoreCase = true) &&
                     !asset.browserDownloadUrl.isNullOrBlank() &&
                     matchesAssetPattern(asset.name, assetPattern)
             }
             // With a user filter set, never fall back to a non-matching file.
-            return ReleaseAssetClassifier.preferredAsset(apks, ReleasePlatform.Android)
+            return ReleaseAssetClassifier.preferredAsset(apks, ReleasePlatform.Android, supportedAbis)
                 ?: apks.maxByOrNull { it.size }
         }
+
+        /** Device ABIs in preference order; empty when unavailable (unit tests). */
+        fun deviceAbis(): List<String> =
+            runCatching { android.os.Build.SUPPORTED_ABIS?.toList().orEmpty() }
+                .getOrDefault(emptyList())
 
         /** Stable identity of one release file; null when nothing identifies it. */
         fun assetIdentity(assetId: Long?, name: String?, size: Long?, updatedAt: String?, digest: String?): String? {
@@ -530,7 +618,14 @@ class GitHubAppUpdateRepository @Inject constructor(
         fun sameVersion(a: String?, b: String?): Boolean {
             if (a.isNullOrBlank() || b.isNullOrBlank()) return false
             val na = parseVersion(a); val nb = parseVersion(b)
-            if (na != null && nb != null) return na == nb
+            if (na != null && nb != null) {
+                // 1.2 and 1.2.0 are the same version.
+                val length = maxOf(na.first.size, nb.first.size)
+                val coreEqual = (0 until length).all {
+                    na.first.getOrElse(it) { 0L } == nb.first.getOrElse(it) { 0L }
+                }
+                return coreEqual && na.second == nb.second
+            }
             return a.trim().removePrefix("v").removePrefix("V") ==
                 b.trim().removePrefix("v").removePrefix("V")
         }
@@ -547,6 +642,20 @@ class GitHubAppUpdateRepository @Inject constructor(
             var value = size.toDouble(); var unit = 0
             while (value >= 1024 && unit < units.lastIndex) { value /= 1024; unit++ }
             return if (unit == 0) "$size B" else String.format(java.util.Locale.US, "%.1f %s", value, units[unit])
+        }
+
+        /** Chunk-wise natural ordering: digit runs compare numerically. */
+        private fun compareNatural(a: String, b: String): Int {
+            val chunk = Regex("\\d+|\\D+")
+            val left = chunk.findAll(a).map { it.value }.toList()
+            val right = chunk.findAll(b).map { it.value }.toList()
+            for (index in 0 until minOf(left.size, right.size)) {
+                val l = left[index]; val r = right[index]
+                if (l == r) continue
+                val ln = l.toLongOrNull(); val rn = r.toLongOrNull()
+                return if (ln != null && rn != null) ln.compareTo(rn) else l.compareTo(r)
+            }
+            return left.size.compareTo(right.size)
         }
 
         /**

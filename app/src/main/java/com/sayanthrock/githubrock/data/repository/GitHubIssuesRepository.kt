@@ -8,7 +8,6 @@ import com.sayanthrock.githubrock.core.model.IssueArtifactRequest
 import com.sayanthrock.githubrock.core.model.IssueArtifactUpdateRequest
 import com.sayanthrock.githubrock.core.model.IssueReactionRequest
 import com.sayanthrock.githubrock.core.model.ProjectSummary
-import com.sayanthrock.githubrock.core.model.UpdateIssueRequest
 import com.sayanthrock.githubrock.core.network.GitHubGraphQlApi
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.core.network.GraphQlRequest
@@ -29,7 +28,8 @@ data class IssueOrganiseOptions(
     val assignees: List<String> = emptyList(),
     val milestones: List<String> = emptyList(),
     val projects: List<ProjectSummary> = emptyList(),
-    val projectError: String? = null
+    val projectError: String? = null,
+    val optionsError: String? = null
 )
 
 @Singleton
@@ -78,7 +78,7 @@ class GitHubIssuesRepository @Inject constructor(
         requireSignedIn()
         check(state == "open" || state == "closed") { "Issue state must be open or closed" }
         return withContext(Dispatchers.IO) {
-            api.updateIssue(owner, repo, issueNumber, UpdateIssueRequest(state = state))
+            api.updateIssue(owner, repo, issueNumber, PatchBodies.issueState(state))
         }
     }
 
@@ -94,23 +94,32 @@ class GitHubIssuesRepository @Inject constructor(
         return withContext(Dispatchers.IO) {
             api.updateIssue(
                 owner, repo, issueNumber,
-                UpdateIssueRequest(labels = labels, assignees = assignees, milestone = milestone)
+                PatchBodies.issueMetadata(labels, assignees, milestone)
             )
         }
     }
 
     suspend fun organiseOptions(owner: String, repo: String): IssueOrganiseOptions =
         withContext(Dispatchers.IO) {
-            val labels = runCatching { api.labels(owner, repo).map { it.name } }.getOrDefault(emptyList())
-            val assignees = runCatching { api.assignees(owner, repo).map { it.login } }.getOrDefault(emptyList())
+            var optionsError: String? = null
+            fun recordError(error: Throwable) {
+                if (optionsError == null) {
+                    optionsError = "Labels, assignees or milestones could not be loaded: " +
+                        (error.message ?: "unknown error")
+                }
+            }
+            val labels = runCatching { api.labels(owner, repo).map { it.name } }
+                .onFailure(::recordError).getOrDefault(emptyList())
+            val assignees = runCatching { api.assignees(owner, repo).map { it.login } }
+                .onFailure(::recordError).getOrDefault(emptyList())
             val milestones = runCatching {
                 api.milestones(owner, repo).map { "#${it.number} ${it.title}" }
-            }.getOrDefault(emptyList())
+            }.onFailure(::recordError).getOrDefault(emptyList())
             var projectError: String? = null
             val projects = runCatching { loadProjects(owner, repo) }
                 .onFailure { projectError = it.message ?: "Projects could not be loaded" }
                 .getOrDefault(emptyList())
-            IssueOrganiseOptions(labels, assignees, milestones, projects, projectError)
+            IssueOrganiseOptions(labels, assignees, milestones, projects, projectError, optionsError)
         }
 
     suspend fun addToProject(issue: GitHubIssue, project: ProjectSummary) {

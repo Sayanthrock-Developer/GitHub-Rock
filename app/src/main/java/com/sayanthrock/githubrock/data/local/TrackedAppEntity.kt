@@ -64,6 +64,9 @@ interface TrackedAppDao {
     @Query("SELECT * FROM tracked_apps WHERE owner COLLATE NOCASE = :owner COLLATE NOCASE AND repository COLLATE NOCASE = :repository COLLATE NOCASE LIMIT 1")
     suspend fun findBySource(owner: String, repository: String): TrackedAppEntity?
 
+    @Query("SELECT * FROM tracked_apps WHERE owner COLLATE NOCASE = :owner COLLATE NOCASE AND repository COLLATE NOCASE = :repository COLLATE NOCASE")
+    suspend fun findAllBySource(owner: String, repository: String): List<TrackedAppEntity>
+
     @Query("SELECT * FROM tracked_apps WHERE packageName = :packageName LIMIT 1")
     suspend fun findByPackageName(packageName: String): TrackedAppEntity?
 
@@ -81,6 +84,9 @@ interface TrackedAppDao {
 
     @Query("UPDATE tracked_apps SET installedVersionName = :versionName, installedVersionCode = :versionCode, packageName = :packageName WHERE id = :id")
     suspend fun updateInstalledVersion(id: Long, packageName: String, versionName: String?, versionCode: Long?)
+
+    @Query("UPDATE tracked_apps SET rebuiltUpdateAvailable = 0 WHERE id = :id")
+    suspend fun clearRebuiltUpdate(id: Long)
 
     @Query("UPDATE tracked_apps SET ignoredVersion = :version WHERE id = :id")
     suspend fun ignoreVersion(id: Long, version: String?)

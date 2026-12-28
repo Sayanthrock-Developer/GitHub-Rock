@@ -1,0 +1,11 @@
+GitHub Rock എന്നത് നിങ്ങളുടെ GitHub workspace-നുള്ള native Android app ആണ്: repositories നോക്കാം, issues-ഉം pull requests-ഉം manage ചെയ്യാം, GitHub Actions follow ചെയ്യാം, release APK-കൾ download ചെയ്ത് inspect ചെയ്യാം.
+
+പ്രധാന features:
+- യഥാർത്ഥ GitHub data: repositories, issues, PRs, Actions, releases, notifications
+- Pause/resume/retry, mirrors, checksum, APK inspection ഉള്ള Downloads manager
+- App updates: install ചെയ്ത app-കളെ GitHub/Codeberg/Forgejo/Gitea repo-കളുമായി link ചെയ്ത് ഒറ്റ tap-ൽ update ചെയ്യാം
+- Codeberg, Forgejo, Gitea support
+- Malayalam ഉൾപ്പെടെ 106 ഭാഷകൾ
+- Themes, Liquid Glass design, home-screen widget
+
+GitHub Rock ഒരു independent, unofficial open-source project ആണ്. GitHub, Inc.-മായി ബന്ധമില്ല.

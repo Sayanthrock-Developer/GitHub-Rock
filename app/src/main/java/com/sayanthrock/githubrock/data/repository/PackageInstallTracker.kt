@@ -29,11 +29,21 @@ fun hasPendingAppUpdate(app: TrackedAppEntity): Boolean =
     app.enabled &&
         !app.permanentlyIgnored &&
         app.latestApkUrl != null &&
-        app.latestVersionName != app.ignoredVersion &&
+        !GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.ignoredVersion) &&
         (GitHubAppUpdateRepository.isNewerVersion(app.latestVersionName, app.installedVersionName) ||
             (app.rebuiltUpdateAvailable &&
                 GitHubAppUpdateRepository.sameVersion(app.latestVersionName, app.installedVersionName) &&
                 GitHubAppUpdateRepository.assetIdentity(app) != app.skippedAssetIdentity))
+
+/**
+ * Tracked source with a downloadable APK but no installed version linked:
+ * not an "update", yet the user must still be able to download/install it.
+ * Previously these showed as 0 updates and, with hide-non-installed on,
+ * were invisible entirely ("can't download another app").
+ */
+fun isInstallableDownload(app: TrackedAppEntity): Boolean =
+    app.enabled && !app.permanentlyIgnored && app.latestApkUrl != null &&
+        app.installedVersionName.isNullOrBlank()
 
 /**
  * Reconciles downloaded APKs against Android's PackageManager after an install/update
@@ -92,6 +102,9 @@ class PackageInstallTracker @Inject constructor(
                         installed.versionName ?: newVersion,
                         installedCode
                     )
+                    // The just-installed file must not keep showing as a
+                    // pending rebuilt update (same version, flag still set).
+                    trackedAppDao.clearRebuiltUpdate(entry.id)
                 }
                 syncInstalledTrustBaseline(pkg, trackedList)
 
@@ -135,13 +148,15 @@ class PackageInstallTracker @Inject constructor(
                 if (trackedList.isNotEmpty()) {
                     val info = installedPackageInfo(targetPackageName)
                     val versionCode = info?.let(::packageVersionCode)
-                    for (tracked in trackedList) {
-                        trackedAppDao.updateInstalledVersion(
-                            tracked.id,
-                            targetPackageName,
-                            info?.versionName,
-                            versionCode
-                        )
+                    if (info != null) {
+                        for (tracked in trackedList) {
+                            trackedAppDao.updateInstalledVersion(
+                                tracked.id,
+                                targetPackageName,
+                                info.versionName,
+                                versionCode
+                            )
+                        }
                     }
                     if (info != null) {
                         syncInstalledTrustBaseline(targetPackageName, trackedList)

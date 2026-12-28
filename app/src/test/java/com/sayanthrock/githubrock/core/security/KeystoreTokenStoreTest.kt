@@ -155,6 +155,30 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `expired session keeps the saved account for sign in again`() {
+        val prefs = FakeSharedPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        store.addAccount(tokens(), login = "alice", name = "Alice")
+
+        assertTrue(store.markActiveAccountNeedsReauthentication())
+
+        // Account stays saved, but its dead session is no longer used.
+        assertEquals(1, store.accounts().size)
+        assertTrue(store.accounts().single().needsReauthentication)
+        assertNull(store.read())
+        // The kept state survives reopening the store.
+        val reopened = KeystoreTokenStore(prefs, "configured_client")
+        assertTrue(reopened.accounts().single().needsReauthentication)
+        assertNull(reopened.read())
+
+        // Signing in again for the same account clears the flag.
+        reopened.addAccount(tokens("fresh"), login = "alice")
+        assertEquals(1, reopened.accounts().size)
+        assertFalse(reopened.accounts().single().needsReauthentication)
+        assertEquals(tokens("fresh"), reopened.read())
+    }
+
+    @Test
     fun `clear removes all accounts`() {
         val prefs = FakeSharedPreferences()
         val store = KeystoreTokenStore(prefs, "configured_client")
@@ -179,5 +203,40 @@ class KeystoreTokenStoreTest {
         val reopened = KeystoreTokenStore(prefs, "configured_client")
         assertEquals(tokens(), reopened.read())
         assertFalse(reopened.guestMode())
+    }
+
+    @Test
+    fun `cached reads invalidate cleanly across mutations and volatile prefs work in memory`() {
+        val prefs = VolatileInMemoryPreferences()
+        val store = KeystoreTokenStore(prefs, "configured_client")
+        assertNull(store.read())
+        assertTrue(store.accounts().isEmpty())
+
+        val firstId = store.addAccount(tokens("one"), login = "alice")
+        assertEquals("alice", store.accounts().single().login)
+        assertEquals(tokens("one"), store.read())
+
+        store.updateActiveAccount("alice_renamed", "Alice R", "https://avatar/new")
+        val updated = store.accounts().single()
+        assertEquals(firstId, updated.id)
+        assertEquals("alice_renamed", updated.login)
+        assertEquals("Alice R", updated.name)
+        assertEquals("https://avatar/new", updated.avatarUrl)
+
+        store.setActiveOrganization("acme-org")
+        assertEquals("acme-org", store.activeOrganization())
+
+        store.save(tokens("two"))
+        assertEquals(tokens("two"), store.read())
+
+        store.setGuestMode(true)
+        assertTrue(store.guestMode())
+
+        store.clear()
+        assertTrue(store.accounts().isEmpty())
+        assertNull(store.activeAccountId())
+        assertNull(store.activeOrganization())
+        assertFalse(store.guestMode())
+        assertNull(store.read())
     }
 }

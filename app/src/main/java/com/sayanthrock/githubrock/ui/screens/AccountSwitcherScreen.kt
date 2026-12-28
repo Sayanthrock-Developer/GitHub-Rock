@@ -166,6 +166,12 @@ class AccountSwitcherViewModel @Inject constructor(
     }
 
     fun switchAccount(accountId: String, onChanged: () -> Unit) {
+        // A kept account whose session died needs a fresh sign-in for
+        // that same account, not a switch to its dead token.
+        if (authRepository.accounts.firstOrNull { it.id == accountId }?.needsReauthentication == true) {
+            startAddAccount(onChanged)
+            return
+        }
         if (!authRepository.switchAccount(accountId)) {
             _state.update { it.copy(error = "Unable to switch to that account.") }
             return
@@ -362,7 +368,10 @@ fun AccountSwitcherScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+                )
             )
         }
     ) { padding ->

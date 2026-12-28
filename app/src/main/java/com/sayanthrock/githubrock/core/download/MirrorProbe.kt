@@ -82,6 +82,9 @@ object MirrorProbe {
 
     /** Fastest usable id from real results; jsDelivr cannot serve release assets. */
     fun fastestId(results: List<MirrorProbeResult>): String? = results
+        .asSequence()
         .filter { it.isUp && it.id != "fastly_jsdelivr_net" }
-        .minByOrNull { it.millis!! }?.id
+        .mapNotNull { result -> result.millis?.let { result.id to it } }
+        .minByOrNull { it.second }
+        ?.first
 }

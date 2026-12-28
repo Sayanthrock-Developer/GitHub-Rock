@@ -51,11 +51,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -351,19 +353,30 @@ private fun FileDownloadCard(item: DownloadEntity, onPrimary: () -> Unit, onDele
 
 @Composable
 private fun AppIcon(icon: Drawable?) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = icon) {
+        value = if (icon == null) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+                runCatching { drawableToBitmap(icon).asImageBitmap() }.getOrNull()
+            }
+        }
+    }
     Surface(Modifier.size(64.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        if (icon == null) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = tr("Application"), modifier = Modifier.size(32.dp)) }
-        else Image(bitmap = remember(icon) { drawableToBitmap(icon).asImageBitmap() }, contentDescription = tr("Application icon"), modifier = Modifier.padding(7.dp).fillMaxSize())
+        val resolved = bitmap
+        if (resolved == null) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = tr("Application"), modifier = Modifier.size(32.dp)) }
+        else Image(bitmap = resolved, contentDescription = tr("Application icon"), modifier = Modifier.padding(7.dp).fillMaxSize())
     }
 }
 
 private fun drawableToBitmap(drawable: Drawable): Bitmap {
-    val width = drawable.intrinsicWidth.coerceAtLeast(1)
-    val height = drawable.intrinsicHeight.coerceAtLeast(1)
+    val targetDrawable = drawable.constantState?.newDrawable()?.mutate() ?: drawable
+    val width = targetDrawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
+    val height = targetDrawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
         val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
+        targetDrawable.setBounds(0, 0, canvas.width, canvas.height)
+        targetDrawable.draw(canvas)
     }
 }
 
@@ -384,18 +397,18 @@ private fun openNativeRepository(context: Context, owner: String, repo: String) 
     val intent = Intent(context, MainActivity::class.java).apply {
         data = Uri.parse("githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}")
     }
-    context.startActivity(intent)
+    runCatching { context.startActivity(intent) }
 }
 
 private fun shareDownload(context: Context, item: DownloadEntity): Result<Unit> = runCatching {
     val file = requireNotNull(item.localPath?.let(::File)) { "The downloaded file is no longer available." }
-    require(file.exists()) { "The downloaded file is no longer available." }
+    require(file.isFile) { "The downloaded file is no longer available." }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "application/octet-stream"
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    }, "Share ${item.fileName}"))
+    }, "Share ${item.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 private fun downloadProgressPercent(item: DownloadEntity): Int = when {

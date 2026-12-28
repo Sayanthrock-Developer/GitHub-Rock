@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import java.io.File
 
@@ -42,6 +43,34 @@ object PublicDownloadExporter {
             uri
         } catch (error: Throwable) {
             runCatching { resolver.delete(uri, null, null) }
+            throw error
+        }
+    }
+
+    /** Exports into a user-chosen folder picked with the system folder picker (SAF). */
+    fun exportToTreeFolder(
+        context: Context,
+        treeUri: Uri,
+        sourceFile: File,
+        displayName: String = sourceFile.name
+    ): Result<Uri> = runCatching {
+        require(sourceFile.isFile && sourceFile.length() > 0L) {
+            "The downloaded file is no longer available."
+        }
+        val cleanName = safePublicDisplayName(displayName)
+        val resolver = context.applicationContext.contentResolver
+        val documentId = DocumentsContract.getTreeDocumentId(treeUri)
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        val uri = DocumentsContract.createDocument(
+            resolver, parentUri, mimeTypeForFileName(cleanName), cleanName
+        ) ?: error("Could not create file in the chosen folder.")
+        try {
+            resolver.openOutputStream(uri)?.use { out ->
+                sourceFile.inputStream().use { input -> input.copyTo(out) }
+            } ?: error("Could not open output stream in the chosen folder.")
+            uri
+        } catch (error: Throwable) {
+            runCatching { DocumentsContract.deleteDocument(resolver, uri) }
             throw error
         }
     }

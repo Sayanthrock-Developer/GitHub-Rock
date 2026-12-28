@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import android.net.Uri
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -70,6 +71,7 @@ sealed class TopDestinationV2(
 private const val FEATURES_PREVIEW_ROUTE = "features-preview"
 private const val SETTINGS_ROUTE = "settings"
 private const val APP_CUSTOMIZATION_ROUTE = "app-customization"
+private const val APP_CUSTOMIZATION_NAVIGATION_ROUTE = "app-customization/navigation"
 private const val APP_INFORMATION_ROUTE = "app-information"
 private const val ACCOUNT_SWITCHER_ROUTE = "accounts-organizations"
 private const val NOTIFICATIONS_ROUTE = "notifications"
@@ -208,9 +210,9 @@ fun MainNavigationV2(
         val alreadyOpen = current?.destination?.route == "repo/{owner}/{repo}" &&
             current.arguments?.getString("owner") == repo.owner.login &&
             current.arguments?.getString("repo") == repo.name
-        if (!alreadyOpen) {
+        if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
             currentOnRememberRepository(repo)
-            navController.navigate("repo/${repo.owner.login}/${repo.name}")
+            navController.navigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}")
         }
     } }
     val selectBuildRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = remember(navController) { { repo -> currentOnRememberRepository(repo) } }
@@ -242,12 +244,12 @@ fun MainNavigationV2(
                 current.arguments?.getString("owner") == repo.owner.login &&
                 current.arguments?.getString("repo") == repo.name &&
                 current.arguments?.getLong("runId") == run.id
-            if (!alreadyOpen) navController.navigate("build-details/${repo.owner.login}/${repo.name}/${run.id}")
+            if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
+                navController.navigate("build-details/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}/${run.id}")
+            }
         } }
 
-    // Solid themed background: screens are transparent, so without this the
-    // previous screen shows through during transitions (visual clutter).
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize()) {
         val motion = LocalRockMotion.current
         val currentEntry by navController.currentBackStackEntryAsState()
         ProvideLoadingLocation(loadingLocationForRoute(currentEntry?.destination?.route)) {
@@ -308,8 +310,8 @@ fun MainNavigationV2(
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L
                 val repository = buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }
                 if (repository != null && runId > 0) BuildDetailsScreen(mode, repository, runId, navController::navigateUp,
-                    { id, jobId -> navController.navigate("build-details/$owner/$repo/$id/job/$jobId") },
-                    { id, artifactId -> navController.navigate("build-details/$owner/$repo/$id/artifact/$artifactId") })
+                    { id, jobId -> navController.navigate("build-details/${Uri.encode(owner)}/${Uri.encode(repo)}/$id/job/$jobId") },
+                    { id, artifactId -> navController.navigate("build-details/${Uri.encode(owner)}/${Uri.encode(repo)}/$id/artifact/$artifactId") })
                 else Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Build unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(BUILD_JOB_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("jobId") { type = NavType.LongType })) { e ->
@@ -333,7 +335,7 @@ fun MainNavigationV2(
                 }
                 DownloadsHubScreen(
                     onOpenProfile = openAccountProfile,
-                    onOpenRepository = { owner, repo -> navController.navigate("repo/$owner/$repo") { launchSingleTop = true } },
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
                     openTrackedApps = openTrackedApps
                 )
             }
@@ -345,7 +347,7 @@ fun MainNavigationV2(
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Repositories) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Followers) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } },
-                    onOpenRepositoryByName = { owner, repo -> navController.navigate("repo/$owner/$repo") { launchSingleTop = true } })
+                    onOpenRepositoryByName = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } })
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
@@ -355,7 +357,8 @@ fun MainNavigationV2(
                 onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
                 onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
                 onOpenCustomProperties = { navController.navigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } },
-                onOpenTranslator = { navController.navigate(TRANSLATOR_ROUTE) { launchSingleTop = true } }) }
+                onOpenTranslator = { navController.navigate(TRANSLATOR_ROUTE) { launchSingleTop = true } },
+                onOpenNavigationBar = { navController.navigate(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 LaunchedEffect(Unit) {
                     navController.navigate(TopDestinationV2.Options.route) {
@@ -368,7 +371,7 @@ fun MainNavigationV2(
                 ProfileUpdatesScreen(
                     section = ProfileUpdateSection.Announcements,
                     onBack = navController::navigateUp,
-                    onOpenRepository = { owner, repo -> navController.navigate("repo/$owner/$repo") { launchSingleTop = true } }
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } }
                 )
             }
             composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::navigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
@@ -384,6 +387,7 @@ fun MainNavigationV2(
             composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::navigateUp) }
             composable(TRANSLATOR_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://translator" })) { TranslatorSettingsScreen(onBack = navController::navigateUp) }
             composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::navigateUp) }
+            composable(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { AppearanceScreen(navController::navigateUp, startAtNavigation = true) }
             composable(APP_INFORMATION_ROUTE) {
                 AppInformationScreen(
                     onBack = navController::navigateUp,
@@ -405,7 +409,10 @@ fun MainNavigationV2(
             }
         }
         }
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(
+            snackbarHostState,
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).padding(horizontal = 16.dp, vertical = 12.dp)
+        )
     }
 }
 

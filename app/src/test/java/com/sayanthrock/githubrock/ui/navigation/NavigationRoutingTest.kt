@@ -27,8 +27,19 @@ class NavigationRoutingTest {
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("more-options"))
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("advanced-installer"))
         assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("diagnostics"))
+        assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("translator-settings"))
+        assertEquals(TopDestinationV2.Profile.route, topLevelNavigationRoute("app-customization/navigation"))
         assertEquals(TopDestinationV2.Downloads.route, topLevelNavigationRoute("auto-match"))
         assertEquals(TopDestinationV2.Home.route, topLevelNavigationRoute("activity"))
+    }
+
+    @Test
+    fun settingsSubRoutesPreferOptionsTabWhenCustomized() {
+        val barWithSettings = listOf(TopDestinationV2.Home, TopDestinationV2.Profile, TopDestinationV2.Options)
+        val defaultBar = listOf(TopDestinationV2.Home, TopDestinationV2.Profile)
+        assertEquals(TopDestinationV2.Options.route, selectedNavigationRoute("app-customization/navigation", barWithSettings))
+        assertEquals(TopDestinationV2.Options.route, selectedNavigationRoute("translator-settings", barWithSettings))
+        assertEquals(TopDestinationV2.Profile.route, selectedNavigationRoute("app-customization/navigation", defaultBar))
     }
 
     @Test

@@ -39,7 +39,7 @@ val gsProjectInfo = (googleServicesJson?.get("project_info") as? Map<*, *>)
 val gsClients = (googleServicesJson?.get("client") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
 fun gsClientFor(packageName: String): Map<*, *>? = gsClients.firstOrNull { client ->
     ((client["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == packageName
-} ?: gsClients.firstOrNull()
+}
 fun gsAppId(client: Map<*, *>?): String? = (client?.get("client_info") as? Map<*, *>)?.get("mobilesdk_app_id") as? String
 fun gsApiKey(client: Map<*, *>?): String? =
     ((client?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String
@@ -169,7 +169,7 @@ dependencies {
     implementation(libs.mlkit.language.id)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
-    implementation(libs.firebase.analytics)
+    // No Firebase Analytics: unused and disabled in the console; do not ship its collection code.
     implementation("androidx.documentfile:documentfile:1.1.0")
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)

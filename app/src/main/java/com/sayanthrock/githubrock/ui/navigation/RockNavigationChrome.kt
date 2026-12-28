@@ -72,6 +72,8 @@ import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.components.liquidGlassSpecular
+import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -89,7 +91,7 @@ internal val rockNavigationDestinations = listOf(
 fun RockNavigationChrome(
     navController: NavHostController,
     destinations: List<TopDestinationV2> = rockNavigationDestinations,
-    style: NavigationBarStyle = NavigationBarStyle.Signature,
+    style: NavigationBarStyle = NavigationBarStyle.GlassDock,
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
     modifier: Modifier = Modifier,
@@ -169,17 +171,37 @@ internal fun topLevelNavigationRoute(route: String?): String? {
         route == TopDestinationV2.Explore.route -> TopDestinationV2.Repositories.route
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
             route == "settings" || route == "more-options" ||
-            route == "app-customization" || route == "app-information" ||
+            route.startsWith("app-customization") || route == "app-information" ||
             route == "features-preview" || route == "notifications" ||
             route == "forge-connections" || route == "diagnostics" ||
-            route == "advanced-installer" || route == "custom-properties" -> TopDestinationV2.Profile.route
+            route == "advanced-installer" || route == "custom-properties" ||
+            route == "translator-settings" -> TopDestinationV2.Profile.route
         else -> null
     }
 }
 
+private fun isSettingsChildRoute(route: String): Boolean =
+    route.startsWith("app-customization") || route in SETTINGS_CHILD_ROUTES
+
+private val SETTINGS_CHILD_ROUTES = setOf(
+    "settings",
+    "more-options",
+    "app-information",
+    "features-preview",
+    "forge-connections",
+    "diagnostics",
+    "advanced-installer",
+    "custom-properties",
+    "translator-settings",
+    "accounts-organizations",
+)
+
 internal fun selectedNavigationRoute(route: String?, destinations: List<TopDestinationV2>): String? {
     if (destinations.isEmpty()) return null
     if (route != null && destinations.any { it.route == route }) return route
+    if (route != null && isSettingsChildRoute(route) && destinations.any { it == TopDestinationV2.Options }) {
+        return TopDestinationV2.Options.route
+    }
     val mapped = topLevelNavigationRoute(route)
     if (mapped != null && destinations.any { it.route == mapped }) return mapped
     // Customised bars may not contain the mapped tab; highlight Home when it
@@ -225,8 +247,8 @@ private fun PremiumBottomBar(
     val selectedDestination = destinations[selectedIndex]
     val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
     val barHeight = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 60.dp
-        NavigationBarStyle.DotIndicator -> 62.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 64.dp
+        NavigationBarStyle.DotIndicator -> 68.dp
         else -> 74.dp
     }
     val horizontalInset = when (style) {
@@ -254,6 +276,7 @@ private fun PremiumBottomBar(
         NavigationBarStyle.PillLabel -> true
         else -> false
     }
+    val liquidGlass = LocalLiquidGlass.current
 
     Box(
         modifier = modifier
@@ -264,11 +287,13 @@ private fun PremiumBottomBar(
             .zIndex(100f)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (style == NavigationBarStyle.GlassDock) Modifier.liquidGlassSpecular(barShape) else Modifier),
             shape = barShape,
             color = when {
                 isTransparentBar -> Color.Transparent
-                style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.surface.copy(alpha = 0.28f)
+                style == NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.76f)
                 style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f)
                 style == NavigationBarStyle.GradientBar -> Color.Transparent
                 else -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.72f)
@@ -276,12 +301,19 @@ private fun PremiumBottomBar(
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = when {
                 isTransparentBar -> null
-                style == NavigationBarStyle.GlassDock -> BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+                style == NavigationBarStyle.GlassDock -> rockSurfaceBorder(RockSurfaceRole.Navigation)
+                style == NavigationBarStyle.GradientBar -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 style == NavigationBarStyle.NeonGlow -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                 else -> rockSurfaceBorder(RockSurfaceRole.Navigation)
             },
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp
+            shadowElevation = if (
+                isTransparentBar ||
+                liquidGlass ||
+                style == NavigationBarStyle.GlassDock ||
+                style == NavigationBarStyle.NeonGlow ||
+                style == NavigationBarStyle.GradientBar
+            ) 0.dp else 6.dp
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -315,7 +347,7 @@ private fun PremiumBottomBar(
                 val indicatorShape = when {
                     style == NavigationBarStyle.DotIndicator -> CircleShape
                     style == NavigationBarStyle.Signature -> signatureShape
-                    style == NavigationBarStyle.PillLabel -> CircleShape
+                    style == NavigationBarStyle.PillLabel || style == NavigationBarStyle.GlassDock -> CircleShape
                     else -> RoundedCornerShape(22.dp)
                 }
                 val indicatorColor by animateColorAsState(
@@ -324,7 +356,7 @@ private fun PremiumBottomBar(
                         style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.TopBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
                         style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                        style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                        style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary
                         style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
                         style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
@@ -346,7 +378,7 @@ private fun PremiumBottomBar(
                     Modifier
                         .offset(
                             x = indicatorOffset,
-                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 13.dp else 0.dp
+                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 10.dp else 0.dp
                         )
                         .width(indicatorWidth)
                         .then(
@@ -365,7 +397,13 @@ private fun PremiumBottomBar(
                                 else -> Modifier
                             }
                         )
-                        .background(indicatorColor)
+                        .then(
+                            if (style == NavigationBarStyle.GlassDock) {
+                                Modifier.background(MaterialTheme.colorScheme.primary)
+                            } else {
+                                Modifier.background(indicatorColor)
+                            }
+                        )
                 ) {
                     if (style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.TopBar) {
                         Box(
@@ -461,16 +499,20 @@ private fun PremiumNavItem(
         animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 440f, dampingRatio = 0.78f),
         label = "nav-icon-scale"
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
-    val downloadMotionOffset by infiniteTransition.animateFloat(
-        initialValue = -2.2f,
-        targetValue = 2.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 650, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "navDownloadFloat"
-    )
+    val downloadMotionState = if (isDownloading && !reduceMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
+        infiniteTransition.animateFloat(
+            initialValue = -2.2f,
+            targetValue = 2.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "navDownloadFloat"
+        )
+    } else {
+        null
+    }
 
     Box(
         modifier = Modifier
@@ -494,7 +536,9 @@ private fun PremiumNavItem(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .padding(bottom = if (style == NavigationBarStyle.DotIndicator) 8.dp else 0.dp)
         ) {
             Box(contentAlignment = Alignment.TopEnd) {
                 Icon(
@@ -503,7 +547,7 @@ private fun PremiumNavItem(
                     modifier = Modifier.size(iconSize).graphicsLayer {
                         scaleX = iconScale
                         scaleY = iconScale
-                        if (isDownloading && !reduceMotion) translationY = downloadMotionOffset
+                        translationY = downloadMotionState?.value ?: 0f
                     },
                     tint = iconTint
                 )
@@ -525,6 +569,17 @@ private fun PremiumNavItem(
             }
             if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
                 if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
+                val computedFontSp = run {
+                    val base = when {
+                        style == NavigationBarStyle.Compact -> 10f
+                        style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
+                        else -> 11f
+                    }
+                    val labelLength = tr(destination.label).length.coerceAtLeast(1)
+                    val fit = (width.value - 10f) / (labelLength * 0.60f)
+                    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    minOf(base, fit / fontScale).coerceIn(8.5f, base)
+                }
                 Text(
                     text = tr(destination.label),
                     maxLines = 1,
@@ -537,19 +592,9 @@ private fun PremiumNavItem(
                     // Auto-fit: shrink the label so long names ("Downloads")
                     // are never truncated ("Downlo...") on narrow tabs or at
                     // large font scales / high DPI.
-                    fontSize = run {
-                        val base = when {
-                            style == NavigationBarStyle.Compact -> 10f
-                            style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
-                            else -> 11f
-                        }
-                        val labelLength = tr(destination.label).length.coerceAtLeast(1)
-                        val fit = (width.value - 10f) / (labelLength * 0.60f)
-                        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                        minOf(base, fit / fontScale).coerceIn(8.5f, base).sp
-                    },
+                    fontSize = computedFontSp.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    lineHeight = 13.sp
+                    lineHeight = (computedFontSp + 2f).sp
                 )
             }
         }

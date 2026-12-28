@@ -68,6 +68,13 @@ class UpdateManifestTest {
         """.trimIndent()
         assertEquals("v2.0", UpdateManifests.latestTagFromAtom(feed))
         assertNull(UpdateManifests.latestTagFromAtom("<feed></feed>"))
+        // Stable channel skips prerelease entries in the feed.
+        val betaFeed = """
+            <feed><entry><link href="https://github.com/o/r/releases/tag/v2.1-beta1"/></entry>
+            <entry><link href="https://github.com/o/r/releases/tag/v2.0"/></entry></feed>
+        """.trimIndent()
+        assertEquals("v2.1-beta1", UpdateManifests.latestTagFromAtom(betaFeed, includePrereleases = true))
+        assertEquals("v2.0", UpdateManifests.latestTagFromAtom(betaFeed, includePrereleases = false))
         // Simulated rate-limited API with no manifest/feed: failed, not up to date.
         assertEquals(UpdateCheckOutcome.CheckFailed, UpdateManifests.outcome(null, checkFailed = true))
         assertEquals(UpdateCheckOutcome.UpToDate, UpdateManifests.outcome(false, checkFailed = false))

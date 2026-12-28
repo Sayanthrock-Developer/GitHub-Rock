@@ -224,7 +224,13 @@ fun RepositoryPagesSection(
                     }
                 }
                 else -> {
-                    val site = checkNotNull(state.site)
+                    val site = state.site
+                    if (site == null) {
+                        Text(
+                            tr("GitHub Pages status is temporarily unavailable."),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
                     Text(
                         tr("Status") + ": " + (site.status ?: "unknown") +
                             (site.buildType?.let { " · $it" } ?: "") +
@@ -245,7 +251,9 @@ fun RepositoryPagesSection(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, url)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "Share Pages site"))
+                                if (runCatching { context.startActivity(Intent.createChooser(intent, "Share Pages site")) }.isFailure) {
+                                    Toast.makeText(context, "No app available to share", Toast.LENGTH_SHORT).show()
+                                }
                             }) { Text(tr("Share")) }
                         }
                     }
@@ -325,6 +333,7 @@ fun RepositoryPagesSection(
                             tr("Guest mode is read-only."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
                     }
                 }
             }

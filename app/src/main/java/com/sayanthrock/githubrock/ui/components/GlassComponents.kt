@@ -24,7 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -79,7 +79,7 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceTokens
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(RockSpacing.md),
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     selected: Boolean = false,
     enabled: Boolean = true,
@@ -121,8 +121,8 @@ fun GlassCard(
     )
     val shadow by animateDpAsState(
         targetValue = when {
-            selected -> 7.dp
-            liquid -> 4.dp
+            liquid -> 0.dp
+            selected -> 5.dp
             else -> 3.dp
         },
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else RockMotion.Standard),
@@ -255,22 +255,21 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
     // White specular reads on dark glass; on light glass a surface-tinted
     // highlight keeps the edge visible without blowing out contrast.
     val specular = if (dark) Color.White else scheme.surfaceContainerHighest
-    val edgeBrush = Brush.verticalGradient(
-        colors = listOf(
-            specular.copy(alpha = 0.55f * strength),
-            specular.copy(alpha = 0.10f * strength),
-            Color.Transparent,
-            scheme.primary.copy(alpha = 0.28f * strength),
+    return this.drawWithCache {
+        val edgeBrush = Brush.verticalGradient(
+            colors = listOf(
+                specular.copy(alpha = 0.55f * strength),
+                specular.copy(alpha = 0.10f * strength),
+                Color.Transparent,
+                scheme.primary.copy(alpha = 0.28f * strength),
+            )
         )
-    )
-    val topGlow = Brush.verticalGradient(
-        colors = listOf(
-            specular.copy(alpha = 0.13f * strength),
-            Color.Transparent,
+        val topGlow = Brush.verticalGradient(
+            colors = listOf(
+                specular.copy(alpha = 0.13f * strength),
+                Color.Transparent,
+            )
         )
-    )
-    return this.drawWithContent {
-        drawContent()
         val outline = shape.createOutline(size, layoutDirection, this)
         val clip = Path().apply {
             when (outline) {
@@ -279,37 +278,56 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
                 is Outline.Generic -> addPath(outline.path)
             }
         }
-        clipPath(clip) {
-            // Top-edge light falloff.
-            drawRect(brush = topGlow, size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.22f))
-            // Corner specular bloom, top-left.
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(specular.copy(alpha = 0.16f * strength), Color.Transparent),
-                    center = Offset(size.width * 0.08f, 0f),
-                    radius = size.minDimension * 0.9f,
-                ),
-                radius = size.minDimension * 0.9f,
-                center = Offset(size.width * 0.08f, 0f),
+        val bloomCenter = Offset(size.width * 0.08f, 0f)
+        val bloomRadius = size.minDimension * 0.9f
+        val bloomBrush = if (bloomRadius > 0f) {
+            Brush.radialGradient(
+                colors = listOf(specular.copy(alpha = 0.16f * strength), Color.Transparent),
+                center = bloomCenter,
+                radius = bloomRadius,
             )
+        } else {
+            null
         }
         // Refractive edge stroke, inset half its width so it sits on the rim.
         val strokeWidth = if (liquid) 1.4.dp.toPx() else 1.dp.toPx()
-        when (outline) {
-            is Outline.Rounded -> drawRoundRect(
-                brush = edgeBrush,
-                topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-                size = androidx.compose.ui.geometry.Size(size.width - strokeWidth, size.height - strokeWidth),
-                cornerRadius = outline.roundRect.topLeftCornerRadius,
-                style = Stroke(width = strokeWidth),
-            )
-            is Outline.Rectangle -> drawRect(
-                brush = edgeBrush,
-                topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-                size = androidx.compose.ui.geometry.Size(size.width - strokeWidth, size.height - strokeWidth),
-                style = Stroke(width = strokeWidth),
-            )
-            is Outline.Generic -> drawPath(path = outline.path, brush = edgeBrush, style = Stroke(width = strokeWidth))
+        val strokeStyle = Stroke(width = strokeWidth)
+        val insetTopLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+        val insetSize = androidx.compose.ui.geometry.Size(
+            (size.width - strokeWidth).coerceAtLeast(0f),
+            (size.height - strokeWidth).coerceAtLeast(0f),
+        )
+        onDrawWithContent {
+            drawContent()
+            if (size.width <= 0f || size.height <= 0f) return@onDrawWithContent
+            clipPath(clip) {
+                // Top-edge light falloff.
+                drawRect(brush = topGlow, size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.22f))
+                // Corner specular bloom, top-left.
+                if (bloomBrush != null) {
+                    drawCircle(
+                        brush = bloomBrush,
+                        radius = bloomRadius,
+                        center = bloomCenter,
+                    )
+                }
+            }
+            when (outline) {
+                is Outline.Rounded -> drawRoundRect(
+                    brush = edgeBrush,
+                    topLeft = insetTopLeft,
+                    size = insetSize,
+                    cornerRadius = outline.roundRect.topLeftCornerRadius,
+                    style = strokeStyle,
+                )
+                is Outline.Rectangle -> drawRect(
+                    brush = edgeBrush,
+                    topLeft = insetTopLeft,
+                    size = insetSize,
+                    style = strokeStyle,
+                )
+                is Outline.Generic -> drawPath(path = outline.path, brush = edgeBrush, style = strokeStyle)
+            }
         }
     }
 }

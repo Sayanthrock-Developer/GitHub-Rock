@@ -11,11 +11,11 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -62,8 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
 import com.sayanthrock.githubrock.ui.DeviceAuthState
+import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
+import com.sayanthrock.githubrock.ui.theme.RockShapes
 import kotlinx.coroutines.delay
 
 private data class PermissionItem(val title: String, val description: String)
@@ -121,7 +123,6 @@ fun LoginScreenV2(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
             .padding(WindowInsets.navigationBars.asPaddingValues())
     ) {
         Column(
@@ -130,7 +131,7 @@ fun LoginScreenV2(
                 .widthIn(max = 620.dp)
                 .align(Alignment.Center)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 28.dp)
+                .padding(horizontal = 16.dp, vertical = 24.dp)
                 .animateContentSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -169,7 +170,7 @@ fun LoginScreenV2(
                         onRetry = when { auth.retryWithToken -> onCancelBrowserLogin; auth.retryWithBrowser && browserLoginConfigured -> onBrowserLogin; else -> onDeviceCodeLogin },
                         onBackToOptions = onCancelBrowserLogin
                     )
-                    else -> WelcomeCard(configured, loading, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onTokenLogin, onOpenGitHubUrl)
+                    else -> WelcomeCard(configured, loading, auth.status, onDeviceCodeLogin, onGuest, onBrowserLogin, browserLoginConfigured, onTokenLogin, onOpenGitHubUrl)
                 }
             }
             Text(
@@ -202,17 +203,15 @@ private fun RockLogoHeader() {
 }
 
 @Composable
-private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
+private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, onDeviceCodeLogin: () -> Unit, onGuest: () -> Unit, onBrowserLogin: () -> Unit, browserLoginConfigured: Boolean, onTokenLogin: (String) -> Unit = {}, onOpenGitHubUrl: (String) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     var tokenExpanded by remember { mutableStateOf(false) }
     var token by remember { mutableStateOf("") }
-    Surface(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
-        color = colors.surfaceContainer.copy(alpha = .94f),
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
+        contentPadding = PaddingValues(20.dp)
     ) {
-        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(tr("Application Login"), style = MaterialTheme.typography.headlineSmall, color = colors.onSurface, fontWeight = FontWeight.Bold)
             Text(
                 tr("Sign in securely with GitHub. GitHub Rock never asks for your GitHub password."),
@@ -236,6 +235,9 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 Spacer(Modifier.width(9.dp))
                 Text(if (loading) "Preparing sign-in…" else "Continue with GitHub", fontWeight = FontWeight.Bold)
             }
+            if (loading && !status.isNullOrBlank()) {
+                Text(status, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
             Text(
                 tr("Quick sign-in · approve the one-time code on GitHub and return to the app."),
                 color = colors.onSurfaceVariant,
@@ -246,9 +248,9 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .clickable(enabled = configured && !loading, onClick = onDeviceCodeLogin)
                     .semantics { contentDescription = "Sign in with a one-time code" },
-                shape = RoundedCornerShape(19.dp),
-                color = colors.surfaceContainerHigh,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f))
+                shape = RockShapes.controlShape(),
+                color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
@@ -268,11 +270,11 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             if (browserLoginConfigured) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                        .clickable(enabled = !loading, onClick = onBrowserLogin)
+                        .clickable(onClick = onBrowserLogin)
                         .semantics { contentDescription = "Sign in in browser" },
-                    shape = RoundedCornerShape(19.dp),
-                    color = colors.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f))
+                    shape = RockShapes.controlShape(),
+                    color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
@@ -292,9 +294,9 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, onDeviceCodeLogin
             Surface(
                 modifier = Modifier.fillMaxWidth()
                     .semantics { contentDescription = "Sign in with a personal access token" },
-                shape = RoundedCornerShape(19.dp),
-                color = colors.surfaceContainerHigh,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f))
+                shape = RockShapes.controlShape(),
+                color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
             ) {
                 Column(modifier = Modifier.padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -395,8 +397,8 @@ private fun PermissionList() {
 private fun SecurityRow() {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colors.surfaceContainerHigh,
+        shape = RockShapes.controlShape(),
+        color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
     ) {
         Row(
@@ -432,13 +434,11 @@ private fun BrowserAuthorizationCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val url = authorizationUrl ?: return
-    Surface(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
-        color = colors.surfaceContainer.copy(alpha = .96f),
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = .20f))
+        contentPadding = PaddingValues(20.dp)
     ) {
-        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Surface(modifier = Modifier.size(56.dp), shape = CircleShape, color = colors.primary.copy(alpha = .12f)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
@@ -581,14 +581,12 @@ private fun AuthorizationCard(
 @Composable
 private fun ErrorCard(message: String, onRetry: () -> Unit, onBackToOptions: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
-        color = colors.surfaceContainer.copy(alpha = .96f),
-        border = BorderStroke(1.dp, colors.error.copy(alpha = .22f))
+        contentPadding = PaddingValues(20.dp)
     ) {
         Column(
-            modifier = Modifier.padding(22.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -602,7 +600,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit, onBackToOptions: () 
             Button(
                 onClick = onRetry,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Retry GitHub authorization" },
-                shape = RoundedCornerShape(18.dp),
+                shape = RockShapes.controlShape(),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 Text(tr("Try again"), fontWeight = FontWeight.Bold)
@@ -610,7 +608,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit, onBackToOptions: () 
             OutlinedButton(
                 onClick = onBackToOptions,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).semantics { contentDescription = "Back to login options" },
-                shape = RoundedCornerShape(18.dp),
+                shape = RockShapes.controlShape(),
                 border = BorderStroke(1.dp, colors.outlineVariant)
             ) {
                 Text(tr("Back to login options"), fontWeight = FontWeight.SemiBold, color = colors.onSurface)

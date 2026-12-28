@@ -58,6 +58,9 @@ import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.SourceFileDecoder
 import com.sayanthrock.githubrock.core.security.TokenStore
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import com.sayanthrock.githubrock.data.settings.CommentDraftKey
+import kotlinx.coroutines.flow.first
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -83,6 +86,7 @@ data class PullWorkspaceState(
     val builds: List<WorkflowRun> = emptyList(),
     val preview: PullFilePreview? = null,
     val comments: List<IssueComment> = emptyList(),
+    val commentDraft: String = "",
     val loading: Boolean = false,
     val error: String? = null,
     val message: String? = null
@@ -91,6 +95,7 @@ data class PullWorkspaceState(
 @HiltViewModel
 class PullWorkspaceViewModel @Inject constructor(
     private val repository: GitHubRepository,
+    private val preferences: AppPreferences,
     private val tokenStore: TokenStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -100,8 +105,19 @@ class PullWorkspaceViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     fun load(number: Int) {
+        // Restore an unsent draft kept on this phone, even after the app was closed.
+        CommentDraftKey.pull(owner, repo, number)?.let { draftKey ->
+            viewModelScope.launch {
+                val saved = runCatching { preferences.commentDraft(draftKey).first() }.getOrDefault("")
+                _state.update { current ->
+                    if ((current.detail == null || current.detail.number == number) && current.commentDraft.isBlank()) {
+                        current.copy(commentDraft = saved)
+                    } else current
+                }
+            }
+        }
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, message = null) }
+            _state.update { it.copy(loading = true, error = null, message = null, commentDraft = "") }
             runCatching {
                 val detail = repository.pullDetail(owner, repo, number)
                 val files = runCatching { repository.pullFiles(owner, repo, number) }.getOrDefault(emptyList())
@@ -109,7 +125,7 @@ class PullWorkspaceViewModel @Inject constructor(
                 val comments = runCatching { repository.issueComments(owner, repo, number) }.getOrDefault(emptyList())
                 val commits = runCatching { repository.pullCommits(owner, repo, number) }.getOrDefault(emptyList())
                 val builds = runCatching { repository.runsForHead(owner, repo, detail.head.sha) }.getOrDefault(emptyList())
-                PullWorkspaceState(detail = detail, files = files, checks = checks, commits = commits, builds = builds, comments = comments)
+                PullWorkspaceState(detail = detail, files = files, checks = checks, commits = commits, builds = builds, comments = comments, commentDraft = _state.value.commentDraft)
             }.onSuccess { loaded -> _state.update { loaded } }
                 .onFailure { error ->
                     _state.update { it.copy(loading = false, error = friendlyError(error)) }
@@ -117,10 +133,18 @@ class PullWorkspaceViewModel @Inject constructor(
         }
     }
 
+    fun onCommentDraftChange(number: Int, text: String) {
+        _state.update { it.copy(commentDraft = text) }
+        val draftKey = CommentDraftKey.pull(owner, repo, number) ?: return
+        viewModelScope.launch { runCatching { preferences.setCommentDraft(draftKey, text) } }
+    }
+
     fun addComment(number: Int, body: String) = action("Comment posted") {
         requireSignedIn()
         repository.addIssueComment(owner, repo, number, body)
-        _state.update { it.copy(comments = repository.issueComments(owner, repo, number)) }
+        // Only a posted comment clears its draft; a failure keeps the text.
+        CommentDraftKey.pull(owner, repo, number)?.let { preferences.clearCommentDraft(it) }
+        _state.update { it.copy(comments = repository.issueComments(owner, repo, number), commentDraft = "") }
     }
 
     fun addReaction(number: Int, content: String) = action("Reaction added") {
@@ -229,7 +253,6 @@ fun PullRequestsParityScreen(
     val workspace by workspaceViewModel.state.collectAsStateWithLifecycle()
     var selectedPull by remember { mutableStateOf<PullRequestSummary?>(null) }
     var reviewDraft by remember { mutableStateOf("") }
-    var commentDraft by remember { mutableStateOf("") }
     var reviewAction by remember { mutableStateOf("COMMENT") }
     var mergeMethod by remember { mutableStateOf("merge") }
     var showMergeConfirmation by remember { mutableStateOf(false) }
@@ -287,7 +310,6 @@ fun PullRequestsParityScreen(
                             Button(onClick = {
                                 selectedPull = pull
                                 reviewDraft = ""
-                                commentDraft = ""
                                 reviewAction = "COMMENT"
                                 viewModel.loadPullReviews(pull.number)
                                 selectedTab = "Overview"
@@ -443,15 +465,18 @@ fun PullRequestsParityScreen(
                         }
                     }
                     OutlinedTextField(
-                        value = commentDraft,
-                        onValueChange = { commentDraft = it },
+                        value = workspace.commentDraft,
+                        onValueChange = { workspaceViewModel.onCommentDraftChange(pull.number, it) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         label = { Text(tr("Reply / comment")) }
                     )
+                    if (workspace.commentDraft.isNotBlank()) {
+                        Text(tr("Draft saved on this phone until you post it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     OutlinedButton(
-                        onClick = { workspaceViewModel.addComment(pull.number, commentDraft); commentDraft = "" },
-                        enabled = !workspace.loading && commentDraft.isNotBlank(),
+                        onClick = { workspaceViewModel.addComment(pull.number, workspace.commentDraft) },
+                        enabled = !workspace.loading && workspace.commentDraft.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(tr("Comment")) }
                     Text(tr("Reviews"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

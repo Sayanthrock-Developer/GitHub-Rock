@@ -240,7 +240,14 @@ class TranslatorService @Inject constructor(
                 )
             }
             val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val translated = JSONObject(body).optString("translated-text")
+            val translated = runCatching { JSONObject(body).optString("translated-text") }
+                .getOrElse { failure ->
+                    throw TranslationException(
+                        "Translation returned an invalid response. Please try again.",
+                        failure,
+                        retryable = true,
+                    )
+                }
             if (translated.isBlank() || translated.startsWith("MYMEMORY WARNING")) {
                 throw TranslationException(
                     "Translation returned an empty result. Please try again.",

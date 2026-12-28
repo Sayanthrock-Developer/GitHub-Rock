@@ -63,7 +63,7 @@ fun GitHubRockRoot(
     if (!setupComplete) {
         val setupIsTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
         Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            Modifier.fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, setupIsTv).dp)
         ) {
@@ -146,7 +146,7 @@ fun GitHubRockRoot(
     // areas; the extra guard keeps content off curved glass that reports no
     // inset. Background still fills the whole screen behind the padding.
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
             .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, isTv).dp)
     ) {
@@ -215,8 +215,8 @@ private fun navigationContentInset(
     // small guard so scrolling content (e.g. Settings cards) never slides
     // underneath the floating bar.
     val chromeFootprint = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 86.dp
-        NavigationBarStyle.DotIndicator -> 88.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 88.dp
+        NavigationBarStyle.DotIndicator -> 92.dp
         else -> 102.dp
     }
     return chromeFootprint + systemBottomInset
@@ -232,6 +232,7 @@ private fun NavigationContent(navController: androidx.navigation.NavHostControll
                 .widthIn(max = contentMaxWidthDp(configuration.screenWidthDp, isTv).dp)
                 .fillMaxSize()
                 .padding(bottom = bottomContentPadding)
+                .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .then(if (isTv) Modifier.padding(start = 220.dp, end = 40.dp, top = 24.dp) else Modifier)
         ) { content() }
     }

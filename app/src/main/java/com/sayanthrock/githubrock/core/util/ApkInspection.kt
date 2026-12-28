@@ -114,21 +114,26 @@ private fun isDebugCertificate(signature: Signature): Boolean = runCatching {
     certificate.subjectX500Principal.name.contains("CN=Android Debug", ignoreCase = true)
 }.getOrDefault(false)
 
-private fun detectArchitectures(file: File): List<String> = buildSet {
-    ZipFile(file).use { zip ->
-        zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("lib/") }
-            .mapNotNull { it.name.split('/').getOrNull(1) }
-            .forEach(::add)
-    }
-}.sorted()
+internal fun detectArchitectures(file: File): List<String> = runCatching {
+    buildSet {
+        ZipFile(file).use { zip ->
+            zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("lib/") }
+                .mapNotNull { it.name.split('/').getOrNull(1) }
+                .forEach(::add)
+        }
+    }.sorted()
+}.getOrDefault(emptyList())
 
 /** Reports v1 from the APK container and Android's platform-level signing verification for modern APKs. */
 private fun detectSignatureSchemes(file: File, info: PackageInfo): List<String> = buildList {
-    ZipFile(file).use { zip ->
-        if (zip.entries().asSequence().any { entry ->
+    val hasV1 = runCatching {
+        ZipFile(file).use { zip ->
+            zip.entries().asSequence().any { entry ->
                 entry.name.startsWith("META-INF/") &&
                     (entry.name.endsWith(".RSA", true) || entry.name.endsWith(".DSA", true) || entry.name.endsWith(".EC", true))
-            }) add("v1")
-    }
+            }
+        }
+    }.getOrDefault(false)
+    if (hasV1) add("v1")
     if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) add("platform-verified")
 }.distinct()

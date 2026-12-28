@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -48,10 +49,17 @@ class DownloadWorker @AssistedInject constructor(
     private val repository: DownloadRepository
 ) : CoroutineWorker(context, params) {
 
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val id = inputData.getLong(KEY_ID, -1)
+        val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: "download"
+        return downloadForegroundInfo(id, name, 0L, 0L)
+    }
+
     override suspend fun doWork(): Result {
         val id = inputData.getLong(KEY_ID, -1)
         val url = inputData.getString(KEY_URL)?.trim()?.takeIf(String::isNotBlank) ?: return Result.failure()
         val fallbackUrl = inputData.getString(KEY_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
+        val apiFallbackUrl = inputData.getString(KEY_API_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
         val checksumUrl = inputData.getString(KEY_CHECKSUM_URL)?.trim()?.takeIf(String::isNotBlank)
         val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: return Result.failure()
         // Strictly parse the published digest (`sha256:<hex>` or bare hex).
@@ -75,35 +83,36 @@ class DownloadWorker @AssistedInject constructor(
             // Checksum lookup must never gate the binary transfer. A valid release
             // APK/AAB starts downloading immediately using the selected asset URL.
             var existing = partial.takeIf(File::exists)?.length() ?: 0L
-            var response: Response? = null
+            var resolvedResponse: Response? = null
             var restarted = false
 
             while (true) {
-                response?.close()
-                response = executeDownloadWithFallback(url, fallbackUrl, existing)
+                resolvedResponse?.close()
+                val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing)
+                resolvedResponse = attempt
                 when {
-                    response.code == 416 && existing > 0L && !restarted -> {
-                        response.close(); partial.delete(); existing = 0L; restarted = true
+                    attempt.code == 416 && existing > 0L && !restarted -> {
+                        attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L; restarted = true
                     }
-                    response.code == 206 && existing > 0L -> {
-                        val range = response.header("Content-Range")?.let(::parseContentRange)
+                    attempt.code == 206 && existing > 0L -> {
+                        val range = attempt.header("Content-Range")?.let(::parseContentRange)
                         if (range == null || range.first != existing || range.third <= existing) {
-                            response.close(); partial.delete(); existing = 0L
+                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Server returned an invalid byte range")
                             restarted = true
                         } else break
                     }
-                    response.code == 200 -> {
+                    attempt.code == 200 -> {
                         if (existing > 0L) {
-                            response.close(); partial.delete(); existing = 0L
+                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Download server ignored resume request")
                             restarted = true; continue
                         }
                         break
                     }
-                    response.isSuccessful -> {
+                    attempt.isSuccessful -> {
                         if (existing > 0L) {
-                            response.close(); partial.delete(); existing = 0L
+                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Unexpected response while resuming download")
                             restarted = true; continue
                         }
@@ -113,16 +122,23 @@ class DownloadWorker @AssistedInject constructor(
                 }
             }
 
-            response!!.use { result ->
-                if (!result.isSuccessful) error("Download failed: HTTP ${result.code}")
+            val finalResponse = resolvedResponse ?: error("Download response unavailable")
+            finalResponse.use { result ->
+                if (!result.isSuccessful) {
+                    val message = "Download failed: HTTP ${result.code}"
+                    if (isRetryableHttpStatus(result.code)) error(message)
+                    else throw NonRetryableDownloadException(message)
+                }
                 val body = result.body ?: error("Empty download response")
                 val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
                 if (contentType.contains("text/html") || contentType.contains("application/json")) {
                     error("GitHub returned a non-binary response ($contentType)")
                 }
-                if (name.endsWith(".apk", ignoreCase = true) && contentType.contains("text/plain")) {
-                    error("GitHub returned text instead of the APK binary")
-                }
+                // text/plain is NOT rejected for APKs: several forges/CDNs
+                // serve real APK binaries with that content type, and
+                // rejecting it failed every such download. The package
+                // parser inspection after transfer is the real validity
+                // gate; HTML/JSON above are still error pages, never APKs.
 
                 val append = existing > 0L && result.code == 206
                 val range = if (append) result.header("Content-Range")?.let(::parseContentRange) else null
@@ -149,7 +165,15 @@ class DownloadWorker @AssistedInject constructor(
             // present. Failure here leaves the downloaded file intact and unverified.
             if (expectedSha == null && checksumUrl != null && isPackageAsset(name)) {
                 expectedSha = AssetDigest.parse(
-                    ReleaseChecksumFetcher.tryFetch(client, checksumUrl, name)
+                    ReleaseChecksumFetcher.tryFetch(
+                        // Optional metadata: bound it so a hung checksum
+                        // host cannot stall a completed download (the
+                        // download client itself has no call timeout).
+                        client.newBuilder()
+                            .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                            .build(),
+                        checksumUrl, name
+                    )
                 )
                 if (expectedSha != null) checksumSource = ChecksumSource.RELEASE_CHECKSUM_FILE
             }
@@ -185,6 +209,7 @@ class DownloadWorker @AssistedInject constructor(
             // is labelled as such everywhere; it is never claimed verified.
 
             var signingBlocked = false
+            var downloadedPackage: String? = null
             var signingBlockReason: String? = null
 
             if (name.endsWith(".apk", ignoreCase = true)) {
@@ -197,6 +222,7 @@ class DownloadWorker @AssistedInject constructor(
                     previousPermissions = previous?.permissions?.split("\n")?.filter(String::isNotBlank).orEmpty(),
                     previousCertificateSha256 = previous?.certificateSha256
                 )
+                downloadedPackage = inspection.packageName.takeIf(String::isNotBlank)
                 repository.updateSecurity(
                     id = id,
                     packageName = inspection.packageName,
@@ -308,13 +334,13 @@ class DownloadWorker @AssistedInject constructor(
             if (terminalState == DownloadState.INSTALLABLE) {
                 repository.exportApkIfConfigured(final, name)
             }
-            notifyFinished(id, name, success = true)
+            notifyFinished(id, name, success = true, file = final, packageName = downloadedPackage)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             val downloaded = partial.takeIf(File::exists)?.length() ?: 0L
-            val willRetry = runAttemptCount < MAX_AUTOMATIC_RETRIES
+            val willRetry = error !is NonRetryableDownloadException && runAttemptCount < MAX_AUTOMATIC_RETRIES
             repository.updateProgress(
                 id,
                 if (willRetry) DownloadState.RETRYING else DownloadState.FAILED,
@@ -335,10 +361,19 @@ class DownloadWorker @AssistedInject constructor(
 
     private fun isPackageAsset(name: String): Boolean = name.endsWith(".apk", true) || name.endsWith(".aab", true)
 
-    private fun executeDownloadWithFallback(primaryUrl: String, fallbackUrl: String?, existing: Long): Response {
+    private fun executeDownloadWithFallback(
+        primaryUrl: String,
+        fallbackUrl: String?,
+        apiFallbackUrl: String?,
+        existing: Long
+    ): Response {
+        // Mirror -> public browser URL -> authenticated API asset URL. The
+        // API candidate is what makes private-repository downloads succeed
+        // when the mirror and the unauthenticated browser URL both fail.
         val candidates = buildList {
             add(primaryUrl)
-            fallbackUrl?.takeIf { it.isNotBlank() && it != primaryUrl }?.let(::add)
+            fallbackUrl?.takeIf { it.isNotBlank() && it !in this }?.let(::add)
+            apiFallbackUrl?.takeIf { it.isNotBlank() && it !in this }?.let(::add)
         }
         var lastResponse: Response? = null
         var lastError: IOException? = null
@@ -364,8 +399,7 @@ class DownloadWorker @AssistedInject constructor(
 
     private fun Response.isNonBinaryResponse(): Boolean {
         val type = body?.contentType()?.toString()?.lowercase().orEmpty()
-        return type.contains("text/html") || type.contains("application/json") ||
-            (inputData.getString(KEY_NAME)?.endsWith(".apk", ignoreCase = true) == true && type.contains("text/plain"))
+        return type.contains("text/html") || type.contains("application/json")
     }
 
     private fun executeDownload(url: String, existing: Long): Response {
@@ -469,31 +503,67 @@ class DownloadWorker @AssistedInject constructor(
         }
     }
 
-    /** Posts a tappable completion/failure notification once the transfer ends. */
-    private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean) {
-        ensureDownloadChannel()
-        val launchIntent = applicationContext.packageManager
-            .getLaunchIntentForPackage(applicationContext.packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pendingIntent = launchIntent?.let {
-            PendingIntent.getActivity(
-                applicationContext, notificationId(downloadId), it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+    /** Posts completion/failure notification; success carries Install/Open/Share actions. */
+    private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean, file: File? = null, packageName: String? = null) {
+        runCatching {
+            ensureDownloadChannel()
+            val launchIntent = applicationContext.packageManager
+                .getLaunchIntentForPackage(applicationContext.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val pendingIntent = launchIntent?.let {
+                PendingIntent.getActivity(
+                    applicationContext, notificationId(downloadId), it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            val builder = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(if (success) "Download complete" else "Download failed")
+                .setContentText(
+                    if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
+                )
+                .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .apply { pendingIntent?.let(::setContentIntent) }
+            if (success && file?.isFile == true) {
+                val uri = FileProvider.getUriForFile(applicationContext, "${applicationContext.packageName}.files", file)
+                val isApk = fileName.endsWith(".apk", ignoreCase = true)
+                val mime = if (isApk) "application/vnd.android.package-archive" else "application/octet-stream"
+                fun action(code: Int, intent: Intent): PendingIntent = PendingIntent.getActivity(
+                    applicationContext, notificationId(downloadId) * 10 + code, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                if (isApk) {
+                    val install = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        clipData = android.content.ClipData.newRawUri(fileName, uri)
+                    }
+                    builder.addAction(R.drawable.ic_notification, "Install", action(1, install))
+                }
+                val openIntent = packageName?.let {
+                    applicationContext.packageManager.getLaunchIntentForPackage(it)
+                }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    clipData = android.content.ClipData.newRawUri(fileName, uri)
+                }
+                builder.addAction(R.drawable.ic_notification, "Open", action(2, openIntent))
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, fileName)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = android.content.ClipData.newRawUri(fileName, uri)
+                }
+                val chooser = Intent.createChooser(share, "Share $fileName")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                builder.addAction(R.drawable.ic_notification, "Share", action(3, chooser))
+            }
+            val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(notificationId(downloadId), builder.build())
         }
-        val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (success) "Download complete" else "Download failed")
-            .setContentText(
-                if (success) "$fileName is ready in Downloads" else "$fileName could not be downloaded. Open Downloads to retry."
-            )
-            .setCategory(if (success) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_ERROR)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .apply { pendingIntent?.let(::setContentIntent) }
-            .build()
-        val manager = applicationContext.getSystemService(Service.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(notificationId(downloadId), notification)
     }
 
     private fun ensureDownloadChannel() {
@@ -512,6 +582,7 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_ID = "download_id"
         const val KEY_URL = "download_url"
         const val KEY_FALLBACK_URL = "download_fallback_url"
+        const val KEY_API_FALLBACK_URL = "download_api_fallback_url"
         const val KEY_NAME = "download_name"
         const val KEY_SHA256 = "download_sha256"
         const val KEY_CHECKSUM_SOURCE = "download_checksum_source"
@@ -525,3 +596,10 @@ class DownloadWorker @AssistedInject constructor(
         fun workName(id: Long): String = "github-rock-download-$id"
     }
 }
+
+/** Deterministic failure: retrying would re-download and fail identically. */
+internal class NonRetryableDownloadException(message: String) : Exception(message)
+
+/** 408/429 and 5xx may succeed later; other 4xx (404/403/410...) will not. */
+internal fun isRetryableHttpStatus(code: Int): Boolean =
+    code == 408 || code == 429 || code in 500..599

@@ -25,7 +25,7 @@ fun AccountSwitcherScreen(
         onContextChanged = AccountContextRefreshBus::requestRefresh,
         onLogout = onReplaceConnectedAccount,
         onOpenGitHubUrl = { url ->
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }
     )
 }

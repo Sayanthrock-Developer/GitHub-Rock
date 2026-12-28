@@ -97,7 +97,7 @@ enum class SetupNavigationChoice(val label: String, val style: NavigationBarStyl
 
 fun setupNavigationChoiceFor(style: NavigationBarStyle): SetupNavigationChoice =
     SetupNavigationChoice.entries.firstOrNull { it.style == style }
-        ?: SetupNavigationChoice.FloatingCapsule
+        ?: SetupNavigationChoice.Glass
 
 /** True when the setup palette should use the dark luxury colours. */
 fun setupUsesDarkPalette(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
@@ -207,12 +207,21 @@ fun PremiumSetupScreen(
 
     BackHandler(enabled = stepIndex > 0) { stepIndex = setupPreviousIndex(stepIndex) }
 
+    val isGlassBackground = !appearance.trueBlack && (
+        appearance.themeStyle == ThemeStyle.LiquidGlass ||
+            appearance.themeStyle == ThemeStyle.LiquidGlassBeta ||
+            appearance.themeStyle == ThemeStyle.Aurora
+        )
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(palette.secondary, palette.background, palette.background)
+                    listOf(
+                        palette.secondary.copy(alpha = if (isGlassBackground) 0.70f else 1f),
+                        palette.background.copy(alpha = if (isGlassBackground) 0.76f else 1f),
+                        palette.background.copy(alpha = if (isGlassBackground) 0.80f else 1f),
+                    )
                 )
             )
     ) {
@@ -277,12 +286,24 @@ fun PremiumSetupScreen(
                             },
                             onSetupInstall = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                            Uri.parse("package:${context.packageName}")
-                                        )
-                                    )
+                                    if (runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                    Uri.parse("package:${context.packageName}")
+                                                )
+                                            )
+                                        }.isFailure
+                                    ) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    Uri.fromParts("package", context.packageName, null)
+                                                )
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         )
@@ -334,9 +355,19 @@ private fun SetupProgress(stepIndex: Int, palette: SetupPalette) {
                 )
             }
         }
+        val stepNames = listOf(
+            tr("Welcome"), tr("Connect GitHub"), tr("Appearance"),
+            tr("Permissions"), tr("Complete")
+        )
         Text(
-            text = "Step ${stepIndex + 1} of ${SetupStep.entries.size}",
-            style = MaterialTheme.typography.labelMedium,
+            text = "Step ${stepIndex + 1} of ${SetupStep.entries.size} · ${stepNames[stepIndex]}",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.primaryText
+        )
+        Text(
+            text = tr("You can go back at any time. Your choices are saved on this device."),
+            style = MaterialTheme.typography.bodySmall,
             color = palette.secondaryText
         )
     }
@@ -361,21 +392,24 @@ private fun SetupFooter(
                     if (connected) tr("Continue") else tr("Continue without connecting"),
                     onNext
                 )
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text(tr("Back"), color = palette.secondaryText)
+                }
                 if (!connected) {
-                    TextButton(onClick = onSkipConnect, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = onSkipConnect, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                         Text(tr("Skip for now"), color = palette.secondaryText)
                     }
                 }
             }
             SetupStep.Appearance, SetupStep.Permissions -> {
                 GlassButton(palette, tr("Continue"), onNext)
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text(tr("Back"), color = palette.secondaryText)
                 }
             }
             SetupStep.Complete -> {
                 GlassButton(palette, tr("Enter GitHub Rock"), onFinish)
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text(tr("Back"), color = palette.secondaryText)
                 }
             }
@@ -948,7 +982,7 @@ private fun ChoiceRow(
         color = if (selected) palette.accent.copy(alpha = 0.16f) else palette.surface.copy(alpha = 0.72f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -995,7 +1029,7 @@ private fun StyleChip(
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 15.dp),
             style = MaterialTheme.typography.labelLarge,
             color = palette.primaryText
         )
@@ -1074,7 +1108,7 @@ private fun PermissionRow(
                 tint = palette.accent
             )
         } else {
-            OutlinedButton(onClick = action, shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = action, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(12.dp)) {
                 Text(actionLabel, color = palette.primaryText)
             }
         }

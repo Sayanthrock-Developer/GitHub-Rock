@@ -55,6 +55,9 @@ import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
 import com.sayanthrock.githubrock.core.model.IssueComment
 import com.sayanthrock.githubrock.core.model.IssueReactionSummary
 import com.sayanthrock.githubrock.data.repository.GitHubIssuesRepository
+import com.sayanthrock.githubrock.data.settings.AppPreferences
+import com.sayanthrock.githubrock.data.settings.CommentDraftKey
+import kotlinx.coroutines.flow.first
 import com.sayanthrock.githubrock.data.repository.IssueOrganiseOptions
 import java.time.Instant
 import java.time.ZoneId
@@ -84,12 +87,14 @@ data class IssuesUiState(
     val artifacts: List<IssueArtifact> = emptyList(),
     val artifactsLoading: Boolean = false,
     val artifactsError: String? = null,
+    val commentDraft: String = "",
     val error: String? = null
 )
 
 @HiltViewModel
 class IssuesViewModel @Inject constructor(
     private val repository: GitHubIssuesRepository,
+    private val preferences: AppPreferences,
     private val savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
     private val owner = checkNotNull(savedStateHandle.get<String>("owner"))
@@ -100,7 +105,7 @@ class IssuesViewModel @Inject constructor(
     init { load(IssueListState.OPEN) }
 
     fun select(state: IssueListState) {
-        _state.update { it.copy(selected = state, selectedIssue = null, comments = emptyList()) }
+        _state.update { it.copy(selected = state, selectedIssue = null, comments = emptyList(), commentDraft = "") }
         load(state)
     }
 
@@ -108,7 +113,8 @@ class IssuesViewModel @Inject constructor(
         _state.update {
             it.copy(
                 selectedIssue = issue, comments = emptyList(), commentsLoading = true,
-                artifacts = emptyList(), artifactsLoading = true, artifactsError = null, error = null
+                artifacts = emptyList(), artifactsLoading = true, artifactsError = null,
+                commentDraft = "", error = null
             )
         }
         viewModelScope.launch {
@@ -117,6 +123,23 @@ class IssuesViewModel @Inject constructor(
                 .onFailure { error -> _state.update { it.copy(commentsLoading = false, error = friendlyError(error)) } }
         }
         loadArtifacts(issue.number)
+        // Restore an unsent draft kept on this phone, even after the app was closed.
+        val draftKey = CommentDraftKey.issue(owner, repo, issue.number)
+        if (draftKey != null) viewModelScope.launch {
+            val saved = runCatching { preferences.commentDraft(draftKey).first() }.getOrDefault("")
+            _state.update { current ->
+                if (current.selectedIssue?.number == issue.number && current.commentDraft.isBlank()) {
+                    current.copy(commentDraft = saved)
+                } else current
+            }
+        }
+    }
+
+    fun onCommentDraftChange(text: String) {
+        _state.update { it.copy(commentDraft = text) }
+        val number = _state.value.selectedIssue?.number ?: return
+        val draftKey = CommentDraftKey.issue(owner, repo, number) ?: return
+        viewModelScope.launch { runCatching { preferences.setCommentDraft(draftKey, text) } }
     }
 
     fun loadArtifacts(issueNumber: Int? = _state.value.selectedIssue?.number) {
@@ -165,7 +188,9 @@ class IssuesViewModel @Inject constructor(
     fun addComment(body: String) = action("Comment posted") {
         val issue = checkNotNull(_state.value.selectedIssue)
         repository.addComment(owner, repo, issue.number, body)
-        _state.update { it.copy(comments = repository.comments(owner, repo, issue.number)) }
+        // Only a posted comment clears its draft; a failure keeps the text.
+        CommentDraftKey.issue(owner, repo, issue.number)?.let { preferences.clearCommentDraft(it) }
+        _state.update { it.copy(comments = repository.comments(owner, repo, issue.number), commentDraft = "") }
     }
 
     fun addReaction(content: String) = action("Reaction added") {
@@ -222,7 +247,7 @@ class IssuesViewModel @Inject constructor(
         }
     }
 
-    fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList(), artifacts = emptyList(), artifactsError = null) }
+    fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList(), artifacts = emptyList(), artifactsError = null, commentDraft = "") }
     fun retry() = load(_state.value.selected)
 
     private fun load(state: IssueListState) {
@@ -303,7 +328,6 @@ private fun IssueDetailsScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit
 ) {
-    var commentDraft by remember(issue.number) { mutableStateOf("") }
     var showOrganise by remember { mutableStateOf(false) }
     Scaffold(topBar = { TopAppBar(title = { Text("Issue #${issue.number}") }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } }) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -344,15 +368,18 @@ private fun IssueDetailsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = commentDraft,
-                        onValueChange = { commentDraft = it },
+                        value = state.commentDraft,
+                        onValueChange = viewModel::onCommentDraftChange,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         label = { Text(tr("Reply / comment")) }
                     )
+                    if (state.commentDraft.isNotBlank()) {
+                        Text(tr("Draft saved on this phone until you post it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Button(
-                        onClick = { viewModel.addComment(commentDraft); commentDraft = "" },
-                        enabled = !state.actionLoading && commentDraft.isNotBlank(),
+                        onClick = { viewModel.addComment(state.commentDraft) },
+                        enabled = !state.actionLoading && state.commentDraft.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(tr("Comment")) }
                 }
@@ -387,6 +414,7 @@ private fun OrganiseIssueDialog(
                     if (options.assignees.isNotEmpty()) Text("Assignable: ${options.assignees.joinToString()}", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(milestone, { milestone = it.filter(Char::isDigit) }, label = { Text(tr("Milestone number")) }, singleLine = true)
                     if (options.milestones.isNotEmpty()) Text("Milestones: ${options.milestones.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    options.optionsError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Text(tr("Projects"), fontWeight = FontWeight.SemiBold)
                     options.projectError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     if (options.projects.isEmpty() && options.projectError == null) {

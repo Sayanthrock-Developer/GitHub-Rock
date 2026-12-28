@@ -110,7 +110,10 @@ object AppModule {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(120, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.MINUTES)
+        // No callTimeout: it caps the whole transfer, so a large APK on a
+        // slow connection was killed at 10 minutes however steadily it was
+        // progressing (and the retries burned the same budget). The read
+        // timeout above still catches a genuinely stalled connection.
         .retryOnConnectionFailure(true)
         .followRedirects(true)
         .followSslRedirects(true)

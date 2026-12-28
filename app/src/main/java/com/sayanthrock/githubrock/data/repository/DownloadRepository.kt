@@ -23,6 +23,8 @@ import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.sayanthrock.githubrock.data.settings.AppPreferences
@@ -43,6 +45,13 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+sealed interface DownloadEnqueueResult {
+    data object Queued : DownloadEnqueueResult
+    data object AlreadyActive : DownloadEnqueueResult
+    data class AlreadyDownloaded(val download: DownloadEntity) : DownloadEnqueueResult
+    data object InvalidUrl : DownloadEnqueueResult
+}
+
 @Singleton
 class DownloadRepository @Inject constructor(
     private val dao: DownloadDao,
@@ -55,6 +64,20 @@ class DownloadRepository @Inject constructor(
     private val applicationContext = context.applicationContext
     private val downloadsDirectory = File(applicationContext.filesDir, "downloads")
     private val enqueueMutex = Mutex()
+
+    // Release-context lookup is optional metadata (digest/checksum/browser
+    // URL). It must never gate queueing: with the download client's long
+    // timeouts a hung api.github.com call held the enqueue mutex for
+    // minutes, so tapping Update did nothing and every later download
+    // queued silently behind it. Bound it tightly; on failure the caller
+    // supplied URL/asset/digest are used as-is.
+    private val releaseLookupClient: OkHttpClient by lazy {
+        downloadClient.newBuilder()
+            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
 
     fun observeAll(): Flow<List<DownloadEntity>> = dao.observeAll()
 
@@ -72,14 +95,15 @@ class DownloadRepository @Inject constructor(
         /** Raw asset digest, e.g. GitHub/Forge `sha256:<hex>`; parsed strictly. */
         assetDigest: String? = null,
         assetDigestSource: ChecksumSource = ChecksumSource.GITHUB_ASSET_DIGEST
-    ) = enqueueMutex.withLock {
-        val requestedUrl = url.trim().takeIf(String::isNotBlank) ?: return@withLock
+    ): DownloadEnqueueResult = enqueueMutex.withLock {
+        val requestedUrl = url.trim().takeIf(String::isNotBlank) ?: return@withLock DownloadEnqueueResult.InvalidUrl
         val repositoryName = repositoryFullName?.trim()?.takeIf(String::isNotBlank)
         val releaseContext = resolveReleaseContext(requestedUrl, fileName, repositoryName, assetId)
         val resolvedAsset = releaseContext?.asset
         val resolvedAssetId = assetId ?: resolvedAsset?.id
+        val browserAssetUrl = resolvedAsset?.browserDownloadUrl?.trim()?.takeIf(String::isNotBlank)
         val releaseAssetUrl = resolvedAsset?.downloadUrl?.trim()?.takeIf(String::isNotBlank)
-        val resolvedUrl = releaseAssetUrl ?: requestedUrl
+        val resolvedUrl = browserAssetUrl ?: releaseAssetUrl ?: requestedUrl
         val resolvedChecksumUrl = checksumUrl?.trim()?.takeIf(String::isNotBlank)
             ?: releaseContext?.checksumUrl
         // Automatic SHA-256 (#437 already resolved the asset digest; this adds
@@ -108,13 +132,13 @@ class DownloadRepository @Inject constructor(
         // never go to mirrors: MirrorSafeDownloadInterceptor strips
         // credentials per redirect hop. Checksum URL stays original/direct.
         val mirrorSettings = preferences.downloadMirror.first()
-        val mirrorOriginUrl = resolvedAsset?.browserDownloadUrl?.trim()?.takeIf(String::isNotBlank)
-            ?: resolvedUrl
+        val mirrorOriginUrl = browserAssetUrl ?: resolvedUrl
         val mirrorUrl = DownloadMirror.buildMirrorUrl(mirrorOriginUrl, mirrorSettings)
         val primaryUrl = mirrorUrl ?: resolvedUrl
-        val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf(String::isNotBlank)
+        val resolvedFallbackUrl = fallbackUrl?.trim()?.takeIf { it.isNotBlank() && it != primaryUrl }
             ?: if (mirrorUrl != null) resolvedUrl
-            else resolvedAsset?.browserDownloadUrl?.trim()?.takeIf { it.isNotBlank() && it != resolvedUrl }
+            else releaseAssetUrl?.takeIf { it != primaryUrl }
+            ?: requestedUrl.takeIf { it != primaryUrl }
         val downloadSource = DownloadMirror.sourceLabel(
             resolvedUrl,
             mirrorUrl,
@@ -122,28 +146,62 @@ class DownloadRepository @Inject constructor(
             resolvedChecksumUrl
         )
 
-        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl)
+        val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl, repositoryName)
         if (existing != null) {
-            if (existing.status in ACTIVE_STATES) return@withLock
-            val existingFile = existing.localPath?.let(::File)
-            if (existing.status in TERMINAL_STATES && existingFile?.isFile == true && existingFile.length() > 0L) {
-                return@withLock
+            if (existing.status in ACTIVE_STATES && hasLiveDownloadWork(existing.id)) {
+                return@withLock DownloadEnqueueResult.AlreadyActive
             }
+            // An active row with no live WorkManager work is stuck forever
+            // (work lost across an app update/force-stop, or a worker that
+            // died before writing a terminal state): every Update tap used
+            // to return AlreadyActive and download nothing. Fall through
+            // and reschedule it below instead.
+            val existingFile = existing.localPath?.let(::File)
+            // A completed file at the same URL is only "already downloaded"
+            // when it is the same release file. Stable URLs (direct APK
+            // links, releases/latest/download/app.apk) serve a new version
+            // at the identical URL; returning the old file there made such
+            // updates impossible to download. A changed digest or release
+            // name means supersede and re-download.
+            val superseded = existing.status in TERMINAL_STATES && (
+                (resolvedExpectedSha256 != null &&
+                    !resolvedExpectedSha256.equals(existing.sha256, ignoreCase = true) &&
+                    !resolvedExpectedSha256.equals(existing.expectedSha256, ignoreCase = true)) ||
+                    (!releaseName.isNullOrBlank() && !existing.releaseName.isNullOrBlank() &&
+                        releaseName != existing.releaseName)
+                )
+            if (!superseded && existing.status in TERMINAL_STATES &&
+                existingFile?.isFile == true && existingFile.length() > 0L
+            ) {
+                return@withLock DownloadEnqueueResult.AlreadyDownloaded(existing)
+            }
+            if (superseded) deleteOwnedFile(existing.localPath)
+            val resetProgress = superseded ||
+                existing.status == DownloadState.CANCELLED.wireValue ||
+                (existing.status in TERMINAL_STATES && (existingFile == null || !existingFile.isFile || existingFile.length() <= 0L))
             val resumed = existing.copy(
                 fileName = fileName,
                 sourceUrl = primaryUrl,
-                fallbackUrl = resolvedFallbackUrl ?: existing.fallbackUrl,
+                // A superseded row's fallback belongs to the old release and
+                // would otherwise let the worker fetch the old APK unverified.
+                fallbackUrl = resolvedFallbackUrl ?: if (superseded) null else existing.fallbackUrl,
                 downloadSource = downloadSource,
                 checksumUrl = resolvedChecksumUrl,
+                localPath = if (resetProgress) null else existing.localPath,
+                downloadedBytes = if (resetProgress) 0L else existing.downloadedBytes,
+                totalBytes = if (resetProgress) 0L else existing.totalBytes,
                 status = DownloadState.QUEUED.wireValue,
-                expectedSha256 = resolvedExpectedSha256 ?: existing.expectedSha256,
-                checksumVerificationStatus = if (resolvedExpectedSha256 != null) {
+                // A superseded row must not keep the old release's digest: the
+                // worker would compare the new APK against it and fail it.
+                expectedSha256 = resolvedExpectedSha256 ?: if (superseded) null else existing.expectedSha256,
+                checksumVerificationStatus = if (resolvedExpectedSha256 != null || superseded) {
                     initialVerificationStatus.wireValue
                 } else existing.checksumVerificationStatus,
-                checksumSource = if (resolvedExpectedSha256 != null) {
+                checksumSource = if (resolvedExpectedSha256 != null || superseded) {
                     resolvedChecksumSource.wireValue
                 } else existing.checksumSource,
                 checksumVerifiedAt = null,
+                sha256 = if (resetProgress) null else existing.sha256,
                 installBlocked = false,
                 signingReviewable = false,
                 packageName = expectedPackage ?: existing.packageName,
@@ -155,7 +213,7 @@ class DownloadRepository @Inject constructor(
             )
             dao.upsert(resumed)
             schedule(resumed)
-            return@withLock
+            return@withLock DownloadEnqueueResult.Queued
         }
 
         val queued = DownloadEntity(
@@ -176,6 +234,7 @@ class DownloadRepository @Inject constructor(
         )
         val id = dao.upsert(queued)
         schedule(queued.copy(id = id))
+        DownloadEnqueueResult.Queued
     }
 
     suspend fun downloadAgain(download: DownloadEntity) {
@@ -365,17 +424,47 @@ class DownloadRepository @Inject constructor(
 
     /** Best-effort export of completed APKs to Download/GitHubRock when enabled by user preference. */
     suspend fun exportApkIfConfigured(file: File, displayName: String) {
-        if (!preferences.downloadsSaveToPublicFolder.first()) return
+        val folderUri = preferences.downloadsExportFolderUri.first()
+        if (folderUri.isNullOrBlank() && !preferences.downloadsSaveToPublicFolder.first()) return
         withContext(Dispatchers.IO) {
-            com.sayanthrock.githubrock.core.util.PublicDownloadExporter.exportToDownloads(
-                context = applicationContext,
-                sourceFile = file,
-                displayName = displayName
-            ).onFailure { error ->
-                android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+            val exporter = com.sayanthrock.githubrock.core.util.PublicDownloadExporter
+            val result = if (!folderUri.isNullOrBlank()) {
+                exporter.exportToTreeFolder(
+                    context = applicationContext,
+                    treeUri = android.net.Uri.parse(folderUri),
+                    sourceFile = file,
+                    displayName = displayName
+                )
+            } else {
+                exporter.exportToDownloads(
+                    context = applicationContext,
+                    sourceFile = file,
+                    displayName = displayName
+                )
+            }
+            if (result.isFailure && !folderUri.isNullOrBlank()) {
+                // Chosen folder may have been deleted or permission revoked:
+                // fall back to the default Download/GitHubRock export.
+                exporter.exportToDownloads(
+                    context = applicationContext,
+                    sourceFile = file,
+                    displayName = displayName
+                ).onFailure { error ->
+                    android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+                }
+            } else {
+                result.onFailure { error ->
+                    android.util.Log.w("DownloadRepository", "Failed to export $displayName to Downloads", error)
+                }
             }
         }
     }
+
+    private suspend fun hasLiveDownloadWork(id: Long): Boolean = runCatching {
+        val infos = WorkManager.getInstance(applicationContext)
+            .getWorkInfosForUniqueWorkFlow(DownloadWorker.workName(id)).first()
+        hasLiveDownloadWork(infos.map { it.state })
+    }.getOrDefault(true) // On doubt, do not double-schedule.
 
     /**
      * Hands the transfer to [DownloadWorker] through WorkManager: the download keeps
@@ -384,12 +473,29 @@ class DownloadRepository @Inject constructor(
      * primary source fails, and retries automatically with backoff.
      */
     private suspend fun schedule(download: DownloadEntity) {
+        // Third candidate for GitHub release assets: when a mirror is primary
+        // and the public browser URL is the fallback, a private repository
+        // still needs the authenticated api.github.com asset URL. Derive it
+        // from the persisted asset id + repository so retries keep it too.
+        // Only for github.com fallbacks, never for forge (Codeberg/Gitea)
+        // assets whose ids belong to another host.
+        val apiFallbackUrl = download.assetId?.takeIf { it > 0L }?.let { assetId ->
+            val repo = download.repositoryFullName?.trim()
+                ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
+            val fallbackHost = download.fallbackUrl?.let {
+                runCatching { java.net.URI(it).host }.getOrNull()
+            }
+            if (repo != null && (fallbackHost == "github.com" || fallbackHost == "api.github.com")) {
+                "https://api.github.com/repos/$repo/releases/assets/$assetId"
+            } else null
+        }?.takeIf { it != download.sourceUrl && it != download.fallbackUrl }
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(
                 workDataOf(
                     DownloadWorker.KEY_ID to download.id,
                     DownloadWorker.KEY_URL to download.sourceUrl,
                     DownloadWorker.KEY_FALLBACK_URL to download.fallbackUrl,
+                    DownloadWorker.KEY_API_FALLBACK_URL to apiFallbackUrl,
                     DownloadWorker.KEY_NAME to download.fileName,
                     DownloadWorker.KEY_SHA256 to download.expectedSha256,
                     DownloadWorker.KEY_CHECKSUM_SOURCE to download.checksumSource,
@@ -401,6 +507,7 @@ class DownloadRepository @Inject constructor(
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(downloadNetworkType(preferences.downloadsWifiOnly.first())).build()
             )
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setBackoffCriteria(BackoffPolicy.LINEAR, 15, java.util.concurrent.TimeUnit.SECONDS)
             .addTag(DOWNLOAD_WORK_TAG)
             .build()
@@ -444,7 +551,7 @@ class DownloadRepository @Inject constructor(
                     .header("Accept", "application/vnd.github+json")
                     .header("User-Agent", "GitHub-Rock/1.0")
                     .build()
-                downloadClient.newCall(request).execute().use { response ->
+                releaseLookupClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return null
                     val body = response.body?.string() ?: return null
                     val releases = json.decodeFromString<List<Release>>(body)
@@ -459,7 +566,7 @@ class DownloadRepository @Inject constructor(
 
     private fun fetchRelease(url: String): Release? {
         val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").header("User-Agent", "GitHub-Rock/1.0").build()
-        downloadClient.newCall(request).execute().use { response ->
+        releaseLookupClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             return json.decodeFromString<Release>(response.body?.string() ?: return null)
         }
@@ -476,7 +583,12 @@ class DownloadRepository @Inject constructor(
 
     companion object {
         const val DOWNLOAD_WORK_TAG = "github-rock-downloads"
-        private val ACTIVE_STATES = setOf(DownloadState.QUEUED.wireValue, DownloadState.DOWNLOADING.wireValue, DownloadState.RETRYING.wireValue)
+        private val ACTIVE_STATES = setOf(
+            DownloadState.QUEUED.wireValue,
+            DownloadState.DOWNLOADING.wireValue,
+            DownloadState.RETRYING.wireValue,
+            DownloadState.VERIFYING.wireValue
+        )
         private val RESUMABLE_STATES = setOf(DownloadState.PAUSED.wireValue, DownloadState.FAILED.wireValue, DownloadState.CANCELLED.wireValue)
         private val TERMINAL_STATES = setOf(DownloadState.COMPLETED.wireValue, DownloadState.INSTALLABLE.wireValue)
     }
@@ -550,11 +662,46 @@ internal fun parseGitHubReleaseLookup(
 }
 
 internal suspend fun findExistingDownload(
-    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null
-): DownloadEntity? = resolvedAssetId?.let { dao.findByAssetId(it) }
-    ?: dao.findBySourceUrl(resolvedUrl)
-    ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
+    dao: DownloadDao, resolvedAssetId: Long?, resolvedUrl: String, mirrorUrl: String? = null,
+    repositoryFullName: String? = null
+): DownloadEntity? {
+    // Asset IDs are only unique per host: GitHub, Codeberg, GitLab and
+    // self-hosted forges share this column, and small forge IDs collide.
+    // An asset-ID match from a different repository is a different app's
+    // download and must never be returned (or overwritten) here.
+    val byAsset = resolvedAssetId?.let { dao.findAllByAssetId(it) }.orEmpty()
+    // The same owner/repo on another forge host (e.g. Gitea vs GitHub) is a
+    // different repository, so the name match must also agree on the host.
+    // Mirror rows keep the mirror host in sourceUrl, so fallbackUrl is checked too.
+    // api.github.com serves the same assets as github.com; the port distinguishes self-hosted instances.
+    fun forgeOf(url: String?): String? {
+        val uri = url?.let { runCatching { URI(it) }.getOrNull() } ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val canonicalHost = if (host == "api.github.com") "github.com" else host
+        return if (uri.port == -1) canonicalHost else "$canonicalHost:${uri.port}"
+    }
+    val requestForge = forgeOf(resolvedUrl)
+    val scoped = byAsset.firstOrNull { existing ->
+        val hostMatches = requestForge != null &&
+            (requestForge == forgeOf(existing.sourceUrl) || requestForge == forgeOf(existing.fallbackUrl))
+        // Missing repository metadata on either side cannot disprove ownership,
+        // but the forge host must still agree.
+        val repoMatches = repositoryFullName == null || existing.repositoryFullName == null ||
+            existing.repositoryFullName.equals(repositoryFullName, ignoreCase = true)
+        (hostMatches && repoMatches) || existing.sourceUrl == resolvedUrl || existing.sourceUrl == mirrorUrl
+    }
+    return scoped
+        ?: dao.findBySourceUrl(resolvedUrl)
+        ?: mirrorUrl?.let { dao.findBySourceUrl(it) }
+}
 
+
+/** True while WorkManager still owns the transfer (queued, running, or blocked). */
+internal fun hasLiveDownloadWork(states: Collection<WorkInfo.State>): Boolean =
+    states.any {
+        it == WorkInfo.State.ENQUEUED || it == WorkInfo.State.RUNNING ||
+            it == WorkInfo.State.BLOCKED
+    }
 
 /** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */
 internal fun downloadNetworkType(wifiOnly: Boolean): NetworkType =

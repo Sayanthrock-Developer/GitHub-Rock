@@ -172,5 +172,14 @@ class DownloadMirrorTest {
         assertEquals(DownloadMirror.DIRECT_ID, MirrorProbe.fastestId(results))
         assertEquals("(down)", MirrorProbeResult("ghfast_top", null).label(false))
         assertTrue(MirrorProbeResult("gh_proxy_com", 70).label(true).contains("fastest"))
+        assertNull(
+            MirrorProbe.fastestId(
+                listOf(
+                    MirrorProbeResult(DownloadMirror.DIRECT_ID, null),
+                    MirrorProbeResult("ghfast_top", null),
+                    MirrorProbeResult("fastly_jsdelivr_net", 25)
+                )
+            )
+        )
     }
 }

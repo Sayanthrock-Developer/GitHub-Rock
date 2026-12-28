@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,11 +50,9 @@ data class InstalledAppsUiState(
     val allApps: List<InstalledDeviceApp> = emptyList(),
     val trackedPackages: Set<String> = emptySet(),
     val sort: InstalledAppSort = InstalledAppSort.NAME,
-    val filter: InstalledAppFilter = InstalledAppFilter.ALL
-) {
-    val visibleApps: List<InstalledDeviceApp>
-        get() = sortInstalledApps(filterInstalledApps(allApps, query, showSystem, filter), sort)
-}
+    val filter: InstalledAppFilter = InstalledAppFilter.ALL,
+    val visibleApps: List<InstalledDeviceApp> = emptyList()
+)
 
 internal fun filterInstalledApps(
     apps: List<InstalledDeviceApp>,
@@ -157,8 +156,13 @@ class InstalledAppsViewModel @Inject constructor(
         sort,
         filter
     ) { base, currentSort, currentFilter ->
-        base.copy(sort = currentSort, filter = currentFilter)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InstalledAppsUiState())
+        val visible = sortInstalledApps(
+            filterInstalledApps(base.allApps, base.query, base.showSystem, currentFilter),
+            currentSort
+        )
+        base.copy(sort = currentSort, filter = currentFilter, visibleApps = visible)
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InstalledAppsUiState())
 
     private var refreshJob: Job? = null
 

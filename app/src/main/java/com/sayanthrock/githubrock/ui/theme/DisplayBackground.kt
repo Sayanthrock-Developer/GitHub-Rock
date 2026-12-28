@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -33,8 +34,8 @@ internal fun resolvedDisplayBackgroundStyle(
 /**
  * App-wide display background. Glow and glass-canvas treatments are static
  * radial gradients (one root canvas, no per-item blur), so they stay smooth.
- * Animated glow only moves that single canvas slowly and is disabled by
- * reduce-motion.
+ * Animated glow only reads the phase inside the draw phase so the root tree
+ * never recomposes each frame.
  */
 @Composable
 fun RockDisplayBackground(
@@ -49,10 +50,11 @@ fun RockDisplayBackground(
 ) {
     val colors = MaterialTheme.colorScheme
     val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
-    val animate = glowAnimated && !reduceMotion
-    val phase = if (animate) {
+    val animate = glowAnimated && !reduceMotion &&
+        (resolved == DisplayBackgroundStyle.Glow || resolved == DisplayBackgroundStyle.GlassCanvas)
+    val phaseState: State<Float>? = if (animate) {
         val transition = rememberInfiniteTransition(label = "glowAnimated")
-        val value by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -61,58 +63,57 @@ fun RockDisplayBackground(
             ),
             label = "glowPhase"
         )
-        value
     } else {
-        0f
+        null
     }
-    val drift = sin(phase * Math.PI.toFloat()) * 0.045f
-    val pulse = 1f + sin(phase * Math.PI.toFloat() * 2f) * 0.12f
     val blurBoost = when (blur) {
         GlassBlur.Off -> 0.55f
         GlassBlur.Low -> 0.8f
         GlassBlur.Medium -> 1f
         GlassBlur.High -> 1.25f
     }
+    val radiusScale = when (blur) {
+        GlassBlur.Off -> 0.7f
+        GlassBlur.Low -> 0.85f
+        GlassBlur.Medium -> 1f
+        GlassBlur.High -> 1.15f
+    }
     val betaBoost = if (liquidGlassBeta) 1.18f else 1f
-    val glowAlpha = ((if (darkTheme) 0.32f else 0.24f) * blurBoost * betaBoost * pulse)
-        .coerceIn(0f, 0.5f)
+    val baseGlowAlpha = (if (darkTheme) 0.36f else 0.28f) * blurBoost * betaBoost
     val showGradient = resolved == DisplayBackgroundStyle.Gradient ||
         resolved == DisplayBackgroundStyle.GlassCanvas
     val showGlow = resolved == DisplayBackgroundStyle.Glow ||
-        resolved == DisplayBackgroundStyle.GlassCanvas ||
-        glowAnimated
+        resolved == DisplayBackgroundStyle.GlassCanvas
+    val bgOpaque = remember(colors.background) { colors.background.copy(alpha = 1f) }
+    val gradientBrush = remember(showGradient, colors.background, colors.primary, colors.tertiary, darkTheme, betaBoost) {
+        if (showGradient) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    colors.background.copy(alpha = 1f),
+                    colors.primary.copy(alpha = (if (darkTheme) 0.22f else 0.16f) * betaBoost),
+                    colors.background.copy(alpha = 1f),
+                    colors.tertiary.copy(alpha = (if (darkTheme) 0.18f else 0.12f) * betaBoost)
+                )
+            )
+        } else {
+            null
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(colors.background.copy(alpha = 1f))
-            .then(
-                if (showGradient) {
-                    Modifier.background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                colors.background.copy(alpha = 1f),
-                                colors.primary.copy(alpha = (if (darkTheme) 0.22f else 0.16f) * betaBoost),
-                                colors.background.copy(alpha = 1f),
-                                colors.tertiary.copy(alpha = (if (darkTheme) 0.18f else 0.12f) * betaBoost)
-                            )
-                        )
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            .background(bgOpaque)
+            .then(if (gradientBrush != null) Modifier.background(gradientBrush) else Modifier)
             .drawBehind {
                 if (!showGlow) return@drawBehind
-                val radiusScale = when (blur) {
-                    GlassBlur.Off -> 0.7f
-                    GlassBlur.Low -> 0.85f
-                    GlassBlur.Medium -> 1f
-                    GlassBlur.High -> 1.15f
-                }
+                val phase = phaseState?.value ?: 0f
+                val drift = sin(phase * Math.PI.toFloat()) * 0.045f
+                val pulse = 1f + sin(phase * Math.PI.toFloat() * 2f) * 0.12f
+                val glowAlpha = (baseGlowAlpha * pulse).coerceIn(0f, 0.54f)
                 fun glow(color: Color, x: Float, y: Float, radius: Float, alpha: Float) {
                     val center = Offset(size.width * x, size.height * y)
-                    val r = size.minDimension * radius * radiusScale
+                    val r = (size.minDimension * radius * radiusScale).coerceAtLeast(1f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(color.copy(alpha = alpha), Color.Transparent),

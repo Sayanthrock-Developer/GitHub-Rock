@@ -16,18 +16,42 @@ import com.sayanthrock.githubrock.updates.ScheduledUpdateCheckSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.io.IOException
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 
 private val Context.dataStore by preferencesDataStore(name = "github_rock_preferences")
 
+/**
+ * Stable on-phone keys for unsent issue / pull-request comment drafts.
+ * Owner and repository are case-insensitive on GitHub, so they are stored
+ * lower-case; issue and pull-request drafts never share a key.
+ */
+object CommentDraftKey {
+    fun issue(owner: String, repo: String, number: Int): String? = build("issue", owner, repo, number)
+    fun pull(owner: String, repo: String, number: Int): String? = build("pull", owner, repo, number)
+
+    private fun build(kind: String, owner: String, repo: String, number: Int): String? {
+        val cleanOwner = owner.trim().lowercase()
+        val cleanRepo = repo.trim().lowercase()
+        if (cleanOwner.isBlank() || cleanRepo.isBlank() || number <= 0) return null
+        if ('/' in cleanOwner || '/' in cleanRepo) return null
+        return "$kind:$cleanOwner/$cleanRepo#$number"
+    }
+}
+
 enum class ThemeMode { System, Light, Dark; companion object { fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: System } }
 enum class RockSurfaceStyle { Solid, Soft, Glass, Frosted, Adaptive; companion object { fun fromStored(value: String?): RockSurfaceStyle = entries.firstOrNull { it.name == value } ?: Adaptive } }
-enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: Rounded } }
-enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: Clean } }
+enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: ExtraRounded } }
+enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: LiquidGlass } }
 enum class GlassBlur { Off, Low, Medium, High; companion object { fun fromStored(value: String?): GlassBlur = entries.firstOrNull { it.name == value } ?: Medium } }
-enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: Auto } }
+enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: GlassCanvas } }
 enum class AccentColor { DefaultGitHubRock, Red, Orange, Yellow, Green, Teal, Cyan, Blue, Indigo, Purple, Pink, Custom, Violet, Emerald, Rose, Coral, Amber; companion object { fun fromStored(value: String?): AccentColor = entries.firstOrNull { it.name == value } ?: DefaultGitHubRock } }
 enum class DisplaySize { Small, Standard, Large; companion object { fun fromStored(value: String?): DisplaySize = entries.firstOrNull { it.name == value } ?: Standard } }
 /**
@@ -127,7 +151,7 @@ enum class NavigationBarStyle {
     Signature, Premium, Classic, Compact, IconOnly, GlassDock, NeonGlow, PillLabel, DotIndicator, GradientBar;
     companion object {
         fun fromStored(value: String?): NavigationBarStyle =
-            entries.firstOrNull { it.name == value } ?: Signature
+            entries.firstOrNull { it.name == value } ?: GlassDock
     }
 }
 
@@ -160,18 +184,18 @@ object NavigationItems {
 data class AppearancePreferences(
     val themeMode: ThemeMode = ThemeMode.System,
     val surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive,
-    val shapePreset: RockShapePreset = RockShapePreset.Rounded,
-    val shapeScale: Float = RockShapePreset.Rounded.scale,
+    val shapePreset: RockShapePreset = RockShapePreset.ExtraRounded,
+    val shapeScale: Float = RockShapePreset.ExtraRounded.scale,
     val surfaceOpacity: Float = 1f,
     val surfaceBorder: Float = 0.38f,
     val surfaceElevation: Float = 2f,
     val surfaceBlur: Float = 0f,
     val surfaceContrast: Float = 1f,
     val backgroundDepth: Float = 0.08f,
-    val themeStyle: ThemeStyle = ThemeStyle.Clean,
+    val themeStyle: ThemeStyle = ThemeStyle.LiquidGlass,
     val glassBlur: GlassBlur = GlassBlur.Medium,
-    val displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Auto,
-    val glowAnimated: Boolean = false,
+    val displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.GlassCanvas,
+    val glowAnimated: Boolean = true,
     val accentColor: AccentColor = AccentColor.DefaultGitHubRock,
     val customAccentHex: String = "",
     val recentAccentColors: List<String> = emptyList(),
@@ -187,8 +211,8 @@ data class AppearancePreferences(
     val animationSpeed: Float = 1f,
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
-    // User-selectable navigation presentation; Premium remains the migration-safe default.
-    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.Signature,
+    // Liquid Aurora default navigation dock; all 10 navigation styles remain selectable.
+    val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.GlassDock,
     val navigationItems: List<String> = NavigationItems.default,
     val dynamicColor: Boolean = true,
     val trueBlack: Boolean = false,
@@ -210,125 +234,154 @@ fun AppearancePreferences.loadingStyleFor(location: LoadingLocation?): LoadingSt
 
 @Singleton
 class AppPreferences @Inject constructor(@ApplicationContext private val context: Context) {
-    val appearance: Flow<AppearancePreferences> = context.dataStore.data.map { preferences ->
+    // A corrupted preferences file must never close the app when a screen
+    // (Customize, Downloads settings) starts collecting: fall back to
+    // defaults for that read instead of crashing the collector.
+    private val safeData = context.dataStore.data.retryWhen { error, _ ->
+        if (error is IOException) {
+            emit(emptyPreferences())
+            delay(1_000)
+            true
+        } else {
+            false
+        }
+    }
+
+    // A value stored with an unexpected type by an older build reads as
+    // absent (default) instead of crashing the collector. The type check is
+    // reified and inline so it runs here, not at the typed call site.
+    private inline fun <reified T> Preferences.safe(key: Preferences.Key<T>): T? =
+        this[key] as? T
+
+    val appearance: Flow<AppearancePreferences> = safeData.map { preferences ->
         AppearancePreferences(
-            themeMode = ThemeMode.fromStored(preferences[THEME_MODE]),
-            surfaceStyle = RockSurfaceStyle.fromStored(preferences[SURFACE_STYLE]),
-            shapePreset = RockShapePreset.fromStored(preferences[SHAPE_PRESET]),
-            shapeScale = preferences[SHAPE_SCALE] ?: RockShapePreset.Rounded.scale,
-            surfaceOpacity = preferences[SURFACE_OPACITY] ?: 1f,
-            surfaceBorder = preferences[SURFACE_BORDER] ?: 0.38f,
-            surfaceElevation = preferences[SURFACE_ELEVATION] ?: 2f,
-            surfaceBlur = preferences[SURFACE_BLUR] ?: 0f,
-            surfaceContrast = preferences[SURFACE_CONTRAST] ?: 1f,
-            backgroundDepth = preferences[BACKGROUND_DEPTH] ?: 0.08f,
-            themeStyle = ThemeStyle.fromStored(preferences[THEME_STYLE]),
-            glassBlur = GlassBlur.fromStored(preferences[GLASS_BLUR]),
-            displayBackgroundStyle = DisplayBackgroundStyle.fromStored(preferences[DISPLAY_BACKGROUND_STYLE]),
-            glowAnimated = preferences[GLOW_ANIMATED] ?: false,
-            accentColor = AccentColor.fromStored(preferences[ACCENT_COLOR]),
-            customAccentHex = preferences[CUSTOM_ACCENT_HEX].orEmpty(),
-            recentAccentColors = parseRecentAccentColors(preferences[RECENT_ACCENT_COLORS]),
-            displaySize = DisplaySize.fromStored(preferences[DISPLAY_SIZE]),
-            refreshRate = DisplayRefreshRate.fromStored(preferences[DISPLAY_REFRESH_RATE]),
-            fontSize = FontSize.fromStored(preferences[FONT_SIZE]),
-            fontWeight = FontWeightStyle.fromStored(preferences[FONT_WEIGHT]),
-            fontFamily = AppFontFamily.fromStored(preferences[FONT_FAMILY]),
-            appLanguageTag = preferences[APP_LANGUAGE_TAG],
-            loadingStyle = LoadingStyle.fromStored(preferences[LOADING_STYLE]),
-            loadingStyleByLocation = LoadingLocationStyles.decode(preferences[LOADING_STYLE_BY_LOCATION]),
-            animationStyle = AnimationStyle.fromStored(preferences[ANIMATION_STYLE]),
-            animationSpeed = (preferences[ANIMATION_SPEED] ?: 1f).coerceIn(0.5f, 1.5f),
-            codeColorStyle = CodeColorStyle.fromStored(preferences[CODE_COLOR_STYLE]),
-            logDisplayStyle = LogDisplayStyle.fromStored(preferences[LOG_DISPLAY_STYLE]),
-            navigationBarStyle = NavigationBarStyle.fromStored(preferences[NAVIGATION_BAR_STYLE]),
-            navigationItems = NavigationItems.decode(preferences[NAVIGATION_ITEMS]),
-            dynamicColor = preferences[DYNAMIC_COLOR] ?: true,
-            trueBlack = preferences[TRUE_BLACK] ?: false,
-            showImages = preferences[SHOW_IMAGES] ?: true,
+            themeMode = ThemeMode.fromStored(preferences.safe(THEME_MODE)),
+            surfaceStyle = RockSurfaceStyle.fromStored(preferences.safe(SURFACE_STYLE)),
+            shapePreset = RockShapePreset.fromStored(preferences.safe(SHAPE_PRESET)),
+            shapeScale = (preferences.safe(SHAPE_SCALE) ?: RockShapePreset.ExtraRounded.scale).coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f),
+            surfaceOpacity = (preferences.safe(SURFACE_OPACITY) ?: 1f).coerceFiniteIn(1f, 0.55f, 1f),
+            surfaceBorder = (preferences.safe(SURFACE_BORDER) ?: 0.38f).coerceFiniteIn(0.38f, 0f, 1f),
+            surfaceElevation = (preferences.safe(SURFACE_ELEVATION) ?: 2f).coerceFiniteIn(2f, 0f, 12f),
+            surfaceBlur = (preferences.safe(SURFACE_BLUR) ?: 0f).coerceFiniteIn(0f, 0f, 24f),
+            surfaceContrast = (preferences.safe(SURFACE_CONTRAST) ?: 1f).coerceFiniteIn(1f, 0.85f, 1.15f),
+            backgroundDepth = (preferences.safe(BACKGROUND_DEPTH) ?: 0.08f).coerceFiniteIn(0.08f, 0f, 0.30f),
+            themeStyle = ThemeStyle.fromStored(preferences.safe(THEME_STYLE)),
+            glassBlur = GlassBlur.fromStored(preferences.safe(GLASS_BLUR)),
+            displayBackgroundStyle = DisplayBackgroundStyle.fromStored(preferences.safe(DISPLAY_BACKGROUND_STYLE)),
+            glowAnimated = preferences.safe(GLOW_ANIMATED) ?: true,
+            accentColor = AccentColor.fromStored(preferences.safe(ACCENT_COLOR)),
+            customAccentHex = preferences.safe(CUSTOM_ACCENT_HEX).orEmpty(),
+            recentAccentColors = parseRecentAccentColors(preferences.safe(RECENT_ACCENT_COLORS)),
+            displaySize = DisplaySize.fromStored(preferences.safe(DISPLAY_SIZE)),
+            refreshRate = DisplayRefreshRate.fromStored(preferences.safe(DISPLAY_REFRESH_RATE)),
+            fontSize = FontSize.fromStored(preferences.safe(FONT_SIZE)),
+            fontWeight = FontWeightStyle.fromStored(preferences.safe(FONT_WEIGHT)),
+            fontFamily = AppFontFamily.fromStored(preferences.safe(FONT_FAMILY)),
+            appLanguageTag = preferences.safe(APP_LANGUAGE_TAG),
+            loadingStyle = LoadingStyle.fromStored(preferences.safe(LOADING_STYLE)),
+            loadingStyleByLocation = LoadingLocationStyles.decode(preferences.safe(LOADING_STYLE_BY_LOCATION)),
+            animationStyle = AnimationStyle.fromStored(preferences.safe(ANIMATION_STYLE)),
+            animationSpeed = (preferences.safe(ANIMATION_SPEED) ?: 1f).coerceFiniteIn(1f, 0.5f, 1.5f),
+            codeColorStyle = CodeColorStyle.fromStored(preferences.safe(CODE_COLOR_STYLE)),
+            logDisplayStyle = LogDisplayStyle.fromStored(preferences.safe(LOG_DISPLAY_STYLE)),
+            navigationBarStyle = NavigationBarStyle.fromStored(preferences.safe(NAVIGATION_BAR_STYLE)),
+            navigationItems = NavigationItems.decode(preferences.safe(NAVIGATION_ITEMS)),
+            dynamicColor = preferences.safe(DYNAMIC_COLOR) ?: true,
+            trueBlack = preferences.safe(TRUE_BLACK) ?: false,
+            showImages = preferences.safe(SHOW_IMAGES) ?: true,
             remoteImages = RemoteImageSettings(
-                allEnabled = preferences[REMOTE_IMAGES_ALL] ?: (preferences[SHOW_IMAGES] ?: true),
-                avatarOverride = RemoteImageOverride.fromStored(preferences[REMOTE_IMAGES_AVATARS]),
-                repositoryArtworkOverride = RemoteImageOverride.fromStored(preferences[REMOTE_IMAGES_REPOSITORY_ARTWORK]),
-                profileRepositoryOverride = RemoteImageOverride.fromStored(preferences[REMOTE_IMAGES_PROFILE_REPOSITORY]),
-                networkPolicy = RemoteImageNetworkPolicy.fromStored(preferences[REMOTE_IMAGES_NETWORK]),
-                quality = RemoteImageQuality.fromStored(preferences[REMOTE_IMAGES_QUALITY]),
-                cacheImages = preferences[REMOTE_IMAGES_CACHE] ?: true,
-                shape = RemoteImageShape.fromStored(preferences[REMOTE_IMAGES_SHAPE]),
-                size = RemoteImageSize.fromStored(preferences[REMOTE_IMAGES_SIZE]),
-                placeholder = RemoteImagePlaceholder.fromStored(preferences[REMOTE_IMAGES_PLACEHOLDER]),
-                animation = RemoteImageAnimation.fromStored(preferences[REMOTE_IMAGES_ANIMATION])
+                allEnabled = preferences.safe(REMOTE_IMAGES_ALL) ?: (preferences.safe(SHOW_IMAGES) ?: true),
+                avatarOverride = RemoteImageOverride.fromStored(preferences.safe(REMOTE_IMAGES_AVATARS)),
+                repositoryArtworkOverride = RemoteImageOverride.fromStored(preferences.safe(REMOTE_IMAGES_REPOSITORY_ARTWORK)),
+                profileRepositoryOverride = RemoteImageOverride.fromStored(preferences.safe(REMOTE_IMAGES_PROFILE_REPOSITORY)),
+                networkPolicy = RemoteImageNetworkPolicy.fromStored(preferences.safe(REMOTE_IMAGES_NETWORK)),
+                quality = RemoteImageQuality.fromStored(preferences.safe(REMOTE_IMAGES_QUALITY)),
+                cacheImages = preferences.safe(REMOTE_IMAGES_CACHE) ?: true,
+                shape = RemoteImageShape.fromStored(preferences.safe(REMOTE_IMAGES_SHAPE)),
+                size = RemoteImageSize.fromStored(preferences.safe(REMOTE_IMAGES_SIZE)),
+                placeholder = RemoteImagePlaceholder.fromStored(preferences.safe(REMOTE_IMAGES_PLACEHOLDER)),
+                animation = RemoteImageAnimation.fromStored(preferences.safe(REMOTE_IMAGES_ANIMATION))
             ),
-            workflowPreview = preferences[WORKFLOW_PREVIEW] ?: true,
-            workflowStepDetails = preferences[WORKFLOW_STEP_DETAILS] ?: true,
-            statusColors = preferences[STATUS_COLORS] ?: true,
-            actionsControls = preferences[ACTIONS_CONTROLS] ?: true,
-            repositoryManager = preferences[REPOSITORY_MANAGER] ?: true,
-            fileTools = preferences[FILE_TOOLS] ?: true,
-            compactCards = preferences[COMPACT_CARDS] ?: false,
-            reduceMotion = preferences[REDUCE_MOTION] ?: false
+            workflowPreview = preferences.safe(WORKFLOW_PREVIEW) ?: true,
+            workflowStepDetails = preferences.safe(WORKFLOW_STEP_DETAILS) ?: true,
+            statusColors = preferences.safe(STATUS_COLORS) ?: true,
+            actionsControls = preferences.safe(ACTIONS_CONTROLS) ?: true,
+            repositoryManager = preferences.safe(REPOSITORY_MANAGER) ?: true,
+            fileTools = preferences.safe(FILE_TOOLS) ?: true,
+            compactCards = preferences.safe(COMPACT_CARDS) ?: false,
+            reduceMotion = preferences.safe(REDUCE_MOTION) ?: false
         )
+    }.retryWhen { error, _ ->
+        if (error is CancellationException) {
+            false
+        } else {
+            emit(AppearancePreferences())
+            delay(1_000)
+            true
+        }
     }
     val dynamicColor: Flow<Boolean> = appearance.map { it.dynamicColor }
     val appLanguageTag: Flow<String?> = appearance.map { it.appLanguageTag }
-    val biometricLock: Flow<Boolean> = context.dataStore.data.map { it[BIOMETRIC_LOCK] ?: false }
-    val favoriteRepositories: Flow<Set<String>> = context.dataStore.data.map { it[FAVORITE_REPOSITORIES].orEmpty() }
-    val hiddenRepositories: Flow<Set<String>> = context.dataStore.data.map { it[HIDDEN_REPOSITORIES].orEmpty() }
-    val repositorySearchHistory: Flow<List<String>> = context.dataStore.data.map { preferences -> preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.map(String::trim)?.filter(String::isNotBlank).orEmpty() }
-    val whatsNewTranslationLanguage: Flow<String?> = context.dataStore.data.map { it[WHATS_NEW_TRANSLATION_LANGUAGE] }
+    val biometricLock: Flow<Boolean> = safeData.map { it.safe(BIOMETRIC_LOCK) ?: false }
+    val favoriteRepositories: Flow<Set<String>> = safeData.map { it.safe(FAVORITE_REPOSITORIES).orEmpty() }
+    val hiddenRepositories: Flow<Set<String>> = safeData.map { it.safe(HIDDEN_REPOSITORIES).orEmpty() }
+    val repositorySearchHistory: Flow<List<String>> = safeData.map { preferences -> preferences.safe(REPOSITORY_SEARCH_HISTORY)?.split(HISTORY_SEPARATOR)?.map(String::trim)?.filter(String::isNotBlank).orEmpty() }
+    val whatsNewTranslationLanguage: Flow<String?> = safeData.map { it.safe(WHATS_NEW_TRANSLATION_LANGUAGE) }
     /** Self-hosted Forgejo/Gitea hosts added under Tweaks > Network. */
-    val forgeHosts: Flow<Set<String>> = context.dataStore.data.map { it[FORGE_HOSTS].orEmpty() }
+    val forgeHosts: Flow<Set<String>> = safeData.map { it.safe(FORGE_HOSTS).orEmpty() }
     /** System notifications for new GitHub threads (Settings > Notifications). */
-    val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED] ?: true }
+    val notificationsEnabled: Flow<Boolean> = safeData.map { it.safe(NOTIFICATIONS_ENABLED) ?: true }
     /** When true, downloads wait for an unmetered (Wi-Fi) network. */
-    val downloadsWifiOnly: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_WIFI_ONLY] ?: false }
+    val downloadsWifiOnly: Flow<Boolean> = safeData.map { it.safe(DOWNLOADS_WIFI_ONLY) ?: false }
     /** When true, completed APK downloads are also exported to Download/GitHubRock. */
-    val downloadsSaveToPublicFolder: Flow<Boolean> = context.dataStore.data.map { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] ?: false }
+    val downloadsSaveToPublicFolder: Flow<Boolean> = safeData.map { it.safe(DOWNLOADS_SAVE_TO_PUBLIC_FOLDER) ?: false }
+    /** User-chosen SAF folder (tree URI) for exported downloads; null = Download/GitHubRock. */
+    val downloadsExportFolderUri: Flow<String?> = safeData.map { it.safe(DOWNLOADS_EXPORT_FOLDER_URI) }
     /** When true, the app-internal APK file is removed once installation succeeds. */
-    val deleteApkAfterInstall: Flow<Boolean> = context.dataStore.data.map { it[DELETE_APK_AFTER_INSTALL] ?: false }
+    val deleteApkAfterInstall: Flow<Boolean> = safeData.map { it.safe(DELETE_APK_AFTER_INSTALL) ?: false }
     /** When true, the Downloads navigation tab shows a badge for pending app updates. */
-    val pendingUpdatesBadge: Flow<Boolean> = context.dataStore.data.map { it[PENDING_UPDATES_BADGE] ?: true }
+    val pendingUpdatesBadge: Flow<Boolean> = safeData.map { it.safe(PENDING_UPDATES_BADGE) ?: true }
     /** Scheduled background tracked-app update checks (Tweaks > Network). Off by default. */
-    val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = context.dataStore.data.map {
+    val scheduledUpdateChecks: Flow<ScheduledUpdateCheckSettings> = safeData.map {
         ScheduledUpdateCheckSettings.fromStored(
-            enabled = it[UPDATE_CHECKS_ENABLED] ?: true,
-            intervalHours = it[UPDATE_CHECKS_INTERVAL_HOURS],
-            wifiOnly = it[UPDATE_CHECKS_WIFI_ONLY] ?: false
+            enabled = it.safe(UPDATE_CHECKS_ENABLED) ?: true,
+            intervalHours = it.safe(UPDATE_CHECKS_INTERVAL_HOURS),
+            wifiOnly = it.safe(UPDATE_CHECKS_WIFI_ONLY) ?: false
         )
     }
     /** Download Mirror selection (Tweaks > Network). Direct GitHub by default. */
-    val downloadMirror: Flow<DownloadMirrorSettings> = context.dataStore.data.map {
+    val downloadMirror: Flow<DownloadMirrorSettings> = safeData.map {
         DownloadMirrorSettings(
-            enabled = it[DOWNLOAD_MIRROR_ENABLED] ?: false,
-            prefix = it[DOWNLOAD_MIRROR_PREFIX].orEmpty(),
-            selectionId = it[DOWNLOAD_MIRROR_SELECTION].orEmpty(),
-            customPrefix = it[DOWNLOAD_MIRROR_CUSTOM_PREFIX].orEmpty(),
-            fastestId = it[DOWNLOAD_MIRROR_FASTEST]
+            enabled = it.safe(DOWNLOAD_MIRROR_ENABLED) ?: false,
+            prefix = it.safe(DOWNLOAD_MIRROR_PREFIX).orEmpty(),
+            selectionId = it.safe(DOWNLOAD_MIRROR_SELECTION).orEmpty(),
+            customPrefix = it.safe(DOWNLOAD_MIRROR_CUSTOM_PREFIX).orEmpty(),
+            fastestId = it.safe(DOWNLOAD_MIRROR_FASTEST)
         )
     }
     /** Update health: hide tracked apps that are not installed on this phone. */
-    val hideNonInstalledApps: Flow<Boolean> = context.dataStore.data.map { it[HIDE_NON_INSTALLED_APPS] ?: false }
+    val hideNonInstalledApps: Flow<Boolean> = safeData.map { it.safe(HIDE_NON_INSTALLED_APPS) ?: false }
     /** Dedupe keys for update-available notifications already shown. */
-    val notifiedUpdateKeys: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFIED_UPDATE_KEYS].orEmpty() }
+    val notifiedUpdateKeys: Flow<Set<String>> = safeData.map { it.safe(NOTIFIED_UPDATE_KEYS).orEmpty() }
     /** Thread ids already notified, prefixed with the account login. */
-    val notificationSeenIds: Flow<Set<String>> = context.dataStore.data.map { it[NOTIFICATION_SEEN_IDS].orEmpty() }
+    val notificationSeenIds: Flow<Set<String>> = safeData.map { it.safe(NOTIFICATION_SEEN_IDS).orEmpty() }
     /**
      * Translator feature choices (provider/model, target language and the
      * auto-translate toggle). Editable at any time from Translator settings;
      * this does not change the app UI language.
      */
-    val translatorSettings: Flow<TranslatorSettings> = context.dataStore.data.map { preferences ->
+    val translatorSettings: Flow<TranslatorSettings> = safeData.map { preferences ->
         TranslatorSettings(
-            provider = TranslatorProvider.fromStored(preferences[TRANSLATOR_PROVIDER]),
-            targetLanguage = preferences[TRANSLATOR_TARGET_LANGUAGE]
+            provider = TranslatorProvider.fromStored(preferences.safe(TRANSLATOR_PROVIDER)),
+            targetLanguage = preferences.safe(TRANSLATOR_TARGET_LANGUAGE)
                 ?.takeIf { TranslatorSettings.isOfferedTarget(it) }
                 ?: TranslatorSettings().targetLanguage,
-            autoTranslate = preferences[TRANSLATOR_AUTO_TRANSLATE] ?: false,
+            autoTranslate = preferences.safe(TRANSLATOR_AUTO_TRANSLATE) ?: false,
         )
     }
     /** Preferred Copilot Fusion effort/model-picker choice. */
-    val copilotModelChoice: Flow<CopilotModelChoice> = context.dataStore.data.map {
-        CopilotModelChoice.fromStored(it[COPILOT_MODEL_CHOICE])
+    val copilotModelChoice: Flow<CopilotModelChoice> = safeData.map {
+        CopilotModelChoice.fromStored(it.safe(COPILOT_MODEL_CHOICE))
     }
 
     suspend fun applyDesignPreset(preset: DesignPreset) = context.dataStore.edit { preferences ->
@@ -358,7 +411,6 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
                 preferences[GLOW_ANIMATED] = true
                 preferences[SHAPE_PRESET] = RockShapePreset.Pill.name
                 preferences[SHAPE_SCALE] = RockShapePreset.Pill.scale
-                preferences[NAVIGATION_BAR_STYLE] = NavigationBarStyle.GlassDock.name
                 preferences[REDUCE_MOTION] = false
             }
             DesignPreset.CalmFocus -> {
@@ -376,13 +428,16 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[THEME_MODE] = mode.name }
     suspend fun setSurfaceStyle(style: RockSurfaceStyle) = context.dataStore.edit { it[SURFACE_STYLE] = style.name }
     suspend fun setShapePreset(preset: RockShapePreset) = context.dataStore.edit { it[SHAPE_PRESET] = preset.name; it[SHAPE_SCALE] = preset.scale }
-    suspend fun setShapeScale(scale: Float) = context.dataStore.edit { it[SHAPE_SCALE] = scale.coerceIn(0.08f, 1f) }
-    suspend fun setSurfaceOpacity(value: Float) = context.dataStore.edit { it[SURFACE_OPACITY] = value.coerceIn(0.55f, 1f) }
-    suspend fun setSurfaceBorder(value: Float) = context.dataStore.edit { it[SURFACE_BORDER] = value.coerceIn(0f, 1f) }
-    suspend fun setSurfaceElevation(value: Float) = context.dataStore.edit { it[SURFACE_ELEVATION] = value.coerceIn(0f, 12f) }
-    suspend fun setSurfaceBlur(value: Float) = context.dataStore.edit { it[SURFACE_BLUR] = value.coerceIn(0f, 24f) }
-    suspend fun setSurfaceContrast(value: Float) = context.dataStore.edit { it[SURFACE_CONTRAST] = value.coerceIn(0.85f, 1.15f) }
-    suspend fun setBackgroundDepth(value: Float) = context.dataStore.edit { it[BACKGROUND_DEPTH] = value.coerceIn(0f, 0.30f) }
+    private fun Float.coerceFiniteIn(default: Float, min: Float, max: Float): Float =
+        if (isFinite()) coerceIn(min, max) else default
+
+    suspend fun setShapeScale(scale: Float) = context.dataStore.edit { it[SHAPE_SCALE] = scale.coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f) }
+    suspend fun setSurfaceOpacity(value: Float) = context.dataStore.edit { it[SURFACE_OPACITY] = value.coerceFiniteIn(1f, 0.55f, 1f) }
+    suspend fun setSurfaceBorder(value: Float) = context.dataStore.edit { it[SURFACE_BORDER] = value.coerceFiniteIn(0.38f, 0f, 1f) }
+    suspend fun setSurfaceElevation(value: Float) = context.dataStore.edit { it[SURFACE_ELEVATION] = value.coerceFiniteIn(2f, 0f, 12f) }
+    suspend fun setSurfaceBlur(value: Float) = context.dataStore.edit { it[SURFACE_BLUR] = value.coerceFiniteIn(0f, 0f, 24f) }
+    suspend fun setSurfaceContrast(value: Float) = context.dataStore.edit { it[SURFACE_CONTRAST] = value.coerceFiniteIn(1f, 0.85f, 1.15f) }
+    suspend fun setBackgroundDepth(value: Float) = context.dataStore.edit { it[BACKGROUND_DEPTH] = value.coerceFiniteIn(0.08f, 0f, 0.30f) }
     suspend fun setThemeStyle(style: ThemeStyle) = context.dataStore.edit { it[THEME_STYLE] = style.name }
     suspend fun setGlassBlur(blur: GlassBlur) = context.dataStore.edit { it[GLASS_BLUR] = blur.name }
     suspend fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = context.dataStore.edit { it[DISPLAY_BACKGROUND_STYLE] = style.name }
@@ -412,7 +467,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     }
     suspend fun resetLoadingLocationStyles() = context.dataStore.edit { it.remove(LOADING_STYLE_BY_LOCATION) }
     suspend fun setAnimationStyle(style: AnimationStyle) = context.dataStore.edit { it[ANIMATION_STYLE] = style.name }
-    suspend fun setAnimationSpeed(speed: Float) = context.dataStore.edit { it[ANIMATION_SPEED] = speed.coerceIn(0.5f, 1.5f) }
+    suspend fun setAnimationSpeed(speed: Float) = context.dataStore.edit { it[ANIMATION_SPEED] = speed.coerceFiniteIn(1f, 0.5f, 1.5f) }
     suspend fun setCodeColorStyle(style: CodeColorStyle) = context.dataStore.edit { it[CODE_COLOR_STYLE] = style.name }
     suspend fun setLogDisplayStyle(style: LogDisplayStyle) = context.dataStore.edit { it[LOG_DISPLAY_STYLE] = style.name }
     suspend fun setNavigationBarStyle(style: NavigationBarStyle) = context.dataStore.edit { it[NAVIGATION_BAR_STYLE] = style.name }
@@ -444,6 +499,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     suspend fun setDownloadsWifiOnly(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_WIFI_ONLY] = enabled }
     suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
+    suspend fun setDownloadsExportFolderUri(uri: String?) = context.dataStore.edit { if (uri.isNullOrBlank()) it.remove(DOWNLOADS_EXPORT_FOLDER_URI) else it[DOWNLOADS_EXPORT_FOLDER_URI] = uri }
     suspend fun setDeleteApkAfterInstall(enabled: Boolean) = context.dataStore.edit { it[DELETE_APK_AFTER_INSTALL] = enabled }
     suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
     suspend fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = context.dataStore.edit {
@@ -513,6 +569,20 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         context.dataStore.edit { preferences -> val current = preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.filter(String::isNotBlank).orEmpty(); val updated = buildList { add(normalized); current.filterNot { it.equals(normalized, ignoreCase = true) }.forEach(::add) }.take(MAX_SEARCH_HISTORY); preferences[REPOSITORY_SEARCH_HISTORY] = updated.joinToString(HISTORY_SEPARATOR) }
     }
     suspend fun clearRepositorySearchHistory() = context.dataStore.edit { it.remove(REPOSITORY_SEARCH_HISTORY) }
+
+    /** Unsent comment draft kept on this phone for one issue or pull request. */
+    fun commentDraft(key: String): Flow<String> =
+        safeData.map { it.safe(stringPreferencesKey("comment_draft_$key")).orEmpty() }
+
+    /** Blank text removes the draft; very long drafts are capped, never sent anywhere. */
+    suspend fun setCommentDraft(key: String, text: String) {
+        val preferenceKey = stringPreferencesKey("comment_draft_$key")
+        context.dataStore.edit { preferences ->
+            if (text.isBlank()) preferences.remove(preferenceKey)
+            else preferences[preferenceKey] = text.take(MAX_COMMENT_DRAFT_LENGTH)
+        }
+    }
+    suspend fun clearCommentDraft(key: String) = setCommentDraft(key, "")
     suspend fun setWhatsNewTranslationLanguage(language: String?) = context.dataStore.edit { preferences ->
         if (language.isNullOrBlank() || language == "en") preferences.remove(WHATS_NEW_TRANSLATION_LANGUAGE)
         else preferences[WHATS_NEW_TRANSLATION_LANGUAGE] = language
@@ -545,6 +615,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     private companion object {
         const val HISTORY_SEPARATOR = "\u001F"
         const val MAX_SEARCH_HISTORY = 8
+        const val MAX_COMMENT_DRAFT_LENGTH = 20_000
         const val MAX_ACCENT_HISTORY = 8
         val APP_LANGUAGE_TAG = stringPreferencesKey("app_language_tag"); val THEME_MODE = stringPreferencesKey("theme_mode"); val SURFACE_STYLE = stringPreferencesKey("surface_style"); val SHAPE_PRESET = stringPreferencesKey("shape_preset"); val SHAPE_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("shape_scale"); val SURFACE_OPACITY = androidx.datastore.preferences.core.floatPreferencesKey("surface_opacity"); val SURFACE_BORDER = androidx.datastore.preferences.core.floatPreferencesKey("surface_border"); val SURFACE_ELEVATION = androidx.datastore.preferences.core.floatPreferencesKey("surface_elevation"); val SURFACE_BLUR = androidx.datastore.preferences.core.floatPreferencesKey("surface_blur"); val SURFACE_CONTRAST = androidx.datastore.preferences.core.floatPreferencesKey("surface_contrast"); val BACKGROUND_DEPTH = androidx.datastore.preferences.core.floatPreferencesKey("background_depth"); val THEME_STYLE = stringPreferencesKey("theme_style"); val GLASS_BLUR = stringPreferencesKey("glass_blur"); val DISPLAY_BACKGROUND_STYLE = stringPreferencesKey("display_background_style"); val GLOW_ANIMATED = booleanPreferencesKey("glow_animated"); val ACCENT_COLOR = stringPreferencesKey("accent_color"); val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex"); val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors"); val DISPLAY_SIZE = stringPreferencesKey("display_size"); val DISPLAY_REFRESH_RATE = stringPreferencesKey("display_refresh_rate"); val FONT_SIZE = stringPreferencesKey("font_size"); val FONT_WEIGHT = stringPreferencesKey("font_weight"); val FONT_FAMILY = stringPreferencesKey("font_family"); val LOADING_STYLE = stringPreferencesKey("loading_style"); val LOADING_STYLE_BY_LOCATION = stringPreferencesKey("loading_style_by_location"); val ANIMATION_STYLE = stringPreferencesKey("animation_style"); val ANIMATION_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("animation_speed"); val CODE_COLOR_STYLE = stringPreferencesKey("code_color_style"); val LOG_DISPLAY_STYLE = stringPreferencesKey("log_display_style"); val NAVIGATION_BAR_STYLE = stringPreferencesKey("navigation_bar_style"); val NAVIGATION_ITEMS = stringPreferencesKey("navigation_items"); val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val TRUE_BLACK = booleanPreferencesKey("true_black"); val SHOW_IMAGES = booleanPreferencesKey("show_images")
         val HIDDEN_REPOSITORIES = stringSetPreferencesKey("hidden_repositories"); val REMOTE_IMAGES_ALL = booleanPreferencesKey("remote_images_all"); val REMOTE_IMAGES_AVATARS = stringPreferencesKey("remote_images_avatars"); val REMOTE_IMAGES_REPOSITORY_ARTWORK = stringPreferencesKey("remote_images_repository_artwork"); val REMOTE_IMAGES_PROFILE_REPOSITORY = stringPreferencesKey("remote_images_profile_repository"); val REMOTE_IMAGES_NETWORK = stringPreferencesKey("remote_images_network"); val REMOTE_IMAGES_QUALITY = stringPreferencesKey("remote_images_quality"); val REMOTE_IMAGES_CACHE = booleanPreferencesKey("remote_images_cache"); val REMOTE_IMAGES_SHAPE = stringPreferencesKey("remote_images_shape"); val REMOTE_IMAGES_SIZE = stringPreferencesKey("remote_images_size"); val REMOTE_IMAGES_PLACEHOLDER = stringPreferencesKey("remote_images_placeholder"); val REMOTE_IMAGES_ANIMATION = stringPreferencesKey("remote_images_animation")
@@ -552,6 +623,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")
         val DOWNLOADS_WIFI_ONLY = booleanPreferencesKey("downloads_wifi_only")
         val DOWNLOADS_SAVE_TO_PUBLIC_FOLDER = booleanPreferencesKey("downloads_save_to_public_folder")
+        val DOWNLOADS_EXPORT_FOLDER_URI = stringPreferencesKey("downloads_export_folder_uri")
         val DELETE_APK_AFTER_INSTALL = booleanPreferencesKey("delete_apk_after_install")
         val PENDING_UPDATES_BADGE = booleanPreferencesKey("pending_updates_badge")
         val HIDE_NON_INSTALLED_APPS = booleanPreferencesKey("hide_non_installed_apps")

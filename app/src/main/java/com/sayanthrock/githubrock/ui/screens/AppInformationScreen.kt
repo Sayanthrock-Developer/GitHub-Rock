@@ -160,12 +160,14 @@ fun AppInformationScreen(
         onBack = onBack,
         onOpenCapabilities = { showCapabilities = true },
         onOpenSystemSettings = {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null)
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null)
+                    )
                 )
-            )
+            }
         },
         onFollowDeveloper = {
             GitHubExternalLinkLauncher.open(context, DEVELOPER_GITHUB_URL)
@@ -177,7 +179,8 @@ fun AppInformationScreen(
             }
         },
         onShareLogsClick = onOpenDiagnostics,
-        onReportBugClick = { showBugReportDialog = true }
+        onReportBugClick = { showBugReportDialog = true },
+        selfUpdateCard = { SelfUpdateCard(currentVersion = information.versionName) }
     )
 
     if (showCacheDialog) {
@@ -309,7 +312,8 @@ fun AppInformationContent(
     onFollowDeveloper: () -> Unit = {},
     onClearCacheClick: () -> Unit = {},
     onShareLogsClick: () -> Unit = {},
-    onReportBugClick: () -> Unit = {}
+    onReportBugClick: () -> Unit = {},
+    selfUpdateCard: (@Composable () -> Unit)? = null
 ) {
     Scaffold(
         topBar = {
@@ -318,7 +322,10 @@ fun AppInformationContent(
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), contentDescription = tr("Back")) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+                )
             )
         }
     ) { padding ->
@@ -336,6 +343,7 @@ fun AppInformationContent(
                 )
             }
             item { AppHero(information, onFollowDeveloper) }
+            if (selfUpdateCard != null) item { selfUpdateCard() }
             item { SectionTitle(tr("Application")) }
             item {
                 InformationCard(

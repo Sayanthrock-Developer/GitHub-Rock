@@ -22,6 +22,8 @@ Browse repositories, manage issues and pull requests, follow GitHub Actions, and
 </p>
 
 > GitHub Rock is an independent, unofficial project. It is not affiliated with or endorsed by GitHub, Inc.
+>
+> GitHub Rock ഒരു സ്വതന്ത്രവും അനൗദ്യോഗികവുമായ പ്രോജക്റ്റാണ്. ഇത് GitHub, Inc.-യുമായി അഫിലിയേറ്റ് ചെയ്തിട്ടില്ല അല്ലെങ്കിൽ അംഗീകരിച്ചിട്ടില്ല.
 
 </div>
 
@@ -236,7 +238,7 @@ The repository may also contain companion, web, or desktop-oriented components. 
 
 ## Download and distribution
 
-Use the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page for published release information.
+Download the signed Android APK from the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page — open the latest release and tap the `GitHub-Rock-<version>.apk` asset. The same release is what app stores that index GitHub releases (such as Komi Store) discover and install from, so no separate store submission is needed. Each release also includes a `.sha256` checksum file; verify it before installing if you downloaded the APK from anywhere else.
 
 GitHub Rock follows one distribution rule:
 

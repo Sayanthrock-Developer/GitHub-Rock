@@ -612,10 +612,14 @@ private fun BuildExecutionPanel(
                     }
                 }
                 else -> {
-                    val workflow = requireNotNull(actionState.workflow)
-                    Text(workflow.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(workflow.path, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    if (preferences.actionsControls) {
+                    val workflow = actionState.workflow
+                    if (workflow == null) {
+                        Text(tr("Workflow details are unavailable."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(workflow.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(workflow.path, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (preferences.actionsControls && workflow != null) {
                         OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text(tr("Branch or tag")) }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             Button({ dispatch(ref) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text(tr("Run workflow")) }
@@ -628,10 +632,12 @@ private fun BuildExecutionPanel(
                                     if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU) {
                                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
-                                        context.startActivity(
-                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                        )
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            )
+                                        }
                                     }
                                 },
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -953,7 +959,7 @@ private fun RunDetailsDialog(
                             OutlinedButton({ clipboard.setText(AnnotatedString(run.htmlUrl)) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = run.htmlUrl.isNotBlank()) {
                                 Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Copy URL"))
                             }
-                            OutlinedButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = run.htmlUrl.isNotBlank()) {
+                            OutlinedButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl))) } }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = run.htmlUrl.isNotBlank()) {
                                 Icon(Icons.Default.OpenInNew, null); Spacer(Modifier.width(RockSpacing.xxs)); Text(tr("Open GitHub"))
                             }
                         }
@@ -1267,7 +1273,7 @@ private fun CreateWorkflowPanel(
         }
         actionState.pullRequestUrl?.let { url ->
             OutlinedButton(
-                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(50)
             ) {

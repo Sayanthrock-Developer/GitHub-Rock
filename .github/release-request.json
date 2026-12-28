@@ -1,5 +1,6 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.9",
   "prerelease": false,
-  "public": true
+  "public": true,
+  "note": "New APK release from current main: login/permissions, notifications, download buttons, comment drafts, Settings fixes (PRs #549-#555, 2026-12-28)."
 }

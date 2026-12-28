@@ -54,6 +54,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sayanthrock.githubrock.core.util.Android17Support
+import com.sayanthrock.githubrock.feature.installer.InstallerMode
+import com.sayanthrock.githubrock.feature.installer.PrivilegedAvailability
+import com.sayanthrock.githubrock.feature.installer.ShizukuInstaller
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.StandardScreenHeader
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
@@ -64,16 +67,36 @@ internal data class AndroidCapabilityState(
     val apkInstallAllowed: Boolean,
     val batteryUnrestricted: Boolean,
     val deviceSdk: Int = Build.VERSION.SDK_INT,
-    val localNetworkAllowed: Boolean = true
+    val targetSdk: Int = 36,
+    val localNetworkAllowed: Boolean = true,
+    val shizukuInstalled: Boolean = false,
+    val shizukuRunning: Boolean = false,
+    val shizukuAllowed: Boolean = false,
+    val dhizukuInstalled: Boolean = false,
+    val dhizukuAllowed: Boolean = false
 ) {
+    /** Local-network approval only exists for Android 17 + targetSdk 37. */
+    val localNetworkRequired: Boolean
+        get() = deviceSdk >= Android17Support.API_LEVEL &&
+            targetSdk >= Android17Support.API_LEVEL
+
     val readyCount: Int
         get() = listOf(
             true,
             notificationsEnabled,
             apkInstallAllowed,
             batteryUnrestricted,
-            localNetworkAllowed
+            localNetworkAllowed,
+            shizukuAllowed,
+            dhizukuAllowed
         ).count { it }
+
+    companion object {
+        const val SHIZUKU_PERMISSION = "moe.shizuku.manager.permission.API_V23"
+        const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        const val DHIZUKU_PERMISSION = "com.rosan.dhizuku.permission.API"
+        const val DHIZUKU_PACKAGE = "com.rosan.dhizuku"
+    }
 }
 
 @Composable
@@ -90,6 +113,9 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { refresh() }
+    val dhizukuPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
 
@@ -112,9 +138,17 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
             }
         },
         onRequestLocalNetwork = {
-            if (Build.VERSION.SDK_INT >= Android17Support.API_LEVEL) {
+            if (state.localNetworkRequired) {
                 localNetworkPermissionLauncher.launch(Android17Support.LOCAL_NETWORK_PERMISSION)
             }
+        },
+        onRequestShizuku = {
+            // Shizuku authorization is Shizuku's own consent dialog over
+            // its binder, not an Android runtime-permission request.
+            ShizukuInstaller(context).requestAuthorization { refresh() }
+        },
+        onRequestDhizuku = {
+            dhizukuPermissionLauncher.launch(AndroidCapabilityState.DHIZUKU_PERMISSION)
         },
         onOpenInstallPermission = { openUnknownSourcesSettings(context) },
         onOpenBatterySettings = { openBatterySettings(context) },
@@ -129,6 +163,8 @@ private fun AndroidCapabilityCenterContent(
     onBack: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestLocalNetwork: () -> Unit,
+    onRequestShizuku: () -> Unit,
+    onRequestDhizuku: () -> Unit,
     onOpenInstallPermission: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenAppSettings: () -> Unit
@@ -143,7 +179,8 @@ private fun AndroidCapabilityCenterContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
                 )
             )
         }
@@ -180,7 +217,7 @@ private fun AndroidCapabilityCenterContent(
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                "${state.readyCount} of 5 ready",
+                                "${state.readyCount} of 7 ready",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -236,7 +273,7 @@ private fun AndroidCapabilityCenterContent(
                     },
                     ready = true,
                     status = if (state.batteryUnrestricted) "Unrestricted (optional)" else "System managed",
-                    actionLabel = "Open battery settings",
+                    actionLabel = if (state.batteryUnrestricted) "Open battery settings" else "Allow unrestricted battery",
                     onAction = onOpenBatterySettings
                 )
             }
@@ -246,24 +283,61 @@ private fun AndroidCapabilityCenterContent(
                     icon = RockIcon.Security.vector(),
                     title = "Android 17 local network",
                     description = when {
-                        state.deviceSdk >= Android17Support.API_LEVEL ->
+                        state.localNetworkRequired ->
                             "Android 17 requires approval before GitHub Rock can reach a self-hosted Forgejo/Gitea host on your local network. Public GitHub, GitLab and Codeberg hosts do not need this."
                         else ->
-                            "This device is below Android 17, so no local-network approval is required. The option is ready when the device updates."
+                            "No local-network approval is required on this Android version, so GitHub Rock does not declare that permission yet. It will be added with the Android 17 update."
                     },
                     ready = state.localNetworkAllowed,
                     status = when {
-                        state.deviceSdk < Android17Support.API_LEVEL -> "Not required on this Android version"
+                        !state.localNetworkRequired -> "Not required on this Android version"
                         state.localNetworkAllowed -> "Allowed"
                         else -> "Approval needed"
                     },
                     actionLabel = if (
-                        state.deviceSdk >= Android17Support.API_LEVEL && !state.localNetworkAllowed
+                        state.localNetworkRequired && !state.localNetworkAllowed
                     ) "Allow local network" else null,
                     onAction = onRequestLocalNetwork
                 )
             }
 
+            item {
+                CapabilityCard(
+                    icon = RockIcon.Security.vector(),
+                    title = "Shizuku / Sui",
+                    description = "Optional advanced installer. Shizuku must be installed and running; " +
+                        "tap Allow Shizuku and approve in Shizuku's own dialog. Authorization can also be completed in Settings → Installation → Advanced Installer.",
+                    ready = state.shizukuAllowed,
+                    status = when {
+                        state.shizukuAllowed -> "Allowed"
+                        !state.shizukuInstalled -> "Shizuku app not found"
+                        !state.shizukuRunning -> "Shizuku installed, not running"
+                        else -> "Approval needed"
+                    },
+                    actionLabel = if (state.shizukuRunning && !state.shizukuAllowed) {
+                        "Allow Shizuku"
+                    } else null,
+                    onAction = onRequestShizuku
+                )
+            }
+            item {
+                CapabilityCard(
+                    icon = RockIcon.Security.vector(),
+                    title = "Dhizuku",
+                    description = "Optional Dhizuku permission (com.rosan.dhizuku.permission.API) so Dhizuku can list and approve GitHub Rock. " +
+                        "Dhizuku must be installed and active as device owner for privileged operations.",
+                    ready = state.dhizukuAllowed,
+                    status = when {
+                        state.dhizukuAllowed -> "Allowed"
+                        !state.dhizukuInstalled -> "Dhizuku app not found"
+                        else -> "Approval needed"
+                    },
+                    actionLabel = if (state.dhizukuInstalled && !state.dhizukuAllowed) {
+                        "Allow Dhizuku"
+                    } else null,
+                    onAction = onRequestDhizuku
+                )
+            }
             item {
                 OutlinedButton(
                     onClick = onOpenAppSettings,
@@ -346,18 +420,33 @@ internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityStat
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val batteryUnrestricted = powerManager.isIgnoringBatteryOptimizations(context.packageName)
 
-    val localNetworkAllowed = Build.VERSION.SDK_INT < Android17Support.API_LEVEL ||
+    val targetSdk = context.applicationInfo.targetSdkVersion
+    val localNetworkRequired = Build.VERSION.SDK_INT >= Android17Support.API_LEVEL &&
+        targetSdk >= Android17Support.API_LEVEL
+    val localNetworkAllowed = !localNetworkRequired ||
         ContextCompat.checkSelfPermission(
             context,
             Android17Support.LOCAL_NETWORK_PERMISSION
         ) == PackageManager.PERMISSION_GRANTED
+    // Real Shizuku state from its binder: installed, running, authorized.
+    val shizukuStatus = ShizukuInstaller(context).status(InstallerMode.SHIZUKU)
 
     return AndroidCapabilityState(
         notificationsEnabled = notificationsEnabled,
         apkInstallAllowed = apkInstallAllowed,
         batteryUnrestricted = batteryUnrestricted,
         deviceSdk = Build.VERSION.SDK_INT,
-        localNetworkAllowed = localNetworkAllowed
+        targetSdk = targetSdk,
+        localNetworkAllowed = localNetworkAllowed,
+        shizukuInstalled = shizukuStatus.availability != PrivilegedAvailability.NOT_INSTALLED,
+        shizukuRunning = shizukuStatus.availability == PrivilegedAvailability.READY ||
+            shizukuStatus.availability == PrivilegedAvailability.RUNNING_NOT_AUTHORIZED,
+        shizukuAllowed = shizukuStatus.availability == PrivilegedAvailability.READY,
+        dhizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.DHIZUKU_PACKAGE),
+        dhizukuAllowed = ContextCompat.checkSelfPermission(
+            context,
+            AndroidCapabilityState.DHIZUKU_PERMISSION
+        ) == PackageManager.PERMISSION_GRANTED
     )
 }
 
@@ -370,30 +459,59 @@ private fun openUnknownSourcesSettings(context: Context) {
     } else {
         Intent(Settings.ACTION_SECURITY_SETTINGS)
     }
-    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) {
+        openAppDetails(context)
+    }
 }
 
 private fun openNotificationSettings(context: Context) {
-    context.startActivity(
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    )
+    val opened = runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+    }.isSuccess
+    if (!opened) openAppDetails(context)
 }
 
 private fun openBatterySettings(context: Context) {
-    context.startActivity(
-        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    )
+    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    if (!powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
+        // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: ask Android directly for this app.
+        val requested = runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+        if (requested) return
+    }
+    val opened = runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
+    if (!opened) openAppDetails(context)
 }
 
 private fun openAppDetails(context: Context) {
-    context.startActivity(
-        Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null)
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    )
+    runCatching {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null)
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
 }
+
+private fun isPackageInstalled(context: Context, packageName: String): Boolean =
+    runCatching {
+        context.packageManager.getPackageInfo(packageName, 0)
+        true
+    }.getOrDefault(false)

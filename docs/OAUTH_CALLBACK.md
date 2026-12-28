@@ -93,11 +93,13 @@ Checked against GitHub's "Authorizing OAuth apps" documentation:
 - Sayanth Rock Mobile (GitHub App) requests no OAuth scopes except
   `offline_access`; access comes from the app's fine-grained permissions
   and repository installation selection.
-- Classic OAuth App fallback requests least-privilege scopes for features
-  actually used: `repo`, `workflow`, `gist`, `read:user`, `user:email`,
-  `read:org`, `notifications`, `user:follow`. Dangerous scopes
-  (`delete_repo`, `admin:*`) are never requested; unused scopes such as
-  `codespace`, `packages`, `project`, and `write:org` are not requested.
+- Classic OAuth App fallback requests every scope GitHub Rock can
+  genuinely use: `repo`, `workflow`, `gist`, `user`, `write:org`,
+  `notifications`, `write:discussion`, `project`, `write:packages`.
+  Dangerous scopes (`delete_repo`, `admin:*`) are never requested, and
+  paid-plan scopes such as `codespace` are not requested either. A
+  saved account whose session expires or is revoked is kept for
+  sign-in again; only explicit logout/remove deletes it.
 - Granted scopes may be less than requested. `OAuthScopes` understands
   normalized scopes (`user` includes `user:email`/`user:follow`; `repo`
   includes `public_repo`/`security_events`) and reports missing scopes so

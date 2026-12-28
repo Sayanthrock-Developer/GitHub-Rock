@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock
 
 import com.sayanthrock.githubrock.ui.screens.InstalledAppFilter
 import com.sayanthrock.githubrock.ui.screens.InstalledAppSort
+import com.sayanthrock.githubrock.ui.screens.InstalledAppsUiState
 import com.sayanthrock.githubrock.ui.screens.InstalledDeviceApp
 import com.sayanthrock.githubrock.ui.screens.exportInstalledAppsCsv
 import com.sayanthrock.githubrock.ui.screens.exportInstalledAppsJson
@@ -37,5 +38,18 @@ class AppManagerAuditTest {
         assertTrue(exportInstalledAppsMarkdown(apps).contains("| Beta | com.example.beta |"))
         assertTrue(exportInstalledAppsCsv(apps).contains("\"com.example.alpha\""))
         assertTrue(exportInstalledAppsJson(apps).contains("\"package\": \"com.android.settings\""))
+    }
+
+    @Test fun uiStateStoresPrecomputedVisibleAppsAndTrimsSearch() {
+        val filtered = filterInstalledApps(apps, "  BETA  ", showSystem = false)
+        val sorted = sortInstalledApps(filtered, InstalledAppSort.NAME)
+        val state = InstalledAppsUiState(
+            loading = false,
+            query = "  BETA  ",
+            allApps = apps,
+            visibleApps = sorted
+        )
+        assertEquals(listOf("Beta"), state.visibleApps.map { it.label })
+        assertEquals("com.example.beta", state.visibleApps.single().packageName)
     }
 }

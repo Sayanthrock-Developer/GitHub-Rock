@@ -16,8 +16,11 @@ import androidx.compose.ui.unit.dp
  */
 object RockShapes {
     @Composable
-    private fun radius(max: Float): androidx.compose.ui.unit.Dp =
-        (max * LocalRockShapeScale.current.coerceIn(0f, 1f)).dp
+    private fun radius(max: Float): androidx.compose.ui.unit.Dp {
+        val raw = LocalRockShapeScale.current
+        val scale = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0.72f
+        return (max * scale).dp
+    }
 
     val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(22f)
     val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(26f)

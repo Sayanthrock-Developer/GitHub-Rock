@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
+import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -40,14 +41,19 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
             try {
                 val app = entryPoint.trackedAppDao().findById(appId)
                 val url = app?.latestApkUrl?.takeIf(String::isNotBlank)
-                if (app != null && url != null) {
+                // Revalidate: the notification may be stale (update ignored,
+                // paused, or already installed since it was posted).
+                if (app != null && url != null && hasPendingAppUpdate(app)) {
                     entryPoint.downloadRepository().enqueue(
                         url = url,
-                        fileName = "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
+                        fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                            ?: "${app.repository}-${app.latestVersionName ?: "latest"}.apk",
                         expectedPackage = app.packageName,
                         repositoryFullName = "${app.owner}/${app.repository}",
                         releaseName = app.latestVersionName,
-                        releaseUrl = app.latestReleaseUrl
+                        releaseUrl = app.latestReleaseUrl,
+                        assetId = app.latestAssetId,
+                        assetDigest = app.latestAssetDigest
                     )
                 }
                 entryPoint.updateNotificationManager().cancel(appId)

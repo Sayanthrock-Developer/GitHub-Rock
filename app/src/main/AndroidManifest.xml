@@ -11,8 +11,17 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <!-- Android 17 (API 37): required for self-hosted forges on the local network. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- ACCESS_LOCAL_NETWORK is intentionally not declared yet: it only
+         exists on Android 17 (API 37) for apps targeting API 37, and
+         declaring it now shows as an "Unknown" permission on older
+         Android versions. Re-add it together with targetSdk 37. -->
+    <!-- Optional advanced installer: Shizuku/Sui runtime permission. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- Optional Dhizuku device-owner sharing permission. -->
+    <uses-permission android:name="com.rosan.dhizuku.permission.API" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -33,8 +42,19 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- Obtainium / App Manager deep-link visibility. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="obtainium" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="app-manager" />
+        </intent>
         <!-- Shizuku/Sui visibility for the optional advanced installer. -->
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Dhizuku visibility for its optional permission/status. -->
+        <package android:name="com.rosan.dhizuku" />
     </queries>
 
     <application

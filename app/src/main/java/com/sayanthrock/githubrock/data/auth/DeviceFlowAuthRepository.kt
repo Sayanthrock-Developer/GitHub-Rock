@@ -19,15 +19,22 @@ import kotlinx.coroutines.sync.withLock
 
 class DeviceFlowException(message: String) : IllegalStateException(message)
 /**
- * Classic OAuth App scopes (least privilege for features actually used):
- * repo (private repositories, issues, PRs, releases, security alerts),
- * workflow (Actions workflow dispatch/files), gist (create/list gists),
- * notifications, read:org (organization context), read:user + user:email
- * + user:follow (profile, email, follow actions). Dangerous scopes such
- * as delete_repo and admin:* are never requested. The Sayanth Rock Mobile
- * GitHub App path requests no OAuth scopes except offline_access.
+ * Classic OAuth App scopes for every feature GitHub Rock can genuinely
+ * use: repo (private repositories, issues, PRs, releases, security
+ * alerts), workflow (Actions dispatch/files), gist, notifications,
+ * user (profile read/edit, email, follow; includes read:user,
+ * user:email and user:follow), write:org (organization context and
+ * management; includes read:org), write:discussion, project and
+ * write:packages (includes read:packages). Dangerous scopes such as
+ * delete_repo and admin:* are never requested, so repository deletion
+ * and admin-only controls stay on GitHub itself. The Sayanth Rock
+ * Mobile GitHub App path requests no OAuth scopes except
+ * offline_access; its access comes from the app's fine-grained
+ * permissions plus the repositories/organizations where the user
+ * installs it.
  */
-internal const val GITHUB_OAUTH_SCOPES = "repo workflow gist read:user user:email read:org notifications user:follow"
+internal const val GITHUB_OAUTH_SCOPES =
+    "repo workflow gist user write:org notifications write:discussion project write:packages"
 private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton
@@ -168,6 +175,18 @@ class DeviceFlowAuthRepository @Inject constructor(private val api: GitHubAuthAp
         true
     }
     fun logout(): Boolean = activeAccountId?.let(tokenStore::removeAccount) ?: false
+    /**
+     * GitHub stopped accepting the active session: keep that account
+     * saved for sign-in again instead of deleting it, and switch to
+     * another saved account with a usable session when one exists.
+     * Returns true when a usable session remains active.
+     */
+    fun markSessionExpired(): Boolean {
+        tokenStore.markActiveAccountNeedsReauthentication()
+        if (hasSession) return true
+        val next = accounts.firstOrNull { !it.needsReauthentication } ?: return false
+        return switchAccount(next.id) && hasSession
+    }
     private suspend fun requestDirectDeviceCode(): DeviceCodeResponse { check(BuildConfig.GITHUB_CLIENT_ID.isNotBlank()) { "Add GITHUB_CLIENT_ID to local.properties before using direct GitHub login." }; return api.requestDeviceCode(BuildConfig.GITHUB_CLIENT_ID, GitHubAppConfig.deviceFlowScope(BuildConfig.GITHUB_CLIENT_ID, GITHUB_OAUTH_SCOPES)) }
     private suspend fun refreshThroughBackendOrGitHub(refreshToken: String): DeviceTokenResponse {
         // A refresh token is single-use. Once a request may have reached

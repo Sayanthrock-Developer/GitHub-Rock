@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -37,6 +38,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -74,6 +77,17 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
 import com.sayanthrock.githubrock.ui.theme.tabular
 
+/** TopAppBar colors that block scrolled-list bleed while matching theme tint. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rockTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
+    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
+    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+    titleContentColor = MaterialTheme.colorScheme.onSurface,
+    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+)
+
 /** State-change duration honouring both reduce-motion switches; 0 = instant. */
 @Composable
 private fun rockStateMillis(baseMillis: Int = RockMotion.Fast): Int =
@@ -85,13 +99,17 @@ fun StandardScreenHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    // Curved floating top bar: one glass header card on every screen that
-    // uses the standard header, with room for large text and curved edges.
+    // Curved floating top bar: one Liquid Aurora glass header card on every
+    // screen that uses the standard header, with room for large text and curved edges.
+    val headerShape = RoundedCornerShape(32.dp)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .liquidGlassSpecular(shape = headerShape),
+        shape = headerShape,
         color = rockSurfaceColor(RockSurfaceRole.Card),
-        border = rockSurfaceBorder(RockSurfaceRole.Card)
+        border = rockSurfaceBorder(RockSurfaceRole.Card),
+        shadowElevation = 4.dp
     ) {
     Column(
         modifier = Modifier
@@ -270,21 +288,21 @@ fun StandardSettingsRow(
                     else -> Modifier
                 }
             )
-            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+            .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(52.dp).graphicsLayer {
+            modifier = Modifier.size(44.dp).graphicsLayer {
                 scaleX = iconScale
                 scaleY = iconScale
             },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             color = containerColor,
             border = BorderStroke(1.dp, accent.copy(alpha = if (selected) 0.55f else 0.28f))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -325,9 +343,9 @@ fun StandardSettingsRow(
 }
 
 val StandardScreenPadding = PaddingValues(
-    start = RockSpacing.screen,
+    start = 16.dp,
     top = RockSpacing.md,
-    end = RockSpacing.screen,
+    end = 16.dp,
     bottom = RockSpacing.xxl
 )
 

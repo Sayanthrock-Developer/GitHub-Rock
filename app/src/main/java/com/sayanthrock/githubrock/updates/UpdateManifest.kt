@@ -78,16 +78,29 @@ object UpdateManifests {
         return "rate limit" in text || "too many requests" in text
     }
 
-    /** Latest release tag from a releases Atom feed, or null. */
-    fun latestTagFromAtom(feed: String): String? {
-        val entry = feed.substringAfter("<entry>", "")
-        if (entry.isBlank()) return null
-        val href = Regex("""href="([^"]+/releases/tag/([^"]+))"""").find(entry) ?: return null
-        val tag = href.groupValues[2].substringBefore('"').trim()
-        return tag.takeIf(String::isNotBlank)?.let {
-            runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+    /**
+     * Latest release tag from a releases Atom feed, or null. The feed lists
+     * prereleases too; on the stable channel they are skipped so a beta is
+     * never recorded as the latest stable release.
+     */
+    fun latestTagFromAtom(feed: String, includePrereleases: Boolean = true): String? {
+        for (entry in feed.split("<entry>").drop(1)) {
+            val href = Regex("""href="([^"]+/releases/tag/([^"]+))"""").find(entry) ?: continue
+            val tag = href.groupValues[2].substringBefore('"').trim()
+                .takeIf(String::isNotBlank)
+                ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
+                ?: continue
+            if (!includePrereleases && isPrereleaseTag(tag)) continue
+            return tag
         }
+        return null
     }
+
+    /** Semver-style prerelease suffix: -alpha, -beta.1, -rc2, -preview, -dev… */
+    fun isPrereleaseTag(tag: String): Boolean =
+        Regex(
+            "(?i)[-._](alpha|beta|rc|preview|pre|dev|nightly|snapshot|canary|unstable)([0-9._-]|$)"
+        ).containsMatchIn(tag.trim())
 
     /** Failed checks stay distinct from a successful up-to-date check. */
     fun outcome(updateAvailable: Boolean?, checkFailed: Boolean): UpdateCheckOutcome = when {

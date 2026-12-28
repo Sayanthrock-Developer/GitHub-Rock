@@ -2,6 +2,9 @@ package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -68,6 +72,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,6 +132,7 @@ import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
 import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
+import com.sayanthrock.githubrock.ui.components.rockTopAppBarColors
 import com.sayanthrock.githubrock.ui.navigation.TopDestinationV2
 import com.sayanthrock.githubrock.ui.navigation.customizableTopDestinations
 import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
@@ -138,11 +144,16 @@ import com.sayanthrock.githubrock.ui.theme.parseAccentHex
 import java.util.Locale
 
 @Composable
-fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltViewModel()) {
+fun AppearanceScreen(
+    onBack: () -> Unit,
+    startAtNavigation: Boolean = false,
+    viewModel: AppearanceViewModel = hiltViewModel()
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val forgeHosts by viewModel.forgeHosts.collectAsStateWithLifecycle()
     val downloadsWifiOnly by viewModel.downloadsWifiOnly.collectAsStateWithLifecycle()
     val downloadsSaveToPublicFolder by viewModel.downloadsSaveToPublicFolder.collectAsStateWithLifecycle()
+    val downloadsExportFolderUri by viewModel.downloadsExportFolderUri.collectAsStateWithLifecycle()
     val deleteApkAfterInstall by viewModel.deleteApkAfterInstall.collectAsStateWithLifecycle()
     val pendingUpdatesBadge by viewModel.pendingUpdatesBadge.collectAsStateWithLifecycle()
     val scheduledUpdateChecks by viewModel.scheduledUpdateChecks.collectAsStateWithLifecycle()
@@ -150,6 +161,7 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
     AppearanceContent(
         state = state,
         onBack = onBack,
+        startAtNavigation = startAtNavigation,
         onThemeMode = viewModel::setThemeMode,
         onDesignPreset = viewModel::applyDesignPreset,
         onSurfaceStyle = viewModel::setSurfaceStyle,
@@ -194,6 +206,8 @@ fun AppearanceScreen(onBack: () -> Unit, viewModel: AppearanceViewModel = hiltVi
         onDownloadsWifiOnly = viewModel::setDownloadsWifiOnly,
         downloadsSaveToPublicFolder = downloadsSaveToPublicFolder,
         onDownloadsSaveToPublicFolder = viewModel::setDownloadsSaveToPublicFolder,
+        downloadsExportFolderUri = downloadsExportFolderUri,
+        onDownloadsExportFolderUri = viewModel::setDownloadsExportFolderUri,
         deleteApkAfterInstall = deleteApkAfterInstall,
         onDeleteApkAfterInstall = viewModel::setDeleteApkAfterInstall,
         pendingUpdatesBadge = pendingUpdatesBadge,
@@ -256,6 +270,8 @@ fun AppearanceContent(
     onDownloadsWifiOnly: (Boolean) -> Unit = {},
     downloadsSaveToPublicFolder: Boolean = false,
     onDownloadsSaveToPublicFolder: (Boolean) -> Unit = {},
+    downloadsExportFolderUri: String? = null,
+    onDownloadsExportFolderUri: (String?) -> Unit = {},
     deleteApkAfterInstall: Boolean = false,
     onDeleteApkAfterInstall: (Boolean) -> Unit = {},
     pendingUpdatesBadge: Boolean = true,
@@ -266,10 +282,17 @@ fun AppearanceContent(
     downloadMirror: DownloadMirrorSettings = DownloadMirrorSettings(),
     onDownloadMirror: (DownloadMirrorSettings) -> Unit = {},
     onResetDownloadMirror: () -> Unit = {},
+    startAtNavigation: Boolean = false,
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     var showAccentPicker by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(startAtNavigation) {
+        if (startAtNavigation) {
+            listState.scrollToItem(12)
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -288,13 +311,14 @@ fun AppearanceContent(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = rockTopAppBarColors(),
             )
         },
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(RockSpacing.md, RockSpacing.sm, RockSpacing.md, RockSpacing.xxl + RockSpacing.xxl),
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp, RockSpacing.sm, 16.dp, RockSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md),
         ) {
             item {
@@ -313,8 +337,6 @@ fun AppearanceContent(
                     }
                 }
             }
-            item { DesignPresetCard(onDesignPreset) }
-            item { FirstTimeHelpCard() }
             item { LanguageSettingCard(state.appLanguageTag) { showLanguagePicker = true } }
             item { AppearanceSectionHeader(tr("Theme")) }
             item { ThemePreview(state) }
@@ -348,6 +370,7 @@ fun AppearanceContent(
             item { ScheduledUpdateChecksCard(scheduledUpdateChecks, onScheduledUpdateChecks, onCheckTrackedAppsNow) }
             item { DownloadMirrorCard(downloadMirror, onDownloadMirror, onResetDownloadMirror) }
             item { GlassCard { ToggleRow(Icons.Default.Folder, tr("Save APKs to Download folder"), tr("Also export completed APKs to Download/GitHubRock"), downloadsSaveToPublicFolder, onDownloadsSaveToPublicFolder) } }
+            item { DownloadFolderCard(downloadsExportFolderUri, downloadsSaveToPublicFolder, onDownloadsExportFolderUri) }
             item { GlassCard { ToggleRow(Icons.Default.Delete, tr("Delete APK after install"), tr("Remove the internal APK file once installation succeeds"), deleteApkAfterInstall, onDeleteApkAfterInstall) } }
             item { AppearanceSectionHeader(tr("Loading")) }
             item { ChoiceCard(tr("Loading animation"), tr("Applied across the app"), Icons.Default.PlayArrow, LoadingStyle.entries.map { it to it.displayName }, state.loadingStyle, onLoadingStyle) }
@@ -437,7 +460,8 @@ private fun AppearanceSectionHeader(title: String) {
 
 @Composable
 private fun LanguageSettingCard(selectedTag: String?, onOpenPicker: () -> Unit) {
-    val currentLocale = LocalConfiguration.current.locales[0]
+    val locales = LocalConfiguration.current.locales
+    val currentLocale = remember(locales) { if (locales.isEmpty) Locale.getDefault() else locales[0] }
     val selectedLabel = selectedTag
         ?.let(Locale::forLanguageTag)
         ?.getDisplayName(currentLocale)
@@ -459,7 +483,8 @@ private fun LanguagePickerDialog(
     onSelect: (String?) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    val currentLocale = LocalConfiguration.current.locales[0]
+    val locales = LocalConfiguration.current.locales
+    val currentLocale = remember(locales) { if (locales.isEmpty) Locale.getDefault() else locales[0] }
     val languages = remember(currentLocale) { AppLanguages.available(currentLocale) }
     val filtered = remember(query, languages) {
         val normalized = query.trim()
@@ -754,6 +779,14 @@ private fun List<String>.swap(from: Int, to: Int): List<String> {
 
 @Composable
 private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduceMotion: Boolean, onSelected: (AnimationStyle) -> Unit, onSpeed: (Float) -> Unit, onReduceMotion: (Boolean) -> Unit) {
+    val safeSpeed = if (speed.isFinite()) speed.coerceIn(0.5f, 1.5f) else 1f
+    var draftSpeed by remember(safeSpeed) { mutableFloatStateOf(safeSpeed) }
+    LaunchedEffect(draftSpeed, safeSpeed) {
+        if (draftSpeed != safeSpeed) {
+            kotlinx.coroutines.delay(90)
+            onSpeed(draftSpeed)
+        }
+    }
     val styles = listOf(
         AnimationStyle.Spring,
         AnimationStyle.Liquid,
@@ -766,8 +799,8 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
         targetValue = if (previewExpanded) 76.dp else 44.dp,
         animationSpec = when (selected) {
             AnimationStyle.Liquid, AnimationStyle.Magnetic -> spring(stiffness = 360f, dampingRatio = 0.78f)
-            AnimationStyle.Cinematic -> tween(durationMillis = if (reduceMotion) 0 else (340f / speed).toInt())
-            AnimationStyle.RockFlow -> tween(durationMillis = if (reduceMotion) 0 else (180f / speed).toInt())
+            AnimationStyle.Cinematic -> tween(durationMillis = if (reduceMotion) 0 else (340f / safeSpeed).toInt().coerceAtLeast(1))
+            AnimationStyle.RockFlow -> tween(durationMillis = if (reduceMotion) 0 else (180f / safeSpeed).toInt().coerceAtLeast(1))
             AnimationStyle.Spring -> spring(stiffness = 500f, dampingRatio = 0.82f)
         },
         label = "animation-settings-preview",
@@ -823,11 +856,17 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Animation speed"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(if (speed < 0.85f) "Slow" else if (speed > 1.15f) "Fast" else "Normal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(if (draftSpeed < 0.85f) "Slow" else if (draftSpeed > 1.15f) "Fast" else "Normal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("${(speed * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                Text("${(draftSpeed * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
             }
-            Slider(value = speed, onValueChange = onSpeed, valueRange = 0.5f..1.5f, enabled = !reduceMotion)
+            Slider(
+                value = draftSpeed,
+                onValueChange = { if (it.isFinite()) draftSpeed = it.coerceIn(0.5f, 1.5f) },
+                onValueChangeFinished = { onSpeed(draftSpeed) },
+                valueRange = 0.5f..1.5f,
+                enabled = !reduceMotion
+            )
             StandardSettingsDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -1036,29 +1075,57 @@ private fun readableOn(color: Color): Color = if (0.2126f * color.red + 0.7152f 
 @Composable private fun AccentColorPickerDialog(initialHex: String, recentColors: List<String>, onDismiss: () -> Unit, onApply: (String) -> Unit) {
     val initial = parseAccentHex(initialHex) ?: Color(0xFF52D3DC)
     val hsv = remember(initialHex) { FloatArray(3).also { android.graphics.Color.colorToHSV(initial.toArgb(), it) } }
-    var hue by remember(initialHex) { mutableFloatStateOf(hsv[0]) }
-    var saturation by remember(initialHex) { mutableFloatStateOf(hsv[1]) }
-    var brightness by remember(initialHex) { mutableFloatStateOf(hsv[2]) }
-    var hexText by remember(initialHex) { mutableStateOf(initialHex.uppercase()) }
+    var hue by remember(initialHex) { mutableFloatStateOf(hsv[0].takeIf { it.isFinite() }?.coerceIn(0f, 360f) ?: 0f) }
+    var saturation by remember(initialHex) { mutableFloatStateOf(hsv[1].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f) }
+    var brightness by remember(initialHex) { mutableFloatStateOf(hsv[2].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f) }
+    var hexText by remember(initialHex) { mutableStateOf(initialHex.uppercase(java.util.Locale.US)) }
     var pickerWidth by remember { mutableIntStateOf(0) }
     var pickerHeight by remember { mutableIntStateOf(0) }
-    val selected = Color.hsv(hue, saturation, brightness)
-    val hueColor = Color.hsv(hue, 1f, 1f)
+    val safeHue = if (hue.isFinite()) hue.coerceIn(0f, 360f) else 0f
+    val safeSaturation = if (saturation.isFinite()) saturation.coerceIn(0f, 1f) else 0f
+    val safeBrightness = if (brightness.isFinite()) brightness.coerceIn(0f, 1f) else 0f
+    val selected = Color.hsv(safeHue, safeSaturation, safeBrightness)
+    val hueColor = Color.hsv(safeHue, 1f, 1f)
     val valid = parseAccentHex(hexText) != null
-    fun updateFromPoint(point: Offset) { if (pickerWidth <= 0 || pickerHeight <= 0) return; saturation = (point.x / pickerWidth.toFloat()).coerceIn(0f, 1f); brightness = (1f - point.y / pickerHeight.toFloat()).coerceIn(0f, 1f); hexText = selectedHex(hue, saturation, brightness) }
-    fun updateFromHex(text: String) { val normalized = text.take(9).uppercase(); hexText = normalized; val color = parseAccentHex(normalized) ?: return; val next = FloatArray(3); android.graphics.Color.colorToHSV(color.toArgb(), next); hue = next[0]; saturation = next[1]; brightness = next[2] }
+    fun updateFromPoint(point: Offset) {
+        if (pickerWidth <= 0 || pickerHeight <= 0 || !point.x.isFinite() || !point.y.isFinite()) return
+        saturation = (point.x / pickerWidth.toFloat()).coerceIn(0f, 1f)
+        brightness = (1f - point.y / pickerHeight.toFloat()).coerceIn(0f, 1f)
+        hexText = selectedHex(safeHue, saturation, brightness)
+    }
+    fun updateFromHex(text: String) {
+        val normalized = text.take(9).uppercase(java.util.Locale.US)
+        hexText = normalized
+        val color = parseAccentHex(normalized) ?: return
+        val next = FloatArray(3)
+        android.graphics.Color.colorToHSV(color.toArgb(), next)
+        hue = next[0].takeIf { it.isFinite() }?.coerceIn(0f, 360f) ?: 0f
+        saturation = next[1].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        brightness = next[2].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(tr("Custom accent color")) }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Canvas(Modifier.fillMaxWidth().height(180.dp).onSizeChanged { pickerWidth = it.width; pickerHeight = it.height }.pointerInput(hueColor, pickerWidth, pickerHeight) { detectTapGestures { point -> updateFromPoint(point) } }.pointerInput(hueColor, pickerWidth, pickerHeight) { detectDragGestures(onDragStart = { point -> updateFromPoint(point) }, onDrag = { change, _ -> updateFromPoint(change.position); change.consume() }) }.semantics { contentDescription = "Saturation and brightness color picker" }) {
-            drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))); val x = saturation.coerceIn(0f, 1f) * size.width; val y = (1f - brightness.coerceIn(0f, 1f)) * size.height; drawCircle(Color.White, 9.dp.toPx(), center = Offset(x, y))
+            drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor))); drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))); val x = safeSaturation * size.width; val y = (1f - safeBrightness) * size.height; drawCircle(Color.White, 9.dp.toPx(), center = Offset(x, y))
         }
-        Slider(value = hue, onValueChange = { hue = it; hexText = selectedHex(it, saturation, brightness) }, valueRange = 0f..360f, modifier = Modifier.semantics { contentDescription = "Hue slider" })
+        Slider(value = safeHue, onValueChange = { nextHue -> val clamped = if (nextHue.isFinite()) nextHue.coerceIn(0f, 360f) else 0f; hue = clamped; hexText = selectedHex(clamped, safeSaturation, safeBrightness) }, valueRange = 0f..360f, modifier = Modifier.semantics { contentDescription = "Hue slider" })
         TextField(value = hexText, onValueChange = ::updateFromHex, label = { Text(tr("HEX")) }, singleLine = true, supportingText = { Text(tr("Use #RRGGBB or #AARRGGBB")) }, isError = hexText.isNotBlank() && !valid, modifier = Modifier.fillMaxWidth())
         Surface(Modifier.fillMaxWidth().height(52.dp), color = selected, shape = MaterialTheme.shapes.medium) {}
         if (recentColors.isNotEmpty()) { Text(tr("Recent"), style = MaterialTheme.typography.labelLarge); Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { recentColors.forEach { recent -> val color = parseAccentHex(recent) ?: return@forEach; Surface(Modifier.size(34.dp).selectable(false, true, Role.Button) { updateFromHex(recent) }, shape = CircleShape, color = color, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {} } } }
     } }, confirmButton = { Button(onClick = { if (valid) onApply(hexText) }, enabled = valid) { Text(tr("Apply")) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } })
 }
 
-private fun selectedHex(hue: Float, saturation: Float, brightness: Float): String { val color = Color.hsv(hue, saturation, brightness); return "#%02X%02X%02X".format((color.red * 255f).toInt().coerceIn(0, 255), (color.green * 255f).toInt().coerceIn(0, 255), (color.blue * 255f).toInt().coerceIn(0, 255)) }
+private fun selectedHex(hue: Float, saturation: Float, brightness: Float): String {
+    val safeHue = if (hue.isFinite()) hue.coerceIn(0f, 360f) else 0f
+    val safeSaturation = if (saturation.isFinite()) saturation.coerceIn(0f, 1f) else 0f
+    val safeBrightness = if (brightness.isFinite()) brightness.coerceIn(0f, 1f) else 0f
+    val color = Color.hsv(safeHue, safeSaturation, safeBrightness)
+    return "#%02X%02X%02X".format(
+        java.util.Locale.US,
+        (color.red * 255f).toInt().coerceIn(0, 255),
+        (color.green * 255f).toInt().coerceIn(0, 255),
+        (color.blue * 255f).toInt().coerceIn(0, 255),
+    )
+}
 
 @Composable private fun ThemeControls(state: AppearancePreferences, onThemeMode: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onTrueBlack: (Boolean) -> Unit, onShowImages: (Boolean) -> Unit) = StandardSettingsGroup {
     Column(Modifier.fillMaxWidth().padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
@@ -1222,26 +1289,26 @@ private fun SurfaceAndShapeControls(
             Surface(Modifier.fillMaxWidth().height(92.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = state.surfaceOpacity), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = state.surfaceBorder)), tonalElevation = state.surfaceElevation.dp) {
                 Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                     Text(tr("Live surface preview"), fontWeight = FontWeight.SemiBold)
-                    Text("${state.surfaceStyle.name} · ${state.surfaceOpacity.asPercent()} opacity · ${state.surfaceElevation.oneDecimal()}dp elevation", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${state.surfaceStyle.name} · ${state.surfaceOpacity.asPercent()} ${tr("opacity")} · ${state.surfaceElevation.oneDecimal()}dp ${tr("elevation")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Text(tr("Surface controls"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            AppearanceSlider("Opacity", state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
-            AppearanceSlider("Border", state.surfaceBorder, 0f..1f, onSurfaceBorder)
-            AppearanceSlider("Elevation", state.surfaceElevation, 0f..12f, onSurfaceElevation)
-            AppearanceSlider("Blur", state.surfaceBlur, 0f..24f, onSurfaceBlur)
-            AppearanceSlider("Contrast", state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
-            AppearanceSlider("Background depth", state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
+            AppearanceSlider(tr("Opacity"), state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
+            AppearanceSlider(tr("Border"), state.surfaceBorder, 0f..1f, onSurfaceBorder)
+            AppearanceSlider(tr("Elevation"), state.surfaceElevation, 0f..12f, onSurfaceElevation, showDp = true)
+            AppearanceSlider(tr("Blur"), state.surfaceBlur, 0f..24f, onSurfaceBlur, showDp = true)
+            AppearanceSlider(tr("Contrast"), state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
+            AppearanceSlider(tr("Background depth"), state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
             Text(tr("Shape"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 RockShapePreset.entries.forEach { preset ->
                     FilterChip(selected = state.shapePreset == preset, onClick = { onShapePreset(preset) }, label = { Text(preset.name) })
                 }
             }
-            AppearanceSlider("Corner radius", state.shapeScale, 0.08f..1f, onShapeScale)
+            AppearanceSlider(tr("Corner radius"), state.shapeScale, 0.08f..1f, onShapeScale)
             Surface(Modifier.fillMaxWidth().height(68.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .42f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("${state.shapePreset.name} · ${(state.shapeScale * 100).toInt()}% radius scale", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
+                    Text("${state.shapePreset.name} · ${(state.shapeScale * 100).toInt()}% ${tr("radius scale")}", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1249,18 +1316,31 @@ private fun SurfaceAndShapeControls(
 }
 
 @Composable
-private fun AppearanceSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+private fun AppearanceSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit, showDp: Boolean = false) {
+    val clamped = if (value.isFinite()) value.coerceIn(range.start, range.endInclusive) else range.start
+    var draft by remember(clamped) { mutableFloatStateOf(clamped) }
+    LaunchedEffect(draft, clamped) {
+        if (draft != clamped) {
+            kotlinx.coroutines.delay(90)
+            onValueChange(draft)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            Text(if (label == "Elevation" || label == "Blur") "${value.oneDecimal()}dp" else "${value.asPercent()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (showDp) "${draft.oneDecimal()}dp" else "${draft.asPercent()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range)
+        Slider(
+            value = draft,
+            onValueChange = { if (it.isFinite()) draft = it.coerceIn(range.start, range.endInclusive) },
+            onValueChangeFinished = { onValueChange(draft) },
+            valueRange = range
+        )
     }
 }
 
-private fun Float.asPercent(): String = "${(this * 100f).toInt()}%"
-private fun Float.oneDecimal(): String = "%.1f".format(Locale.US)
+private fun Float.asPercent(): String = "${((if (isFinite()) this else 0f) * 100f).toInt()}%"
+internal fun Float.oneDecimal(): String = String.format(Locale.US, "%.1f", if (isFinite()) this else 0f)
 
 @Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text(tr("Interface preview"), style = MaterialTheme.typography.headlineSmall); Text(tr("Clean typography preview"), style = MaterialTheme.typography.titleMedium); Text(tr("Repositories, workflows, releases, and code remain readable at every selected size."), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 @Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { Switch(checked, onCheckedChange) } }
@@ -1342,66 +1422,40 @@ private val AccentColor.previewColor: Color get() = when (this) { AccentColor.De
 private val DisplayBackgroundStyle.displayName: String get() = when (this) { DisplayBackgroundStyle.Auto -> "Auto"; DisplayBackgroundStyle.Glow -> "Glow"; DisplayBackgroundStyle.Gradient -> "Gradient"; DisplayBackgroundStyle.Plain -> "Plain"; DisplayBackgroundStyle.GlassCanvas -> "Glass canvas" }
 
 
-/**
- * One-tap design presets: the whole app changes together. Easy for everyone
- * is the accessibility preset (biggest text/buttons, high contrast, no
- * transparency or movement); the others are looks. Every preset writes real
- * saved settings, and any later tweak simply moves away from the preset.
- */
+/** Lets the user choose where completed downloads are exported (Komi-style download location). */
 @Composable
-private fun DesignPresetCard(onDesignPreset: (DesignPreset) -> Unit) {
+private fun DownloadFolderCard(folderUri: String?, saveToPublicFolder: Boolean, onFolderUri: (String?) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    // Release a replaced/cleared folder's persisted grant so grants do not accumulate (Android caps them per app).
+    val releaseGrant: (String) -> Unit = { old ->
+        runCatching { context.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(old), grantFlags) }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, grantFlags) }
+            folderUri?.takeIf { it.isNotBlank() && it != uri.toString() }?.let(releaseGrant)
+            onFolderUri(uri.toString())
+        }
+    }
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Text(tr("One-tap design"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Text(tr("Download location"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                tr("Pick one and the whole app changes at once. Your colour, language and navigation choices stay."),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Button(
-                onClick = { onDesignPreset(DesignPreset.EasyForEveryone) },
-                modifier = Modifier.fillMaxWidth().height(60.dp)
-            ) {
-                Text(tr("Easy for everyone"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
-            Text(
-                tr("Biggest text and buttons, high contrast, calm screen. Best for one-hand use and first-time users."),
+                when {
+                    !folderUri.isNullOrBlank() -> tr("Completed downloads are exported to your chosen folder.")
+                    saveToPublicFolder -> tr("Completed downloads are exported to Download/GitHubRock. Choose a folder to save them somewhere else.")
+                    else -> tr("Completed downloads are not exported. Choose a folder to export them.")
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                OutlinedButton(
-                    onClick = { onDesignPreset(DesignPreset.VividGlass) },
-                    modifier = Modifier.weight(1f).height(56.dp)
-                ) { Text(tr("Vivid glass"), maxLines = 2) }
-                OutlinedButton(
-                    onClick = { onDesignPreset(DesignPreset.CalmFocus) },
-                    modifier = Modifier.weight(1f).height(56.dp)
-                ) { Text(tr("Calm focus"), maxLines = 2) }
+                Button(onClick = { picker.launch(null) }) { Text(tr("Choose folder")) }
+                if (!folderUri.isNullOrBlank()) {
+                    OutlinedButton(onClick = { releaseGrant(folderUri); onFolderUri(null) }) { Text(tr("Use default")) }
+                }
             }
-        }
-    }
-}
-
-/** Clear first-time help, always available here in Settings. */
-@Composable
-private fun FirstTimeHelpCard() {
-    GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-            Text(tr("New here? Start in 4 steps"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            listOf(
-                tr("1. Home shows your repositories and recent activity."),
-                tr("2. Search finds any repository, user or issue on GitHub."),
-                tr("3. Downloads keeps your apps updated automatically."),
-                tr("4. Tap your profile for notifications, settings and this help again.")
-            ).forEach { step ->
-                Text(step, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(
-                tr("Everything important is in the bottom bar, reachable with one thumb."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
