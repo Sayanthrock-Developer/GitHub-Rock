@@ -303,14 +303,12 @@ private fun LogSearchBar(
                 leadingIcon = {
                     Icon(RockIcon.Search.vector(), contentDescription = null)
                 },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
                         IconButton(onClick = { onQueryChange("") }) {
                             Icon(RockIcon.Close.vector(), contentDescription = tr("Clear search"))
                         }
                     }
-                } else {
-                    null
                 },
                 colors = if (darkTerminal) {
                     OutlinedTextFieldDefaults.colors(
