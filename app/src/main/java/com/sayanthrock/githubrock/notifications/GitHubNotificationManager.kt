@@ -1,18 +1,15 @@
 package com.sayanthrock.githubrock.notifications
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.sayanthrock.githubrock.MainActivity
 import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.core.model.GitHubNotification
@@ -37,14 +34,13 @@ class GitHubNotificationManager @Inject constructor(
         }
     }
 
-    fun canNotify(): Boolean =
-        manager.areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    /** True only when a notification on this channel will really be shown. */
+    fun canNotify(): Boolean = NotificationPermission.canPost(context, CHANNEL_ID)
 
     @SuppressLint("MissingPermission")
-    fun show(notification: GitHubNotification, unreadTotal: Int) {
-        if (!canNotify()) return
+    /** Returns true only when the notification was actually posted. */
+    fun show(notification: GitHubNotification, unreadTotal: Int): Boolean {
+        if (!canNotify()) return false
         createChannel()
         val content = "${notification.repository.fullName} • ${notification.reason.replace('_', ' ')}"
         val built = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -59,11 +55,13 @@ class GitHubNotificationManager @Inject constructor(
             .setAutoCancel(true)
             .build()
         manager.notify(notificationId(notification.id), built)
+        return true
     }
 
     @SuppressLint("MissingPermission")
-    fun showSummary(unreadTotal: Int) {
-        if (!canNotify() || unreadTotal <= 0) return
+    /** Returns true only when the summary was actually posted. */
+    fun showSummary(unreadTotal: Int): Boolean {
+        if (!canNotify() || unreadTotal <= 0) return false
         createChannel()
         val content = if (unreadTotal == 1) "1 unread GitHub notification" else "$unreadTotal unread GitHub notifications"
         val built = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -77,6 +75,7 @@ class GitHubNotificationManager @Inject constructor(
             .setAutoCancel(true)
             .build()
         manager.notify(SUMMARY_ID, built)
+        return true
     }
 
     fun cancel(threadId: String) = manager.cancel(notificationId(threadId))
