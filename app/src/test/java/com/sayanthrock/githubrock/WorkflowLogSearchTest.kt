@@ -38,7 +38,15 @@ class WorkflowLogSearchTest {
         val visible = WorkflowLogSearch.visibleLineIndices(lines, errorsAndWarningsOnly = true)
         val matches = WorkflowLogSearch.findMatches(lines, "failed", visible)
 
-        assertEquals(listOf(WorkflowLogMatch(lineIndex = 3, start = 16, end = 22)), matches)
+        // Lines 1 and 3 are both visible error lines, so all three hits stay.
+        assertEquals(
+            listOf(
+                WorkflowLogMatch(lineIndex = 1, start = 10, end = 16),
+                WorkflowLogMatch(lineIndex = 1, start = 34, end = 40),
+                WorkflowLogMatch(lineIndex = 3, start = 16, end = 22)
+            ),
+            matches
+        )
     }
 
     @Test fun visibleLineIndicesKeepsOnlyErrorsAndWarningsWhenFiltered() {
