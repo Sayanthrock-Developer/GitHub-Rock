@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.CachePolicy
 import coil3.svg.SvgDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
@@ -98,6 +100,22 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         ImageLoader.Builder(context)
             .components {
                 add(SvgDecoder.Factory())
+                // "Cache images" OFF: skip Coil's memory and disk caches for every
+                // request, so previously cached images are not served either.
+                add(
+                    Interceptor { chain ->
+                        if (remoteImageSettings.cacheImages) {
+                            chain.proceed()
+                        } else {
+                            chain.withRequest(
+                                chain.request.newBuilder()
+                                    .memoryCachePolicy(CachePolicy.DISABLED)
+                                    .diskCachePolicy(CachePolicy.DISABLED)
+                                    .build()
+                            ).proceed()
+                        }
+                    }
+                )
                 add(
                     OkHttpNetworkFetcherFactory(
                         callFactory = {
