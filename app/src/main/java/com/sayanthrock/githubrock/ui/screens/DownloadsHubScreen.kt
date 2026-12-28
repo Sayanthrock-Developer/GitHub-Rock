@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -227,6 +228,11 @@ fun DownloadsHubScreen(
                                             else -> "$pendingUpdates ${tr("updates available")}"
                                         },
                                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        tr(updateConfirmLimitNote(Build.VERSION.SDK_INT)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (updateSession.running) {
                                         if (percent != null) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())

@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.stateIn
 data class InstalledRepoAppStatus(
     val packageName: String,
     val versionName: String?,
-    val installed: Boolean = true
+    val installed: Boolean = true,
+    /** Real requested permissions of the installed version; null = not reported. */
+    val requestedPermissions: List<String>? = null
 )
 
 internal fun normalizeRepoKey(owner: String, repository: String): String? {
@@ -75,12 +77,13 @@ class RepositoryInstalledAppsViewModel @Inject constructor(
         candidatesByRepo.forEach { (key, packageNames) ->
             var foundInstalled = false
             for (pkg in packageNames) {
-                val versionName = installedVersionNameOrNull(pm, pkg)
-                if (versionName != null) {
+                val installedInfo = installedPackageInfoOrNull(pm, pkg)
+                if (installedInfo != null) {
                     resolved[key] = InstalledRepoAppStatus(
                         packageName = pkg,
-                        versionName = versionName.takeIf(String::isNotBlank),
-                        installed = true
+                        versionName = installedInfo.first.takeIf(String::isNotBlank),
+                        installed = true,
+                        requestedPermissions = installedInfo.second
                     )
                     foundInstalled = true
                     break
@@ -105,12 +108,18 @@ class RepositoryInstalledAppsViewModel @Inject constructor(
 }
 
 @Suppress("DEPRECATION")
-private fun installedVersionNameOrNull(pm: PackageManager, packageName: String): String? =
+private fun installedPackageInfoOrNull(
+    pm: PackageManager,
+    packageName: String
+): Pair<String, List<String>?>? =
     runCatching {
         val info = if (Build.VERSION.SDK_INT >= 33) {
-            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            pm.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+            )
         } else {
-            pm.getPackageInfo(packageName, 0)
+            pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
         }
-        info.versionName.orEmpty()
+        info.versionName.orEmpty() to info.requestedPermissions?.toList()?.sorted()
     }.getOrNull()
