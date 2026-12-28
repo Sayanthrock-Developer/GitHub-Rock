@@ -113,10 +113,46 @@ class TrackedAppsViewModel @Inject constructor(
      */
     suspend fun refreshInstalledVersions() {
         withContext(Dispatchers.IO) {
+            val all = dao.observeAll().first()
+            // Sources added from starred/scan have no package linked, so an
+            // actually-installed app showed "not installed" forever and its
+            // updates never appeared. Link it when exactly one launcher app's
+            // label matches the repository name (normalised); ambiguous or
+            // unmatched sources stay unlinked rather than guessing wrong.
+            if (all.any { it.packageName.isNullOrBlank() }) {
+                val launcher = runCatching {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                        .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                    @Suppress("DEPRECATION")
+                    context.packageManager.queryIntentActivities(
+                        intent, android.content.pm.PackageManager.MATCH_ALL
+                    ).mapNotNull { resolve ->
+                        val pkg = resolve.activityInfo?.packageName ?: return@mapNotNull null
+                        val label = resolve.loadLabel(context.packageManager)?.toString()
+                            ?: return@mapNotNull null
+                        normalizeAppName(label) to pkg
+                    }.groupBy({ it.first }, { it.second })
+                        .mapValues { it.value.distinct() }
+                }.getOrDefault(emptyMap())
+                all.filter { it.packageName.isNullOrBlank() }.forEach { app ->
+                    val candidates = launcher[normalizeAppName(app.repository)].orEmpty()
+                    if (candidates.size == 1) {
+                        val info = installedInfo(candidates.single())
+                        if (info != null) {
+                            updates.setInstalledVersion(app.id, candidates.single(), info.first, info.second)
+                        }
+                    }
+                }
+            }
             dao.observeAll().first().forEach { app ->
                 val pkg = app.packageName?.takeIf(String::isNotBlank) ?: return@forEach
-                val info = installedInfo(pkg)
-                updates.setInstalledVersion(app.id, pkg, info?.first, info?.second)
+                // Only overwrite when PackageManager actually found the app:
+                // writing nulls for a not-installed / not-visible package
+                // erases the known version and updates then never show.
+                val info = installedInfo(pkg) ?: return@forEach
+                if (app.installedVersionName != info.first || app.installedVersionCode != info.second) {
+                    updates.setInstalledVersion(app.id, pkg, info.first, info.second)
+                }
             }
         }
     }
@@ -157,25 +193,50 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    private var checkAllInFlight = false
+    private var updateAllInFlight = false
+
     fun checkAll() {
+        if (checkAllInFlight || updateAllInFlight) return
+        checkAllInFlight = true
         viewModelScope.launch {
+            try { checkAllLocked() } finally { checkAllInFlight = false }
+        }
+    }
+
+    private suspend fun checkAllLocked() {
+        run {
             _updateSession.value = _updateSession.value.copy(checking = true)
             var ids = emptyList<Long>()
             try {
                 refreshInstalledVersions()
+                // Installed/linked apps first: they are the ones that can
+                // actually have updates, and rate-limit budget should serve
+                // them before not-installed catalogue entries.
                 val current = dao.observeAll().first().filter { it.enabled }
+                    .sortedByDescending { !it.installedVersionName.isNullOrBlank() }
                 if (current.isEmpty()) {
                     _message.value = "No linked apps yet. Tap Add installed app, choose an app, " +
                         "then add its GitHub, GitLab, Codeberg, Forgejo or Gitea repository URL."
-                    return@launch
+                    return@run
                 }
                 ids = current.map { it.id }
                 _busyIds.value = _busyIds.value + ids
-                val failures = updates.checkForUpdates(ids).count { it.isFailure }
+                val results = updates.checkForUpdates(ids)
+                // "No stable release" is a property of the repo, not a check
+                // failure; counting it as failed made check-all look broken.
+                val noRelease = results.count { r ->
+                    r.exceptionOrNull()?.message?.let { m ->
+                        m.startsWith("No stable release") || m.startsWith("No release found") ||
+                            m.contains("draft or prerelease")
+                    } == true
+                }
+                val failures = results.count { it.isFailure } - noRelease
                 val refreshed = dao.observeAll().first()
                 val updateCount = refreshed.count(::hasPendingAppUpdate)
                 _message.value = when {
-                    failures > 0 -> "Checked ${current.size} apps ($failures failed). " +
+                    failures > 0 -> "Checked ${current.size} apps ($failures failed" +
+                        (if (noRelease > 0) ", $noRelease without a stable release" else "") + "). " +
                         "$updateCount update${if (updateCount == 1) "" else "s"} available."
                     updateCount > 0 -> "$updateCount update${if (updateCount == 1) "" else "s"} available. " +
                         "Tap Update on an app, or Update all."
@@ -352,13 +413,35 @@ class TrackedAppsViewModel @Inject constructor(
      * Silently checks linked apps from the Downloads hub without surfacing
      * transient network errors; results feed the in-Downloads update popup.
      */
+    private var silentCheckInFlight = false
+
     fun checkUpdatesSilently() {
+        // Guard + throttle: opening Downloads, the badge check and returning
+        // to the tab could otherwise run several full check rounds back to
+        // back and burn the shared GitHub rate limit.
+        if (silentCheckInFlight) return
+        silentCheckInFlight = true
         viewModelScope.launch {
-            runCatching { refreshInstalledVersions() }
-            val current = runCatching { dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored } }
-                .getOrDefault(emptyList())
-            runCatching { updates.checkForUpdates(current.map { it.id }) }
+            try {
+                runCatching { refreshInstalledVersions() }
+                val now = System.currentTimeMillis()
+                val current = runCatching {
+                    dao.observeAll().first().filter {
+                        it.enabled && !it.permanentlyIgnored &&
+                            now - (it.lastCheckedAt ?: 0L) > SILENT_CHECK_INTERVAL_MS
+                    }
+                }.getOrDefault(emptyList())
+                if (current.isNotEmpty()) {
+                    runCatching { updates.checkForUpdates(current.map { it.id }) }
+                }
+            } finally {
+                silentCheckInFlight = false
+            }
         }
+    }
+
+    private companion object {
+        const val SILENT_CHECK_INTERVAL_MS = 15 * 60 * 1000L
     }
 
     /**
@@ -369,13 +452,14 @@ class TrackedAppsViewModel @Inject constructor(
      * Installing still needs the user's tap / Android confirmation.
      */
     fun updateAll() {
-        if (updateAllJob?.isActive == true) return
+        if (updateAllInFlight || checkAllInFlight || updateAllJob?.isActive == true) return
+        updateAllInFlight = true
         updateAllJob = viewModelScope.launch {
             var queued = 0; var alreadyReady = 0; var failures = 0; var queueFailures = 0
             try {
                 _updateSession.value = UpdateSession(checking = true, running = true)
                 refreshInstalledVersions()
-                val toCheck = dao.observeAll().first().filter { it.enabled }
+                val toCheck = dao.observeAll().first().filter { it.enabled && !it.permanentlyIgnored }
                 if (toCheck.isNotEmpty()) {
                     val ids = toCheck.map { it.id }
                     _busyIds.value = _busyIds.value + ids
@@ -423,6 +507,7 @@ class TrackedAppsViewModel @Inject constructor(
                 _message.value = error.message ?: "Update all failed."
             } finally {
                 _updateSession.value = UpdateSession()
+                updateAllInFlight = false
             }
         }
     }
@@ -609,3 +694,7 @@ class TrackedAppsViewModel @Inject constructor(
 
     fun dismissMessage() { _message.value = null }
 }
+
+/** "GitHub-Rock" / "GitHub Rock" / "github_rock" all normalise alike. */
+internal fun normalizeAppName(name: String): String =
+    name.lowercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() }

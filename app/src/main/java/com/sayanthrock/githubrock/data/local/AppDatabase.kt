@@ -89,6 +89,8 @@ interface DownloadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(download: DownloadEntity): Long
     @Query("SELECT * FROM downloads WHERE assetId = :assetId ORDER BY createdAt DESC LIMIT 1")
     suspend fun findByAssetId(assetId: Long): DownloadEntity?
+    @Query("SELECT * FROM downloads WHERE assetId = :assetId ORDER BY createdAt DESC")
+    suspend fun findAllByAssetId(assetId: Long): List<DownloadEntity>
     @Query("SELECT * FROM downloads WHERE sourceUrl = :sourceUrl ORDER BY createdAt DESC LIMIT 1")
     suspend fun findBySourceUrl(sourceUrl: String): DownloadEntity?
     @Query("SELECT * FROM downloads WHERE packageName = :packageName AND status IN ('completed', 'installable') ORDER BY createdAt DESC LIMIT 1")

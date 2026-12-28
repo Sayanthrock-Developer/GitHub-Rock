@@ -51,12 +51,13 @@ class UpdateNotificationManager @Inject constructor(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     @SuppressLint("MissingPermission")
-    fun showUpdateAvailable(app: TrackedAppEntity) {
-        if (!canNotify()) return
+    /** Returns true only when the notification was actually posted. */
+    fun showUpdateAvailable(app: TrackedAppEntity): Boolean {
+        if (!canNotify()) return false
         createChannel()
         val name = app.repository
         val current = app.installedVersionName ?: "not installed"
-        val available = app.latestVersionName ?: return
+        val available = app.latestVersionName ?: return false
         val releasedIst = releaseTimeIst(app.latestReleasePublishedAt)
         val text = "$name $available is available (current: $current)" +
             (releasedIst?.let { ". Released $it" } ?: "") +
@@ -74,6 +75,7 @@ class UpdateNotificationManager @Inject constructor(
             .setAutoCancel(true)
             .build()
         manager.notify(notificationId(app), built)
+        return true
     }
 
     /** Exact release time in IST, e.g. "24 Dec 2026, 11:07:22 PM IST". */
