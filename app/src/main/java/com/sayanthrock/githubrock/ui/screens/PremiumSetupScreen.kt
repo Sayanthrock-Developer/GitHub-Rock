@@ -772,10 +772,12 @@ private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePrefe
                     color = palette.secondaryText
                 )
                 val navShape = when (navChoice) {
-                    SetupNavigationChoice.FloatingCapsule, SetupNavigationChoice.Glass -> CircleShape
-                    SetupNavigationChoice.Classic -> RoundedCornerShape(4.dp)
-                    SetupNavigationChoice.Minimal -> RoundedCornerShape(10.dp)
+                    SetupNavigationChoice.Signature, SetupNavigationChoice.GlassDock,
+                    SetupNavigationChoice.PillLabel, SetupNavigationChoice.IconOnly -> CircleShape
+                    SetupNavigationChoice.Classic, SetupNavigationChoice.GradientBar -> RoundedCornerShape(18.dp)
+                    SetupNavigationChoice.DotIndicator -> RoundedCornerShape(24.dp)
                     SetupNavigationChoice.Compact -> RoundedCornerShape(14.dp)
+                    else -> RoundedCornerShape(20.dp)
                 }
                 Surface(
                     modifier = Modifier
@@ -783,7 +785,7 @@ private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePrefe
                         .border(1.dp, palette.border, navShape),
                     shape = navShape,
                     color = palette.surface.copy(
-                        alpha = if (navChoice == SetupNavigationChoice.Glass) 0.6f else 1f
+                        alpha = 0.88f
                     )
                 ) {
                     Row(
