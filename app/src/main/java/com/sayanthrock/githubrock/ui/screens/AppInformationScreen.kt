@@ -21,14 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -36,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +62,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.core.diagnostics.BugReportHelper
+import com.sayanthrock.githubrock.core.diagnostics.FeedbackCategory
+import com.sayanthrock.githubrock.core.diagnostics.FeedbackTopic
 import com.sayanthrock.githubrock.core.model.AppInformation
 import com.sayanthrock.githubrock.core.model.CreateIssueRequest
 import com.sayanthrock.githubrock.core.model.GitHubUser
@@ -79,7 +77,6 @@ import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
-import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -94,15 +91,18 @@ class BugReportViewModel @Inject constructor(
     private val api: GitHubRestApi
 ) : ViewModel() {
     var submitting by mutableStateOf(false); private set
+    var errorMessage by mutableStateOf<String?>(null); private set
     var resultMessage by mutableStateOf<String?>(null); private set
+    var submittedIssueNumber by mutableStateOf<Int?>(null); private set
 
-    fun submitToGitHub(title: String, body: String) {
+    fun submitToGitHub(title: String, body: String, onSuccess: () -> Unit = {}) {
         if (title.isBlank()) {
-            resultMessage = "Enter a short title for the bug report."
+            errorMessage = "Enter a short title for your feedback."
             return
         }
         viewModelScope.launch {
             submitting = true
+            errorMessage = null
             runCatching {
                 withContext(Dispatchers.IO) {
                     api.createIssue(
@@ -112,16 +112,23 @@ class BugReportViewModel @Inject constructor(
                     )
                 }
             }.onSuccess { issue ->
+                submittedIssueNumber = issue.number
                 resultMessage = "Submitted GitHub issue #${issue.number}. Thank you!"
+                onSuccess()
             }.onFailure { error ->
-                resultMessage = error.message ?: "Could not submit the issue directly. Try opening in browser."
+                errorMessage = error.message ?: "Could not submit the issue directly. Try opening in browser."
             }
             submitting = false
         }
     }
 
+    fun clearError() {
+        errorMessage = null
+    }
+
     fun dismissResult() {
         resultMessage = null
+        submittedIssueNumber = null
     }
 }
 
@@ -140,10 +147,12 @@ fun AppInformationScreen(
     var showCacheDialog by remember { mutableStateOf(false) }
     var cacheSizeBytes by remember { mutableStateOf(0L) }
     var cacheFeedback by remember { mutableStateOf<String?>(null) }
-    var showBugReportDialog by remember { mutableStateOf(false) }
-    var bugTitle by remember { mutableStateOf("") }
-    var bugDescription by remember { mutableStateOf("") }
-    var includeDeviceInfo by remember { mutableStateOf(true) }
+    var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    var feedbackTitle by rememberSaveable { mutableStateOf("") }
+    var feedbackDescription by rememberSaveable { mutableStateOf("") }
+    var feedbackCategory by rememberSaveable { mutableStateOf(FeedbackCategory.Bug) }
+    var feedbackTopic by rememberSaveable { mutableStateOf(FeedbackTopic.Other) }
+    var includeDeviceInfo by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         cacheSizeBytes = withContext(Dispatchers.IO) { AppCacheManager.measure(context).totalBytes }
@@ -179,7 +188,10 @@ fun AppInformationScreen(
             }
         },
         onShareLogsClick = onOpenDiagnostics,
-        onReportBugClick = { showBugReportDialog = true },
+        onReportBugClick = {
+            bugReportViewModel.clearError()
+            showFeedbackSheet = true
+        },
         selfUpdateCard = { SelfUpdateCard(currentVersion = information.versionName) }
     )
 
@@ -220,73 +232,68 @@ fun AppInformationScreen(
         )
     }
 
-    if (showBugReportDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!bugReportViewModel.submitting) showBugReportDialog = false },
-            title = { Text(tr("Report a bug")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    OutlinedTextField(
-                        value = bugTitle,
-                        onValueChange = { bugTitle = it },
-                        label = { Text(tr("Short title")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !bugReportViewModel.submitting
-                    )
-                    OutlinedTextField(
-                        value = bugDescription,
-                        onValueChange = { bugDescription = it },
-                        label = { Text(tr("What went wrong?")) },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !bugReportViewModel.submitting
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = includeDeviceInfo,
-                            onCheckedChange = { includeDeviceInfo = it },
-                            enabled = !bugReportViewModel.submitting
-                        )
-                        Text(tr("Include app version & Android device info"), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+    if (showFeedbackSheet) {
+        val buildFormattedTitle = {
+            BugReportHelper.formatIssueTitle(feedbackTitle, feedbackCategory)
+        }
+        val buildFormattedBody = {
+            BugReportHelper.buildIssueBody(
+                description = feedbackDescription,
+                includeDeviceInfo = includeDeviceInfo,
+                category = feedbackCategory,
+                topic = feedbackTopic
+            )
+        }
+        val openInBrowser = {
+            onOpenGitHubUrl(
+                BugReportHelper.newIssueBrowserUrl(
+                    title = buildFormattedTitle(),
+                    body = buildFormattedBody(),
+                    labels = listOfNotNull(feedbackCategory.githubLabel)
+                )
+            )
+            bugReportViewModel.clearError()
+            showFeedbackSheet = false
+        }
+
+        SendFeedbackSheet(
+            title = feedbackTitle,
+            onTitleChange = {
+                feedbackTitle = it
+                if (bugReportViewModel.errorMessage != null) bugReportViewModel.clearError()
             },
-            confirmButton = {
-                Button(
-                    enabled = !bugReportViewModel.submitting && bugTitle.isNotBlank() && bugDescription.isNotBlank(),
-                    onClick = {
-                        val body = BugReportHelper.buildIssueBody(bugDescription, includeDeviceInfo)
-                        if (profile != null) {
-                            bugReportViewModel.submitToGitHub(bugTitle, body)
-                            showBugReportDialog = false
-                            bugTitle = ""
-                            bugDescription = ""
-                        } else {
-                            onOpenGitHubUrl(BugReportHelper.newIssueBrowserUrl(bugTitle, body))
-                            showBugReportDialog = false
-                        }
-                    }
-                ) {
-                    Text(if (bugReportViewModel.submitting) tr("Sending…") else if (profile != null) tr("Submit issue") else tr("Open in GitHub"))
-                }
+            description = feedbackDescription,
+            onDescriptionChange = {
+                feedbackDescription = it
+                if (bugReportViewModel.errorMessage != null) bugReportViewModel.clearError()
             },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (profile != null && bugTitle.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = {
-                                val body = BugReportHelper.buildIssueBody(bugDescription, includeDeviceInfo)
-                                onOpenGitHubUrl(BugReportHelper.newIssueBrowserUrl(bugTitle, body))
-                                showBugReportDialog = false
-                            }
-                        ) { Text(tr("Browser")) }
+            selectedCategory = feedbackCategory,
+            onCategoryChange = { feedbackCategory = it },
+            selectedTopic = feedbackTopic,
+            onTopicChange = { feedbackTopic = it },
+            includeDeviceInfo = includeDeviceInfo,
+            onIncludeDeviceInfoChange = { includeDeviceInfo = it },
+            canSubmitDirectly = profile != null,
+            submitting = bugReportViewModel.submitting,
+            errorMessage = bugReportViewModel.errorMessage,
+            onSubmit = {
+                bugReportViewModel.submitToGitHub(
+                    title = buildFormattedTitle(),
+                    body = buildFormattedBody(),
+                    onSuccess = {
+                        showFeedbackSheet = false
+                        feedbackTitle = ""
+                        feedbackDescription = ""
+                        feedbackCategory = FeedbackCategory.Bug
+                        feedbackTopic = FeedbackTopic.Other
+                        includeDeviceInfo = true
                     }
-                    TextButton(
-                        enabled = !bugReportViewModel.submitting,
-                        onClick = { showBugReportDialog = false }
-                    ) { Text(tr("Cancel")) }
-                }
+                )
+            },
+            onOpenInBrowser = openInBrowser,
+            onDismiss = {
+                bugReportViewModel.clearError()
+                showFeedbackSheet = false
             }
         )
     }
@@ -294,9 +301,19 @@ fun AppInformationScreen(
     bugReportViewModel.resultMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = bugReportViewModel::dismissResult,
-            title = { Text(tr("Bug report")) },
+            title = { Text(tr("Feedback sent")) },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = bugReportViewModel::dismissResult) { Text(tr("OK")) } }
+            confirmButton = { TextButton(onClick = bugReportViewModel::dismissResult) { Text(tr("OK")) } },
+            dismissButton = {
+                bugReportViewModel.submittedIssueNumber?.let { issueNumber ->
+                    TextButton(
+                        onClick = {
+                            onOpenGitHubUrl(BugReportHelper.issueBrowserUrl(issueNumber))
+                            bugReportViewModel.dismissResult()
+                        }
+                    ) { Text(tr("View on GitHub")) }
+                }
+            }
         )
     }
 }
@@ -406,9 +423,9 @@ fun AppInformationContent(
                     )
                     StandardSettingsDivider()
                     StandardSettingsRow(
-                        icon = RockIcon.Info.vector(),
-                        title = "Report a bug",
-                        subtitle = "Send an issue directly to GitHub Rock",
+                        icon = RockIcon.Chat.vector(),
+                        title = tr("Send feedback"),
+                        subtitle = tr("We read every report."),
                         onClick = onReportBugClick
                     )
                 }
