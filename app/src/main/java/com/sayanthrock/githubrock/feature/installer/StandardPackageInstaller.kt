@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import com.sayanthrock.githubrock.core.util.DeveloperVerificationGuidance
 import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,7 +64,14 @@ class StandardPackageInstaller(private val context: Context) {
             .fold(
                 onSuccess = { InstallOutcome.Started(InstallerMode.STANDARD) },
                 onFailure = { e ->
-                    InstallOutcome.Failed(e.message ?: "Standard installer failed.")
+                    val message = e.message ?: "Standard installer failed."
+                    // Conditional developer-verification hint only; Android
+                    // gives no signal that verification caused this failure,
+                    // and already-explained failures get no extra text.
+                    val hint = DeveloperVerificationGuidance.failureHint(message)
+                    InstallOutcome.Failed(
+                        if (hint == null) message else message + "\n\n" + hint
+                    )
                 },
             )
     }

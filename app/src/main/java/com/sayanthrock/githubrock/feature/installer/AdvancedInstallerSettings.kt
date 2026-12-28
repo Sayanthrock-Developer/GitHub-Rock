@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import com.sayanthrock.githubrock.ui.components.DeveloperVerificationGuidanceDialog
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -80,6 +82,7 @@ fun AdvancedInstallerSettings(
 ) {
     LaunchedEffect(Unit) { viewModel.refresh() }
     val status = viewModel.status
+    var showVerificationGuidance by remember { mutableStateOf(false) }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             Text("Advanced Installer", style = MaterialTheme.typography.titleMedium,
@@ -143,6 +146,24 @@ fun AdvancedInstallerSettings(
                 Spacer(Modifier.height(8.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Android developer verification (from Jan 2027)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold)
+            Text("If Android blocks an install or update because the app's " +
+                "developer is not verified, only a system setting can allow " +
+                "it. GitHub Rock cannot bypass it, and cannot tell whether " +
+                "an app is registered.",
+                style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { showVerificationGuidance = true }) {
+                Text("View advanced-flow steps")
+            }
+            if (showVerificationGuidance) {
+                DeveloperVerificationGuidanceDialog(
+                    onDismiss = { showVerificationGuidance = false }
+                )
             }
         }
     }
