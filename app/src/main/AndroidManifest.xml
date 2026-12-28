@@ -123,6 +123,23 @@
                 <data android:scheme="githubrock" android:host="builds" />
                 <data android:scheme="githubrock" android:host="downloads" />
             </intent-filter>
+            <!-- Store links handed to GitHub Rock (Komi #1272): market details
+                 and the Play web details form open the package screen. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="market" android:host="details" />
+            </intent-filter>
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="play.google.com"
+                    android:path="/store/apps/details" />
+            </intent-filter>
 
         </activity>
 

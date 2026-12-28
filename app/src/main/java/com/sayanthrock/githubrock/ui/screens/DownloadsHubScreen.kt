@@ -23,6 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +70,9 @@ fun DownloadsHubScreen(
     var prefillVersionName by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingUpdates by badgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val pendingUpdateApps by badgeViewModel.pendingUpdateApps.collectAsStateWithLifecycle()
-    var dismissedUpdateSignature by rememberSaveable { mutableStateOf<String?>(null) }
+    val updateSession by trackedAppsViewModel.updateSession.collectAsStateWithLifecycle()
+    val trackedDownloadRows by trackedAppsViewModel.downloadRows.collectAsStateWithLifecycle()
+    val trackedApps by trackedAppsViewModel.apps.collectAsStateWithLifecycle()
     var updatePopupFeedback by remember { mutableStateOf<String?>(null) }
     val subPage = DownloadsSubPage.entries.firstOrNull { it.name == subPageName } ?: DownloadsSubPage.Main
 
@@ -83,9 +88,6 @@ fun DownloadsHubScreen(
         }
     }
 
-    val updateSignature = remember(pendingUpdateApps) {
-        pendingUpdateApps.joinToString("|") { "${it.id}:${it.latestVersionName}:${GitHubAppUpdateRepository.assetIdentity(it)}" }
-    }
 
     BackHandler(enabled = subPage != DownloadsSubPage.Main) {
         prefillPackageName = null
@@ -103,7 +105,9 @@ fun DownloadsHubScreen(
             initialPackageName = prefillPackageName,
             initialInstalledVersion = prefillVersionName,
             onOpenIgnoredUpdates = { subPageName = DownloadsSubPage.IgnoredUpdates.name },
-            onOpenUpdateHistory = { subPageName = DownloadsSubPage.UpdateHistory.name }
+            onOpenUpdateHistory = { subPageName = DownloadsSubPage.UpdateHistory.name },
+            onManageAllApps = { subPageName = DownloadsSubPage.InstalledApps.name },
+            onScanPhoneApps = { subPageName = DownloadsSubPage.AutoMatch.name }
         )
         DownloadsSubPage.InstalledApps -> InstalledAppsScreen(
             onBack = { subPageName = DownloadsSubPage.Main.name },
@@ -120,7 +124,8 @@ fun DownloadsHubScreen(
             onBack = { subPageName = DownloadsSubPage.Main.name }
         )
         DownloadsSubPage.AutoMatch -> AutoMatchScreen(
-            onBack = { subPageName = DownloadsSubPage.Main.name }
+            onBack = { subPageName = DownloadsSubPage.Main.name },
+            onManageAllApps = { subPageName = DownloadsSubPage.InstalledApps.name }
         )
         DownloadsSubPage.Main -> {
             DownloadsRedesignScreen(
@@ -203,6 +208,44 @@ fun DownloadsHubScreen(
                                 }
                             }
                         }
+                        if (pendingUpdates > 0 || updateSession.running || updateSession.checking) {
+                            val currentApp = trackedApps.firstOrNull { it.id == updateSession.currentAppId }
+                            val currentRow = currentApp?.let { app ->
+                                trackedDownloadRows.firstOrNull { TrackedAppsViewModel.matchesApp(it, app) }
+                            }
+                            val percent = currentRow?.let { row ->
+                                if (row.totalBytes > 0) ((row.downloadedBytes * 100) / row.totalBytes).toInt().coerceIn(0, 100) else null
+                            }
+                            GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    Text(
+                                        when {
+                                            updateSession.checking -> tr("Checking for updates…")
+                                            updateSession.running -> "Updating ${updateSession.currentIndex} of ${updateSession.total}" +
+                                                (updateSession.currentName?.let { " · Currently: $it" } ?: "") +
+                                                (percent?.let { " · $it%" } ?: "")
+                                            else -> "$pendingUpdates ${tr("updates available")}"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
+                                    )
+                                    if (updateSession.running) {
+                                        if (percent != null) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                                        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        OutlinedButton(onClick = trackedAppsViewModel::cancelUpdateAll,
+                                            modifier = Modifier.fillMaxWidth()) { Text(tr("Cancel")) }
+                                    } else if (!updateSession.checking) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                            Button(onClick = trackedAppsViewModel::updateAll,
+                                                modifier = Modifier.weight(1f)) {
+                                                Text(if (pendingUpdates > 1) tr("Update all") else tr("Update now"))
+                                            }
+                                            OutlinedButton(onClick = { subPageName = DownloadsSubPage.AppUpdates.name },
+                                                modifier = Modifier.weight(1f)) { Text(tr("Review")) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
@@ -226,7 +269,7 @@ fun DownloadsHubScreen(
                             item {
                                 RockFilterPill(
                                     selected = false,
-                                    label = tr("Auto-Match"),
+                                    label = tr("Import installed apps"),
                                     onClick = { subPageName = DownloadsSubPage.AutoMatch.name },
                                     leadingIcon = Icons.Default.AutoAwesome
                                 )
@@ -243,63 +286,6 @@ fun DownloadsHubScreen(
                     }
                 }
             )
-            // Update popup appears strictly inside the Downloads screen, never elsewhere.
-            if (pendingUpdateApps.isNotEmpty() && updateSignature.isNotBlank() && updateSignature != dismissedUpdateSignature) {
-                AlertDialog(
-                    onDismissRequest = { dismissedUpdateSignature = updateSignature },
-                    icon = { Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    title = {
-                        Text(
-                            "${pendingUpdateApps.size} ${tr("update${if (pendingUpdateApps.size == 1) "" else "s"} available")}",
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                            Text(
-                                tr("New GitHub releases are ready to download and install:"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            pendingUpdateApps.take(5).forEach { app ->
-                                val current = app.installedVersionName?.takeIf(String::isNotBlank) ?: "installed"
-                                val latest = app.latestVersionName?.takeIf(String::isNotBlank) ?: "latest"
-                                Text(
-                                    "• ${app.repository}: $current → $latest",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            if (pendingUpdateApps.size > 5) {
-                                Text(
-                                    "+${pendingUpdateApps.size - 5} more",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                dismissedUpdateSignature = updateSignature
-                                viewModel.queuePendingUpdates(pendingUpdateApps) { updatePopupFeedback = it }
-                            }
-                        ) { Text(if (pendingUpdateApps.size > 1) tr("Update all") else tr("Update now")) }
-                    },
-                    dismissButton = {
-                        Row {
-                            TextButton(
-                                onClick = {
-                                    dismissedUpdateSignature = updateSignature
-                                    subPageName = DownloadsSubPage.AppUpdates.name
-                                }
-                            ) { Text(tr("Review")) }
-                            TextButton(onClick = { dismissedUpdateSignature = updateSignature }) { Text(tr("Later")) }
-                        }
-                    }
-                )
-            }
             updatePopupFeedback?.let { message ->
                 AlertDialog(
                     onDismissRequest = { updatePopupFeedback = null },

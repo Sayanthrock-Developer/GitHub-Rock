@@ -1,6 +1,8 @@
 package com.sayanthrock.githubrock.core.network
 
 import com.sayanthrock.githubrock.BuildConfig
+import com.sayanthrock.githubrock.core.download.DownloadTokenPolicy
+import com.sayanthrock.githubrock.core.download.ForgeDownloadTag
 import com.sayanthrock.githubrock.core.security.TokenStore
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -50,16 +52,25 @@ class AuthInterceptor @Inject constructor(
                     removeHeader("X-GitHub-API-Version")
                 }
                 // Never send the GitHub token to forge/mirror/storage hosts: it can
-                // make those downloads fail and would leak the credential. Also
-                // strip any pre-set Authorization there so a GitHub credential
-                // can never ride along on a forge/mirror request (forge PATs are
-                // attached separately, per exact host, by ForgeApiClient).
-                // HTTPS only: a plaintext GitHub URL must not carry the token.
+                // make those downloads fail and would leak the credential. Strip
+                // any pre-set Authorization there too, with one exception: a
+                // forge PAT that DownloadWorker tagged for this exact host
+                // (private Forgejo/Gitea assets need it, Komi #1275). A Bearer
+                // header, an untagged header, or a cross-host redirect hop is
+                // always stripped. HTTPS only for every credential.
+                val forgeTag = original.tag(ForgeDownloadTag::class.java)
+                val preserveForgeToken = DownloadTokenPolicy.shouldPreserveForgeToken(
+                    taggedHost = forgeTag?.credentialHost,
+                    requestHost = original.url.host,
+                    requestPort = original.url.port,
+                    isHttps = original.url.isHttps,
+                    authorization = original.header("Authorization")
+                )
                 if (shouldAttachGitHubToken(original.url.host, original.url.isHttps, guestMode)) {
                     tokenStore.read()?.accessToken?.takeIf(String::isNotBlank)?.let {
                         header("Authorization", "Bearer $it")
                     }
-                } else {
+                } else if (!preserveForgeToken) {
                     // Non-GitHub host, or plaintext GitHub URL: no credential.
                     removeHeader("Authorization")
                 }

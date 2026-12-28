@@ -32,7 +32,7 @@ class UpdateCheckScheduler @Inject constructor(
             return
         }
         val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
-            settings.normalizedIntervalHours.toLong(), TimeUnit.HOURS
+            settings.normalizedIntervalMinutes.toLong(), TimeUnit.MINUTES
         )
             .setConstraints(ScheduledUpdateCheckPolicy.constraints(settings))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
