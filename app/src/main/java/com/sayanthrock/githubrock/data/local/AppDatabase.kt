@@ -273,7 +273,14 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 13, exportSchema = false)
+/** v13 -> v14: whether the tracked app's latest release is a prerelease. Additive only. */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tracked_apps ADD COLUMN latestIsPrerelease INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 14, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao

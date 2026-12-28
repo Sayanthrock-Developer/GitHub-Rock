@@ -228,6 +228,39 @@ class ReleaseAssetClassifierTest {
         )
     }
 
+    @Test fun labelsRootModuleZipsAndNeverCallsThemInstallableApks() {
+        val magisk = ReleaseAssetClassifier.classify("PlayIntegrityFix-magisk-v18.6.zip")
+        assertEquals(ReleasePlatform.Android, magisk.platform)
+        assertEquals("Magisk module", magisk.format)
+        assertFalse(magisk.isInstallablePackage)
+
+        assertEquals(
+            "Zygisk module",
+            ReleaseAssetClassifier.classify("zygisk-detach-v1.2.zip").format
+        )
+        assertEquals(
+            "KernelSU module",
+            ReleaseAssetClassifier.classify("module-kernelsu-v3.zip").format
+        )
+        // The Magisk app itself is a normal installable APK.
+        val magiskApp = ReleaseAssetClassifier.classify("Magisk-v28.1.apk")
+        assertEquals("APK", magiskApp.format)
+        assertTrue(magiskApp.isInstallablePackage)
+        // A module zip with no root-manager token stays an honest plain ZIP,
+        // and "magisk" inside another word does not count.
+        assertEquals("ZIP", ReleaseAssetClassifier.classify("PlayIntegrityFix-v18.6.zip").format)
+        assertEquals("ZIP", ReleaseAssetClassifier.classify("magiskal-theme.zip").format)
+        // An APK always wins over a module zip for the Android download.
+        val assets = listOf(
+            asset(1, "app-magisk-module.zip"),
+            asset(2, "app-arm64-v8a.apk")
+        )
+        assertEquals(
+            "app-arm64-v8a.apk",
+            ReleaseAssetClassifier.preferredAsset(assets, ReleasePlatform.Android)?.name
+        )
+    }
+
     private fun asset(id: Long, name: String) = ReleaseAsset(
         id = id,
         name = name,

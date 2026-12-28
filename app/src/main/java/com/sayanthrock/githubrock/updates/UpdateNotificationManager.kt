@@ -15,6 +15,10 @@ import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.notifications.NotificationPermission
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,7 +54,10 @@ class UpdateNotificationManager @Inject constructor(
         val name = app.repository
         val current = app.installedVersionName ?: "not installed"
         val available = app.latestVersionName ?: return false
-        val text = "$name $available is available (current: $current). Tap Download to queue it, then install from Downloads."
+        val releasedIst = releaseTimeIst(app.latestReleasePublishedAt)
+        val text = "$name $available is available (current: $current)" +
+            (releasedIst?.let { ". Released $it" } ?: "") +
+            ". Tap Download to queue it, then install from Downloads."
         val built = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Update available: $name")
@@ -65,6 +72,15 @@ class UpdateNotificationManager @Inject constructor(
             .build()
         manager.notify(notificationId(app), built)
         return true
+    }
+
+    /** Exact release time in IST, e.g. "24 Dec 2026, 11:07:22 PM IST". */
+    internal fun releaseTimeIst(publishedAt: String?): String? = publishedAt?.let {
+        runCatching {
+            DateTimeFormatter.ofPattern("d MMM yyyy, h:mm:ss a 'IST'", Locale.ENGLISH)
+                .withZone(ZoneId.of("Asia/Kolkata"))
+                .format(Instant.parse(it))
+        }.getOrNull()
     }
 
     fun cancel(appId: Long) = manager.cancel(notificationIdForId(appId))
