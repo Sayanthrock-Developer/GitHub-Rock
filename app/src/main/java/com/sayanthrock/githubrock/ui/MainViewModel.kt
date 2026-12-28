@@ -19,6 +19,7 @@ import com.sayanthrock.githubrock.data.auth.OAuthScopes
 import com.sayanthrock.githubrock.data.auth.classifyGitHubAuthError
 import com.sayanthrock.githubrock.data.repository.GitHubNotificationsRepository
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
+import com.sayanthrock.githubrock.data.repository.OfflineRepositoryCache
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
@@ -44,7 +45,7 @@ data class ProfileExplorerState(val snapshot: GitHubProfileSnapshot? = null, val
 data class MainUiState(val mode: AppMode? = null, val isLoading: Boolean = false, val isRefreshing: Boolean = false, val profile: GitHubUser? = null, val repositories: List<GitHubRepositoryModel> = emptyList(), val workflowRuns: List<WorkflowRun> = emptyList(), val rateLimit: RateLimit? = null, val profileExplorer: ProfileExplorerState = ProfileExplorerState(), val auth: DeviceAuthState = DeviceAuthState(), val message: String? = null, val loadingMoreRepositories: Boolean = false, val repositoriesEndReached: Boolean = false, val unreadNotificationCount: Int = 0)
 
 @HiltViewModel
-class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAuthRepository, private val githubRepository: GitHubRepository, private val monitorScheduler: WorkflowMonitorScheduler, private val notificationsRepository: GitHubNotificationsRepository, private val notificationScheduler: NotificationSyncScheduler, private val savedStateHandle: SavedStateHandle) : ViewModel() {
+class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAuthRepository, private val githubRepository: GitHubRepository, private val monitorScheduler: WorkflowMonitorScheduler, private val notificationsRepository: GitHubNotificationsRepository, private val notificationScheduler: NotificationSyncScheduler, private val savedStateHandle: SavedStateHandle, private val offlineCache: OfflineRepositoryCache) : ViewModel() {
     // Resolve the session synchronously so a returning user never sees the
     // login screen for a frame before the home screen appears. A saved
     // session auto-logs in on reopen and wins over a stale guest flag.
@@ -363,11 +364,12 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
 
     fun checkLoginStatus() { val code = _state.value.auth.code ?: return; authJob?.cancel(); authJob = viewModelScope.launch { _state.update { it.copy(isLoading = true, auth = it.auth.copy(status = "Checking GitHub authorization…", error = null)) }; try { completeLogin(code) } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { reportAuthFailure(error) } } }
     /** Switch to Guest without removing any saved GitHub account. */
-    fun switchToGuest() = continueAsGuest()
+    fun switchToGuest() { offlineCache.clearAll(); continueAsGuest() }
 
     /** Switch from Guest (or another context) to the active saved account. */
     fun activateSavedAccount() {
         if (!authRepository.hasSession) return
+        offlineCache.clearAll()
         authRepository.setGuestMode(false)
         notificationsRepository.clearSystemNotifications()
         cancelAllJobs()
@@ -433,6 +435,9 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     fun rememberRepository(repository: GitHubRepositoryModel) { rememberJob?.cancel(); rememberJob = viewModelScope.launch { runCatchingPreservingCancellation { githubRepository.remember(repository) }.onFailure { error -> _state.update { it.copy(message = "Unable to save recent repository: ${error.userMessage()}") } } } }
     fun inspectProfile(login: String) { val normalized = normalizedGitHubLogin(login) ?: run { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = "GitHub profile data is unavailable.")) }; return }; profileJob?.cancel(); profileJob = viewModelScope.launch { _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = true, error = null)) }; runCatchingPreservingCancellation { githubRepository.profile(normalized) }.onSuccess { snapshot -> _state.update { it.copy(profileExplorer = ProfileExplorerState(snapshot = snapshot)) } }.onFailure { error -> _state.update { it.copy(profileExplorer = it.profileExplorer.copy(loading = false, error = error.userMessage())) } } } }
     fun logout() {
+        // Saved offline copies may hold private repositories: delete them
+        // before the next account (or guest) becomes active.
+        offlineCache.clearAll()
         cancelAllJobs(); monitorScheduler.cancelAll(); authRepository.logout(); clearPendingWebOAuth()
         // Other saved accounts stay signed in: switch straight to the next one
         // instead of forcing a fresh sign-in.
@@ -511,6 +516,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
         // Keep the saved account for sign-in again; only explicit
         // logout/remove deletes it. Another usable saved account, when
         // present, becomes active instead.
+        offlineCache.clearAll()
         monitorScheduler.cancelAll(); authRepository.markSessionExpired(); clearPendingWebOAuth()
         if (authRepository.hasSession) {
             _state.value = MainUiState(mode = AppMode.Connected, isLoading = true, message = message)
