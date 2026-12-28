@@ -19,9 +19,9 @@ code was copied.
 2. **Translator settings only affected the settings sample.** Provider,
    target language and auto-translate choices were used only by the sample
    text on the Translator settings screen. Issue bodies and issue comments
-   (Issues screen and the repository issue dialog) now use
-   `ContentTranslateText`, wired to the saved settings: auto-translate runs
-   only when the user turned it on, otherwise a Translate button is shown.
+   on the Issues screen, and the issue body in the repository issue dialog,
+   now use `ContentTranslateText`, wired to the saved settings: auto-translate
+   runs only when the user turned it on, otherwise a Translate button is shown.
    README and release notes already had their own manual translation.
 3. **Unknown branch protection was shown as "not protected".** Any failure
    (no access, rate limit, network) fell back to `false`. Protection is now
@@ -39,6 +39,8 @@ code was copied.
   animation/cache are enforced now).
 - Pull-request description Markdown has no translate action yet (issue text
   does; README/release notes have manual translation).
+- Comments in the repository issue dialog (RepositoryDetailScreen) are still
+  plain text with no translate action; only the issue body there is translated.
 - Projects/Packages/Codespaces/Security deeper screens remain the known
   #508/#509 placeholder gaps; paid billing/Codespaces/Copilot cannot be
   made free-real.

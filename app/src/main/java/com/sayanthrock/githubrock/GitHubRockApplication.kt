@@ -75,6 +75,13 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             packageFilter,
             ContextCompat.RECEIVER_EXPORTED
         )
+        // Keep the image-loader policy in step with Settings, so
+        // "Show remote images" OFF (and Wi-Fi-only / animation choices)
+        // apply to every screen, not only the ones that check locally.
+        // Own coroutine so it does not wait behind the startup work below.
+        CoroutineScope(Dispatchers.IO).launch {
+            appPreferences.appearance.collect { remoteImageSettings = it.remoteImages }
+        }
         // Periodic new-notification checks; the worker no-ops for guests and
         // signed-out users, and scheduling respects the Settings toggle.
         CoroutineScope(Dispatchers.IO).launch {
@@ -88,10 +95,6 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             if (appPreferences.scheduledUpdateChecks.first().enabled) {
                 updateCheckScheduler.checkNow()
             }
-            // Keep the image-loader policy in step with Settings, so
-            // "Show remote images" OFF (and Wi-Fi-only / animation choices)
-            // apply to every screen, not only the ones that check locally.
-            appPreferences.appearance.collect { remoteImageSettings = it.remoteImages }
         }
     }
 
