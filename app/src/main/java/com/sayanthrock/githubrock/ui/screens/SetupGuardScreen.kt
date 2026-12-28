@@ -1,10 +1,10 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +53,9 @@ fun SetupGuardScreen(
 ) {
     val context = LocalContext.current
     var notificationGranted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(NotificationPermission.canPost(context))
     }
+    var notificationDeniedInSession by rememberSaveable { mutableStateOf(false) }
     var canInstallPackages by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
@@ -64,16 +63,22 @@ fun SetupGuardScreen(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notificationGranted =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        notificationGranted = NotificationPermission.canPost(context)
         canInstallPackages =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
     }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> notificationGranted = granted }
+    ) { granted ->
+        if (!granted) notificationDeniedInSession = true
+        notificationGranted = NotificationPermission.canPost(context)
+    }
+    val notificationAction = NotificationPermission.decideAction(
+        state = NotificationPermission.state(context),
+        deniedInSession = notificationDeniedInSession,
+        showRationale = NotificationPermission.showRationale(context)
+    )
 
     val ready = notificationGranted && canInstallPackages
 
@@ -138,10 +143,17 @@ fun SetupGuardScreen(
                         title = "Notifications",
                         description = "Builds, downloads and important activity.",
                         granted = notificationGranted,
-                        actionLabel = "Allow",
+                        actionLabel = if (
+                            notificationAction == NotificationPermission.Action.OPEN_SETTINGS
+                        ) "Open settings" else "Allow",
                         onAction = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            when (notificationAction) {
+                                NotificationPermission.Action.REQUEST_PERMISSION ->
+                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                NotificationPermission.Action.OPEN_SETTINGS ->
+                                    NotificationPermission.openSettings(context)
+                                NotificationPermission.Action.NONE ->
+                                    notificationGranted = NotificationPermission.canPost(context)
                             }
                         }
                     )

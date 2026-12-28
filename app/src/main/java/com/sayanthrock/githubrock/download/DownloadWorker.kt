@@ -27,6 +27,7 @@ import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.File
@@ -509,6 +510,14 @@ class DownloadWorker @AssistedInject constructor(
     private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean, file: File? = null, packageName: String? = null) {
         runCatching {
             ensureDownloadChannel()
+            // Respect the runtime permission, the app notification toggle and
+            // a turned-off Downloads channel instead of posting into the void.
+            // The foreground progress notification above is separate: Android
+            // requires it while the download service runs, and the system
+            // itself hides it when notifications are denied.
+            if (!NotificationPermission.canPost(applicationContext, DOWNLOAD_CHANNEL_ID)) {
+                return@runCatching
+            }
             val launchIntent = applicationContext.packageManager
                 .getLaunchIntentForPackage(applicationContext.packageName)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
