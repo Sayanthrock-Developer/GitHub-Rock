@@ -310,7 +310,8 @@ fun parseFdroidRepoIndex(
         val sdkOk = sdkInt <= 0 || minSdk <= sdkInt
         abiOk && sdkOk
     }
-    val pool = compatible.ifEmpty { entries }
+    if (compatible.isEmpty()) return null
+    val pool = compatible
     val chosen = pool.firstOrNull { it.long("versionCode") == suggested }
         ?: pool.maxByOrNull { it.long("versionCode") ?: Long.MIN_VALUE }
         ?: return null

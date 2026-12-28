@@ -119,8 +119,8 @@ class IssuesViewModel @Inject constructor(
         }
         viewModelScope.launch {
             runCatching { repository.comments(owner, repo, issue.number) }
-                .onSuccess { comments -> _state.update { it.copy(comments = comments, commentsLoading = false) } }
-                .onFailure { error -> _state.update { it.copy(commentsLoading = false, error = friendlyError(error)) } }
+                .onSuccess { comments -> _state.update { if (it.selectedIssue?.number == issue.number) it.copy(comments = comments, commentsLoading = false) else it } }
+                .onFailure { error -> _state.update { if (it.selectedIssue?.number == issue.number) it.copy(commentsLoading = false, error = friendlyError(error)) else it } }
         }
         loadArtifacts(issue.number)
         // Restore an unsent draft kept on this phone, even after the app was closed.
@@ -148,11 +148,11 @@ class IssuesViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { repository.artifacts(owner, repo, number) }
                 .onSuccess { artifacts ->
-                    _state.update { it.copy(artifacts = artifacts, artifactsLoading = false) }
+                    _state.update { if (it.selectedIssue?.number == number) it.copy(artifacts = artifacts, artifactsLoading = false) else it }
                 }
                 .onFailure { error ->
                     _state.update {
-                        it.copy(artifactsLoading = false, artifactsError = friendlyError(error))
+                        if (it.selectedIssue?.number == number) it.copy(artifactsLoading = false, artifactsError = friendlyError(error)) else it
                     }
                 }
         }
