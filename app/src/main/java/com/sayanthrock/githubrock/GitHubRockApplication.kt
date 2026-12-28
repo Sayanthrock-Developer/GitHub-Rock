@@ -46,8 +46,11 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
     @Inject lateinit var updateCheckScheduler: UpdateCheckScheduler
     @Inject lateinit var updateNotificationManager: UpdateNotificationManager
 
-    /** Latest saved remote-image settings, read by the Coil interceptor. */
-    @Volatile private var remoteImageSettings: RemoteImageSettings = RemoteImageSettings()
+    /**
+     * Latest saved remote-image settings, read by the Coil interceptors. Stays null
+     * until the saved value has been read, so image requests fail closed meanwhile.
+     */
+    @Volatile private var remoteImageSettings: RemoteImageSettings? = null
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -104,7 +107,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
                 // request, so previously cached images are not served either.
                 add(
                     Interceptor { chain ->
-                        if (remoteImageSettings.cacheImages) {
+                        if (remoteImageSettings?.cacheImages ?: true) {
                             chain.proceed()
                         } else {
                             chain.withRequest(

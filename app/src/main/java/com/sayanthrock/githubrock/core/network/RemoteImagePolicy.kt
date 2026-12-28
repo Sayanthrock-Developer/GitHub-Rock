@@ -63,12 +63,14 @@ object RemoteImagePolicy {
  * instead of fetching the image.
  */
 class RemoteImageInterceptor(
-    private val settings: () -> RemoteImageSettings,
+    private val settings: () -> RemoteImageSettings?,
     private val onUnmeteredNetwork: () -> Boolean,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        // Settings not read yet: fail closed rather than fetch under default values.
         val current = settings()
+            ?: throw IOException("Remote image blocked until your GitHub Rock image settings load")
         if (RemoteImagePolicy.shouldBlock(current, request.url, onUnmeteredNetwork())) {
             throw IOException("Remote image blocked by your GitHub Rock image settings")
         }
