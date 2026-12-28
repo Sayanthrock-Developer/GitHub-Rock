@@ -113,9 +113,9 @@ object SettingsBackup {
         label: String,
         maxLength: Int = 500,
         normalize: (String) -> String? = { it }
-    ) = SettingsBackupSpec(key, label, SettingsBackupKind.STRING) { value ->
-        val raw = (value as? SettingsBackupValue.Text)?.value ?: return@SettingsBackupSpec null
-        if (raw.length > maxLength) return@SettingsBackupSpec null
+    ) = SettingsBackupSpec(key, label, SettingsBackupKind.STRING) validate@{ value ->
+        val raw = (value as? SettingsBackupValue.Text)?.value ?: return@validate null
+        if (raw.length > maxLength) return@validate null
         normalize(raw)?.let { SettingsBackupValue.Text(it) }
     }
 
@@ -123,18 +123,18 @@ object SettingsBackup {
         text(key, label) { raw -> raw.takeIf { candidate -> entries.any { it.name == candidate } } }
 
     private fun floatIn(key: String, label: String, min: Float, max: Float) =
-        SettingsBackupSpec(key, label, SettingsBackupKind.FLOAT) { value ->
+        SettingsBackupSpec(key, label, SettingsBackupKind.FLOAT) validate@{ value ->
             val raw = (value as? SettingsBackupValue.FloatVal)?.value
-                ?: return@SettingsBackupSpec null
+                ?: return@validate null
             if (!raw.isFinite() || raw < min || raw > max) null
             else SettingsBackupValue.FloatVal(raw)
         }
 
     private fun repoSet(key: String, label: String) =
-        SettingsBackupSpec(key, label, SettingsBackupKind.STRING_SET) { value ->
+        SettingsBackupSpec(key, label, SettingsBackupKind.STRING_SET) validate@{ value ->
             val raw = (value as? SettingsBackupValue.TextSet)?.value
-                ?: return@SettingsBackupSpec null
-            if (raw.size > 500) return@SettingsBackupSpec null
+                ?: return@validate null
+            if (raw.size > 500) return@validate null
             val cleaned = raw.map(String::trim).filter { REPO_FULL_NAME.matches(it) }.toSet()
             // Reject the whole entry rather than silently dropping names the
             // user expected to restore; the preview reports it as skipped.
@@ -245,9 +245,9 @@ object SettingsBackup {
             "scheduled_update_checks_interval_minutes",
             "Update check interval (minutes)",
             SettingsBackupKind.INT
-        ) { value ->
+        ) validate@{ value ->
             val raw = (value as? SettingsBackupValue.IntVal)?.value
-                ?: return@SettingsBackupSpec null
+                ?: return@validate null
             if (raw in ScheduledUpdateCheckSettings.ALLOWED_INTERVALS_MINUTES) {
                 SettingsBackupValue.IntVal(raw)
             } else null
@@ -256,9 +256,9 @@ object SettingsBackup {
             "scheduled_update_checks_interval_hours",
             "Update check interval (hours, legacy)",
             SettingsBackupKind.INT
-        ) { value ->
+        ) validate@{ value ->
             val raw = (value as? SettingsBackupValue.IntVal)?.value
-                ?: return@SettingsBackupSpec null
+                ?: return@validate null
             if (raw in 1..48) SettingsBackupValue.IntVal(raw) else null
         },
         bool("scheduled_update_checks_wifi_only", "Update checks on Wi-Fi only"),
