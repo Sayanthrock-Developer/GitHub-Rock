@@ -1,0 +1,56 @@
+# Existing options audit (2026-12-28)
+
+Checked the existing options on current main for dead, unwired or fake
+behaviour, excluding work already in draft PRs #560 (Komi audit fixes) and
+#561 (exact-time release alerts). No option was removed and no competitor
+code was copied.
+
+## Fixed in this change
+
+1. **"Show remote images" OFF did not stop images everywhere.** It only hid
+   images on Home, Explore and the repository artwork components. Avatars in
+   the account switcher, profile, logout sheet, repository hub/showcase and
+   images inside README/issue/pull-request Markdown still loaded, and the
+   per-category, Wi-Fi-only and animation settings were stored but never
+   read by any image loader. A Coil/OkHttp interceptor
+   (`RemoteImagePolicy`) now enforces the saved settings on every image
+   request: global OFF, per-category override, Wi-Fi-only on metered
+   networks, animated GIF blocking, and cache off (`no-cache`/`no-store`).
+2. **Translator settings only affected the settings sample.** Provider,
+   target language and auto-translate choices were used only by the sample
+   text on the Translator settings screen. Issue bodies and issue comments
+   on the Issues screen, and the issue body in the repository issue dialog,
+   now use `ContentTranslateText`, wired to the saved settings: auto-translate
+   runs only when the user turned it on, otherwise a Translate button is shown.
+   README and release notes already had their own manual translation.
+3. **Unknown branch protection was shown as "not protected".** Any failure
+   (no access, rate limit, network) fell back to `false`. Protection is now
+   tri-state: protected / confirmed not protected (404) / could not be
+   checked, and the editor says so honestly. Changes still always use a new
+   branch and pull request either way.
+
+## Still open (not changed here)
+
+- `UnifiedSearchScreen` exists but is not reachable from navigation; the
+  reachable search screens are separate. Wiring or removing it needs a
+  product decision.
+- Remote-image quality, shape, size and placeholder choices are stored but
+  still not applied by the image components (only enable/category/network/
+  animation/cache are enforced now).
+- Pull-request description Markdown has no translate action yet (issue text
+  does; README/release notes have manual translation).
+- Comments in the repository issue dialog (RepositoryDetailScreen) are still
+  plain text with no translate action; only the issue body there is translated.
+- Projects/Packages/Codespaces/Security deeper screens remain the known
+  #508/#509 placeholder gaps; paid billing/Codespaces/Copilot cannot be
+  made free-real.
+
+## Phone test
+
+- Settings → Customize → Show remote images OFF: open profile, account
+  switcher, a repository README with images — no remote image should load;
+  turn it back ON and images return.
+- Translator settings: pick a target language, open an issue — Translate
+  button works; turn auto-translate ON and reopen — it translates by itself.
+- Open a file for editing in a repository you cannot administer: the editor
+  must not claim the branch is unprotected when the check fails.

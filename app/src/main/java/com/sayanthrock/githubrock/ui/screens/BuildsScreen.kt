@@ -1,13 +1,11 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build as AndroidBuild
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,9 +40,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.WorkflowArtifact
@@ -478,20 +477,36 @@ private fun BuildExecutionPanel(
 ) {
     var ref by remember(repository?.id) { mutableStateOf(repository?.defaultBranch ?: "main") }
     val context = LocalContext.current
-    val notificationManager = remember(context) { NotificationManagerCompat.from(context) }
-    var notificationsAllowed by remember(context) { mutableStateOf(notificationManager.areNotificationsEnabled()) }
+    var notificationsAllowed by remember(context) {
+        mutableStateOf(NotificationPermission.canPost(context))
+    }
+    var notificationDeniedInSession by rememberSaveable { mutableStateOf(false) }
     var pendingRef by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        notificationsAllowed = granted && notificationManager.areNotificationsEnabled()
+        if (!granted) notificationDeniedInSession = true
+        notificationsAllowed = NotificationPermission.canPost(context)
         pendingRef?.let(onDispatch)
         pendingRef = null
     }
+    // Returning from system notification settings must refresh the banner.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsAllowed = NotificationPermission.canPost(context)
+    }
+    val notificationAction = NotificationPermission.decideAction(
+        state = NotificationPermission.state(context),
+        deniedInSession = notificationDeniedInSession,
+        showRationale = NotificationPermission.showRationale(context)
+    )
     val dispatch: (String) -> Unit = { selectedRef ->
-        if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (notificationAction == NotificationPermission.Action.REQUEST_PERMISSION) {
+            // Ask once before dispatching so the completion notification can
+            // be shown; the build runs either way after the answer. A
+            // permanent denial is not re-launched (Android shows nothing);
+            // the banner below offers the real settings path instead.
             pendingRef = selectedRef
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            notificationsAllowed = notificationManager.areNotificationsEnabled()
+            notificationsAllowed = NotificationPermission.canPost(context)
             onDispatch(selectedRef)
         }
     }
@@ -629,15 +644,13 @@ private fun BuildExecutionPanel(
                             Text(tr("Notifications are disabled. Build status remains available in-app."), style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 onClick = {
-                                    if (AndroidBuild.VERSION.SDK_INT >= AndroidBuild.VERSION_CODES.TIRAMISU) {
-                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                            )
-                                        }
+                                    when (notificationAction) {
+                                        NotificationPermission.Action.REQUEST_PERMISSION ->
+                                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        NotificationPermission.Action.OPEN_SETTINGS ->
+                                            NotificationPermission.openSettings(context)
+                                        NotificationPermission.Action.NONE ->
+                                            notificationsAllowed = NotificationPermission.canPost(context)
                                     }
                                 },
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -645,7 +658,15 @@ private fun BuildExecutionPanel(
                             ) {
                                 Icon(Icons.Default.Notifications, null)
                                 Spacer(Modifier.width(RockSpacing.xs))
-                                Text(tr("Enable build notifications"))
+                                Text(
+                                    tr(
+                                        if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
+                                            "Open notification settings"
+                                        } else {
+                                            "Enable build notifications"
+                                        }
+                                    )
+                                )
                             }
                         }
                     }
