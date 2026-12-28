@@ -261,24 +261,31 @@ class GitHubRepository @Inject constructor(
             ?: "Fork synced with upstream."
     }
 
-    suspend fun createDraftRelease(
+    suspend fun createRelease(
         owner: String,
         repo: String,
         tag: String,
         name: String,
         body: String,
-        prerelease: Boolean
+        prerelease: Boolean,
+        publishImmediately: Boolean,
+        targetBranch: String,
+        generateReleaseNotes: Boolean
     ): Release {
         check(BuildRunTracker.isSafeRef(tag)) { "Use a valid release tag" }
+        check(targetBranch.isBlank() || BuildRunTracker.isSafeRef(targetBranch)) { "Use a valid target branch" }
         return api.createRelease(
             owner,
             repo,
             CreateReleaseRequest(
-                tag,
-                name.takeIf { it.isNotBlank() },
-                body.takeIf { it.isNotBlank() },
-                draft = true,
-                prerelease = prerelease
+                tagName = tag,
+                name = name.takeIf { it.isNotBlank() },
+                body = body.takeIf { it.isNotBlank() },
+                draft = !publishImmediately,
+                prerelease = prerelease,
+                // Blank lets GitHub use the repository default branch.
+                targetCommitish = targetBranch.trim().takeIf { it.isNotBlank() },
+                generateReleaseNotes = generateReleaseNotes
             )
         )
     }
