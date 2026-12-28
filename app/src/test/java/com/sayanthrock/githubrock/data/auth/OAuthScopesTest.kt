@@ -61,12 +61,12 @@ class OAuthScopesTest {
         assertNull(OAuthScopes.reducedGrantNote(requested, requested))
         assertNull(
             OAuthScopes.reducedGrantNote(
-                listOf("repo", "workflow", "gist", "user", "read:org", "notifications"),
+                listOf("repo", "workflow", "gist", "user", "write:org", "notifications", "write:discussion", "project", "write:packages"),
                 requested
             )
         )
         val note = OAuthScopes.reducedGrantNote(listOf("repo", "read:user"), requested)
         assertTrue(note!!.contains("workflow"))
-        assertTrue(note.contains("user:email"))
+        assertTrue(note.contains("write:org"))
     }
 }
