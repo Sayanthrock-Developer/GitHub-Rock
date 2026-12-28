@@ -23,8 +23,10 @@ import com.sayanthrock.githubrock.core.navigation.NativeProfileSection
 import com.sayanthrock.githubrock.data.auth.FirebaseGitHubAuthClient
 import com.sayanthrock.githubrock.data.auth.findActivity
 import com.sayanthrock.githubrock.ui.components.LocalOpenGitHubProfile
+import com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset
 import com.sayanthrock.githubrock.ui.navigation.MainNavigationV2
 import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
+import com.sayanthrock.githubrock.ui.navigation.navigationBarFootprint
 import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
 import com.sayanthrock.githubrock.ui.layout.contentMaxWidthDp
 import com.sayanthrock.githubrock.ui.layout.curvedEdgeGuardDp
@@ -34,7 +36,6 @@ import com.sayanthrock.githubrock.ui.screens.AppearanceViewModel
 import com.sayanthrock.githubrock.ui.screens.LoginScreenV2
 import com.sayanthrock.githubrock.ui.screens.PremiumSetupScreen
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
-import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
 import kotlinx.coroutines.launch
 
@@ -94,7 +95,10 @@ fun GitHubRockRoot(
     val authorizationUrl = state.auth.authorizationUrl
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
-    val navigationContentBottomPadding = if (isTv) 0.dp else navigationContentInset(appearanceState.navigationBarStyle, navigationBarPadding)
+    // Content fills the whole screen and scrolls under the transparent
+    // floating bar; scrollable screens reserve this inset at their end via
+    // StandardScreenPadding so the last item can still scroll clear.
+    val navigationContentBottomPadding = if (isTv) 0.dp else navigationBarFootprint(appearanceState.navigationBarStyle) + navigationBarPadding
     val navigationDestinations = remember(appearanceState.navigationItems) { navigationDestinationsFor(appearanceState.navigationItems) }
     // Browser authorization is user-initiated. Do not launch an external browser merely
     // because the backend returned an authorization URL; this keeps login inside the app
@@ -189,10 +193,12 @@ fun GitHubRockRoot(
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
                 Box(Modifier.fillMaxSize()) {
                     ProvideRockMotion(motionConfig) {
-                        NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
-                            MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
+                        CompositionLocalProvider(LocalNavigationBottomInset provides navigationContentBottomPadding) {
+                            NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
+                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout)
+                            }
+                            RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                         }
-                        RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                     }
                 }
             }
@@ -203,23 +209,6 @@ fun GitHubRockRoot(
                 .padding(start = 16.dp, end = 16.dp, bottom = (if (state.mode == null) navigationBarPadding else navigationContentBottomPadding) + 12.dp)
         )
     }
-}
-
-/** Reserve the exact bottom footprint of the overlay navigation plus the system navigation inset. */
-private fun navigationContentInset(
-    @Suppress("UNUSED_PARAMETER") style: NavigationBarStyle,
-    systemBottomInset: androidx.compose.ui.unit.Dp
-): androidx.compose.ui.unit.Dp {
-    // Transparent floating tabs sit cleanly over content with a compact foot-guard.
-    // Bar height + its top/bottom insets in RockNavigationChrome, plus a
-    // small guard so scrolling content (e.g. Settings cards) never slides
-    // underneath the floating bar.
-    val chromeFootprint = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 88.dp
-        NavigationBarStyle.DotIndicator -> 92.dp
-        else -> 102.dp
-    }
-    return chromeFootprint + systemBottomInset
 }
 
 @Composable

@@ -88,16 +88,21 @@ fun setupPreviousIndex(index: Int): Int = (index - 1).coerceAtLeast(0)
 
 /** Setup navigation choices mapped onto the real persisted navigation styles. */
 enum class SetupNavigationChoice(val label: String, val style: NavigationBarStyle) {
-    FloatingCapsule("Floating Capsule", NavigationBarStyle.Signature),
+    Signature("Signature", NavigationBarStyle.Signature),
+    Premium("Premium", NavigationBarStyle.Premium),
     Classic("Classic", NavigationBarStyle.Classic),
-    Minimal("Minimal", NavigationBarStyle.DotIndicator),
-    Glass("Glass", NavigationBarStyle.GlassDock),
-    Compact("Compact", NavigationBarStyle.Compact)
+    Compact("Compact", NavigationBarStyle.Compact),
+    IconOnly("Icon only", NavigationBarStyle.IconOnly),
+    GlassDock("Glass Dock", NavigationBarStyle.GlassDock),
+    NeonGlow("Neon Glow", NavigationBarStyle.NeonGlow),
+    PillLabel("Pill Label", NavigationBarStyle.PillLabel),
+    DotIndicator("Dot Indicator", NavigationBarStyle.DotIndicator),
+    GradientBar("Gradient Bar", NavigationBarStyle.GradientBar)
 }
 
 fun setupNavigationChoiceFor(style: NavigationBarStyle): SetupNavigationChoice =
     SetupNavigationChoice.entries.firstOrNull { it.style == style }
-        ?: SetupNavigationChoice.Glass
+        ?: SetupNavigationChoice.GlassDock
 
 /** True when the setup palette should use the dark luxury colours. */
 fun setupUsesDarkPalette(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
