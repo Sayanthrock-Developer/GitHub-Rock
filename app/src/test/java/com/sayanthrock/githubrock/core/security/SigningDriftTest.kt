@@ -18,7 +18,8 @@ class SigningDriftTest {
         expectedPackage: String? = "com.example.app",
         pkg: String? = "com.example.app",
         version: Long? = 20,
-        installedVersion: Long? = 10
+        installedVersion: Long? = 10,
+        deliberateDowngrade: Boolean = false
     ) = SigningDriftPolicy.assess(
         packageName = pkg,
         expectedPackageName = expectedPackage,
@@ -27,7 +28,8 @@ class SigningDriftTest {
         trustedCertificateSha256 = trustedCert,
         versionCode = version,
         installedVersionCode = installedVersion,
-        checksumVerified = checksumVerified
+        checksumVerified = checksumVerified,
+        deliberateDowngrade = deliberateDowngrade
     )
 
     @Test fun matchingCertificateAllows() {
@@ -86,6 +88,32 @@ class SigningDriftTest {
         assertEquals(SigningDriftStatus.DOWNGRADE, result.status)
         assertEquals(InstallDecision.BLOCK, result.decision)
         assertFalse(result.canBeApprovedByUser)
+    }
+
+    @Test fun deliberateDowngradeWithMatchingCertIsReviewable() {
+        val result = assess(version = 5, installedVersion = 10, deliberateDowngrade = true)
+        assertEquals(SigningDriftStatus.DOWNGRADE, result.status)
+        assertEquals(InstallDecision.REQUIRE_REVIEW, result.decision)
+        assertTrue(result.canBeApprovedByUser)
+    }
+
+    @Test fun deliberateDowngradeWrongPackageStillHardBlock() {
+        val result = assess(
+            pkg = "com.evil.app", version = 5, installedVersion = 10,
+            deliberateDowngrade = true
+        )
+        assertEquals(SigningDriftStatus.PACKAGE_MISMATCH, result.status)
+        assertEquals(InstallDecision.BLOCK, result.decision)
+        assertFalse(result.canBeApprovedByUser)
+    }
+
+    @Test fun deliberateDowngradeChangedCertStillNeedsCertReview() {
+        val result = assess(
+            current = stranger, version = 5, installedVersion = 10,
+            deliberateDowngrade = true
+        )
+        assertEquals(SigningDriftStatus.CERTIFICATE_CHANGED, result.status)
+        assertEquals(InstallDecision.REQUIRE_REVIEW, result.decision)
     }
 
     @Test fun unreadableCertificateRequiresReview() {
