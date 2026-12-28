@@ -440,10 +440,6 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
-    private companion object {
-        const val SILENT_CHECK_INTERVAL_MS = 15 * 60 * 1000L
-    }
-
     /**
      * Screenshot flow, for real: check all, then update one app at a time.
      * The next app is queued only after the current download reaches a
@@ -537,6 +533,7 @@ class TrackedAppsViewModel @Inject constructor(
     }
 
     companion object {
+        private const val SILENT_CHECK_INTERVAL_MS = 15 * 60 * 1000L
         val ACTIVE_DOWNLOAD_STATES = setOf(
             DownloadState.QUEUED, DownloadState.DOWNLOADING,
             DownloadState.RETRYING, DownloadState.VERIFYING
