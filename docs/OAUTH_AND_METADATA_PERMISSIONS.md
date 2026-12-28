@@ -18,10 +18,14 @@ POST bodies (fixed in the user-to-server audit).
   `scope=offline_access`, PKCE challenge, `prompt=select_account`);
   callback parsing is strict, state is constant-time checked, pending
   callbacks expire after 10 minutes, duplicates are ignored.
-- Classic OAuth fallback requests least-privilege scopes (`repo`,
-  `workflow`, `gist`, `read:user`, `user:email`, `read:org`,
-  `notifications`, `user:follow`); `delete_repo`/`admin:*` are never
-  requested. Private email needs `user:email` (or broader `user`).
+- Classic OAuth fallback requests every scope GitHub Rock can
+  genuinely use (`repo`, `workflow`, `gist`, `user`, `write:org`,
+  `notifications`, `write:discussion`, `project`, `write:packages`);
+  `user` includes `read:user`/`user:email`/`user:follow` and
+  `write:org` includes `read:org`. `delete_repo`/`admin:*` are never
+  requested, so repository deletion and admin-only controls stay on
+  GitHub itself. A saved account whose session expires or is revoked
+  is kept for sign-in again; only explicit logout/remove deletes it.
 - Expiring tokens refresh single-flight with rotation; a refresh is
   never retried on a second path, so there is no refresh loop.
   Sessions persist per account in Keystore-backed storage.

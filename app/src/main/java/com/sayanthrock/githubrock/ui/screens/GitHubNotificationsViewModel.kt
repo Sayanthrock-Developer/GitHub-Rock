@@ -98,7 +98,7 @@ class GitHubNotificationsViewModel @Inject constructor(private val repository: G
         markingAllRead = true
         viewModelScope.launch {
             try {
-                runCatching { repository.markAllRead() }
+                runCatching { repository.markAllRead(_state.value.items.mapNotNull { it.updatedAt }.maxOrNull()) }
                     .onSuccess { ok -> if (ok) _state.update { s -> s.copy(items = s.items.map { it.copy(unread = false) }, actionError = null) } else _state.update { it.copy(actionError = "GitHub could not mark notifications as read.") } }
                     .onFailure { error -> _state.update { state -> state.copy(actionError = message(error)) } }
             } finally {

@@ -108,9 +108,16 @@ class GitHubNotificationsRepository @Inject constructor(
         }.isSuccess
     }
 
-    suspend fun markAllRead(): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Mark everything read up to [lastReadAt] (the newest thread the user
+     * actually saw), so a notification arriving during the tap is not
+     * silently marked read unseen. Null marks up to now.
+     */
+    suspend fun markAllRead(lastReadAt: String? = null): Boolean = withContext(Dispatchers.IO) {
         requireSession()
-        githubApi.markNotificationsRead().isSuccessful.also { ok ->
+        val body = if (lastReadAt.isNullOrBlank()) JsonObject(emptyMap())
+            else JsonObject(mapOf("last_read_at" to JsonPrimitive(lastReadAt)))
+        githubApi.markNotificationsRead(body).isSuccessful.also { ok ->
             if (ok) systemNotifications.cancelAllGitHub()
         }
     }
