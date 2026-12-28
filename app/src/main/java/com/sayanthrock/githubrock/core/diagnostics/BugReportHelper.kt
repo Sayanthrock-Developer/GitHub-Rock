@@ -36,7 +36,7 @@ object BugReportHelper {
     ): String {
         val trimmed = rawTitle.trim()
         if (trimmed.isEmpty()) return ""
-        return if (trimmed.startsWith("[")) trimmed else "${category.titlePrefix}: $trimmed"
+        return if (trimmed.startsWith(category.titlePrefix)) trimmed else "${category.titlePrefix}: $trimmed"
     }
 
     fun buildIssueBody(

@@ -51,7 +51,7 @@ class AppCacheAndBugReportTest {
         assertEquals("[Feature]: Dark OLED mode", BugReportHelper.formatIssueTitle("Dark OLED mode", FeedbackCategory.FeatureRequest))
         assertEquals("[Change request]: Move button", BugReportHelper.formatIssueTitle("Move button", FeedbackCategory.ChangeRequest))
         assertEquals("[Feedback]: General note", BugReportHelper.formatIssueTitle("General note", FeedbackCategory.Other))
-        assertEquals("[UI]: Existing prefix", BugReportHelper.formatIssueTitle("[UI]: Existing prefix", FeedbackCategory.Bug))
+        assertEquals("[Bug]: [UI]: Existing prefix", BugReportHelper.formatIssueTitle("[UI]: Existing prefix", FeedbackCategory.Bug))
         assertEquals("", BugReportHelper.formatIssueTitle("   ", FeedbackCategory.Bug))
     }
 
