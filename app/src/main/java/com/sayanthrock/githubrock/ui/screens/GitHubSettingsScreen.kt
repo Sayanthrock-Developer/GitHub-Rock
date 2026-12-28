@@ -276,6 +276,7 @@ fun GitHubSettingsScreen(
             item {
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.CloudDownload, "Downloads & library", "Downloaded releases, artifacts, and APKs") { onOpenDownloads() }
+                    SettingsBackupRows()
                 }
             }
 
