@@ -660,7 +660,7 @@ class GitHubAppUpdateRepository @Inject constructor(
 
         /**
          * Parses real version strings and release tags, including a channel
-         * label before the version (stable-1.2.3, beta_v2, release-2026.1)
+         * label before the version (stable-1.2.3, beta_v2, release-2026.1, nightly-20261228 (Komi #1372: a nightly tag must not parse as unknown and read as a downgrade))
          * and real APK versionName suffixes (1.2.3 (45), 1.2.3+45).
          * A bare date-like or hash-like token is not treated as a version
          * unless it is the whole tag or follows a channel label.
@@ -675,7 +675,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                     // Single-number version after a channel label, e.g.
                     // stable-2, beta_v3, or a plain v2 tag.
                     val labelled = Regex(
-                        "(?i)(?:^|[-_ ])(?:stable|beta|alpha|rc|release|channel|prod|production|final|v)[-_ ]?v?(\\d+)(?:[-+].*)?$"
+                        "(?i)(?:^|[-_ ])(?:stable|beta|alpha|rc|release|channel|prod|production|final|nightly|dev|canary|snapshot|preview|insider|experimental|pre|v)[-_ ]?v?(\\d+)(?:[-+].*)?$"
                     ).find(raw)
                     val plain = Regex("(?i)^v?(\\d+)(?:[-+].*)?$").find(raw)
                     val number = labelled?.groupValues?.get(1) ?: plain?.groupValues?.get(1)
