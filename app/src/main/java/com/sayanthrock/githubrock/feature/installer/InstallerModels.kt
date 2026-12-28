@@ -34,7 +34,16 @@ data class InstallRequest(
 )
 
 sealed interface InstallOutcome {
-    data class Started(val mode: InstallerMode, val sessionId: Int? = null) : InstallOutcome
+    data class Started(
+        val mode: InstallerMode,
+        val sessionId: Int? = null,
+        /** True if the package was already installed before this install
+         *  started (so this is an update), false for a fresh install, null
+         *  when the package could not be determined beforehand. Captured
+         *  before the install session commits. Started is not success:
+         *  Android may still prompt or fail afterwards. */
+        val wasInstalledBeforeInstall: Boolean? = null
+    ) : InstallOutcome
     data class NeedsAuthorization(val mode: InstallerMode, val message: String) : InstallOutcome
     data class FellBackToStandard(val reason: String) : InstallOutcome
     data class Failed(val message: String) : InstallOutcome
@@ -75,4 +84,37 @@ object InstallerSelection {
             "${preferred.name} is installed but not running. Start it, or installs will use the standard installer."
         else -> "${preferred.name} was not detected. Installs will use the standard installer."
     }
+}
+
+/**
+ * Fresh-install vs update runtime-permissions note (unit-tested).
+ *
+ * Silent/privileged installs do not grant runtime permissions: since
+ * ShizukuPlus 13.7.0.r3601 its silent installs grant none, and GitHub
+ * Rock's own Shizuku session sets no grant-all-permissions flag either.
+ * A fresh install therefore starts with no runtime permissions and the
+ * app asks on first open; an update keeps permissions already granted.
+ * This note only explains that - it never grants anything.
+ */
+object InstallPermissionsNote {
+    const val FRESH_INSTALL =
+        "New install: this app starts with no runtime permissions. " +
+            "After it installs, open it and grant the permissions it asks " +
+            "for - they are not granted automatically."
+    const val UPDATE =
+        "Update: the app keeps the runtime permissions you already " +
+            "granted it."
+    const val UNKNOWN =
+        "If this is a new install, the app starts with no runtime " +
+            "permissions - open it after installing and grant what it " +
+            "asks for. If it is an update, it keeps the permissions you " +
+            "already granted."
+
+    /** [wasInstalledBeforeInstall] null = could not be determined. */
+    fun forInstall(wasInstalledBeforeInstall: Boolean?): String =
+        when (wasInstalledBeforeInstall) {
+            true -> UPDATE
+            false -> FRESH_INSTALL
+            null -> UNKNOWN
+        }
 }
