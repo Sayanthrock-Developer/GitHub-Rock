@@ -565,14 +565,62 @@ private fun AccessPanel(onOpenGitHubUrl: (String) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Grant organization access on GitHub"))
             }
+            GitHubAppConfig.reviewAccessUrl?.let { reviewUrl ->
+                OutlinedButton(
+                    onClick = { onOpenGitHubUrl(reviewUrl) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(RockIcon.OpenInNew.vector(), null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("Review or revoke app access"))
+                }
+            }
             OutlinedButton(
-                onClick = { onOpenGitHubUrl("https://github.com/settings/security") },
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.authorizedAppsUrl) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(RockIcon.OpenInNew.vector(), null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Authorized apps"))
+            }
+            OutlinedButton(
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.personalAccessTokensUrl) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(RockIcon.OpenInNew.vector(), null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Personal access tokens"))
+            }
+            OutlinedButton(
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.sshAndGpgKeysUrl) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(RockIcon.OpenInNew.vector(), null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("SSH and GPG keys"))
+            }
+            OutlinedButton(
+                onClick = { onOpenGitHubUrl(GitHubAppConfig.securitySettingsUrl) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(RockIcon.OpenInNew.vector(), null)
                 Spacer(Modifier.width(8.dp))
                 Text(tr("Open GitHub security settings"))
             }
+            Text(
+                tr("Editing works only where all three allow it: your own GitHub permission, Sayanth Rock Mobile's permissions, and the repositories or organizations where it is installed."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                tr("App permissions needed: ") + GitHubAppConfig.requiredPermissions.joinToString(", "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                tr("GitHub does not offer a notifications permission for GitHub Apps. Notifications need a personal access token or classic OAuth sign-in. Dangerous scopes such as delete_repo and admin access are never requested."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

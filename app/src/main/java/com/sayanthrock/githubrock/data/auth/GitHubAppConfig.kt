@@ -39,6 +39,12 @@ object GitHubAppConfig {
     val publicPageUrl: String get() = "https://github.com/apps/$slug"
     val installUrl: String get() = "https://github.com/apps/$slug/installations/new"
     val manageInstallationsUrl: String get() = "https://github.com/settings/installations"
+
+    /** Every GitHub-side access control the user may need to edit. */
+    val authorizedAppsUrl: String get() = "https://github.com/settings/applications"
+    val personalAccessTokensUrl: String get() = "https://github.com/settings/tokens"
+    val sshAndGpgKeysUrl: String get() = "https://github.com/settings/keys"
+    val securitySettingsUrl: String get() = "https://github.com/settings/security"
     /** Review or revoke this app's access for the signed-in user. */
     val reviewAccessUrl: String? get() = clientId.takeIf { it.isNotBlank() }?.let { "https://github.com/settings/connections/applications/$it" }
 
