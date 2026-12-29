@@ -482,7 +482,7 @@ class DownloadWorker @AssistedInject constructor(
                         val speed = if (elapsedSeconds > 0.0) ((downloaded - lastSampleBytes) / elapsedSeconds).toLong() else 0L
                         val eta = if (speed > 0L && totalBytes > downloaded) (totalBytes - downloaded + speed - 1L) / speed else null
                         repository.updateProgress(id, DownloadState.DOWNLOADING, downloaded, totalBytes, target.absolutePath, expectedSha, speed, eta, null)
-                        runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes)) }
+                        runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes, speed, eta)) }
                         lastPublished = downloaded
                         lastSampleBytes = downloaded
                         lastSampleAt = now
@@ -494,7 +494,7 @@ class DownloadWorker @AssistedInject constructor(
         val elapsedSeconds = (now - lastSampleAt) / 1_000_000_000.0
         val speed = if (elapsedSeconds > 0.0) ((downloaded - lastSampleBytes) / max(elapsedSeconds, 0.001)).toLong() else 0L
         repository.updateProgress(id, DownloadState.DOWNLOADING, downloaded, totalBytes, target.absolutePath, expectedSha, speed, null, null)
-        runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes)) }
+        runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes, speed, null)) }
     }
 
     private fun parseContentRange(value: String): Triple<Long, Long, Long>? {
@@ -506,14 +506,47 @@ class DownloadWorker @AssistedInject constructor(
         return Triple(start, end, total)
     }
 
-    private fun downloadForegroundInfo(downloadId: Long, fileName: String, downloadedBytes: Long, totalBytes: Long, waitingForServer: Boolean = false): ForegroundInfo {
+    private fun downloadForegroundInfo(
+        downloadId: Long,
+        fileName: String,
+        downloadedBytes: Long,
+        totalBytes: Long,
+        speedBytesPerSecond: Long = 0L,
+        etaSeconds: Long? = null,
+        waitingForServer: Boolean = false
+    ): ForegroundInfo {
         ensureDownloadChannel()
         val hasKnownTotal = totalBytes > 0
-        val percent = if (hasKnownTotal) (downloadedBytes.coerceAtLeast(0) * 100 / totalBytes).toInt().coerceIn(0, 100) else 0
+        val downloaded = downloadedBytes.coerceAtLeast(0L)
+        val percent = if (hasKnownTotal) (downloaded * 100 / totalBytes).toInt().coerceIn(0, 100) else 0
+        val detail = when {
+            hasKnownTotal -> "$percent% \u00b7 ${formatBytes(downloaded)} of ${formatBytes(totalBytes)} \u00b7 ${formatBytes((totalBytes - downloaded).coerceAtLeast(0L))} left"
+            waitingForServer -> "Waiting for server\u2026"
+            downloaded > 0L -> "${formatBytes(downloaded)} downloaded"
+            else -> "Preparing download"
+        }
+        val speedEta = listOfNotNull(
+            speedBytesPerSecond.takeIf { it > 0L }?.let { "${formatBytes(it)}/s" },
+            etaSeconds?.takeIf { it >= 0L }?.let { "${formatEta(it)} left" }
+        ).joinToString(" \u00b7 ")
+        val launchIntent = applicationContext.packageManager
+            .getLaunchIntentForPackage(applicationContext.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val contentIntent = launchIntent?.let {
+            PendingIntent.getActivity(
+                applicationContext, notificationId(downloadId), it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
         val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Downloading $fileName")
-            .setContentText(if (hasKnownTotal) "$percent% complete" else if (waitingForServer) "Waiting for server…" else "Preparing download")
+            .setContentText(detail)
+            .apply {
+                if (speedEta.isNotBlank()) setSubText(speedEta)
+                contentIntent?.let(::setContentIntent)
+            }
+            .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(detail, speedEta).filter { it.isNotBlank() }.joinToString("\n")))
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
@@ -522,6 +555,22 @@ class DownloadWorker @AssistedInject constructor(
             .build()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ForegroundInfo(notificationId(downloadId), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(notificationId(downloadId), notification)
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        val safe = bytes.coerceAtLeast(0L).toDouble()
+        return when {
+            safe >= 1024 * 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f GB", safe / (1024 * 1024 * 1024))
+            safe >= 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", safe / (1024 * 1024))
+            safe >= 1024 -> String.format(java.util.Locale.US, "%.1f KB", safe / 1024)
+            else -> "${safe.toLong()} B"
+        }
+    }
+
+    private fun formatEta(seconds: Long): String = when {
+        seconds < 60L -> "$seconds sec"
+        seconds < 3600L -> "${seconds / 60} min ${seconds % 60} sec"
+        else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
     }
 
     private fun verifyingForegroundInfo(downloadId: Long, fileName: String, percent: Int): ForegroundInfo {

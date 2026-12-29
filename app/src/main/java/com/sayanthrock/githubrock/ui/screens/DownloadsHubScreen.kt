@@ -231,6 +231,13 @@ fun DownloadsHubScreen(
                                     if (updateSession.running) {
                                         if (percent != null) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                                         else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        currentRow?.let { row ->
+                                            Text(
+                                                downloadProgressText(row),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         OutlinedButton(onClick = trackedAppsViewModel::cancelUpdateAll,
                                             modifier = Modifier.fillMaxWidth()) { Text(tr("Cancel")) }
                                     } else if (!updateSession.checking) {
