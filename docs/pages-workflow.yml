@@ -1,0 +1,129 @@
+name: Deploy GitHub Rock website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/index.html"
+      - "docs/sitemap.xml"
+      - "docs/robots.txt"
+      - "web/**"
+      - "tools/web/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "docs/index.html"
+      - "docs/sitemap.xml"
+      - "docs/robots.txt"
+      - "web/**"
+      - "tools/web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate website and PWA
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Assemble one Pages site
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/web
+          # SEO/search landing page at the site root.
+          cp docs/index.html _site/index.html
+          cp docs/sitemap.xml _site/sitemap.xml
+          cp docs/robots.txt _site/robots.txt
+          cp docs/analytics-config.js docs/analytics.js _site/
+          # Installable PWA companion under /web/.
+          cp web/index.html web/manifest.webmanifest web/sw.js web/icon.svg web/analytics-config.js web/analytics.js _site/web/
+          # No custom domain is configured: never ship a CNAME.
+          test ! -e _site/CNAME
+
+      - name: Verify assembled site
+        shell: bash
+        run: |
+          set -euo pipefail
+          required_files=(
+            _site/index.html
+            _site/sitemap.xml
+            _site/robots.txt
+            _site/web/index.html
+            _site/web/manifest.webmanifest
+            _site/web/sw.js
+            _site/web/icon.svg
+            _site/analytics-config.js
+            _site/analytics.js
+            _site/web/analytics-config.js
+            _site/web/analytics.js
+          )
+          for file in "${required_files[@]}"; do
+            test -f "$file" || {
+              echo "::error title=Missing website file::$file was not found."
+              exit 1
+            }
+          done
+          grep -q 'rel="canonical" href="https://sayanthrock-developer.github.io/GitHub-Rock/"' _site/index.html
+          grep -q 'href="web/"' _site/index.html
+          grep -q '<loc>https://sayanthrock-developer.github.io/GitHub-Rock/</loc>' _site/sitemap.xml
+          grep -q '<loc>https://sayanthrock-developer.github.io/GitHub-Rock/web/</loc>' _site/sitemap.xml
+          grep -q 'Sitemap: https://sayanthrock-developer.github.io/GitHub-Rock/sitemap.xml' _site/robots.txt
+          node --check _site/web/sw.js
+          node --check _site/analytics.js
+          node --check _site/web/analytics.js
+          grep -q 'GITHUB_ROCK_GA_MEASUREMENT_ID = ""' _site/analytics-config.js || grep -Eq 'GITHUB_ROCK_GA_MEASUREMENT_ID = "G-[A-Z0-9]+"' _site/analytics-config.js
+          jq empty _site/web/manifest.webmanifest
+          node tools/web/test-pwa-installability.mjs _site/web
+
+      - name: Upload assembled site for deploy
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-site
+          path: _site
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy website
+    if: github.event_name != 'pull_request'
+    needs: validate
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download assembled site
+        uses: actions/download-artifact@v4
+        with:
+          name: pages-site
+          path: _site
+
+      # GitHub Pages must be enabled once in Repository Settings with
+      # Build and deployment -> Source set to "GitHub Actions".
+      # A workflow GITHUB_TOKEN cannot create the Pages site itself.
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload static website
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

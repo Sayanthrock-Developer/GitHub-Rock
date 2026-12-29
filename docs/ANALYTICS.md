@@ -12,13 +12,10 @@ app, in the Google Analytics app — free, and only with visitor consent.
 - The consent code is ready in `docs/analytics.js` (Pages landing page,
   PR #590) and `web/analytics.js` (installable PWA, PR #587). It activates
   only when a measurement ID is filled in and a visitor taps **Allow**.
-- Wiring note: `docs/index.html` (#590) and `web/index.html` (#587) are
-  not on `main` yet, so this change deliberately does not edit them and
-  cannot conflict with those merges. After #587 and #590 merge, add these
-  two lines before `</body>` in both index files (same folder):
-  `<script src="analytics-config.js"></script>` then
-  `<script src="analytics.js"></script>`. Until those lines exist and an
-  ID is filled in, analytics is prepared but not counting — do not claim
+- Wiring: both `docs/index.html` and `web/index.html` load
+  `analytics-config.js` then `analytics.js` before `</body>`, and the
+  Pages workflow copies both scripts next to each page. Until an ID is
+  filled in, analytics is prepared but not counting — do not claim
   otherwise.
 
 ## Owner setup (free, one time)
