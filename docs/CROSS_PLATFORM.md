@@ -30,9 +30,11 @@ or token.
 ### Publish it free with GitHub Pages
 
 1. Merge this change.
-2. Repository Settings > Pages > Deploy from a branch > `main`, folder
-   `/web` if offered, otherwise publish `web/` with a Pages workflow.
-3. Open the Pages URL on each device and install as above.
+2. Repository Settings > Pages > Build and deployment > Source:
+   **GitHub Actions** (one-time, free). The Pages workflow publishes the
+   SEO landing page at the site root and this PWA under `/web/`.
+3. Open `https://sayanthrock-developer.github.io/GitHub-Rock/web/` on each
+   device and install as above.
 
 ## Native apps per platform: honest limits
 

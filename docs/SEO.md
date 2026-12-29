@@ -18,9 +18,13 @@ real, free steps that help; it does not promise a position.
 
 ## Owner steps (repository settings — cannot be done in a pull request)
 
-1. **GitHub Pages:** Settings → Pages → Source: deploy from branch `main`,
-   folder `/docs`. The site then lives at
-   `https://sayanthrock-developer.github.io/GitHub-Rock/`.
+1. **GitHub Pages:** Settings → Pages → Build and deployment → Source:
+   **GitHub Actions**. The Pages workflow assembles one site: this landing
+   page, `sitemap.xml` and `robots.txt` at the root, and the installable
+   PWA companion under `/web/`. The site then lives at
+   `https://sayanthrock-developer.github.io/GitHub-Rock/` and the web app at
+   `https://sayanthrock-developer.github.io/GitHub-Rock/web/`.
+   No custom domain / CNAME is configured.
 2. **Repository description** (short, keyword-rich; the current one is long):
    `Free open-source GitHub client for Android — repos, issues, PRs, Actions, release APK downloads and app updates. Kotlin + Jetpack Compose.`
 3. **Website field:** set it to the Pages URL above.

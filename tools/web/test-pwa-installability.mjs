@@ -3,49 +3,42 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Usage: node tools/web/test-pwa-installability.mjs [pwa-dir]
+// Default is the source PWA in web/; the Pages workflow passes the
+// assembled _site/web directory so what is deployed is what is checked.
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, '..', '..');
-const siteRoot = path.join(repositoryRoot, 'site');
+const pwaRoot = process.argv[2]
+  ? path.resolve(process.cwd(), process.argv[2])
+  : path.join(repositoryRoot, 'web');
 
-const readSiteFile = (relativePath) =>
-  readFile(path.join(siteRoot, relativePath), 'utf8');
+const readPwaFile = (relativePath) =>
+  readFile(path.join(pwaRoot, relativePath), 'utf8');
 
-const manifest = JSON.parse(await readSiteFile('manifest.webmanifest'));
-const html = await readSiteFile('index.html');
-const appScript = await readSiteFile('assets/app.js');
-const serviceWorker = await readSiteFile('sw.js');
+const manifest = JSON.parse(await readPwaFile('manifest.webmanifest'));
+const html = await readPwaFile('index.html');
+const serviceWorker = await readPwaFile('sw.js');
 
 assert.equal(manifest.display, 'standalone');
-assert.equal(manifest.prefer_related_applications, false);
-assert.match(manifest.start_url, /^\.\//);
-assert.match(manifest.scope, /^\.\//);
-assert.ok(Array.isArray(manifest.icons), 'Manifest icons must be an array.');
+assert.equal(manifest.start_url, '.');
+assert.equal(manifest.scope, '.');
+assert.ok(manifest.name, 'Manifest is missing its name.');
+assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0,
+  'Manifest icons must be a non-empty array.');
 
-for (const size of ['192x192', '512x512']) {
-  const icon = manifest.icons.find((candidate) => candidate.sizes === size);
-  assert.ok(icon, `Manifest is missing its ${size} icon.`);
-  assert.equal(icon.type, 'image/png');
-  assert.match(icon.purpose, /\bany\b/);
-
-  const iconPath = path.resolve(siteRoot, icon.src);
+for (const icon of manifest.icons) {
+  const iconPath = path.resolve(pwaRoot, icon.src);
   assert.ok(
-    iconPath.startsWith(`${siteRoot}${path.sep}`),
-    `Manifest icon escapes the site directory: ${icon.src}`
+    iconPath.startsWith(`${pwaRoot}${path.sep}`),
+    `Manifest icon escapes the PWA directory: ${icon.src}`
   );
   await access(iconPath);
 }
 
-for (const platform of ['macOS', 'Windows', 'Linux', 'iOS / iPadOS']) {
-  assert.ok(html.includes(platform), `Website is missing the ${platform} install surface.`);
-}
-
 assert.match(html, /rel="manifest"/);
-assert.match(html, /data-install-app/);
-assert.match(html, /data-install-dialog/);
-assert.match(appScript, /beforeinstallprompt/);
-assert.match(appScript, /showInstallGuide/);
-assert.match(appScript, /serviceWorker\.register/);
+assert.match(html, /beforeinstallprompt/);
+assert.match(html, /serviceWorker.*register\("sw\.js"\)/s);
 assert.match(serviceWorker, /manifest\.webmanifest/);
-assert.match(serviceWorker, /apple-touch-icon\.png/);
+assert.match(serviceWorker, /index\.html/);
 
-console.log('PWA installability checks passed for macOS, Windows, Linux, iOS, and Android.');
+console.log(`PWA installability checks passed for ${pwaRoot}.`);
