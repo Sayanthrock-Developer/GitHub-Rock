@@ -17,6 +17,8 @@ import com.sayanthrock.githubrock.core.util.RepositoryReadmePolicy
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
+import com.sayanthrock.githubrock.data.repository.OfflineRepositoryCache
+import com.sayanthrock.githubrock.data.repository.isOfflineSnapshotFailure
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -62,7 +64,9 @@ data class RepositoryHubState(
     val forkOwnersLoading: Boolean = false,
     val forkBusy: Boolean = false,
     val forkError: String? = null,
-    val createdFork: GitHubRepositoryModel? = null
+    val createdFork: GitHubRepositoryModel? = null,
+    /** Set when the screen shows a saved offline copy instead of live data. */
+    val offlineSavedAtEpochMillis: Long? = null
 )
 
 @HiltViewModel
@@ -72,7 +76,8 @@ class RepositoryHubViewModel @Inject constructor(
     private val translationService: GoogleTranslationService,
     private val appPreferences: AppPreferences,
     private val trackedAppDao: TrackedAppDao,
-    private val tokenStore: TokenStore
+    private val tokenStore: TokenStore,
+    private val offlineCache: OfflineRepositoryCache
 ) : ViewModel() {
     private val owner: String = checkNotNull(savedStateHandle["owner"])
     private val repoName: String = checkNotNull(savedStateHandle["repo"])
@@ -376,7 +381,8 @@ class RepositoryHubViewModel @Inject constructor(
                 contributorsError = null,
                 error = null,
                 releasesError = null,
-                readmeError = null
+                readmeError = null,
+                offlineSavedAtEpochMillis = null
             )
         }
 
@@ -390,6 +396,36 @@ class RepositoryHubViewModel @Inject constructor(
         val resolvedRepository = repositoryResult.getOrNull()
 
         if (resolvedRepository == null) {
+            // Offline fallback only when the network itself failed. An HTTP
+            // answer (404/403) stays an error so revoked private access or a
+            // deleted repository is never masked by a saved copy.
+            val failure = repositoryResult.exceptionOrNull()
+            val snapshot = if (failure?.isOfflineSnapshotFailure() == true) {
+                offlineCache.hubSnapshot(owner, repoName)
+            } else {
+                null
+            }
+            if (snapshot != null) {
+                currentRepositoryId = snapshot.repository.id
+                _state.update {
+                    it.copy(
+                        repository = snapshot.repository,
+                        releases = snapshot.releases,
+                        readme = snapshot.readme,
+                        loading = false,
+                        releasesLoading = false,
+                        readmeLoading = false,
+                        contributors = emptyList(),
+                        contributorsLoading = false,
+                        contributorsError = "Contributors are not part of the saved offline copy.",
+                        error = null,
+                        releasesError = null,
+                        readmeError = null,
+                        offlineSavedAtEpochMillis = snapshot.savedAtEpochMillis
+                    )
+                }
+                return
+            }
             _state.update {
                 it.copy(
                     loading = false,
@@ -443,15 +479,56 @@ class RepositoryHubViewModel @Inject constructor(
             }
             val contributorsResult = contributorsDeferred.await()
             val readmeResult = readmeDeferred.await()
-            val readme = readmeResult.getOrNull()?.takeIf(String::isNotBlank)
+            var readme = readmeResult.getOrNull()?.takeIf(String::isNotBlank)
+            var releases = releasesResult.getOrDefault(emptyList())
+            var releasesError = releasesResult.exceptionOrNull()?.let {
+                "Release information is temporarily unavailable."
+            }
+            var readmeError = RepositoryReadmePolicy.errorMessage(
+                readme = readme,
+                failure = readmeResult.exceptionOrNull(),
+                branch = resolvedRepository.defaultBranch
+            )
+            var offlineSavedAt: Long? = null
+
+            val readmeFailure = readmeResult.exceptionOrNull()
+            val readmeKnown = readmeResult.isSuccess ||
+                (readmeFailure != null && RepositoryReadmePolicy.isMissing(readmeFailure))
+            if (releasesResult.isSuccess && readmeKnown &&
+                resolvedRepository.fullName.equals("$owner/$repoName", ignoreCase = true)
+            ) {
+                // Successful hub load: keep repo + README + releases for
+                // offline reading. A 404 README is a known "no README",
+                // saved as null instead of blocking the snapshot.
+                offlineCache.saveHub(resolvedRepository, readme, releases)
+            } else if (
+                releasesResult.exceptionOrNull()?.isOfflineSnapshotFailure() == true ||
+                readmeFailure?.isOfflineSnapshotFailure() == true
+            ) {
+                // Transport failure only: fill the failed parts from the
+                // saved copy. HTTP failures keep their error above.
+                offlineCache.hubSnapshot(owner, repoName)?.let { snapshot ->
+                    if (releasesResult.exceptionOrNull()?.isOfflineSnapshotFailure() == true) {
+                        releases = snapshot.releases
+                        releasesError = null
+                    }
+                    if (readmeFailure?.isOfflineSnapshotFailure() == true) {
+                        readme = snapshot.readme
+                        readmeError = RepositoryReadmePolicy.errorMessage(
+                            readme = readme,
+                            failure = null,
+                            branch = resolvedRepository.defaultBranch
+                        )
+                    }
+                    offlineSavedAt = snapshot.savedAtEpochMillis
+                }
+            }
 
             _state.update { current ->
                 current.copy(
-                    releases = releasesResult.getOrDefault(emptyList()),
+                    releases = releases,
                     releasesLoading = false,
-                    releasesError = releasesResult.exceptionOrNull()?.let {
-                        "Release information is temporarily unavailable."
-                    },
+                    releasesError = releasesError,
                     readme = readme,
                     readmeLoading = false,
                     contributors = contributorsResult.getOrDefault(emptyList()),
@@ -459,17 +536,14 @@ class RepositoryHubViewModel @Inject constructor(
                     contributorsError = contributorsResult.exceptionOrNull()?.let {
                         "Contributors are temporarily unavailable."
                     },
-                    readmeError = RepositoryReadmePolicy.errorMessage(
-                        readme = readme,
-                        failure = readmeResult.exceptionOrNull(),
-                        branch = resolvedRepository.defaultBranch
-                    )
+                    readmeError = readmeError,
+                    offlineSavedAtEpochMillis = offlineSavedAt
                 )
             }
             // Auto-translate release notes after loading, switching app/repository,
             // or retrying, when a translation language is already chosen.
             val target = _state.value.whatsNewTranslationTarget
-            if (!target.isNullOrBlank()) {
+            if (!target.isNullOrBlank() && offlineSavedAt == null) {
                 _state.value.releases.firstOrNull { !it.draft }?.let { translateWhatsNew(it, target) }
             }
         }

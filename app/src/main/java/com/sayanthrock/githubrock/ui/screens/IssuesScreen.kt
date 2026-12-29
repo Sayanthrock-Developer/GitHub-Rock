@@ -56,6 +56,9 @@ import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
 import com.sayanthrock.githubrock.core.model.IssueComment
 import com.sayanthrock.githubrock.core.model.IssueReactionSummary
 import com.sayanthrock.githubrock.data.repository.GitHubIssuesRepository
+import com.sayanthrock.githubrock.data.repository.OfflineRepositoryCache
+import com.sayanthrock.githubrock.data.repository.isOfflineSnapshotFailure
+import com.sayanthrock.githubrock.data.repository.offlineSavedCopyLabel
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.CommentDraftKey
 import kotlinx.coroutines.flow.first
@@ -89,12 +92,15 @@ data class IssuesUiState(
     val artifactsLoading: Boolean = false,
     val artifactsError: String? = null,
     val commentDraft: String = "",
-    val error: String? = null
+    val error: String? = null,
+    /** Set when the list shows a saved offline copy instead of live data. */
+    val offlineSavedAtEpochMillis: Long? = null
 )
 
 @HiltViewModel
 class IssuesViewModel @Inject constructor(
     private val repository: GitHubIssuesRepository,
+    private val offlineCache: OfflineRepositoryCache,
     private val preferences: AppPreferences,
     private val savedStateHandle: androidx.lifecycle.SavedStateHandle
 ) : ViewModel() {
@@ -252,11 +258,46 @@ class IssuesViewModel @Inject constructor(
     fun retry() = load(_state.value.selected)
 
     private fun load(state: IssueListState) {
+        val stateName = if (state == IssueListState.OPEN) "open" else "closed"
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            runCatching { repository.issues(owner, repo, if (state == IssueListState.OPEN) "open" else "closed") }
-                .onSuccess { issues -> _state.update { it.copy(issues = issues, loading = false) } }
-                .onFailure { error -> _state.update { it.copy(issues = emptyList(), loading = false, error = friendlyError(error)) } }
+            _state.update { it.copy(loading = true, error = null, offlineSavedAtEpochMillis = null) }
+            runCatching { repository.issues(owner, repo, stateName) }
+                .onSuccess { issues ->
+                    // Keep the first page for offline reading.
+                    offlineCache.saveIssues(owner, repo, stateName, issues)
+                    _state.update {
+                        if (it.selected == state) {
+                            it.copy(issues = issues, loading = false, offlineSavedAtEpochMillis = null)
+                        } else it
+                    }
+                }
+                .onFailure { error ->
+                    // Saved copy only when the network itself failed; an HTTP
+                    // answer (403/404) keeps its error so revoked private
+                    // access is never masked.
+                    val snapshot = if (error.isOfflineSnapshotFailure()) {
+                        offlineCache.issuesSnapshot(owner, repo, stateName)
+                    } else {
+                        null
+                    }
+                    _state.update {
+                        when {
+                            it.selected != state -> it
+                            snapshot != null -> it.copy(
+                                issues = snapshot.issues,
+                                loading = false,
+                                error = null,
+                                offlineSavedAtEpochMillis = snapshot.savedAtEpochMillis
+                            )
+                            else -> it.copy(
+                                issues = emptyList(),
+                                loading = false,
+                                error = friendlyError(error),
+                                offlineSavedAtEpochMillis = null
+                            )
+                        }
+                    }
+                }
         }
     }
 }
@@ -279,6 +320,14 @@ fun IssuesScreen(onBack: () -> Unit, viewModel: IssuesViewModel = hiltViewModel(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = state.selected == IssueListState.OPEN, onClick = { viewModel.select(IssueListState.OPEN) }, label = { Text(tr("Open")) }, leadingIcon = { Icon(RockIcon.Error.vector(), null, Modifier.size(18.dp)) })
                 FilterChip(selected = state.selected == IssueListState.CLOSED, onClick = { viewModel.select(IssueListState.CLOSED) }, label = { Text(tr("Closed")) }, leadingIcon = { Icon(RockIcon.Check.vector(), null, Modifier.size(18.dp)) })
+            }
+            state.offlineSavedAtEpochMillis?.let { savedAt ->
+                Text(
+                    offlineSavedCopyLabel(savedAt),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             state.error?.let { error ->
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
