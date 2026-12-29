@@ -35,7 +35,7 @@ class FirebaseGitHubAuthTest {
     fun `firebase provider targets github with full safe scopes`() {
         assertEquals("github.com", FirebaseGitHubAuthClient.GITHUB_PROVIDER_ID)
         assertEquals(
-            listOf("repo", "workflow", "gist", "user", "write:org", "notifications", "write:discussion", "project", "write:packages"),
+            listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "read:discussion", "read:project", "read:packages"),
             FirebaseGitHubAuthClient.GITHUB_SCOPES
         )
         assertTrue(FirebaseGitHubAuthClient.GITHUB_SCOPES.none { OAuthScopes.isDangerous(it) })

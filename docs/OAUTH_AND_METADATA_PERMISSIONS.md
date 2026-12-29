@@ -19,10 +19,10 @@ POST bodies (fixed in the user-to-server audit).
   callback parsing is strict, state is constant-time checked, pending
   callbacks expire after 10 minutes, duplicates are ignored.
 - Classic OAuth fallback requests every scope GitHub Rock can
-  genuinely use (`repo`, `workflow`, `gist`, `user`, `write:org`,
-  `notifications`, `write:discussion`, `project`, `write:packages`);
+  genuinely use (`repo`, `workflow`, `gist`, `user`, `read:org`,
+  `notifications`, `read:discussion`, `read:project`, `read:packages`);
   `user` includes `read:user`/`user:email`/`user:follow` and
-  `write:org` includes `read:org`. `delete_repo`/`admin:*` are never
+  Discussions/projects/packages are list/open only, so read scopes are enough. `delete_repo`/`admin:*` are never
   requested, so repository deletion and admin-only controls stay on
   GitHub itself. A saved account whose session expires or is revoked
   is kept for sign-in again; only explicit logout/remove deletes it.
@@ -63,8 +63,8 @@ POST bodies (fixed in the user-to-server audit).
 
 Required for GitHub-Rock features: metadata read (mandatory);
 contents, issues, pull requests, Actions, workflows, checks, commit
-statuses, deployments, discussions, packages, Pages, administration,
-secrets, environments, repository/organization projects write; members
+statuses, deployments and Pages write; discussions, packages and
+repository/organization projects read; members
 read; profile, email addresses, followers, starring, watching, gists,
 blocking write. Everything else on the current registration
 (enterprise, SCIM, billing, Codespaces admin, etc.) is optional for
@@ -82,3 +82,14 @@ organization installations", `admin:*`, or `delete_repo`.
 - Phone-test: classic OAuth/PAT sign-in with reduced scopes, a
   permission error naming the needed permission, and the
   metadata-only installation label.
+
+## Third-party authorization screens
+
+GitHub Rock / Sayanth Rock Mobile must never ask for `delete_repo`,
+`delete:packages`, or `admin:*`. If an authorization screen for another
+app (for example a third-party GitHub client) asks for full control,
+repository deletion, organization/keys/hooks/Codespaces/Copilot admin, or
+similar broad access, tap **Cancel** unless that exact app and access are
+intentionally trusted. Authorizing another app does not fix GitHub-Rock
+login. Review/revoke unwanted access at
+https://github.com/settings/applications .

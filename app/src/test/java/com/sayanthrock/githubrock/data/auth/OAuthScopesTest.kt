@@ -61,12 +61,21 @@ class OAuthScopesTest {
         assertNull(OAuthScopes.reducedGrantNote(requested, requested))
         assertNull(
             OAuthScopes.reducedGrantNote(
-                listOf("repo", "workflow", "gist", "user", "write:org", "notifications", "write:discussion", "project", "write:packages"),
+                listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "read:discussion", "read:project", "read:packages"),
                 requested
             )
         )
         val note = OAuthScopes.reducedGrantNote(listOf("repo", "read:user"), requested)
         assertTrue(note!!.contains("workflow"))
-        assertTrue(note.contains("write:org"))
+        assertTrue(note.contains("read:org"))
+    }
+
+    @Test fun dangerousGrantedScopesWarnEvenWhenNothingIsMissing() {
+        val requested = GITHUB_OAUTH_SCOPES.split(' ')
+        val note = OAuthScopes.reducedGrantNote(requested + listOf("delete_repo", "admin:org"), requested)
+        assertTrue(note!!.contains("dangerous permissions"))
+        assertTrue(note.contains("delete_repo"))
+        assertTrue(note.contains("admin:org"))
+        assertEquals(listOf("delete:packages"), OAuthScopes.dangerousScopes(listOf("repo", "delete:packages")))
     }
 }

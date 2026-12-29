@@ -144,7 +144,12 @@ class GitHubPersonalAccessTokenValidator @Inject constructor(
 object OAuthScopes {
     /** Scopes GitHub Rock must never request. */
     fun isDangerous(scope: String): Boolean =
-        scope == "delete_repo" || scope.startsWith("admin:")
+        scope == "delete_repo" || scope == "delete:packages" ||
+            scope.startsWith("admin:")
+
+    /** Dangerous scopes already present on a granted/pasted token. */
+    fun dangerousScopes(granted: Collection<String>): List<String> =
+        granted.map { it.trim() }.filter { isDangerous(it) }.distinct()
 
     private val impliedBy: Map<String, Set<String>> = mapOf(
         "user" to setOf("read:user", "user:email", "user:follow"),
@@ -204,6 +209,13 @@ object OAuthScopes {
     ): String? {
         val classic = granted.filter { it != "offline_access" }
         if (classic.isEmpty()) return null
+        val dangerous = dangerousScopes(classic)
+        if (dangerous.isNotEmpty()) {
+            return "Warning: this sign-in has dangerous permissions " +
+                "(${dangerous.joinToString(", ")}). GitHub Rock never needs " +
+                "them. Revoke that app/token on GitHub and sign in again " +
+                "with GitHub Rock / Sayanth Rock Mobile only."
+        }
         val missing = missingScopes(classic, requested)
         if (missing.isEmpty()) return null
         return "GitHub granted fewer permissions than requested " +
