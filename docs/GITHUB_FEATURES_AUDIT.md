@@ -23,7 +23,7 @@ service boundary.
 | Sponsors | Link-only | Payments stay with GitHub |
 | Organizations, teams, members | Present | Accounts & organizations, org context |
 | Notifications | Present | Native inbox + background sync |
-| Gists | Link-only | Opens gist.github.com |
+| Gists | Added (list/read/create/delete) | Native screen from Profile → All GitHub → Gists; see docs/BGM_AUDIT.md |
 | Marketplace / Apps | Link-only | Opens GitHub Marketplace |
 | Education, Enterprise, billing, plans | Link-only / Not possible | Account/paid services on GitHub only; no paid claims in app |
 | Advanced Security / GHAS paid features | Not possible | Licence-bound; app only reads alerts the token may see |

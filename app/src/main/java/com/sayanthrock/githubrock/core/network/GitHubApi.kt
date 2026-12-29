@@ -153,7 +153,9 @@ interface GitHubRestApi {
     @GET("user/teams") suspend fun userTeams(@Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("user/subscriptions") suspend fun watchedRepositories(@Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<GitHubRepositoryModel>
     @GET("user/gists") suspend fun userGists(@Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("gists/{gistId}") suspend fun gist(@Path("gistId") gistId: String): JsonObject
     @POST("gists") suspend fun createGist(@Body body: JsonObject): JsonObject
+    @DELETE("gists/{gistId}") suspend fun deleteGist(@Path("gistId") gistId: String): Response<Unit>
     @GET("meta") suspend fun meta(): JsonObject
     @GET("emojis") suspend fun emojis(): JsonObject
     @GET("licenses/{key}") suspend fun license(@Path("key") key: String): JsonObject
