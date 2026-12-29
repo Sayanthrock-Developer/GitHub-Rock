@@ -1,6 +1,6 @@
 {
-  "version": "0.3.1",
+  "version": "0.3.2",
   "prerelease": false,
   "public": true,
-  "note": "New APK release: compact repository/README/Get-the-app UI, swipeable README screenshots, Installed/Open/Update, Send feedback, and install fix with v1+v2+v3 signing (PR #583, 2026-12-29)."
+  "note": "Crash-fix APK release above v0.3.1: bottom navigation/Profile no longer close the app, side sliding between tabs restored, multitask recent tabs/PiP/Split kept, Settings one tap from Home, login Access controls, and two-repository compare (PRs #586-#594, 2026-12-29). Phone test still needed."
 }
