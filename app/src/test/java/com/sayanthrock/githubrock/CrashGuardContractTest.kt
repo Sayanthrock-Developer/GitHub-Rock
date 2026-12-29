@@ -55,21 +55,27 @@ class CrashGuardContractTest {
     }
 
     @Test
-    fun sideSwipeDetectorIsStable() {
+    fun navigationCoreIsSimplestStableShape() {
         val root = source("java/com/sayanthrock/githubrock/ui/GitHubRockRoot.kt")
-        // Edge strips only: no whole-screen pointerInput over content/chrome,
-        // and no saveable NavController restoring a poisoned back stack.
-        assertFalse(root.contains("Modifier.fillMaxSize().sideSwipeNavigation"))
-        assertTrue(root.contains("fillMaxHeight(0.55f)"))
-        assertFalse(root.contains("rememberNavController()"))
-        assertTrue(root.contains("remember(navGeneration, navAccountKey)"))
+        // v0.3.6 crash revert: one standard controller, no account/generation
+        // keying recreating the NavHost after login, and no multitask or
+        // side-swipe overlays over the content.
+        assertTrue(root.contains("val navController = rememberNavController()"))
+        assertFalse(root.contains("navGeneration"))
+        assertFalse(root.contains("navAccountKey"))
+        assertFalse(root.contains("MultitaskBar("))
+        assertFalse(root.contains("sideSwipeNavigation"))
+        val nav = source("java/com/sayanthrock/githubrock/ui/navigation/AppNavigationV2.kt")
+        assertTrue(nav.contains("enterTransition = { EnterTransition.None }"))
+        assertTrue(nav.contains("exitTransition = { ExitTransition.None }"))
     }
 
     @Test
     fun selfHealGuardsStayInPlace() {
         val safeNav = source("java/com/sayanthrock/githubrock/ui/navigation/SafeNavigation.kt")
         assertTrue(safeNav.contains("plain-fallback"))
-        assertTrue(safeNav.contains("navigationFailureHandler"))
+        assertFalse(safeNav.contains("navigationFailureHandler"))
+        assertFalse(safeNav.contains("destinationChanged"))
         assertTrue(safeNav.contains("DiagnosticsStore"))
         val motion = source("java/com/sayanthrock/githubrock/ui/motion/RockMotionComponents.kt")
         assertFalse(motion.contains(".pointerInput("))

@@ -267,10 +267,10 @@ fun MainNavigationV2(
             navController,
             startDestination.takeIf { it in TOP_LEVEL_ROUTES } ?: TopDestinationV2.Home.route,
             Modifier.fillMaxSize().widthIn(max = 1200.dp),
-            enterTransition = { rockNavEnter(motion) },
-            exitTransition = { rockNavExit(motion) },
-            popEnterTransition = { rockNavPopEnter(motion) },
-            popExitTransition = { rockNavPopExit(motion) },
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
         ) {
             composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.safeNavigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::safeNavigateUp,

@@ -82,7 +82,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
-import com.sayanthrock.githubrock.ui.motion.rockPressScale
 import com.sayanthrock.githubrock.ui.components.liquidGlassSpecular
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
 import com.sayanthrock.githubrock.ui.theme.RockShapes
@@ -611,7 +610,6 @@ private fun PremiumNavItem(
             .width(width)
             .fillMaxHeight()
             .clip(RoundedCornerShape(18.dp))
-            .rockPressScale()
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = if (badgeCount > 0) {

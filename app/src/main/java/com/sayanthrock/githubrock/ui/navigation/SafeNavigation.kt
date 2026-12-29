@@ -7,26 +7,18 @@ import com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory
 import com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore
 
 /**
- * Self-healing navigation.
- *
- * A tap can race graph setup, a stale/renamed route, or a back stack
- * restored from an older build. Failures are never silently swallowed:
- * the exception class/message and route are recorded for Diagnostics,
- * a plain launchSingleTop navigate (no popUpTo / saved-state handling)
- * is tried next, and if that also fails — or the destination does not
- * change — the host is asked to recreate the NavHost generation so the
- * next tap starts from a fresh graph at Home instead of staying dead.
+ * Guarded navigation, kept deliberately simple after the v0.3.6 crash
+ * revert: try the requested navigate once; if it throws, record the exact
+ * failure for Diagnostics and try one plain launchSingleTop navigate.
+ * Nothing here recreates the NavHost, and a navigate that does not throw
+ * is success even if the destination pattern is unchanged (re-tap, or a
+ * transition still in flight) — treating that as failure and rebuilding
+ * the whole graph made taps look like the app closing.
  */
 @Volatile private var diagnosticsContext: Context? = null
-@Volatile private var navigationFailureHandler: (() -> Unit)? = null
 
-internal fun installNavigationSelfHeal(context: Context, onRecreateNavHost: () -> Unit) {
+internal fun installNavigationDiagnostics(context: Context) {
     diagnosticsContext = context.applicationContext
-    navigationFailureHandler = onRecreateNavHost
-}
-
-internal fun clearNavigationSelfHeal(onRecreateNavHost: () -> Unit) {
-    if (navigationFailureHandler === onRecreateNavHost) navigationFailureHandler = null
 }
 
 private fun logNavigationFailure(route: String, stage: String, error: Throwable?) {
@@ -35,30 +27,9 @@ private fun logNavigationFailure(route: String, stage: String, error: Throwable?
             DiagnosticsStore(context).record(
                 DiagnosticCategory.LOG,
                 "safeNavigate $stage failed route=$route " +
-                    "error=${error?.javaClass?.name ?: "no-destination-change"}: ${error?.message ?: ""}"
+                    "error=${error?.javaClass?.name ?: "unknown"}: ${error?.message ?: ""}"
             )
         }
-    }
-}
-
-private fun NavHostController.destinationChanged(before: String?, route: String): Boolean {
-    val after = currentDestination?.route ?: currentBackStackEntry?.destination?.route
-    if (after == null) return false
-    if (before == null || after != before) return true
-    // Same destination pattern: fine when the concrete route belongs to it
-    // (e.g. repo/{owner}/{repo} -> repo/a/b, launchSingleTop re-tap).
-    val patternPrefix = before.substringBefore('{').trimEnd('/')
-    return patternPrefix.isNotEmpty() && route.startsWith(patternPrefix)
-}
-
-private fun NavHostController.tryNavigate(route: String, builder: NavOptionsBuilder.() -> Unit): Throwable? {
-    val before = currentDestination?.route ?: currentBackStackEntry?.destination?.route
-    return try {
-        navigate(route, builder)
-        if (destinationChanged(before, route)) null
-        else IllegalStateException("destination did not change from $before")
-    } catch (error: Exception) {
-        error
     }
 }
 
@@ -70,17 +41,19 @@ internal fun NavHostController.safeNavigate(
     builder: NavOptionsBuilder.() -> Unit,
 ): Boolean {
     if (route.isBlank()) return false
-    val primaryError = tryNavigate(route, builder) ?: return true
-    logNavigationFailure(route, "primary", primaryError)
-    // First fallback: plain single-top, no popUpTo and no saved-state
-    // handling, so a poisoned back stack cannot block the tap again.
-    val fallbackError = tryNavigate(route) { launchSingleTop = true }
-    if (fallbackError == null) return true
-    logNavigationFailure(route, "plain-fallback", fallbackError)
-    // Last resort: recreate the NavHost generation (fresh controller,
-    // start at Home). The tap itself is reported as not handled.
-    runCatching { navigationFailureHandler?.invoke() }
-    return false
+    try {
+        navigate(route, builder)
+        return true
+    } catch (error: Exception) {
+        logNavigationFailure(route, "primary", error)
+    }
+    return try {
+        navigate(route) { launchSingleTop = true }
+        true
+    } catch (error: Exception) {
+        logNavigationFailure(route, "plain-fallback", error)
+        false
+    }
 }
 
 /** Back without closing the app when the back stack is already at its root. */
