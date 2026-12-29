@@ -100,13 +100,16 @@ class MainActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect { selection ->
-                selectedRefreshRate = selection
-                refreshRateLoaded = true
-                applyRefreshRate(selection)
+            runCatching {
+                appPreferences.appearance.map { it.refreshRate }.distinctUntilChanged().collect { selection ->
+                    selectedRefreshRate = selection
+                    refreshRateLoaded = true
+                    runCatching { applyRefreshRate(selection) }
+                }
             }
         }
         lifecycleScope.launch {
+          runCatching {
             val initialLanguageTag = appPreferences.appLanguageTag.first()
             applyAppLanguage(initialLanguageTag)
             var appliedLanguageTag = initialLanguageTag
@@ -118,6 +121,7 @@ class MainActivity : ComponentActivity() {
                     applyAppLanguage(languageTag)
                     recreate()
                 }
+          }
         }
 
         val motionCapabilities = detectMotionCapabilities(this)

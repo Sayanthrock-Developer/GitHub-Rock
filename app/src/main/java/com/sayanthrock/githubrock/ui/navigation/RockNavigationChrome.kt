@@ -190,11 +190,15 @@ internal fun navigateToTopLevel(navController: NavHostController, destination: T
     // tap look dead in v0.3.2. Record the failure for Diagnostics and fall
     // back to a plain single-top navigate, which does not touch saved
     // state. The fallback is itself guarded, so it cannot close the app.
+    // Plain top-level switch WITHOUT saveState/restoreState: saved-state
+    // save/restore happens during composition after navigate() returns,
+    // outside any runCatching, and is the leading suspect for the
+    // v0.3.3 crash-on-tap after in-place upgrades. Popping to the start
+    // destination without saving keeps Back behaviour sane.
     val primary = runCatching {
         navController.navigate(destination.route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            popUpTo(navController.graph.findStartDestination().id)
             launchSingleTop = true
-            restoreState = true
         }
     }
     if (primary.isFailure) {
@@ -526,7 +530,7 @@ private fun PremiumBottomBar(
                             isDownloading = isDownloadingTab,
                             lowPerformance = lowPerformance,
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                                 onDestinationSelected(destination)
                             }
                         )
@@ -715,3 +719,4 @@ private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: In
     style == AnimationStyle.Magnetic -> spring(stiffness = 680f, dampingRatio = 0.82f)
     else -> spring(stiffness = 480f, dampingRatio = 0.82f)
 }
+

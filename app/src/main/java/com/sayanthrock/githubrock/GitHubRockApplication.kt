@@ -80,20 +80,24 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         // apply to every screen, not only the ones that check locally.
         // Own coroutine so it does not wait behind the startup work below.
         CoroutineScope(Dispatchers.IO).launch {
-            appPreferences.appearance.collect { remoteImageSettings = it.remoteImages }
+            runCatching { appPreferences.appearance.collect { remoteImageSettings = it.remoteImages } }
         }
         // Periodic new-notification checks; the worker no-ops for guests and
         // signed-out users, and scheduling respects the Settings toggle.
+        // Each startup task guarded separately: an unguarded throw here
+        // (WorkManager/DataStore) kills the process just after open and
+        // looks like a crash on first tap.
         CoroutineScope(Dispatchers.IO).launch {
-            if (appPreferences.notificationsEnabled.first()) {
-                notificationSyncScheduler.ensureScheduled()
+            runCatching {
+                if (appPreferences.notificationsEnabled.first()) {
+                    notificationSyncScheduler.ensureScheduled()
+                }
             }
-            // Scheduled tracked-app update checks (on by default; Settings can turn off).
-            updateCheckScheduler.syncFromPreferences()
-            // Refresh on launch: a release published while the app was closed
-            // shows in the badge/popup/notification without waiting a period.
-            if (appPreferences.scheduledUpdateChecks.first().enabled) {
-                updateCheckScheduler.checkNow()
+            runCatching { updateCheckScheduler.syncFromPreferences() }
+            runCatching {
+                if (appPreferences.scheduledUpdateChecks.first().enabled) {
+                    updateCheckScheduler.checkNow()
+                }
             }
         }
     }
@@ -148,3 +152,4 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             .setMinimumLoggingLevel(if (BuildConfig.DEBUG) android.util.Log.INFO else android.util.Log.WARN)
             .build()
 }
+
