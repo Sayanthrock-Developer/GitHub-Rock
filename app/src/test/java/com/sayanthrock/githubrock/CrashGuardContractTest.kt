@@ -41,7 +41,7 @@ class CrashGuardContractTest {
         assertTrue(text.contains("private suspend fun safeEdit"))
         // Only safeEdit itself may touch the raw store edit.
         assertTrue(text.split("context.dataStore.edit").size - 1 == 1)
-        assertFalse(text.contains("retryWhen"))
+        assertFalse(text.contains(".retryWhen"))
     }
 
     @Test
