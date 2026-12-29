@@ -260,6 +260,7 @@ fun RepositoryHubContent(
                     loading = releasesLoading,
                     error = releasesError,
                     initialTag = initialTag,
+                    installedStatus = installedStatus,
                     onDownload = onDownload
                 )
             }
@@ -616,6 +617,7 @@ private fun RepositoryReleasePanel(
     loading: Boolean,
     error: String?,
     initialTag: String?,
+    installedStatus: InstalledRepoAppStatus? = null,
     onDownload: (ReleaseAsset) -> Unit
 ) {
     var filter by rememberSaveable(initialTag, releases) {
@@ -683,6 +685,54 @@ private fun RepositoryReleasePanel(
                 )
             }
         }
+        }
+
+        installedStatus?.let { installed ->
+            val context = LocalContext.current
+            val latestTag = visibleReleases.firstOrNull()?.tagName
+            val updateAvailable = installed.installed && latestTag != null &&
+                isNewerVersion(latestTag, installed.versionName)
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.tertiary.copy(alpha = .1f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .3f))
+            ) {
+                Row(
+                    Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (installed.installed) {
+                                "Installed" + (installed.versionName?.let { " · v$it" } ?: "")
+                            } else tr("Not installed"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            when {
+                                updateAvailable -> "Update available · $latestTag"
+                                installed.installed -> tr("You have the latest version shown here")
+                                else -> tr("Download below to install")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (installed.installed) {
+                        OutlinedButton(onClick = {
+                            val intent = context.packageManager.getLaunchIntentForPackage(installed.packageName)
+                            if (intent != null) context.startActivity(intent)
+                            else Toast.makeText(context, "App cannot be opened", Toast.LENGTH_SHORT).show()
+                        }) { Text(tr("Open app"), maxLines = 1, softWrap = false) }
+                    }
+                }
+            }
         }
 
         when {
@@ -754,7 +804,11 @@ private fun RepositoryReleasePanel(
                         Spacer(Modifier.width(RockSpacing.sm))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                selectedAsset?.let { "Download for ${selectedPlatform.label}" }
+                                selectedAsset?.let {
+                                    if (installedStatus?.installed == true && isNewerVersion(activeRelease.tagName, installedStatus.versionName)) {
+                                        "Update to ${activeRelease.tagName}"
+                                    } else "Download for ${selectedPlatform.label}"
+                                }
                                     ?: "No ${selectedPlatform.label} download",
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -1844,4 +1898,22 @@ internal fun ReleaseNotesActions(title: String?, tag: String?, body: String?, ur
             }
         }) { Text(tr("Share notes")) }
     }
+}
+
+
+/** Numeric version compare for update detection; unknown versions are not newer. */
+internal fun isNewerVersion(candidate: String?, installed: String?): Boolean {
+    fun parts(v: String?): List<Int>? {
+        val clean = v?.trim()?.removePrefix("v")?.removePrefix("V")?.substringBefore('-')?.substringBefore('+')
+            ?: return null
+        val nums = clean.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: return null }
+        return nums.ifEmpty { null }
+    }
+    val a = parts(candidate) ?: return false
+    val b = parts(installed) ?: return false
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }
+        if (x != y) return x > y
+    }
+    return false
 }
