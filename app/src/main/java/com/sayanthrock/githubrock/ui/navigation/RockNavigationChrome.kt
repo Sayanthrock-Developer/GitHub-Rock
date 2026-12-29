@@ -199,11 +199,11 @@ internal fun navigateToTopLevel(navController: NavHostController, destination: T
     }
     if (primary.isFailure) {
         runCatching {
-            context?.let { DiagnosticsStore(it) }.record(
+            context?.let { DiagnosticsStore(it).record(
                 DiagnosticCategory.LOG,
                 "top-level navigate to ${destination.route} failed: " +
                     "${primary.exceptionOrNull()?.javaClass?.name}: ${primary.exceptionOrNull()?.message}"
-            )
+            ) }
         }
         runCatching {
             navController.navigate(destination.route) { launchSingleTop = true }
