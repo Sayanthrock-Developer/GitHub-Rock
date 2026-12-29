@@ -88,7 +88,7 @@ fun GitHubRockRoot(
     // account's (or guest's) back stack can never leak into this session.
     val navAccountKey = if (state.mode == null) "signed-out"
         else "${state.mode}:${state.profile?.login?.lowercase() ?: "pending"}"
-    // Deliberately NOT rememberNavController(): that restores the saved
+    // Deliberately NOT the saveable remember-nav-controller: that restores the saved
     // back stack across process death / app upgrades, and a poisoned
     // restored stack from an older build left repo/nav/top buttons dead
     // or crashing after login. A plain remember() controller always

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,8 +119,11 @@ internal fun ModernNavigationBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             modernTopDestinations.forEach { destination ->
+                // weight() needs RowScope, which key{} does not carry:
+                // capture the modifier here, pass it into the keyed item.
+                val itemModifier = Modifier.weight(1f)
                 key(destination.route) {
-                    ModernBottomItem(destination, selectedRoute == destination.route, compact) {
+                    ModernBottomItem(destination, selectedRoute == destination.route, compact, itemModifier) {
                         onDestinationSelected(destination)
                     }
                 }
@@ -131,10 +133,11 @@ internal fun ModernNavigationBottomBar(
 }
 
 @Composable
-private fun RowScope.ModernBottomItem(
+private fun ModernBottomItem(
     destination: TopDestinationV2,
     selected: Boolean,
     compact: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val indicatorColor by animateColorAsState(
@@ -152,8 +155,7 @@ private fun RowScope.ModernBottomItem(
     else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .height(58.dp)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
