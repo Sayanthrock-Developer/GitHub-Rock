@@ -1,4 +1,4 @@
-const CACHE = "github-rock-pwa-v1";
+const CACHE = "github-rock-pwa-v2";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -8,6 +8,6 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin) return; // GitHub API always live
+  if (url.origin !== location.origin) return; // GitHub API always live, never cached
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
 });
