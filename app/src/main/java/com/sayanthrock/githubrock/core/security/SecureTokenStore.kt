@@ -5,6 +5,10 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.sayanthrock.githubrock.BuildConfig
+import com.sayanthrock.githubrock.core.settings.safeGetBoolean
+import com.sayanthrock.githubrock.core.settings.safeGetInt
+import com.sayanthrock.githubrock.core.settings.safeGetLong
+import com.sayanthrock.githubrock.core.settings.safeGetString
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Base64
 import javax.inject.Inject
@@ -69,7 +73,7 @@ class KeystoreTokenStore internal constructor(
     )
 
     override fun read(): StoredTokens? =
-        activeAccount()?.takeUnless { it.needsReauthentication }?.tokens
+        runCatching { activeAccount()?.takeUnless { it.needsReauthentication }?.tokens }.getOrNull()
     override fun save(tokens: StoredTokens) {
         synchronized(lock) {
             val active = activeAccountLocked()
@@ -153,10 +157,10 @@ class KeystoreTokenStore internal constructor(
         }
     }
     override fun activeOrganization(): String? = synchronized(lock) {
-        cachedActiveOrg ?: preferences.getString(KEY_ACTIVE_ORG, null).also { cachedActiveOrg = it }
+        cachedActiveOrg ?: preferences.safeGetString(KEY_ACTIVE_ORG, null).also { cachedActiveOrg = it }
     }
     override fun guestMode(): Boolean = synchronized(lock) {
-        cachedGuestMode ?: preferences.getBoolean(KEY_GUEST_MODE, false).also { cachedGuestMode = it }
+        cachedGuestMode ?: preferences.safeGetBoolean(KEY_GUEST_MODE, false).also { cachedGuestMode = it }
     }
     override fun setGuestMode(guest: Boolean) {
         synchronized(lock) {
@@ -175,10 +179,17 @@ class KeystoreTokenStore internal constructor(
 
     private fun accountsLocked(): List<StoredAccount> {
         if (cacheValid) return cachedAccounts
-        migrateLegacyIfNeeded()
-        val count = preferences.getInt(KEY_COUNT, 0)
-        val loaded = (0 until count).mapNotNull { index -> readAccount(idAt(index)) }
-        val storedActiveId = preferences.getString(KEY_ACTIVE_ID, null)
+        // Decrypt/type failures must degrade to guest/login, never crash:
+        // every read below is safe-getter guarded, and the whole load is
+        // still wrapped so one poisoned entry cannot kill startup.
+        runCatching { migrateLegacyIfNeeded() }
+        // Cap the stored count: a corrupt/huge account_count must not make
+        // startup loop over thousands of decrypt attempts.
+        val count = preferences.safeGetInt(KEY_COUNT, 0).coerceIn(0, MAX_ACCOUNTS)
+        val loaded = (0 until count)
+            .mapNotNull { index -> runCatching { readAccount(idAt(index)) }.getOrNull() }
+            .distinctBy { it.id }
+        val storedActiveId = preferences.safeGetString(KEY_ACTIVE_ID, null)
         cachedAccounts = loaded
         cachedActiveAccountId = storedActiveId?.takeIf { id -> loaded.any { it.id == id } } ?: loaded.firstOrNull()?.id
         cacheValid = true
@@ -213,9 +224,9 @@ class KeystoreTokenStore internal constructor(
         // token, or a saved token that is not the active session.
         preferences.edit().apply {
             if (existingIndex < 0) {
-                val count = preferences.getInt(KEY_COUNT, 0)
-                putInt(KEY_COUNT, count + 1)
-                putString(KEY_ID_PREFIX + count, id)
+                val count = preferences.safeGetInt(KEY_COUNT, 0).coerceIn(0, MAX_ACCOUNTS)
+                putInt(KEY_COUNT, (count + 1).coerceAtMost(MAX_ACCOUNTS))
+                putString(KEY_ID_PREFIX + count.coerceAtMost(MAX_ACCOUNTS - 1), id)
             }
             putAccount(account)
             if (activate) {
@@ -244,7 +255,7 @@ class KeystoreTokenStore internal constructor(
             putInt(KEY_COUNT, remaining.size)
             for (i in 0 until current.size) remove(KEY_ID_PREFIX + i)
             remaining.forEachIndexed { newIndex, account -> putString(KEY_ID_PREFIX + newIndex, account.id) }
-            val activeId = preferences.getString(KEY_ACTIVE_ID, null)
+            val activeId = preferences.safeGetString(KEY_ACTIVE_ID, null)
             if (activeId == accountId) {
                 if (remaining.isEmpty()) remove(KEY_ACTIVE_ID) else putString(KEY_ACTIVE_ID, remaining.first().id)
                 remove(KEY_ACTIVE_ORG)
@@ -276,37 +287,37 @@ class KeystoreTokenStore internal constructor(
     private fun readAccount(id: String?): StoredAccount? {
         if (id.isNullOrBlank()) return null
         val key = KEY_ACCOUNT_PREFIX + encoded(id)
-        val access = preferences.getString(key + SUFFIX_ACCESS, null) ?: return null
-        val storedClientId = preferences.getString(KEY_CLIENT_ID, null)
+        val access = preferences.safeGetString(key + SUFFIX_ACCESS, null) ?: return null
+        val storedClientId = preferences.safeGetString(KEY_CLIENT_ID, null)
         if (!isStoredClientIdCompatible(storedClientId, configuredClientId)) return null
         return StoredAccount(
             id = id,
-            login = preferences.getString(key + SUFFIX_LOGIN, null),
-            name = preferences.getString(key + SUFFIX_NAME, null),
-            avatarUrl = preferences.getString(key + SUFFIX_AVATAR, null),
+            login = preferences.safeGetString(key + SUFFIX_LOGIN, null),
+            name = preferences.safeGetString(key + SUFFIX_NAME, null),
+            avatarUrl = preferences.safeGetString(key + SUFFIX_AVATAR, null),
             tokens = StoredTokens(
                 accessToken = access,
-                refreshToken = preferences.getString(key + SUFFIX_REFRESH, null),
+                refreshToken = preferences.safeGetString(key + SUFFIX_REFRESH, null),
                 accessExpiresAtEpochSeconds = preferences.longOrNull(key + SUFFIX_ACCESS_EXPIRY),
                 refreshExpiresAtEpochSeconds = preferences.longOrNull(key + SUFFIX_REFRESH_EXPIRY)
             ),
-            needsReauthentication = preferences.getBoolean(key + SUFFIX_NEEDS_REAUTH, false)
+            needsReauthentication = preferences.safeGetBoolean(key + SUFFIX_NEEDS_REAUTH, false)
         )
     }
 
-    private fun idAt(index: Int): String? = preferences.getString(KEY_ID_PREFIX + index, null)
+    private fun idAt(index: Int): String? = preferences.safeGetString(KEY_ID_PREFIX + index, null)
 
     private fun migrateLegacyIfNeeded() {
-        if (preferences.getInt(KEY_COUNT, 0) > 0) return
-        val legacyAccess = preferences.getString(LEGACY_ACCESS, null) ?: return
-        val storedClientId = preferences.getString(LEGACY_CLIENT_ID, null)
+        if (preferences.safeGetInt(KEY_COUNT, 0) > 0) return
+        val legacyAccess = preferences.safeGetString(LEGACY_ACCESS, null) ?: return
+        val storedClientId = preferences.safeGetString(LEGACY_CLIENT_ID, null)
         if (!isStoredClientIdCompatible(storedClientId, configuredClientId)) {
             preferences.edit().clear().commit()
             return
         }
         val tokens = StoredTokens(
             accessToken = legacyAccess,
-            refreshToken = preferences.getString(LEGACY_REFRESH, null),
+            refreshToken = preferences.safeGetString(LEGACY_REFRESH, null),
             accessExpiresAtEpochSeconds = preferences.longOrNull(LEGACY_ACCESS_EXPIRY),
             refreshExpiresAtEpochSeconds = preferences.longOrNull(LEGACY_REFRESH_EXPIRY)
         )
@@ -327,7 +338,7 @@ class KeystoreTokenStore internal constructor(
     }
 
     private fun encoded(value: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(Charsets.UTF_8))
-    private fun SharedPreferences.longOrNull(key: String): Long? = if (contains(key)) getLong(key, 0L) else null
+    private fun SharedPreferences.longOrNull(key: String): Long? = runCatching { if (contains(key)) safeGetLong(key, 0L) else null }.getOrNull()
     private fun SharedPreferences.Editor.putLongOrRemove(key: String, value: Long?) { if (value == null) remove(key) else putLong(key, value) }
 
     internal companion object {
@@ -354,6 +365,7 @@ class KeystoreTokenStore internal constructor(
 
         const val KEY_CLIENT_ID = "oauth_client_id"
         const val KEY_COUNT = "account_count"
+        const val MAX_ACCOUNTS = 32
         const val KEY_ACTIVE_ID = "active_account_id"
         const val KEY_ACTIVE_ORG = "active_organization"
         const val KEY_GUEST_MODE = "guest_mode"

@@ -41,6 +41,7 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubEvent
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.Owner
+import com.sayanthrock.githubrock.core.settings.safeGetStringSet
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
@@ -78,7 +79,7 @@ class ActivityViewModel @Inject constructor(
     init { refresh() }
 
     private fun loadFilters(): Set<ActivityFilter> =
-        prefs.getStringSet("activity_filters", null)
+        prefs.safeGetStringSet("activity_filters", null)
             ?.mapNotNull { name -> ActivityFilter.entries.firstOrNull { it.name == name } }
             ?.toSet() ?: ActivityFilter.entries.toSet()
 

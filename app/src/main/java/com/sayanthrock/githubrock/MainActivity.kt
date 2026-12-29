@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
+import com.sayanthrock.githubrock.core.settings.safeGetInt
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
 import com.sayanthrock.githubrock.core.translation.ProvideUiTranslation
@@ -124,6 +125,22 @@ class MainActivity : ComponentActivity() {
           }
         }
 
+        // Navigation epoch: record the build that last ran before any UI.
+        // The NavController is non-saveable (see GitHubRockRoot), so a
+        // back stack saved by an older build/process death is never
+        // restored; this epoch marker makes upgrades visible in
+        // Diagnostics instead of silently reusing poisoned state.
+        runCatching {
+            val epochPrefs = getSharedPreferences("navigation_epoch", MODE_PRIVATE)
+            val lastVersion = epochPrefs.safeGetInt("version_code", 0)
+            if (lastVersion != BuildConfig.VERSION_CODE) {
+                com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore(this).record(
+                    com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory.LOG,
+                    "navigation epoch $lastVersion -> ${BuildConfig.VERSION_CODE}; saved back stack not restored"
+                )
+                epochPrefs.edit().putInt("version_code", BuildConfig.VERSION_CODE).apply()
+            }
+        }
         val motionCapabilities = detectMotionCapabilities(this)
         setContent {
             val appearance = appPreferences.appearance.collectAsStateWithLifecycle(

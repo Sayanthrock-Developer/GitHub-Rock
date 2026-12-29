@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +59,10 @@ fun ModernNavigationChrome(
     val selectedRoute = entry?.destination?.route
     if (modernTopDestinations.none { it.route == selectedRoute }) return
 
-    Box(modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Wrap-content overlay only: a fillMaxSize box here covered the whole
+    // screen and could swallow taps outside the bar/rail.
+    Box(modifier) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth.value >= 600f) {
                 ModernNavigationRail(
                     selectedRoute = selectedRoute,
@@ -117,8 +119,13 @@ internal fun ModernNavigationBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             modernTopDestinations.forEach { destination ->
-                ModernBottomItem(destination, selectedRoute == destination.route, compact) {
-                    onDestinationSelected(destination)
+                // weight() needs RowScope, which key{} does not carry:
+                // capture the modifier here, pass it into the keyed item.
+                val itemModifier = Modifier.weight(1f)
+                key(destination.route) {
+                    ModernBottomItem(destination, selectedRoute == destination.route, compact, itemModifier) {
+                        onDestinationSelected(destination)
+                    }
                 }
             }
         }
@@ -126,10 +133,11 @@ internal fun ModernNavigationBottomBar(
 }
 
 @Composable
-private fun RowScope.ModernBottomItem(
+private fun ModernBottomItem(
     destination: TopDestinationV2,
     selected: Boolean,
     compact: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val indicatorColor by animateColorAsState(
@@ -147,8 +155,7 @@ private fun RowScope.ModernBottomItem(
     else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .height(58.dp)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
@@ -222,8 +229,10 @@ private fun ModernNavigationRail(
                 }
             }
             modernTopDestinations.forEach { destination ->
-                ModernRailItem(destination, selectedRoute == destination.route) {
-                    onDestinationSelected(destination)
+                key(destination.route) {
+                    ModernRailItem(destination, selectedRoute == destination.route) {
+                        onDestinationSelected(destination)
+                    }
                 }
             }
         }

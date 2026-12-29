@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,8 +79,6 @@ import androidx.compose.ui.zIndex
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory
-import com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
@@ -130,6 +129,10 @@ fun RockNavigationChrome(
     val entry by navController.currentBackStackEntryAsState()
     val context = LocalContext.current
     val visibleDestinations = remember(destinations) { destinations.distinctBy { it.route } }
+    // Hooks before every early return below (empty bar / TV rail), so hook
+    // order never changes when the bar appears or the form factor flips.
+    val density = LocalDensity.current
+    val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
     if (visibleDestinations.isEmpty()) return
     // Null when the current screen belongs to no visible tab: highlight
     // nothing rather than lying about the selected tab.
@@ -146,8 +149,6 @@ fun RockNavigationChrome(
         )
         return
     }
-    val density = LocalDensity.current
-    val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
     // Only the bar itself overlays the content. A fillMaxSize box here sat
     // over every screen and swallowed side-sliding / scrolling touches
     // outside the bar, so main options and horizontal lists felt dead.
@@ -195,18 +196,12 @@ internal fun navigateToTopLevel(navController: NavHostController, destination: T
     // outside any runCatching, and is the leading suspect for the
     // v0.3.3 crash-on-tap after in-place upgrades. Popping to the start
     // destination without saving keeps Back behaviour sane.
-    val primaryOk = navController.safeNavigate(destination.route) {
+    // safeNavigate logs the failure to Diagnostics, retries plain
+    // launchSingleTop without popUpTo, and recreates the NavHost
+    // generation if even that cannot move — never a silently dead tap.
+    navController.safeNavigate(destination.route) {
         popUpTo(navController.graph.findStartDestination().id)
         launchSingleTop = true
-    }
-    if (!primaryOk) {
-        runCatching {
-            context?.let { DiagnosticsStore(it).record(
-                DiagnosticCategory.LOG,
-                "top-level navigate to ${destination.route} failed; plain single-top fallback tried"
-            ) }
-        }
-        navController.safeNavigate(destination.route) { launchSingleTop = true }
     }
 }
 
@@ -339,8 +334,8 @@ private fun PremiumBottomBar(
     onDestinationSelected: (TopDestinationV2) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (destinations.isEmpty()) return
     val haptic = LocalHapticFeedback.current
+    if (destinations.isEmpty()) return
     val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }
     val selectedDestination = destinations.getOrNull(selectedIndex)
     val duration = (RockMotion.duration(reduceMotion, RockMotion.Navigation) /
@@ -513,6 +508,7 @@ private fun PremiumBottomBar(
                     destinations.forEach { destination ->
                         val itemBadgeCount = badgeCounts[destination.route] ?: 0
                         val isDownloadingTab = destination == TopDestinationV2.Downloads && activeDownloadCount > 0
+                        key(destination.route) {
                         PremiumNavItem(
                             destination = destination,
                             selected = destination.route == selectedRoute,
@@ -529,6 +525,7 @@ private fun PremiumBottomBar(
                                 onDestinationSelected(destination)
                             }
                         )
+                        }
                     }
                 }
             }

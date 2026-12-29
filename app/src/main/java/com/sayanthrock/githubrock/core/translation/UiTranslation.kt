@@ -129,12 +129,19 @@ val LocalUiTranslator = staticCompositionLocalOf<UiTranslator?> { null }
 /** Translated UI string for the selected app language (English while loading). */
 @Composable
 fun tr(text: String): String {
-    val translator = LocalUiTranslator.current ?: return text
-    if (!translator.isActive || !UiTranslator.shouldTranslate(text)) return text
-    val translated = translator.cached(text)
-    if (translated == null) {
-        LaunchedEffect(translator, text) { translator.request(text) }
+    val translator = LocalUiTranslator.current
+    val translated = translator?.cached(text)
+    // Unconditional hook, before any early return: the effect used to run
+    // only while a translation was missing, so it appeared/disappeared as
+    // strings loaded and changed hook order inside nav items and chips.
+    LaunchedEffect(translator, text) {
+        if (translator != null && translator.isActive &&
+            UiTranslator.shouldTranslate(text) && translator.cached(text) == null
+        ) {
+            translator.request(text)
+        }
     }
+    if (translator == null || !translator.isActive || !UiTranslator.shouldTranslate(text)) return text
     return translated ?: text
 }
 

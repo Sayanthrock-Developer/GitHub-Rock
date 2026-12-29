@@ -11,6 +11,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
@@ -18,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,8 +66,10 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
     }
     if (recents.size < 2) return
 
+    // Wrap-content width only: a full-width overlay surface here sat over
+    // the screen content and swallowed taps outside the visible chips.
     Surface(
-        modifier = modifier.padding(horizontal = 12.dp),
+        modifier = modifier.wrapContentWidth().widthIn(max = 560.dp).padding(horizontal = 12.dp),
         shape = MaterialTheme.shapes.extraLarge,
         tonalElevation = 3.dp,
         shadowElevation = 3.dp,
@@ -76,6 +81,7 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
             recents.forEach { item ->
                 val route = item.substringBefore('|')
                 val label = item.substringAfter('|', route)
+                key(route) {
                 FilterChip(
                     selected = route == currentConcreteRoute,
                     onClick = {
@@ -88,6 +94,7 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
                     },
                     label = { Text(label, maxLines = 1) },
                 )
+                }
             }
             AssistChip(
                 onClick = {

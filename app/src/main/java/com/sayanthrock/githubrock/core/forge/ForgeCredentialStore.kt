@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.sayanthrock.githubrock.core.security.KeystoreTokenStore
+import com.sayanthrock.githubrock.core.settings.safeGetLong
+import com.sayanthrock.githubrock.core.settings.safeGetString
+import com.sayanthrock.githubrock.core.settings.safeGetStringSet
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Base64
 import javax.inject.Inject
@@ -30,16 +33,16 @@ class KeystoreForgeCredentialStore internal constructor(private val prefs:Shared
         KeystoreTokenStore.openEncryptedPrefs(context,"github_rock_forge_credentials")
     )
     private fun key(host:String)=Base64.getUrlEncoder().withoutPadding().encodeToString(host.toByteArray(Charsets.UTF_8))
-    private fun hosts():List<String> = prefs.getStringSet(KEY_HOSTS,emptySet()).orEmpty().sorted()
-    override fun connections()=hosts().map{ h->ForgeConnection(h,prefs.getString(key(h)+"_login",null),
-        runCatching{ForgeAuthStatus.valueOf(prefs.getString(key(h)+"_status","")?:"")}.getOrDefault(ForgeAuthStatus.UNTESTED),
-        prefs.getLong(key(h)+"_saved",0),prefs.getLong(key(h)+"_verified",0).takeIf{it>0}) }
+    private fun hosts():List<String> = prefs.safeGetStringSet(KEY_HOSTS,emptySet()).orEmpty().take(64).sorted()
+    override fun connections()=hosts().map{ h->ForgeConnection(h,prefs.safeGetString(key(h)+"_login",null),
+        runCatching{ForgeAuthStatus.valueOf(prefs.safeGetString(key(h)+"_status","")?:"")}.getOrDefault(ForgeAuthStatus.UNTESTED),
+        prefs.safeGetLong(key(h)+"_saved",0),prefs.safeGetLong(key(h)+"_verified",0).takeIf{it>0}) }
     override fun tokenForHost(host:String):String?{
         val n=ForgeHosts.normalizeHost(host)?:return null
         if(ForgeAuth.isGitHubHost(n))return null
         // Exact match against stored hosts; no suffix/subdomain fallback.
         if(n !in hosts())return null
-        return prefs.getString(key(n)+"_token",null)?.takeIf{it.isNotBlank()}
+        return prefs.safeGetString(key(n)+"_token",null)?.takeIf{it.isNotBlank()}
     }
     override fun save(host:String,token:String,login:String?,status:ForgeAuthStatus){
         val n=requireNotNull(ForgeHosts.normalizeHost(host)){"Invalid forge host"}

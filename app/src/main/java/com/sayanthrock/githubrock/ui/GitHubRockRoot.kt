@@ -15,7 +15,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.compose.DialogNavigator
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.core.navigation.NativeProfileDestination
@@ -30,6 +32,8 @@ import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
 import com.sayanthrock.githubrock.ui.navigation.navigationBarFootprint
 import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
 import com.sayanthrock.githubrock.ui.navigation.navigateToTopLevel
+import com.sayanthrock.githubrock.ui.navigation.clearNavigationSelfHeal
+import com.sayanthrock.githubrock.ui.navigation.installNavigationSelfHeal
 import com.sayanthrock.githubrock.ui.navigation.safeNavigate
 import com.sayanthrock.githubrock.ui.navigation.swipeDestination
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -70,44 +74,38 @@ fun GitHubRockRoot(
     val pendingAppUpdateCount by pendingUpdatesBadgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val activeDownloadCount by pendingUpdatesBadgeViewModel.activeDownloadCount.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val navController = rememberNavController()
     val context = LocalContext.current
+    // Self-heal generation: bumped when safeNavigate cannot move even with
+    // its plain fallback, recreating the NavHost from Home.
+    val navGenerationState = remember { mutableIntStateOf(0) }
+    val navGeneration = navGenerationState.intValue
+    val recreateNavHost: () -> Unit = remember { { navGenerationState.intValue++ } }
+    DisposableEffect(recreateNavHost) {
+        installNavigationSelfHeal(context, recreateNavHost)
+        onDispose { clearNavigationSelfHeal(recreateNavHost) }
+    }
+    // Post-login navigation is keyed by mode/account, so a previous
+    // account's (or guest's) back stack can never leak into this session.
+    val navAccountKey = if (state.mode == null) "signed-out"
+        else "${state.mode}:${state.profile?.login?.lowercase() ?: "pending"}"
+    // Deliberately NOT the saveable remember-nav-controller: that restores the saved
+    // back stack across process death / app upgrades, and a poisoned
+    // restored stack from an older build left repo/nav/top buttons dead
+    // or crashing after login. A plain remember() controller always
+    // starts fresh at the start destination; nothing is restored.
+    val navController = remember(navGeneration, navAccountKey) {
+        NavHostController(context).apply {
+            navigatorProvider.addNavigator(ComposeNavigator())
+            navigatorProvider.addNavigator(DialogNavigator())
+        }
+    }
+    val frozenStartTab = remember(appearanceLoaded) { appearanceState.startTab }
     val scope = rememberCoroutineScope()
     val motionConfig = rememberRockMotionConfig(
         reduceMotion = appearanceState.reduceMotion,
         style = appearanceState.animationStyle,
         speed = appearanceState.animationSpeed,
     )
-    if (!setupComplete) {
-        val setupIsTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
-        Box(
-            Modifier.fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, setupIsTv).dp)
-        ) {
-        ProvideLoadingLocation(LoadingLocation.Setup) {
-        PremiumSetupScreen(
-            appearance = appearanceState,
-            onThemeMode = appearanceViewModel::setThemeMode,
-            onThemeStyle = appearanceViewModel::setThemeStyle,
-            onTrueBlack = appearanceViewModel::setTrueBlack,
-            onSetupComplete = setupViewModel::completeSetup,
-            auth = state.auth,
-            connected = state.mode == AppMode.Connected,
-            profileLogin = state.profile?.login,
-            loginConfigured = viewModel.loginConfigured,
-            authLoading = state.isLoading,
-            onConnectGitHub = viewModel::startDeviceCodeLogin,
-            onCancelConnect = viewModel::cancelBrowserLogin,
-            onCheckAuthorization = viewModel::checkLoginStatus,
-            onOpenGitHubUrl = { url -> GitHubExternalLinkLauncher.openAuthenticationUrl(context, url) },
-            onSurfaceStyle = appearanceViewModel::setSurfaceStyle,
-            onNavigationStyle = appearanceViewModel::setNavigationBarStyle
-        )
-        }
-        }
-        return
-    }
     val verificationUri = state.auth.code?.verificationUri
     val authorizationUrl = state.auth.authorizationUrl
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -170,6 +168,41 @@ fun GitHubRockRoot(
             runCatching { viewModel.dismissMessage() }
         }
     }
+    // Every hook above runs unconditionally, before this early return:
+    // setup and main are separate keyed subtrees, so finishing setup or
+    // signing in never changes hook order in this composition.
+    if (!setupComplete) {
+        key("setup") {
+        val setupIsTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+        Box(
+            Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = curvedEdgeGuardDp(LocalConfiguration.current.screenWidthDp, setupIsTv).dp)
+        ) {
+        ProvideLoadingLocation(LoadingLocation.Setup) {
+        PremiumSetupScreen(
+            appearance = appearanceState,
+            onThemeMode = appearanceViewModel::setThemeMode,
+            onThemeStyle = appearanceViewModel::setThemeStyle,
+            onTrueBlack = appearanceViewModel::setTrueBlack,
+            onSetupComplete = setupViewModel::completeSetup,
+            auth = state.auth,
+            connected = state.mode == AppMode.Connected,
+            profileLogin = state.profile?.login,
+            loginConfigured = viewModel.loginConfigured,
+            authLoading = state.isLoading,
+            onConnectGitHub = viewModel::startDeviceCodeLogin,
+            onCancelConnect = viewModel::cancelBrowserLogin,
+            onCheckAuthorization = viewModel::checkLoginStatus,
+            onOpenGitHubUrl = { url -> GitHubExternalLinkLauncher.openAuthenticationUrl(context, url) },
+            onSurfaceStyle = appearanceViewModel::setSurfaceStyle,
+            onNavigationStyle = appearanceViewModel::setNavigationBarStyle
+        )
+        }
+        }
+        }
+        return
+    }
     // Safe-drawing insets cover status bar, display cutout and side gesture
     // areas; the extra guard keeps content off curved glass that reports no
     // inset. Background still fills the whole screen behind the padding.
@@ -214,14 +247,9 @@ fun GitHubRockRoot(
             )
             }
         } else {
+            key("main", navAccountKey, navGeneration) {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
-                Box(
-                    Modifier.fillMaxSize().sideSwipeNavigation(
-                        destinations = navigationDestinations,
-                        currentRoute = currentRoute?.destination?.route,
-                        enabled = appearanceLoaded && !isTv
-                    ) { destination -> navigateToTopLevel(navController, destination) }
-                ) {
+                Box(Modifier.fillMaxSize()) {
                     ProvideRockMotion(motionConfig) {
                         CompositionLocalProvider(LocalNavigationBottomInset provides navigationContentBottomPadding) {
                             if (!appearanceLoaded) {
@@ -235,21 +263,36 @@ fun GitHubRockRoot(
                                 // loads: changing NavHost startDestination
                                 // later (timeout -> stored value) resets the
                                 // graph under the user.
-                                val frozenStartTab = remember { appearanceState.startTab }
-                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = frozenStartTab)
+                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = if (navGeneration > 0) com.sayanthrock.githubrock.ui.navigation.TopDestinationV2.Home.route else frozenStartTab)
                             }
                             if (appearanceLoaded && !isTv) MultitaskBar(navController, Modifier.align(Alignment.BottomCenter).padding(bottom = navigationContentBottomPadding + 8.dp))
                             if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                         }
                     }
+                    // Side-swipe lives on narrow middle edge strips only —
+                    // never a whole-screen pointerInput over the content,
+                    // top buttons or bottom chrome.
+                    if (appearanceLoaded && !isTv) {
+                        Box(
+                            Modifier.align(Alignment.CenterStart).width(20.dp).fillMaxHeight(0.55f)
+                                .sideSwipeNavigation(navigationDestinations, currentRoute?.destination?.route, true) { destination -> navigateToTopLevel(navController, destination) }
+                        )
+                        Box(
+                            Modifier.align(Alignment.CenterEnd).width(20.dp).fillMaxHeight(0.55f)
+                                .sideSwipeNavigation(navigationDestinations, currentRoute?.destination?.route, true) { destination -> navigateToTopLevel(navController, destination) }
+                        )
+                    }
                 }
             }
+            }
         }
-        SnackbarHost(
-            snackbar,
-            Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp)
-                .padding(start = 16.dp, end = 16.dp, bottom = (if (state.mode == null) navigationBarPadding else navigationContentBottomPadding) + 12.dp)
-        )
+        if (snackbar.currentSnackbarData != null) {
+            SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = (if (state.mode == null) navigationBarPadding else navigationContentBottomPadding) + 12.dp)
+            )
+        }
     }
 }
 

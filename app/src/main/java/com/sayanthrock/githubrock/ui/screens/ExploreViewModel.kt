@@ -1,5 +1,9 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.core.settings.safeGetBoolean
+import com.sayanthrock.githubrock.core.settings.safeGetString
+import com.sayanthrock.githubrock.core.settings.safeGetStringSet
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.sayanthrock.githubrock.core.model.GitHubEvent
@@ -80,13 +84,13 @@ class ExploreViewModel @Inject constructor(
         _state.update {
             it.copy(
                 period = runCatching {
-                    TrendingPeriod.valueOf(prefs.getString(KEY_PERIOD, null) ?: "")
+                    TrendingPeriod.valueOf(prefs.safeGetString(KEY_PERIOD, null) ?: "")
                 }.getOrDefault(TrendingPeriod.Today),
-                language = prefs.getString(KEY_LANGUAGE, null)?.takeIf(String::isNotBlank),
-                englishOnly = prefs.getBoolean(KEY_ENGLISH, false),
-                hideArchived = prefs.getBoolean(KEY_HIDE_ARCHIVED, true),
-                hideForks = prefs.getBoolean(KEY_HIDE_FORKS, false),
-                activityFilters = prefs.getStringSet(KEY_ACTIVITY, null)
+                language = prefs.safeGetString(KEY_LANGUAGE, null)?.takeIf(String::isNotBlank),
+                englishOnly = prefs.safeGetBoolean(KEY_ENGLISH, false),
+                hideArchived = prefs.safeGetBoolean(KEY_HIDE_ARCHIVED, true),
+                hideForks = prefs.safeGetBoolean(KEY_HIDE_FORKS, false),
+                activityFilters = prefs.safeGetStringSet(KEY_ACTIVITY, null)
                     ?.mapNotNull { name -> ActivityFilter.entries.firstOrNull { f -> f.name == name } }
                     ?.toSet() ?: ActivityFilter.entries.toSet(),
             )
