@@ -64,6 +64,9 @@ import com.sayanthrock.githubrock.ui.theme.LocalReduceMotion
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import java.util.Locale
 
+// GitHub caps issue titles at 256 chars; the longest category prefix "[Change request]: " adds 18.
+private const val MAX_TITLE_LENGTH = 238
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SendFeedbackSheet(
@@ -142,7 +145,7 @@ internal fun SendFeedbackSheet(
                 FeedbackFieldLabel(label = tr("Title"), required = true)
                 FeedbackTextField(
                     value = title,
-                    onValueChange = onTitleChange,
+                    onValueChange = { if (it.length <= MAX_TITLE_LENGTH) onTitleChange(it) },
                     placeholder = tr("Title"),
                     singleLine = true,
                     enabled = !submitting,
