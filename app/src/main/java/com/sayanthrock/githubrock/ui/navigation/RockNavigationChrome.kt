@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -77,6 +78,8 @@ import androidx.compose.ui.zIndex
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory
+import com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
@@ -125,6 +128,7 @@ fun RockNavigationChrome(
     activeDownloadCount: Int = 0
 ) {
     val entry by navController.currentBackStackEntryAsState()
+    val context = LocalContext.current
     val visibleDestinations = remember(destinations) { destinations.distinctBy { it.route } }
     if (visibleDestinations.isEmpty()) return
     // Null when the current screen belongs to no visible tab: highlight
@@ -135,7 +139,7 @@ fun RockNavigationChrome(
         TvNavigationRail(
             selectedRoute = selectedRoute,
             destinations = visibleDestinations,
-            onDestinationSelected = { navigateToTopLevel(navController, it) },
+            onDestinationSelected = { navigateToTopLevel(navController, it, context) },
             modifier = modifier.fillMaxSize().zIndex(10f),
             profileBadgeCount = profileBadgeCount,
             downloadsBadgeCount = downloadsBadgeCount
@@ -164,14 +168,14 @@ fun RockNavigationChrome(
             profileBadgeCount = profileBadgeCount,
             downloadsBadgeCount = downloadsBadgeCount,
             activeDownloadCount = activeDownloadCount,
-            onDestinationSelected = { navigateToTopLevel(navController, it) },
+            onDestinationSelected = { navigateToTopLevel(navController, it, context) },
             modifier = Modifier.zIndex(10f)
         )
         }
     }
 }
 
-internal fun navigateToTopLevel(navController: NavHostController, destination: TopDestinationV2) {
+internal fun navigateToTopLevel(navController: NavHostController, destination: TopDestinationV2, context: android.content.Context? = null) {
     val currentRoute = navController.currentDestination?.route
         ?: navController.currentBackStackEntry?.destination?.route
     if (currentRoute == destination.route) return
@@ -180,16 +184,29 @@ internal fun navigateToTopLevel(navController: NavHostController, destination: T
             return
         }
     }
-    // One guarded navigation only. The old fallback navigated a second time
-    // after a failure, which could throw again uncaught and close the app.
-    // If the graph is not ready or the route is unknown, stay on this screen
-    // instead of crashing; the bar remains usable for the next tap.
-    runCatching {
-        if (navController.graph.findNode(destination.route) == null) return
+    // Primary: state-preserving top-level switch. If that throws on a real
+    // phone (poisoned saved back-stack state from a crashed build, graph
+    // not ready), do NOT silently swallow it: that made every bottom-bar
+    // tap look dead in v0.3.2. Record the failure for Diagnostics and fall
+    // back to a plain single-top navigate, which does not touch saved
+    // state. The fallback is itself guarded, so it cannot close the app.
+    val primary = runCatching {
         navController.navigate(destination.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+    if (primary.isFailure) {
+        runCatching {
+            context?.let { DiagnosticsStore(it) }.record(
+                DiagnosticCategory.LOG,
+                "top-level navigate to ${destination.route} failed: " +
+                    "${primary.exceptionOrNull()?.javaClass?.name}: ${primary.exceptionOrNull()?.message}"
+            )
+        }
+        runCatching {
+            navController.navigate(destination.route) { launchSingleTop = true }
         }
     }
 }

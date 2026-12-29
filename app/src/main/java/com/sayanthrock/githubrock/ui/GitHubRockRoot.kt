@@ -44,6 +44,7 @@ import com.sayanthrock.githubrock.ui.screens.LoginScreenV2
 import com.sayanthrock.githubrock.ui.screens.PremiumSetupScreen
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -56,7 +57,14 @@ fun GitHubRockRoot(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val appearanceState by appearanceViewModel.state.collectAsStateWithLifecycle()
-    val appearanceLoaded by appearanceViewModel.appearanceLoaded.collectAsStateWithLifecycle()
+    val appearanceLoadedRaw by appearanceViewModel.appearanceLoaded.collectAsStateWithLifecycle()
+    // Never gate the whole app on the settings store forever: if it does
+    // not emit promptly (corrupt/slow DataStore on a real phone), show the
+    // app with default appearance instead of an endless spinner with no
+    // navigation bar. The stored values still apply when they arrive.
+    var appearanceTimedOut by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(1_500); appearanceTimedOut = true }
+    val appearanceLoaded = appearanceLoadedRaw || appearanceTimedOut
     val setupComplete by setupViewModel.setupComplete.collectAsStateWithLifecycle()
     val pendingAppUpdateCount by pendingUpdatesBadgeViewModel.pendingBadgeCount.collectAsStateWithLifecycle()
     val activeDownloadCount by pendingUpdatesBadgeViewModel.activeDownloadCount.collectAsStateWithLifecycle()
