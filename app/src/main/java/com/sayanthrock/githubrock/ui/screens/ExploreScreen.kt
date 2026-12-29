@@ -101,6 +101,7 @@ fun ExploreScreen(
     installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel(),
     onOpenInstallableApps: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    onOpenCompare: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
@@ -207,6 +208,12 @@ fun ExploreScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(tr("Curated Collections"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(tr("Hand-picked app collections"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenCompare) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("Compare repositories"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("Two repositories, side by side, with real GitHub numbers"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

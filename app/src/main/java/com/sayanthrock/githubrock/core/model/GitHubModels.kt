@@ -54,7 +54,22 @@ data class DashboardPayload(
     @SerialName("ssh_url") val sshUrl: String = "",
     @SerialName("allow_forking") val allowForking: Boolean? = null,
     val parent: ForkParent? = null,
+    @SerialName("watchers_count") val watchersCount: Int = 0,
+    @SerialName("subscribers_count") val subscribersCount: Int = 0,
+    val size: Long = 0,
+    val license: RepositoryLicense? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("pushed_at") val pushedAt: String? = null,
     @Transient val previewImageUrl: String? = null
+) {
+    /** Real watchers; GitHub's watchers_count mirrors stars on old payloads. */
+    val watchers: Int get() = if (subscribersCount > 0) subscribersCount else watchersCount
+    /** Repository size as GitHub reports it, in kilobytes. */
+    val sizeKb: Long get() = size
+}
+@Serializable data class RepositoryLicense(
+    val key: String = "", val name: String = "",
+    @SerialName("spdx_id") val spdxId: String? = null
 )
 @Serializable data class ForkParent(
     val name: String = "", @SerialName("full_name") val fullName: String = "",
