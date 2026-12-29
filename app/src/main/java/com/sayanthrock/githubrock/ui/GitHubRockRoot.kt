@@ -124,11 +124,13 @@ fun GitHubRockRoot(
     LaunchedEffect(Unit) { AccountContextRefreshBus.connectedEvents.collect { viewModel.activateSavedAccount() } }
     LaunchedEffect(Unit) {
         val activity = context.findActivity() ?: return@LaunchedEffect
-        FirebaseGitHubAuthClient.consumePendingResult(
-            activity = activity,
-            onSuccess = viewModel::completeFirebaseGitHubSignIn,
-            onError = viewModel::failFirebaseGitHubSignIn
-        )
+        runCatching {
+            FirebaseGitHubAuthClient.consumePendingResult(
+                activity = activity,
+                onSuccess = viewModel::completeFirebaseGitHubSignIn,
+                onError = viewModel::failFirebaseGitHubSignIn
+            )
+        }
     }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri, viewModel.configuredBackendEndpoint) { { url: String ->
         val backendEndpoint = viewModel.configuredBackendEndpoint

@@ -15,8 +15,10 @@ data class DiagnosticEvent(val epochMs:Long,val category:DiagnosticCategory,val 
 class DiagnosticsStore(context:Context){
     private val file=File(context.filesDir,"diagnostics/events.log").apply{parentFile?.mkdirs()}
     @Synchronized fun record(category:DiagnosticCategory,message:String){
-        val line="${Instant.now()} ${category.name} ${DiagnosticRedactor.redact(message).replace('\n',' ')}\n"
-        runCatching{ file.appendText(line); trim() }
+        runCatching{
+            val line="${Instant.now()} ${category.name} ${DiagnosticRedactor.redact(message).replace('\n',' ')}\n"
+            file.appendText(line); trim()
+        }
     }
     fun log(m:String)=record(DiagnosticCategory.LOG,m)
     fun downloadFailure(name:String,host:String?,httpCode:Int?,error:String?)=
@@ -38,10 +40,15 @@ class DiagnosticsStore(context:Context){
             if(crashHandlerInstalled)return; crashHandlerInstalled=true
             val store=DiagnosticsStore(context); val prev=Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler{thread,error->
-                // Class + top frames only; message redacted (may contain URLs/tokens).
-                val frames=error.stackTrace.take(15).joinToString(" <- "){ "${it.className}.${it.methodName}:${it.lineNumber}" }
-                store.record(DiagnosticCategory.CRASH,"${error.javaClass.name}: ${error.message?:""} at $frames")
-                prev?.uncaughtException(thread,error)
+                try{
+                    // Class + top frames + cause chain; message redacted.
+                    val frames=error.stackTrace.take(15).joinToString(" <- "){ "${it.className}.${it.methodName}:${it.lineNumber}" }
+                    val causes=generateSequence(error.cause){it.cause}.take(5)
+                        .joinToString(" caused-by "){ "${it.javaClass.name}: ${it.message?:""}" }
+                    store.record(DiagnosticCategory.CRASH,"${error.javaClass.name}: ${error.message?:""} at $frames $causes")
+                }finally{
+                    prev?.uncaughtException(thread,error)
+                }
             }
         }
     }
@@ -59,3 +66,4 @@ object DiagnosticReportBuilder{
             if(lines.isEmpty())appendLine("(none)") else lines.forEach{appendLine(DiagnosticRedactor.redact(it))} }
     }
 }
+
