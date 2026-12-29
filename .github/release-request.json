@@ -1,6 +1,6 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "prerelease": false,
   "public": true,
-  "note": "Crash fix APK above v0.3.4: unconditional Compose hooks, corrupt settings file fallback, safe navigation everywhere, saved-state enum fallback, stable side swipe (PR #604, 2026-12-29). Phone test still needed."
+  "note": "Self-heal dead navigation after login APK above v0.3.5: no restored back stack, safe navigation with Diagnostics logging and self-heal restart at Home, whole-screen swipe/press gestures removed, corrupt token/settings degrade to login/guest (PR #606, 2026-12-29). Phone test still needed."
 }
