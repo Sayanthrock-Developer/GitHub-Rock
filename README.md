@@ -2,13 +2,14 @@
 
 # GitHub Rock
 
-### Your GitHub workspace, built for Android.
+### Free, open-source GitHub client for Android.
 
-Browse repositories, manage issues and pull requests, follow GitHub Actions, and work with release files in a native Android app.
+GitHub Rock is a native Android app for GitHub: browse repositories, manage issues and pull requests, follow GitHub Actions, download release APKs, and check app updates — with real GitHub data, not simulated content.
 
 **Kotlin · Jetpack Compose · Material 3 · Open source**
 
 <p>
+  <a href="https://sayanthrock-developer.github.io/GitHub-Rock/">Website</a> ·
   <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/releases">Get releases</a> ·
   <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/issues">Report a problem</a> ·
   <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/actions">Build status</a> ·
@@ -318,6 +319,7 @@ Use these documents for more detailed information.
 | [docs/ANDROID_17_SUPPORT.md](docs/ANDROID_17_SUPPORT.md) | Android 17 support notes |
 | [docs/KOMI_STORE_AUDIT.md](docs/KOMI_STORE_AUDIT.md) | Komi Store feature audit |
 | [docs/APPMARKET_AUDIT.md](docs/APPMARKET_AUDIT.md) | AppMarket feature audit |
+| [docs/SEO.md](docs/SEO.md) | Search visibility: website, topics, and honest limits |
 
 ---
 
