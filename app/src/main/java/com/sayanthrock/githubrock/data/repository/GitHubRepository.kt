@@ -753,6 +753,16 @@ class GitHubRepository @Inject constructor(
         check(response.isSuccessful) { fileWriteError(response.code(), "edit") }
     }
 
+    /** Direct create of a new file on an existing branch (no sha yet). */
+    suspend fun createFileOnBranch(owner: String, repo: String, path: String, content: String, branch: String, commitMessage: String) {
+        validateFileOperationPaths(path, path)
+        check(branch.isNotBlank()) { "The branch is unavailable. Refresh and try again." }
+        check(commitMessage.isNotBlank()) { "A commit message is required" }
+        val encoded = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val response = api.commitFile(owner, repo, path, FileCommitRequest(commitMessage.trim(), encoded, branch))
+        check(response.isSuccessful) { fileWriteError(response.code(), "create") }
+    }
+
     /** Direct delete on an existing branch (used for a PR head branch). */
     suspend fun deleteFileOnBranch(owner: String, repo: String, path: String, sha: String, branch: String, commitMessage: String) {
         validateFileOperationPaths(path, path)
