@@ -1,22 +1,24 @@
 package com.sayanthrock.githubrock.updates
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.sayanthrock.githubrock.MainActivity
 import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,10 +43,8 @@ class UpdateNotificationManager @Inject constructor(
         }
     }
 
-    fun canNotify(): Boolean =
-        manager.areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    /** True only when a notification on this channel will really be shown. */
+    fun canNotify(): Boolean = NotificationPermission.canPost(context, CHANNEL_ID)
 
     @SuppressLint("MissingPermission")
     /** Returns true only when the notification was actually posted. */
@@ -54,7 +54,10 @@ class UpdateNotificationManager @Inject constructor(
         val name = app.repository
         val current = app.installedVersionName ?: "not installed"
         val available = app.latestVersionName ?: return false
-        val text = "$name $available is available (current: $current). Tap Download to queue it, then install from Downloads."
+        val releasedIst = releaseTimeIst(app.latestReleasePublishedAt)
+        val text = "$name $available is available (current: $current)" +
+            (releasedIst?.let { ". Released $it" } ?: "") +
+            ". Tap Download to queue it, then install from Downloads."
         val built = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Update available: $name")
@@ -69,6 +72,15 @@ class UpdateNotificationManager @Inject constructor(
             .build()
         manager.notify(notificationId(app), built)
         return true
+    }
+
+    /** Exact release time in IST, e.g. "24 Dec 2026, 11:07:22 PM IST". */
+    internal fun releaseTimeIst(publishedAt: String?): String? = publishedAt?.let {
+        runCatching {
+            DateTimeFormatter.ofPattern("d MMM yyyy, h:mm:ss a 'IST'", Locale.ENGLISH)
+                .withZone(ZoneId.of("Asia/Kolkata"))
+                .format(Instant.parse(it))
+        }.getOrNull()
     }
 
     fun cancel(appId: Long) = manager.cancel(notificationIdForId(appId))

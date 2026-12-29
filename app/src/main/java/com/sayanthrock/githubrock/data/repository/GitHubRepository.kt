@@ -332,8 +332,19 @@ class GitHubRepository @Inject constructor(
 
     suspend fun contents(owner: String, repo: String, path: String, ref: String?) = api.contents(owner, repo, path, ref)
     suspend fun file(owner: String, repo: String, path: String, ref: String?) = api.file(owner, repo, path, ref)
-    suspend fun branchProtected(owner: String, repo: String, branch: String): Boolean =
-        api.branchProtection(owner, repo, branch).isSuccessful
+    /**
+     * True when the branch is protected, false when GitHub confirms it is
+     * not (404), and null when protection could not be checked (no access,
+     * rate limit, network) — unknown must not be shown as "not protected".
+     */
+    suspend fun branchProtected(owner: String, repo: String, branch: String): Boolean? {
+        val response = api.branchProtection(owner, repo, branch)
+        return when {
+            response.isSuccessful -> true
+            response.code() == 404 -> false
+            else -> null
+        }
+    }
 
     suspend fun issues(owner: String, repo: String): List<GitHubIssue> =
         api.issues(owner, repo).filter { it.pullRequest == null }

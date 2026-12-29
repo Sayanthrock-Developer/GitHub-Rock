@@ -41,7 +41,13 @@ object ReleaseAssetClassifier {
         val normalized = name.trim().lowercase()
         val supportSuffix = supportSuffixes.firstOrNull(normalized::endsWith)
         val packageName = supportSuffix?.let { normalized.removeSuffix(it) } ?: normalized
-        val platform = explicitPlatform(packageName) ?: when {
+        // Root-module zips (Magisk/Zygisk/KernelSU) are Android files, but
+        // they are flashed from the root manager app — never installable
+        // APKs. Name tokens are the only signal available before download,
+        // so a module zip without one stays a plain ZIP.
+        val platform = if (rootModuleFormat(packageName) != null) {
+            ReleasePlatform.Android
+        } else explicitPlatform(packageName) ?: when {
             isAndroidFile(packageName) -> ReleasePlatform.Android
             isMacOSFile(packageName) -> ReleasePlatform.MacOS
             isWindowsFile(packageName) -> ReleasePlatform.Windows
@@ -136,6 +142,22 @@ object ReleaseAssetClassifier {
         }
     }
 
+    /**
+     * Label for a root-module zip named for its root manager, or null when
+     * the name carries no such token. Only `.zip` counts: the Magisk app
+     * itself ships as `Magisk-vXX.apk` and must stay an installable APK.
+     */
+    fun rootModuleFormat(name: String): String? {
+        val normalized = name.trim().lowercase()
+        if (!normalized.endsWith(".zip")) return null
+        return when {
+            hasToken(normalized, "magisk") -> "Magisk module"
+            hasToken(normalized, "zygisk") -> "Zygisk module"
+            hasToken(normalized, "kernelsu") -> "KernelSU module"
+            else -> null
+        }
+    }
+
     private fun hasToken(name: String, token: String): Boolean =
         Regex("(^|[._\\- ])${Regex.escape(token)}([._\\- ]|$)").containsMatchIn(name)
 
@@ -178,6 +200,7 @@ object ReleaseAssetClassifier {
         name.endsWith(".deb") -> "DEB"
         name.endsWith(".rpm") -> "RPM"
         name.endsWith(".snap") -> "Snap"
+        rootModuleFormat(name) != null -> rootModuleFormat(name)!!
         name.endsWith(".zip") -> "ZIP"
         name.endsWith(".7z") -> "7Z"
         name.endsWith(".gz") -> "GZIP"
@@ -187,22 +210,47 @@ object ReleaseAssetClassifier {
     }
 
     /**
-     * Architecture from whole name tokens only. Substring matching treated
-     * every APK of an app whose name contains "universal" (or "fat") as a
+     * Architecture from whole name tokens, plus architecture markers glued
+     * onto the app name with no separator. Substring matching treated every
+     * APK of an app whose name contains "universal" (or "fat") as a
      * universal build; a leading "universal" token is the app name, while a
      * later token (app-1.0-universal.apk) describes the build.
+     *
+     * Some publishers concatenate instead: Brave ships Bravearm64Universal.apk
+     * and BraveMonox64.apk (Komi #1254), which token matching read as
+     * "Architecture not specified" for both, so an arm64 phone could be
+     * offered the x64 build. A glued marker only counts at the end of a
+     * token (after an optional trailing "universal") with a real app-name
+     * prefix in front of it, so words like "alarm", "charm64" or "max64"
+     * stay unspecified.
      */
     private fun assetArchitecture(name: String): String {
         val tokens = name.split(Regex("[^a-z0-9]+")).filter(String::isNotBlank)
         fun has(vararg values: String) = values.any { it in tokens }
+        // Token with a glued trailing "universal" removed, e.g.
+        // bravearm64universal -> bravearm64.
+        fun gluedCore(token: String): String =
+            if (token.length > "universal".length) token.removeSuffix("universal") else token
+        fun gluedSuffix(vararg markers: String): Boolean = tokens.any { token ->
+            val core = gluedCore(token)
+            markers.any { marker ->
+                core.endsWith(marker) && core.length - marker.length >= 3
+            }
+        }
         return when {
-            has("arm64", "aarch64", "arm64v8a") || name.contains("arm64-v8a") -> "ARM64"
+            has("arm64", "aarch64", "arm64v8a") || name.contains("arm64-v8a") ||
+                gluedSuffix("arm64", "aarch64", "arm64v8a") -> "ARM64"
             has("armeabi", "armv7", "arm32", "armeabiv7a") ||
-                name.contains("armeabi-v7a") -> "ARMv7"
-            has("riscv64") || name.contains("risc-v64") -> "RISC-V 64"
-            has("x8664", "amd64", "x64") || name.contains("x86_64") || name.contains("x86-64") -> "x64"
-            has("i386", "i686", "x86") -> "x86"
+                name.contains("armeabi-v7a") ||
+                gluedSuffix("armeabiv7a", "armv7", "arm32", "monoarm") ||
+                tokens.any { it.endsWith("armuniversal") && it.length - "armuniversal".length >= 3 } ->
+                "ARMv7"
+            has("riscv64") || name.contains("risc-v64") || gluedSuffix("riscv64") -> "RISC-V 64"
+            has("x8664", "amd64", "x64") || name.contains("x86_64") || name.contains("x86-64") ||
+                gluedSuffix("x8664", "amd64", "x64") -> "x64"
+            has("i386", "i686", "x86") || gluedSuffix("i386", "i686", "x86") -> "x86"
             tokens.drop(1).any { it in setOf("universal", "universal2", "noarch", "fat") } ||
+                tokens.any { it.endsWith("universal") && it.length - "universal".length >= 4 } ||
                 name.contains("all-platforms") -> "Universal"
             else -> "Architecture not specified"
         }
@@ -226,7 +274,14 @@ object ReleaseAssetClassifier {
                 // missing splits), so they are heavily deprioritised.
                 val tokens = normalized.split(Regex("[^a-z0-9]+")).filter(String::isNotBlank)
                 var penalty = 0
-                if (tokens.any { it in setOf("debug", "unsigned") }) penalty += 40
+                // Whole token or glued suffix (appdebug.apk), with a real
+                // app-name prefix so a short word ending alike is not hit.
+                if (tokens.any { token ->
+                        token in setOf("debug", "unsigned") ||
+                            listOf("debug", "unsigned").any { marker ->
+                                token.endsWith(marker) && token.length - marker.length >= 3
+                            }
+                    }) penalty += 40
                 if (tokens.firstOrNull() == "config" || "split" in tokens) penalty += 30
                 val deviceArchitectures = supportedAbis.mapNotNull { abi ->
                     when (abi.lowercase()) {
@@ -240,9 +295,16 @@ object ReleaseAssetClassifier {
                 }
                 val base = when {
                     info.format == "APK" && deviceArchitectures.isNotEmpty() -> when {
-                        info.architecture in deviceArchitectures -> 0
+                        // ABI preference order matters: an arm64 phone also
+                        // runs ARMv7, but the arm64 build must win over it
+                        // (BraveMonoarm vs Bravearm64Universal). A universal
+                        // build carries the primary ABI, so it ranks above
+                        // a secondary-ABI-only build.
+                        info.architecture == deviceArchitectures.first() -> 0
                         info.architecture == "Universal" -> 1
-                        info.architecture == "Architecture not specified" -> 2
+                        info.architecture in deviceArchitectures ->
+                            1 + deviceArchitectures.indexOf(info.architecture)
+                        info.architecture == "Architecture not specified" -> 10
                         else -> 50 // known-incompatible ABI: last resort only
                     }
                     info.format == "APK" && info.architecture == "ARM64" -> 0

@@ -27,8 +27,10 @@ class AutoMatchRepository @Inject constructor(
 
     private val prefs get() = context.getSharedPreferences("automatch", Context.MODE_PRIVATE)
 
-    suspend fun scanAndMatch(): List<MatchCandidate> = withContext(Dispatchers.IO) {
-        val installed = InstalledAppScanner(context).scan()
+    suspend fun scanAndMatch(onProgress: (lookedAt: Int, phase: String) -> Unit = { _, _ -> }): List<MatchCandidate> = withContext(Dispatchers.IO) {
+        onProgress(0, "Importing matches…")
+        val installed = InstalledAppScanner(context).scan { count -> onProgress(count, "Importing matches…") }
+        onProgress(installed.size, "Matching installed apps…")
         val index = runCatching { indexProvider.entries() }.getOrDefault(emptyList())
         val tracked = dao.observeAll().first()
         AutoMatchMatcher.match(

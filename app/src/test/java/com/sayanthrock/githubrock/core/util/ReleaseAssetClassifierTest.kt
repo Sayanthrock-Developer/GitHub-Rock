@@ -228,6 +228,94 @@ class ReleaseAssetClassifierTest {
         )
     }
 
+    @Test fun labelsRootModuleZipsAndNeverCallsThemInstallableApks() {
+        val magisk = ReleaseAssetClassifier.classify("PlayIntegrityFix-magisk-v18.6.zip")
+        assertEquals(ReleasePlatform.Android, magisk.platform)
+        assertEquals("Magisk module", magisk.format)
+        assertFalse(magisk.isInstallablePackage)
+
+        assertEquals(
+            "Zygisk module",
+            ReleaseAssetClassifier.classify("zygisk-detach-v1.2.zip").format
+        )
+        assertEquals(
+            "KernelSU module",
+            ReleaseAssetClassifier.classify("module-kernelsu-v3.zip").format
+        )
+        // The Magisk app itself is a normal installable APK.
+        val magiskApp = ReleaseAssetClassifier.classify("Magisk-v28.1.apk")
+        assertEquals("APK", magiskApp.format)
+        assertTrue(magiskApp.isInstallablePackage)
+        // A module zip with no root-manager token stays an honest plain ZIP,
+        // and "magisk" inside another word does not count.
+        assertEquals("ZIP", ReleaseAssetClassifier.classify("PlayIntegrityFix-v18.6.zip").format)
+        assertEquals("ZIP", ReleaseAssetClassifier.classify("magiskal-theme.zip").format)
+        // An APK always wins over a module zip for the Android download.
+        val assets = listOf(
+            asset(1, "app-magisk-module.zip"),
+            asset(2, "app-arm64-v8a.apk")
+        )
+        assertEquals(
+            "app-arm64-v8a.apk",
+            ReleaseAssetClassifier.preferredAsset(assets, ReleasePlatform.Android)?.name
+        )
+    }
+
+    @Test fun gluedArchitectureNamesAreDetected() {
+        // Publishers that concatenate app name + architecture with no
+        // separator (Brave, Komi #1254) must not read as unspecified.
+        val cases = mapOf(
+            "Bravearm64Universal.apk" to "ARM64",
+            "BraveMonoarm64.apk" to "ARM64",
+            "BravearmUniversal.apk" to "ARMv7",
+            "BraveMonoarm.apk" to "ARMv7",
+            "BraveMonox64.apk" to "x64",
+            "BraveMonox86.apk" to "x86",
+            "myappx64.apk" to "x64",
+            "myappuniversal.apk" to "Universal"
+        )
+        cases.forEach { (name, architecture) ->
+            assertEquals(name, architecture, ReleaseAssetClassifier.classify(name).architecture)
+        }
+        // Words that merely end alike are not architecture markers.
+        listOf("alarm.apk", "charm64.apk", "max64.apk", "fatcat-2.0.apk").forEach { name ->
+            assertEquals(
+                name,
+                "Architecture not specified",
+                ReleaseAssetClassifier.classify(name).architecture
+            )
+        }
+    }
+
+    @Test fun braveStyleAssetsPickTheDeviceArchitecture() {
+        val assets = listOf(
+            asset(1, "BraveMonox64.apk"),
+            asset(2, "BraveMonox86.apk"),
+            asset(3, "BraveMonoarm.apk"),
+            asset(4, "Bravearm64Universal.apk")
+        )
+        assertEquals(
+            "Bravearm64Universal.apk",
+            ReleaseAssetClassifier.preferredAsset(
+                assets, ReleasePlatform.Android, listOf("arm64-v8a", "armeabi-v7a")
+            )?.name
+        )
+        assertEquals(
+            "BraveMonox64.apk",
+            ReleaseAssetClassifier.preferredAsset(
+                assets, ReleasePlatform.Android, listOf("x86_64", "x86")
+            )?.name
+        )
+        // A glued debug build never beats the normal release APK.
+        val withDebug = listOf(asset(1, "myappdebug.apk"), asset(2, "myapp.apk"))
+        assertEquals(
+            "myapp.apk",
+            ReleaseAssetClassifier.preferredAsset(
+                withDebug, ReleasePlatform.Android, listOf("arm64-v8a")
+            )?.name
+        )
+    }
+
     private fun asset(id: Long, name: String) = ReleaseAsset(
         id = id,
         name = name,

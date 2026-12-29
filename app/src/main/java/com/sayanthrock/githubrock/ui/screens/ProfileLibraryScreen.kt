@@ -66,6 +66,10 @@ class ProfileLibraryViewModel @Inject constructor(private val repository: Profil
     private val _state = MutableStateFlow(ProfileLibraryUiState())
     val state: StateFlow<ProfileLibraryUiState> = _state.asStateFlow()
     private var loadedSection: ProfileLibrarySection? = null
+    // Monotonic load id: a slow earlier load (e.g. Stars paging) finishing
+    // after a newer section/refresh must not overwrite it or clear its
+    // loading state — that read as "starred stuck loading" (Komi #1210).
+    private var loadGeneration = 0
 
     init { viewModelScope.launch { repository.favouriteKeys.collect { keys -> _state.update { it.copy(favouriteKeys = keys) } } } }
 
@@ -77,11 +81,21 @@ class ProfileLibraryViewModel @Inject constructor(private val repository: Profil
 
     fun refresh() {
         val section = _state.value.section
+        val generation = ++loadGeneration
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             runCatchingPreservingCancellation { loadRepositories(section) }
-                .onSuccess { repositories -> loadedSection = section; _state.update { it.copy(repositories = repositories, loading = false, error = null) } }
-                .onFailure { problem -> _state.update { it.copy(loading = false, error = problem.libraryMessage()) } }
+                .onSuccess { repositories ->
+                    if (generation == loadGeneration && _state.value.section == section) {
+                        loadedSection = section
+                        _state.update { it.copy(repositories = repositories, loading = false, error = null) }
+                    }
+                }
+                .onFailure { problem ->
+                    if (generation == loadGeneration && _state.value.section == section) {
+                        _state.update { it.copy(loading = false, error = problem.libraryMessage()) }
+                    }
+                }
         }
     }
 

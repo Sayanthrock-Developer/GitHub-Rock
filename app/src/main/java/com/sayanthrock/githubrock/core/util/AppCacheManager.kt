@@ -11,13 +11,15 @@ data class AppCacheSummary(
 )
 
 /**
- * Measures and clears app-local cache directories (`cacheDir`, `codeCacheDir`)
- * without touching encrypted credentials, preferences, database records, or
+ * Measures and clears app-local cache directories (`cacheDir`, `codeCacheDir`,
+ * and the offline repository snapshots in `filesDir/offline-cache`) without
+ * touching encrypted credentials, preferences, database records, or
  * downloaded APK files stored in `filesDir/downloads`.
  */
 object AppCacheManager {
     fun measure(context: Context): AppCacheSummary {
-        val cacheBytes = directorySize(context.cacheDir)
+        val cacheBytes = directorySize(context.cacheDir) +
+            directorySize(File(context.filesDir, OFFLINE_CACHE_DIRECTORY))
         val codeCacheBytes = directorySize(context.codeCacheDir)
         return AppCacheSummary(
             totalBytes = cacheBytes + codeCacheBytes,
@@ -30,6 +32,7 @@ object AppCacheManager {
         val before = measure(context)
         clearDirectoryContents(context.cacheDir)
         clearDirectoryContents(context.codeCacheDir)
+        clearDirectoryContents(File(context.filesDir, OFFLINE_CACHE_DIRECTORY))
         val after = measure(context)
         return AppCacheSummary(
             totalBytes = (before.totalBytes - after.totalBytes).coerceAtLeast(0L),
@@ -50,6 +53,9 @@ object AppCacheManager {
             runCatching { child.deleteRecursively() }
         }
     }
+
+    // Same directory OfflineRepositoryCache writes snapshots to.
+    private const val OFFLINE_CACHE_DIRECTORY = "offline-cache"
 
     fun formatBytes(bytes: Long): String {
         val safe = bytes.coerceAtLeast(0L).toDouble()

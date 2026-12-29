@@ -15,6 +15,10 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.sayanthrock.githubrock.R
+import com.sayanthrock.githubrock.core.download.ForgeDownloadTag
+import com.sayanthrock.githubrock.core.forge.ForgeAuth
+import com.sayanthrock.githubrock.core.forge.ForgeCredentialStore
+import com.sayanthrock.githubrock.core.forge.ForgeHosts
 import com.sayanthrock.githubrock.core.security.ApkSigningInspector
 import com.sayanthrock.githubrock.core.security.AssetDigest
 import com.sayanthrock.githubrock.core.security.ChecksumSource
@@ -27,6 +31,7 @@ import com.sayanthrock.githubrock.core.util.ChecksumVerifier
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.File
@@ -46,7 +51,8 @@ class DownloadWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     @Named("downloadClient") private val client: OkHttpClient,
-    private val repository: DownloadRepository
+    private val repository: DownloadRepository,
+    private val forgeCredentials: ForgeCredentialStore
 ) : CoroutineWorker(context, params) {
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -84,12 +90,17 @@ class DownloadWorker @AssistedInject constructor(
             // Checksum lookup must never gate the binary transfer. A valid release
             // APK/AAB starts downloading immediately using the selected asset URL.
             var existing = partial.takeIf(File::exists)?.length() ?: 0L
+            // Publish a live DOWNLOADING state immediately (Komi #1479/#1453):
+            // a slow first byte must read as waiting for the server, not as a
+            // stuck 0 B download with no state change.
+            repository.updateProgress(id, DownloadState.DOWNLOADING, existing, 0L, partial.absolutePath, expectedSha, 0L, null, null)
+            runCatching { setForeground(downloadForegroundInfo(id, name, existing, 0L, waitingForServer = true)) }
             var resolvedResponse: Response? = null
             var restarted = false
 
             while (true) {
                 resolvedResponse?.close()
-                val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing)
+                val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing, isPackageAsset(name))
                 resolvedResponse = attempt
                 when {
                     attempt.code == 416 && existing > 0L && !restarted -> {
@@ -131,6 +142,9 @@ class DownloadWorker @AssistedInject constructor(
                     else throw NonRetryableDownloadException(message)
                 }
                 val body = result.body ?: error("Empty download response")
+                if (isEmptyPackageResponse(result.code, body.contentLength(), isPackageAsset(name))) {
+                    error("Server returned an empty file (0 B). Try again or pick another release asset.")
+                }
                 val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
                 if (contentType.contains("text/html") || contentType.contains("application/json")) {
                     error("GitHub returned a non-binary response ($contentType)")
@@ -367,7 +381,8 @@ class DownloadWorker @AssistedInject constructor(
         primaryUrl: String,
         fallbackUrl: String?,
         apiFallbackUrl: String?,
-        existing: Long
+        existing: Long,
+        isPackage: Boolean
     ): Response {
         // Mirror -> public browser URL -> authenticated API asset URL. The
         // API candidate is what makes private-repository downloads succeed
@@ -385,7 +400,12 @@ class DownloadWorker @AssistedInject constructor(
                 val response = executeDownload(candidate, existing)
                 lastResponse?.close()
                 lastResponse = response
-                val hasUsableBinaryHeaders = response.isSuccessful && response.body != null && !response.isNonBinaryResponse()
+                // A 200 with a zero-length package body is a dead candidate
+                // (Komi #1479/#1453): fail over to the next URL immediately
+                // instead of sitting at 0 B until a timeout.
+                val hasUsableBinaryHeaders = response.isSuccessful && response.body != null &&
+                    !response.isNonBinaryResponse() &&
+                    !isEmptyPackageResponse(response.code, response.body?.contentLength() ?: -1L, isPackage)
                 if (hasUsableBinaryHeaders || index == candidates.lastIndex) return response
                 response.close()
                 lastResponse = null
@@ -405,12 +425,30 @@ class DownloadWorker @AssistedInject constructor(
     }
 
     private fun executeDownload(url: String, existing: Long): Response {
+        // Private Forgejo/Gitea/Codeberg assets need the saved per-host PAT
+        // on the download itself, not only on API calls (Komi #1275). The
+        // header is attached only on an exact-host HTTPS match and tagged
+        // with that host, so both interceptors strip it on any redirect hop
+        // that leaves the host. Mirrors/other candidates get nothing.
+        val forgeHost = runCatching { java.net.URI(url) }.getOrNull()
+            ?.takeIf { it.scheme.equals("https", true) }
+            ?.let { uri -> uri.host?.let { host -> host + if (uri.port > 0) ":${uri.port}" else "" } }
+            ?.let { ForgeHosts.normalizeHost(it) }
+        val forgeHeader = forgeHost?.let { host ->
+            ForgeAuth.authorizationHeader(host, forgeCredentials.tokenForHost(host), url)
+        }
         val request = okhttp3.Request.Builder()
             .url(url)
             .header("User-Agent", "GitHub-Rock/1.0")
             .header("Accept", "application/octet-stream")
             .header("Accept-Encoding", "identity")
-            .apply { if (existing > 0L) header("Range", "bytes=$existing-") }
+            .apply {
+                if (existing > 0L) header("Range", "bytes=$existing-")
+                if (forgeHeader != null && forgeHost != null) {
+                    header("Authorization", forgeHeader)
+                    tag(ForgeDownloadTag::class.java, ForgeDownloadTag(forgeHost))
+                }
+            }
             .build()
         return client.newCall(request).execute()
     }
@@ -468,14 +506,14 @@ class DownloadWorker @AssistedInject constructor(
         return Triple(start, end, total)
     }
 
-    private fun downloadForegroundInfo(downloadId: Long, fileName: String, downloadedBytes: Long, totalBytes: Long): ForegroundInfo {
+    private fun downloadForegroundInfo(downloadId: Long, fileName: String, downloadedBytes: Long, totalBytes: Long, waitingForServer: Boolean = false): ForegroundInfo {
         ensureDownloadChannel()
         val hasKnownTotal = totalBytes > 0
         val percent = if (hasKnownTotal) (downloadedBytes.coerceAtLeast(0) * 100 / totalBytes).toInt().coerceIn(0, 100) else 0
         val notification = NotificationCompat.Builder(applicationContext, DOWNLOAD_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Downloading $fileName")
-            .setContentText(if (hasKnownTotal) "$percent% complete" else "Preparing download")
+            .setContentText(if (hasKnownTotal) "$percent% complete" else if (waitingForServer) "Waiting for server…" else "Preparing download")
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
@@ -509,6 +547,14 @@ class DownloadWorker @AssistedInject constructor(
     private fun notifyFinished(downloadId: Long, fileName: String, success: Boolean, file: File? = null, packageName: String? = null) {
         runCatching {
             ensureDownloadChannel()
+            // Respect the runtime permission, the app notification toggle and
+            // a turned-off Downloads channel instead of posting into the void.
+            // The foreground progress notification above is separate: Android
+            // requires it while the download service runs, and the system
+            // itself hides it when notifications are denied.
+            if (!NotificationPermission.canPost(applicationContext, DOWNLOAD_CHANNEL_ID)) {
+                return@runCatching
+            }
             val launchIntent = applicationContext.packageManager
                 .getLaunchIntentForPackage(applicationContext.packageName)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -606,3 +652,11 @@ internal class NonRetryableDownloadException(message: String) : Exception(messag
 /** 408/429 and 5xx may succeed later; other 4xx (404/403/410...) will not. */
 internal fun isRetryableHttpStatus(code: Int): Boolean =
     code == 408 || code == 429 || code in 500..599
+
+/**
+ * A successful response whose declared body is exactly zero bytes can never
+ * be a real APK/AAB. Chunked responses report -1 and are left alone; resume
+ * (206) responses are judged by their Content-Range instead.
+ */
+internal fun isEmptyPackageResponse(code: Int, contentLength: Long, isPackage: Boolean): Boolean =
+    isPackage && code == 200 && contentLength == 0L

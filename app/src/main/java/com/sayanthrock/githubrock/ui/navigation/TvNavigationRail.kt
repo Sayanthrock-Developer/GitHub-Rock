@@ -4,7 +4,6 @@ import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,9 +89,8 @@ internal fun TvNavigationRail(
                             .fillMaxWidth()
                             .height(76.dp)
                             .onFocusChanged { focused = it.isFocused }
-                            .focusable()
                             .combinedClickable(role = Role.Tab, onClick = { onDestinationSelected(destination) })
-                            .semantics {
+                            .semantics(mergeDescendants = true) {
                                 contentDescription = if (itemBadgeCount > 0) {
                                     val suffix = if (destination == TopDestinationV2.Downloads) "pending updates" else "unread notifications"
                                     "${destination.accessibilityLabel}, $itemBadgeCount $suffix"
@@ -114,7 +112,7 @@ internal fun TvNavigationRail(
                         ) {
                             Icon(
                                 if (selected) destination.selectedIcon else destination.icon,
-                                contentDescription = destination.accessibilityLabel,
+                                contentDescription = null,
                                 modifier = Modifier.size(30.dp)
                             )
                             Text(

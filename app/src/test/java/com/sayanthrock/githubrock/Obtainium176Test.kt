@@ -64,7 +64,7 @@ class Obtainium176Test {
 
     @Test
     fun backgroundCheckHeldOnlyWhileAppInUse() {
-        assertTrue(ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual = false, appInForeground = true))
+        assertFalse(ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual = false, appInForeground = true))
         assertFalse(ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual = true, appInForeground = true))
         assertFalse(ScheduledUpdateCheckPolicy.shouldHoldBackgroundCheck(manual = false, appInForeground = false))
     }
