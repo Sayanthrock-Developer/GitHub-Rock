@@ -16,6 +16,21 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.0",
+        date = "29 Dec 2026",
+        title = "Transparent navigation, offline mode and code editor",
+        highlights = listOf(
+            "The navigation bar is now a transparent floating capsule with no background band behind it; content scrolls underneath, the bar hides while the keyboard is open, and badges stay visible.",
+            "Offline mode: repositories and issues you opened are saved on your phone, so you can keep reading them without internet with a clear saved-copy banner.",
+            "A real code editor with syntax colours, line numbers and sideways scrolling; direct commit only on branches confirmed unprotected, otherwise the pull request flow is used.",
+            "Search inside Actions workflow logs with match count, next and previous, and errors and warnings filters.",
+            "Back up and restore your settings with a preview before applying, and publish releases and release drafts from inside the app.",
+            "Notification permission is now honest: if Android blocks notifications, the app shows it and opens the right system settings page.",
+            "Tracked-app update alerts check every 15 minutes with Stable and Beta channels, installed-app import and Update All progress.",
+            "Also included: deliberate Downgrade for tracked apps, Copilot code-review settings, longer lists up to 100 items, Komi-audit download fixes, and build updates."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.2.9",
         date = "28 Dec 2026",
         title = "Login, notifications and permissions fixed",

@@ -1,6 +1,6 @@
 {
-  "version": "0.2.9",
+  "version": "0.3.0",
   "prerelease": false,
   "public": true,
-  "note": "New APK release from current main: login/permissions, notifications, download buttons, comment drafts, Settings fixes (PRs #549-#555, 2026-12-28)."
+  "note": "New APK release from current main: transparent navigation bar, offline mode, code editor, Actions log search, settings backup, in-app release publish, notification permission and update alerts (PRs #558-#581, 2026-12-29)."
 }
