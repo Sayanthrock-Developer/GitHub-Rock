@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -116,7 +117,12 @@ fun Modifier.rockPressScale(
     shape: Shape? = null,
     highlightColor: Color? = null,
 ): Modifier = composed {
-    if (!enabled) return@composed this
+    // Hooks must run unconditionally and in the same order on every
+    // recomposition. Returning early when [enabled] was false changed the
+    // slot table when a button became enabled/disabled (Send, refresh-rate
+    // availability, clickable cards), which can close the app on that tap.
+    // [enabled] now only gates the effect, never hook execution.
+    val enabledNow by rememberUpdatedState(enabled)
     val motion = LocalRockMotion.current
     val reduceMotion = LocalReduceMotion.current || motion.reduceMotion
     val animate = motion.animatePress && !reduceMotion
@@ -125,8 +131,13 @@ fun Modifier.rockPressScale(
     var pressed by remember { mutableStateOf(false) }
     var pressOrigin by remember { mutableStateOf<Offset?>(null) }
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(pressed, animate) {
-        if (!animate) {
+    LaunchedEffect(enabled) {
+        if (!enabled) pressed = false
+    }
+    LaunchedEffect(pressed, animate, enabled) {
+        if (!enabled) {
+            progress.snapTo(0f)
+        } else if (!animate) {
             progress.snapTo(if (pressed) 1f else 0f)
         } else {
             progress.animateTo(
@@ -138,7 +149,7 @@ fun Modifier.rockPressScale(
 
     this
         .graphicsLayer {
-            if (animate) {
+            if (animate && enabledNow) {
                 val p = progress.value
                 val scale = 1f - (1f - pressedScale) * p
                 scaleX = scale
@@ -148,6 +159,7 @@ fun Modifier.rockPressScale(
         }
         .drawWithContent {
             drawContent()
+            if (!enabledNow) return@drawWithContent
             val p = progress.value.coerceIn(0f, 1f)
             if (p <= 0.01f) return@drawWithContent
             val inset = 1.dp.toPx()
@@ -183,6 +195,7 @@ fun Modifier.rockPressScale(
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                if (!enabledNow) return@awaitEachGesture
                 pressOrigin = down.position
                 pressed = true
                 try {

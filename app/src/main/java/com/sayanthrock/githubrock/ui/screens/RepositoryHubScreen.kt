@@ -89,7 +89,8 @@ fun RepositoryHubScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var workspacePage by rememberSaveable { mutableStateOf("overview") }
-    var nativeSection by rememberSaveable { mutableStateOf<RepoSection?>(null) }
+    var nativeSectionName by rememberSaveable { mutableStateOf<String?>(null) }
+    val nativeSection = RepoSection.entries.firstOrNull { it.name == nativeSectionName }
     var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
     var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
     var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
@@ -119,8 +120,8 @@ fun RepositoryHubScreen(
 
     when (workspacePage) {
         "manager" -> {
-            BackHandler { workspacePage = "overview"; nativeSection = null }
-            RepositoryDetailSectionScreen(repository = displayedRepository, section = nativeSection ?: RepoSection.Overview, onBack = { workspacePage = "overview"; nativeSection = null })
+            BackHandler { workspacePage = "overview"; nativeSectionName = null }
+            RepositoryDetailSectionScreen(repository = displayedRepository, section = nativeSection ?: RepoSection.Overview, onBack = { workspacePage = "overview"; nativeSectionName = null })
             return
         }
         "files" -> {
@@ -132,13 +133,13 @@ fun RepositoryHubScreen(
 
     val openUrl: (String) -> Unit = { url ->
         if (url.isNotBlank()) {
-            nativeSection = when {
-                url.contains("/issues", ignoreCase = true) -> RepoSection.Issues
-                url.contains("/pulls", ignoreCase = true) -> RepoSection.Pulls
-                url.contains("/actions", ignoreCase = true) -> RepoSection.Actions
-                url.contains("/releases", ignoreCase = true) -> RepoSection.Releases
+            nativeSectionName = when {
+                url.contains("/issues", ignoreCase = true) -> RepoSection.Issues.name
+                url.contains("/pulls", ignoreCase = true) -> RepoSection.Pulls.name
+                url.contains("/actions", ignoreCase = true) -> RepoSection.Actions.name
+                url.contains("/releases", ignoreCase = true) -> RepoSection.Releases.name
                 url.contains("/tree/", ignoreCase = true) || url.contains("/blob/", ignoreCase = true) -> null
-                else -> RepoSection.Code
+                else -> RepoSection.Code.name
             }
             workspacePage = if (url.contains("/tree/", ignoreCase = true) || url.contains("/blob/", ignoreCase = true)) "files" else "manager"
         }
@@ -177,7 +178,7 @@ fun RepositoryHubScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSection = RepoSection.Overview; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, isFavourite = state.isFavourite, onToggleFavourite = viewModel::toggleFavourite, onOpenOptionsSheet = { showOptionsSheet = true })
+            RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSectionName = RepoSection.Overview.name; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, isFavourite = state.isFavourite, onToggleFavourite = viewModel::toggleFavourite, onOpenOptionsSheet = { showOptionsSheet = true })
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {

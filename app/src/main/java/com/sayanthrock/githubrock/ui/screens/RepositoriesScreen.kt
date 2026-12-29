@@ -187,8 +187,10 @@ fun RepositoriesScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var language by rememberSaveable { mutableStateOf<String?>(null) }
-    var type by rememberSaveable { mutableStateOf(RepositoryTypeFilter.All) }
-    var source by rememberSaveable { mutableStateOf(RepositorySourceFilter.AllGitHub) }
+    var typeName by rememberSaveable { mutableStateOf(RepositoryTypeFilter.All.name) }
+    val type = RepositoryTypeFilter.entries.firstOrNull { it.name == typeName } ?: RepositoryTypeFilter.All
+    var sourceName by rememberSaveable { mutableStateOf(RepositorySourceFilter.AllGitHub.name) }
+    val source = RepositorySourceFilter.entries.firstOrNull { it.name == sourceName } ?: RepositorySourceFilter.AllGitHub
     var sourceOwner by rememberSaveable { mutableStateOf("") }
     var selectedModeName by rememberSaveable { mutableStateOf(RepositoryChartMode.Trending.name) }
     var selectedPlatformName by rememberSaveable { mutableStateOf(HomePlatform.All.name) }
@@ -299,8 +301,8 @@ fun RepositoriesScreen(
     fun resetFilters() {
         query = ""
         language = null
-        type = RepositoryTypeFilter.All
-        source = RepositorySourceFilter.AllGitHub
+        typeName = RepositoryTypeFilter.All.name
+        sourceName = RepositorySourceFilter.AllGitHub.name
         sourceOwner = ""
         selectedPlatformName = HomePlatform.All.name
         selectedSortName = selectedMode.defaultSort.name
@@ -480,7 +482,7 @@ fun RepositoriesScreen(
             onPlatformChange = { selectedPlatformName = it.name },
             source = source,
             onSourceChange = { selected ->
-                source = selected
+                sourceName = selected.name
                 if (selected == RepositorySourceFilter.ConnectedAccount) {
                     sourceOwner = connectedLogin.orEmpty()
                 }
@@ -489,7 +491,7 @@ fun RepositoriesScreen(
             sourceOwner = sourceOwner,
             onSourceOwnerChange = { sourceOwner = it.removePrefix("@") },
             type = type,
-            onTypeChange = { type = it },
+            onTypeChange = { typeName = it.name },
             language = language,
             languages = languages,
             onLanguageChange = { language = it },

@@ -30,6 +30,7 @@ import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
 import com.sayanthrock.githubrock.ui.navigation.navigationBarFootprint
 import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
 import com.sayanthrock.githubrock.ui.navigation.navigateToTopLevel
+import com.sayanthrock.githubrock.ui.navigation.safeNavigate
 import com.sayanthrock.githubrock.ui.navigation.swipeDestination
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -119,9 +120,9 @@ fun GitHubRockRoot(
     // Browser authorization is user-initiated. Do not launch an external browser merely
     // because the backend returned an authorization URL; this keeps login inside the app
     // until the user explicitly chooses "Open GitHub authorization".
-    LaunchedEffect(Unit) { AccountContextRefreshBus.events.collect { viewModel.refresh() } }
-    LaunchedEffect(Unit) { AccountContextRefreshBus.guestEvents.collect { viewModel.switchToGuest() } }
-    LaunchedEffect(Unit) { AccountContextRefreshBus.connectedEvents.collect { viewModel.activateSavedAccount() } }
+    LaunchedEffect(Unit) { try { AccountContextRefreshBus.events.collect { runCatching { viewModel.refresh() } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
+    LaunchedEffect(Unit) { try { AccountContextRefreshBus.guestEvents.collect { runCatching { viewModel.switchToGuest() } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
+    LaunchedEffect(Unit) { try { AccountContextRefreshBus.connectedEvents.collect { runCatching { viewModel.activateSavedAccount() } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
     LaunchedEffect(Unit) {
         val activity = context.findActivity() ?: return@LaunchedEffect
         runCatching {
@@ -143,10 +144,10 @@ fun GitHubRockRoot(
             GitHubExternalLinkLauncher.open(context, url)
         }
         if (!opened) scope.launch {
-            val result = snackbar.showSnackbar(
+            val result = try { snackbar.showSnackbar(
                 if (isAuthenticationUrl) "Unable to open GitHub authentication in a browser tab." else "Unable to open GitHub.",
                 actionLabel = "Retry"
-            )
+            ) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { SnackbarResult.Dismissed }
             if (result == SnackbarResult.ActionPerformed) {
                 if (isAuthenticationUrl) {
                     if (isBackendOAuth) GitHubExternalLinkLauncher.openOAuthUrl(context, url, backendEndpoint)
@@ -155,7 +156,7 @@ fun GitHubRockRoot(
             }
         }
     } }
-    val openNativeProfile = remember(navController) { { login: String -> runCatching { navController.navigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { launchSingleTop = true } }; Unit } }
+    val openNativeProfile = remember(navController) { { login: String -> if (login.isNotBlank()) navController.safeNavigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { launchSingleTop = true }; Unit } }
     val currentRoute by navController.currentBackStackEntryAsState()
     LaunchedEffect(currentRoute?.destination?.route) {
         // Returning from Notifications (mark read / mark all read) refreshes the badge.
@@ -163,7 +164,12 @@ fun GitHubRockRoot(
             viewModel.refreshUnreadNotificationCount()
         }
     }
-    LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); viewModel.dismissMessage() } }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            try { snackbar.showSnackbar(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            runCatching { viewModel.dismissMessage() }
+        }
+    }
     // Safe-drawing insets cover status bar, display cutout and side gesture
     // areas; the extra guard keeps content off curved glass that reports no
     // inset. Background still fills the whole screen behind the padding.
@@ -270,20 +276,31 @@ private fun NavigationContent(navController: androidx.navigation.NavHostControll
  * distance, so vertical scrolling, horizontal lists, sliders and the README
  * screenshot pager keep working everywhere else.
  */
+@Composable
 private fun Modifier.sideSwipeNavigation(
     destinations: List<com.sayanthrock.githubrock.ui.navigation.TopDestinationV2>,
     currentRoute: String?,
     enabled: Boolean,
     onDestination: (com.sayanthrock.githubrock.ui.navigation.TopDestinationV2) -> Unit
 ): Modifier {
-    if (!enabled || destinations.size < 2) return this
-    return pointerInput(destinations, currentRoute) {
+    // Stable modifier identity: this used to return `this` when disabled and
+    // key pointerInput on (destinations, currentRoute), so the gesture
+    // detector was torn down and recreated on every navigation and whenever
+    // appearance finished loading - cancelling in-flight touches and
+    // changing the modifier chain under the whole screen. Now the detector
+    // is installed once and reads the latest values via rememberUpdatedState.
+    val destinationsNow by rememberUpdatedState(destinations)
+    val currentRouteNow by rememberUpdatedState(currentRoute)
+    val enabledNow by rememberUpdatedState(enabled)
+    val onDestinationNow by rememberUpdatedState(onDestination)
+    return pointerInput(Unit) {
         val edgePx = 32.dp.toPx()
         val thresholdPx = 72.dp.toPx()
         awaitPointerEventScope {
             while (true) {
                 val down = awaitPointerEvent(PointerEventPass.Initial).changes
                     .firstOrNull { it.changedToDown() } ?: continue
+                if (!enabledNow || destinationsNow.size < 2) continue
                 val fromEdge = down.position.x <= edgePx || down.position.x >= size.width - edgePx
                 var last = down.position
                 var totalX = 0f
@@ -299,8 +316,12 @@ private fun Modifier.sideSwipeNavigation(
                         abs(totalX) > abs(totalY) * 1.5f
                     ) {
                         fired = true
-                        swipeDestination(currentRoute, destinations, if (totalX < 0) -1 else 1)
-                            ?.let(onDestination)
+                        // Guarded: a swipe racing a tap/navigation must
+                        // never close the app.
+                        runCatching {
+                            swipeDestination(currentRouteNow, destinationsNow, if (totalX < 0) -1 else 1)
+                                ?.let(onDestinationNow)
+                        }
                         change.consume()
                     }
                     if (!change.pressed) break
@@ -309,4 +330,3 @@ private fun Modifier.sideSwipeNavigation(
         }
     }
 }
-

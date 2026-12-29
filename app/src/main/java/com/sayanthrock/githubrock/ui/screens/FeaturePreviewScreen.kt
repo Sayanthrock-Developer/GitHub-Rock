@@ -125,7 +125,8 @@ fun FeaturePreviewScreen(
         )
         return
     }
-    var filter by rememberSaveable { mutableStateOf(FeatureFilter.All) }
+    var filterName by rememberSaveable { mutableStateOf(FeatureFilter.All.name) }
+    val filter = FeatureFilter.entries.firstOrNull { it.name == filterName } ?: FeatureFilter.All
     var webQuery by rememberSaveable { mutableStateOf("") }
     val categories = featureCategories
     val webSections = remember(login) { githubWebSections(login) }
@@ -203,7 +204,7 @@ fun FeaturePreviewScreen(
                     )
                 }
             }
-            item { FeatureFilterRow(selected = filter, onSelected = { filter = it }) }
+            item { FeatureFilterRow(selected = filter, onSelected = { filterName = it.name }) }
 
             categories.forEach { category ->
                 val visible = category.features.filter { feature ->

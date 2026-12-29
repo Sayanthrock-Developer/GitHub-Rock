@@ -50,6 +50,10 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
     // bottom-bar tap in v0.3.1, the first release with this bar. Recent tabs
     // are session state; losing them on process death is harmless.
     var recents by remember { mutableStateOf<List<String>>(emptyList()) }
+    // Unconditional hook, before the early return below: rememberScrollState
+    // used to be created only once recents reached 2, changing hook order
+    // on the navigation that made the bar appear.
+    val scrollState = rememberScrollState()
     val currentConcreteRoute = current?.let { concreteRoute(it) }
 
     LaunchedEffect(currentConcreteRoute) {
@@ -66,7 +70,7 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
         shadowElevation = 3.dp,
     ) {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.horizontalScroll(scrollState).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             recents.forEach { item ->
@@ -76,16 +80,10 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
                     selected = route == currentConcreteRoute,
                     onClick = {
                         // A stale recent (route no longer in the graph) must
-                        // never close the app.
-                        val primary = runCatching {
-                            navController.navigate(route) {
-                                launchSingleTop = true
-                            }
-                        }
-                        if (primary.isFailure) {
-                            runCatching {
-                                navController.navigate(route) { launchSingleTop = true }
-                            }
+                        // never close the app; tapping the current recent is
+                        // a no-op instead of a second navigation.
+                        if (route != currentConcreteRoute) {
+                            navController.safeNavigate(route) { launchSingleTop = true }
                         }
                     },
                     label = { Text(label, maxLines = 1) },
@@ -93,8 +91,10 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
             }
             AssistChip(
                 onClick = {
-                    val activity = context.findActivity() ?: return@AssistChip
-                    enterPictureInPicture(activity)
+                    runCatching {
+                        val activity = context.findActivity() ?: return@runCatching
+                        enterPictureInPicture(activity)
+                    }
                 },
                 label = { Text("PiP") },
             )
