@@ -313,7 +313,7 @@ private fun ApplicationDownloadCard(
                 }
                 IconButton(onClick = onInspect) { Icon(Icons.Default.MoreHoriz, contentDescription = tr("Application details")) }
             }
-            if (item.status !in setOf("completed", "installable")) LinearProgressIndicator(progress = { downloadProgressPercent(item) / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp))
+            if (item.status !in setOf("completed", "installable")) DownloadProgressDetails(item)
             Text(
                 when {
                     item.status !in setOf("completed", "installable") -> item.status.replaceFirstChar { it.uppercase() }
@@ -339,16 +339,53 @@ private fun ApplicationDownloadCard(
 @Composable
 private fun FileDownloadCard(item: DownloadEntity, onPrimary: () -> Unit, onDelete: () -> Unit) {
     Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(Modifier.size(50.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.InsertDriveFile, contentDescription = null) } }
-            Column(Modifier.weight(1f)) {
-                Text(item.fileName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${item.status.replaceFirstChar { it.uppercase() }} · ${formatDownloadBytes(item.totalBytes.takeIf { it > 0 } ?: item.downloadedBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(50.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.InsertDriveFile, contentDescription = null) } }
+                Column(Modifier.weight(1f)) {
+                    Text(item.fileName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${item.status.replaceFirstChar { it.uppercase() }} \u00b7 ${formatDownloadBytes(item.totalBytes.takeIf { it > 0 } ?: item.downloadedBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onPrimary) { Icon(when (item.status) { "paused" -> Icons.Default.PlayArrow; "failed", "cancelled" -> Icons.Default.Refresh; "completed", "installable" -> Icons.Default.Share; else -> Icons.Default.Pause }, contentDescription = tr("File action")) }
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = tr("Delete file")) }
             }
-            IconButton(onClick = onPrimary) { Icon(when (item.status) { "paused" -> Icons.Default.PlayArrow; "failed", "cancelled" -> Icons.Default.Refresh; "completed", "installable" -> Icons.Default.Share; else -> Icons.Default.Pause }, contentDescription = tr("File action")) }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = tr("Delete file")) }
+            if (item.status !in setOf("completed", "installable")) DownloadProgressDetails(item)
         }
     }
+}
+
+@Composable
+private fun DownloadProgressDetails(item: DownloadEntity) {
+    val active = item.status in setOf("queued", "downloading", "retrying", "verifying")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (active && item.totalBytes <= 0L) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp))
+        } else {
+            LinearProgressIndicator(progress = { downloadProgressPercent(item) / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp))
+        }
+        Text(downloadProgressText(item), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+internal fun downloadProgressText(item: DownloadEntity): String {
+    val downloaded = item.downloadedBytes.coerceAtLeast(0L)
+    val parts = mutableListOf<String>()
+    if (item.totalBytes > 0L) {
+        parts += "${downloadProgressPercent(item)}%"
+        parts += "${formatDownloadBytes(downloaded)} of ${formatDownloadBytes(item.totalBytes)}"
+        parts += "${formatDownloadBytes((item.totalBytes - downloaded).coerceAtLeast(0L))} left"
+    } else {
+        parts += "${formatDownloadBytes(downloaded)} downloaded"
+    }
+    if (item.speedBytesPerSecond > 0L) parts += "${formatDownloadBytes(item.speedBytesPerSecond)}/s"
+    item.etaSeconds?.takeIf { it >= 0L }?.let { parts += "${formatDownloadEta(it)} left" }
+    return parts.joinToString(" \u00b7 ")
+}
+
+private fun formatDownloadEta(seconds: Long): String = when {
+    seconds < 60L -> "$seconds sec"
+    seconds < 3600L -> "${seconds / 60} min ${seconds % 60} sec"
+    else -> "${seconds / 3600} h ${(seconds % 3600) / 60} min"
 }
 
 @Composable
@@ -412,7 +449,7 @@ private fun shareDownload(context: Context, item: DownloadEntity): Result<Unit> 
 }
 
 private fun downloadProgressPercent(item: DownloadEntity): Int = when {
-    item.status == "completed" -> 100
+    item.status in setOf("completed", "installable") -> 100
     item.totalBytes <= 0 -> 0
     else -> (item.downloadedBytes.coerceAtLeast(0) * 100 / item.totalBytes).toInt().coerceIn(0, 100)
 }
