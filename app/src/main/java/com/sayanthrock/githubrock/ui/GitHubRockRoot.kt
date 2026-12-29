@@ -25,6 +25,7 @@ import com.sayanthrock.githubrock.data.auth.findActivity
 import com.sayanthrock.githubrock.ui.components.LocalOpenGitHubProfile
 import com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset
 import com.sayanthrock.githubrock.ui.navigation.MainNavigationV2
+import com.sayanthrock.githubrock.ui.navigation.MultitaskBar
 import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
 import com.sayanthrock.githubrock.ui.navigation.navigationBarFootprint
 import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
@@ -204,6 +205,7 @@ fun GitHubRockRoot(
                             } else NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
                                 MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
                             }
+                            if (appearanceLoaded && !isTv) MultitaskBar(navController, Modifier.align(Alignment.BottomCenter).padding(bottom = navigationContentBottomPadding + 8.dp))
                             if (appearanceLoaded) RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                         }
                     }
