@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -241,6 +242,9 @@ fun UnifiedSearchScreen(
     onBack: () -> Unit,
     onOpenRepository: (GitHubRepositoryModel) -> Unit,
     onOpenOwner: (String) -> Unit,
+    onOpenRepositoryByName: (String, String) -> Unit = { _, _ -> },
+    onOpenRelease: (String, String, String) -> Unit = { _, _, _ -> },
+    onOpenGitHubUrl: (String) -> Unit = {},
     currentLogin: String? = null,
     viewModel: UnifiedSearchViewModel = hiltViewModel(),
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel()
@@ -251,6 +255,16 @@ fun UnifiedSearchScreen(
     var hiddenRepositoryName by rememberSaveable { mutableStateOf<String?>(null) }
     val query = state.query
     val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
+    val directTarget = remember(query) { parseGitHubLink(query) }
+    fun openDirect(target: GitHubLinkTarget) {
+        when (target) {
+            is GitHubLinkTarget.Repository -> onOpenRepositoryByName(target.owner, target.repo)
+            is GitHubLinkTarget.Release -> onOpenRelease(target.owner, target.repo, target.tag)
+            is GitHubLinkTarget.IssueOrPull -> onOpenGitHubUrl(target.url)
+            is GitHubLinkTarget.Profile -> onOpenOwner(target.login)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -271,11 +285,25 @@ fun UnifiedSearchScreen(
             RockSearchBar(
                 query = query,
                 onQueryChange = viewModel::queryChanged,
-                placeholder = tr("Search GitHub"),
+                placeholder = tr("Search or paste GitHub link / owner/repo"),
                 modifier = Modifier.weight(1f),
-                onSubmit = { viewModel.submit() },
+                onSubmit = { directTarget?.let(::openDirect) ?: viewModel.submit() },
                 onClear = viewModel::clearSearch
             )
+        }
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { pasted ->
+                    viewModel.queryChanged(pasted)
+                    if (parseGitHubLink(pasted) == null) viewModel.submit(pasted)
+                }
+            }) { Text(tr("Paste link")) }
+            directTarget?.let { target ->
+                Button(onClick = { openDirect(target) }, modifier = Modifier.weight(1f)) {
+                    Text(target.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
 
         LazyColumn(
@@ -301,7 +329,7 @@ fun UnifiedSearchScreen(
                     }
                 }
                 items(history, key = { it }) { item ->
-                    AssistChip(onClick = { viewModel.submit(item) }, label = { Text(item) }, leadingIcon = { Icon(RockIcon.History.vector(), null) })
+                    AssistChip(onClick = { parseGitHubLink(item)?.let(::openDirect) ?: viewModel.submit(item) }, label = { Text(item) }, leadingIcon = { Icon(RockIcon.History.vector(), null) })
                 }
             }
             return@Column

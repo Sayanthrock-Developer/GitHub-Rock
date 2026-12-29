@@ -91,6 +91,7 @@ private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
 private const val CUSTOM_PROPERTIES_ROUTE = "custom-properties"
 private const val TRANSLATOR_ROUTE = "translator-settings"
 private const val MARKET_ROUTE = "market/{packageId}"
+private const val UNIFIED_SEARCH_ROUTE = "unified-search"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -267,7 +268,22 @@ fun MainNavigationV2(
             composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.navigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp,
                 onOpenInstallableApps = { navController.navigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
-                onOpenCollections = { navController.navigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } }) }
+                onOpenCollections = { navController.navigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenRepositoryByName = { owner, repo -> navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                onOpenRelease = { owner, repo, tag -> navController.navigate("release/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(tag)}") { launchSingleTop = true } },
+                onOpenGitHubUrl = onOpenGitHubUrl,
+                onOpenAllSearch = { navController.navigate(UNIFIED_SEARCH_ROUTE) { launchSingleTop = true } }) }
+            composable(UNIFIED_SEARCH_ROUTE) {
+                UnifiedSearchScreen(
+                    onBack = navController::navigateUp,
+                    onOpenRepository = openRepo,
+                    onOpenOwner = { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
+                    onOpenRepositoryByName = { owner, repo -> navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                    onOpenRelease = { owner, repo, tag -> navController.navigate("release/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(tag)}") { launchSingleTop = true } },
+                    onOpenGitHubUrl = onOpenGitHubUrl,
+                    currentLogin = state.profile?.login
+                )
+            }
             composable(ACTIVITY_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://activity" })) {
                 ActivityScreen(onBack = navController::navigateUp, onOpenRepo = openRepo)
             }
