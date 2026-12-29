@@ -169,7 +169,7 @@ class InstalledAppsViewModel @Inject constructor(
     private val updatesByPackage: StateFlow<Map<String, InstalledAppUpdateInfo>> =
         combine(trackedApps, MutableStateFlow(Unit)) { list, _ ->
             list.filter { !it.packageName.isNullOrBlank() }
-                .groupBy { it.packageName!! }
+                .groupBy { it.packageName.orEmpty() }
                 .mapValues { (_, apps) ->
                     // Prefer a row with a real pending update when a package
                     // was linked more than once.
@@ -311,23 +311,25 @@ class InstalledAppsViewModel @Inject constructor(
             .toSet()
         // QUERY_ALL_PACKAGES is declared, so scan every installed package
         // (system and non-launcher apps included), not only launcher apps.
+        // MATCH_ALL is not a valid PackageInfo flag (lint WrongConstant);
+        // include disabled packages explicitly instead.
+        val packageFlags = PackageManager.MATCH_DISABLED_COMPONENTS or
+            PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS
         val packages = if (Build.VERSION.SDK_INT >= 33) {
-            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.MATCH_ALL.toLong()))
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(packageFlags.toLong()))
         } else {
-            @Suppress("DEPRECATION") pm.getInstalledPackages(PackageManager.MATCH_ALL)
+            @Suppress("DEPRECATION") pm.getInstalledPackages(packageFlags)
         }
         packages
             .mapNotNull { info ->
                 val pkg = info.packageName ?: return@mapNotNull null
-                val appInfo = info?.applicationInfo
+                val appInfo = info.applicationInfo
                 val isSystem = appInfo != null &&
                     ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
                         (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
                 val label = appInfo?.let { pm.getApplicationLabel(it).toString() }
                     ?.takeIf(String::isNotBlank) ?: pkg
-                val versionCode = info?.let {
-                    if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
-                } ?: 0L
+                val versionCode = info.longVersionCode
                 val splitDirs = appInfo?.splitSourceDirs?.toList().orEmpty()
                 val apkSize = listOfNotNull(appInfo?.sourceDir).plus(splitDirs)
                     .sumOf { path -> runCatching { File(path).length() }.getOrDefault(0L) }
@@ -341,7 +343,7 @@ class InstalledAppsViewModel @Inject constructor(
                 InstalledDeviceApp(
                     label = label,
                     packageName = pkg,
-                    versionName = info?.versionName,
+                    versionName = info.versionName,
                     versionCode = versionCode,
                     isSystemApp = isSystem,
                     targetSdk = appInfo?.targetSdkVersion ?: 0,
@@ -349,8 +351,8 @@ class InstalledAppsViewModel @Inject constructor(
                     debuggable = appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
                     splitCount = splitDirs.size,
                     apkSizeBytes = apkSize,
-                    firstInstallTime = info?.firstInstallTime ?: 0L,
-                    lastUpdateTime = info?.lastUpdateTime ?: 0L,
+                    firstInstallTime = info.firstInstallTime,
+                    lastUpdateTime = info.lastUpdateTime,
                     installerPackage = installer,
                     hasLauncher = pkg in launcherPackages
                 )

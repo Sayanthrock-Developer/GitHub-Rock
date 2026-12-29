@@ -93,8 +93,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Device-installed launcher apps browser inspired by AppMarket's InstalledAppsScreen.
- * Uses PackageManager launcher visibility only (no QUERY_ALL_PACKAGES required).
+ * Device-installed apps browser inspired by AppMarket's InstalledAppsScreen.
+ * QUERY_ALL_PACKAGES is declared, so every installed package (system and
+ * non-launcher apps included) is scanned and joined with linked GitHub
+ * update sources; Open is offered only for apps with a launcher screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -640,8 +642,8 @@ private fun InstalledAppDetailsSheet(
         updateInfo?.let { info ->
             DetailRow(
                 "Update source",
-                info.repository + (info.latestVersionName?.let { " · Latest $it" } ?: "") +
-                    if (info.updateAvailable) " · Update available" else ""
+                info.repository + (info.latestVersionName?.let { " · ${tr("Latest")} $it" } ?: "") +
+                    if (info.updateAvailable) " · ${tr("Update available")}" else ""
             )
         }
         DetailRow("Target / minimum SDK", "API ${app.targetSdk} / API ${app.minSdk}")
