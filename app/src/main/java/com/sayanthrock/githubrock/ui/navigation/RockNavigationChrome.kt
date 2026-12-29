@@ -3,30 +3,37 @@ package com.sayanthrock.githubrock.ui.navigation
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -41,8 +48,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +88,18 @@ import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
 
+/** Bottom space scrollable content must reserve so its last item can scroll
+ * clear of the floating bar, while the content itself fills the whole screen
+ * and scrolls underneath the transparent bar (no background band). */
+val LocalNavigationBottomInset = staticCompositionLocalOf { 0.dp }
+
+/** Exact footprint of the floating bar capsule (height + its own insets). */
+internal fun navigationBarFootprint(style: NavigationBarStyle): Dp = when (style) {
+    NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 76.dp
+    NavigationBarStyle.DotIndicator -> 80.dp
+    else -> 90.dp
+}
+
 internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Home,
     TopDestinationV2.Repositories,
@@ -87,6 +108,7 @@ internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Profile
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RockNavigationChrome(
     navController: NavHostController,
@@ -94,6 +116,8 @@ fun RockNavigationChrome(
     style: NavigationBarStyle = NavigationBarStyle.GlassDock,
     animationStyle: AnimationStyle = AnimationStyle.Spring,
     reduceMotion: Boolean = false,
+    animationSpeed: Float = 1f,
+    lowPerformance: Boolean = false,
     modifier: Modifier = Modifier,
     profileBadgeCount: Int = 0,
     downloadsBadgeCount: Int = 0,
@@ -102,8 +126,9 @@ fun RockNavigationChrome(
     val entry by navController.currentBackStackEntryAsState()
     val visibleDestinations = remember(destinations) { destinations.distinctBy { it.route } }
     if (visibleDestinations.isEmpty()) return
+    // Null when the current screen belongs to no visible tab: highlight
+    // nothing rather than lying about the selected tab.
     val selectedRoute = selectedNavigationRoute(entry?.destination?.route, visibleDestinations)
-        ?: visibleDestinations.first().route
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     if (isTv) {
         TvNavigationRail(
@@ -116,19 +141,30 @@ fun RockNavigationChrome(
         )
         return
     }
+    val density = LocalDensity.current
+    val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
     Box(modifier.fillMaxSize().zIndex(10f)) {
+        AnimatedVisibility(
+            visible = !keyboardVisible,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
         PremiumBottomBar(
             selectedRoute = selectedRoute,
             destinations = visibleDestinations,
             style = style,
             animationStyle = animationStyle,
             reduceMotion = reduceMotion,
+            animationSpeed = animationSpeed,
+            lowPerformance = lowPerformance,
             profileBadgeCount = profileBadgeCount,
             downloadsBadgeCount = downloadsBadgeCount,
             activeDownloadCount = activeDownloadCount,
             onDestinationSelected = { navigateToTopLevel(navController, it) },
-            modifier = Modifier.align(Alignment.BottomCenter).zIndex(10f)
+            modifier = Modifier.zIndex(10f)
         )
+        }
     }
 }
 
@@ -204,10 +240,9 @@ internal fun selectedNavigationRoute(route: String?, destinations: List<TopDesti
     }
     val mapped = topLevelNavigationRoute(route)
     if (mapped != null && destinations.any { it.route == mapped }) return mapped
-    // Customised bars may not contain the mapped tab; highlight Home when it
-    // is present instead of silently highlighting an unrelated first tab.
-    return destinations.firstOrNull { it.route == TopDestinationV2.Home.route }?.route
-        ?: destinations.first().route
+    // The mapped tab is not in this customised bar (or the route is unknown):
+    // highlight nothing instead of silently highlighting an unrelated tab.
+    return null
 }
 
 /** Distinct selected treatment per destination for the Signature bar. */
@@ -227,6 +262,26 @@ internal fun signatureTabTreatment(destination: TopDestinationV2): SignatureTabT
 internal fun navigationBadgeRoute(destinations: List<TopDestinationV2>): String? =
     destinations.firstOrNull { it == TopDestinationV2.Profile }?.route
         ?: destinations.firstOrNull { it == TopDestinationV2.Options }?.route
+        ?: destinations.firstOrNull()?.route
+
+/** Badge counts per visible route; counts whose tab is hidden move to a
+ * visible tab instead of vanishing. */
+internal fun navigationBadgeCounts(
+    destinations: List<TopDestinationV2>,
+    profileBadgeCount: Int,
+    downloadsBadgeCount: Int
+): Map<String, Int> {
+    if (destinations.isEmpty()) return emptyMap()
+    val counts = mutableMapOf<String, Int>()
+    fun add(route: String?, count: Int) {
+        if (route != null && count > 0) counts[route] = (counts[route] ?: 0) + count
+    }
+    add(navigationBadgeRoute(destinations), profileBadgeCount)
+    val downloadsRoute = destinations.firstOrNull { it == TopDestinationV2.Downloads }?.route
+        ?: navigationBadgeRoute(destinations)
+    add(downloadsRoute, downloadsBadgeCount)
+    return counts
+}
 
 @Composable
 private fun PremiumBottomBar(
@@ -235,6 +290,8 @@ private fun PremiumBottomBar(
     style: NavigationBarStyle,
     animationStyle: AnimationStyle,
     reduceMotion: Boolean,
+    animationSpeed: Float = 1f,
+    lowPerformance: Boolean = false,
     profileBadgeCount: Int = 0,
     downloadsBadgeCount: Int = 0,
     activeDownloadCount: Int = 0,
@@ -243,14 +300,17 @@ private fun PremiumBottomBar(
 ) {
     if (destinations.isEmpty()) return
     val haptic = LocalHapticFeedback.current
-    val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
-    val selectedDestination = destinations[selectedIndex]
-    val duration = RockMotion.duration(reduceMotion, RockMotion.Navigation)
+    val selectedIndex = destinations.indexOfFirst { it.route == selectedRoute }
+    val selectedDestination = destinations.getOrNull(selectedIndex)
+    val duration = (RockMotion.duration(reduceMotion, RockMotion.Navigation) /
+        animationSpeed.coerceIn(0.5f, 1.5f)).toInt()
+    // Large-font users get a taller bar instead of shrunken labels.
+    val fontScaleExtra = ((LocalDensity.current.fontScale - 1f).coerceIn(0f, 0.8f) * 20f).dp
     val barHeight = when (style) {
         NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 64.dp
         NavigationBarStyle.DotIndicator -> 68.dp
         else -> 74.dp
-    }
+    } + if (style == NavigationBarStyle.IconOnly) 0.dp else fontScaleExtra
     val horizontalInset = when (style) {
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
         NavigationBarStyle.DotIndicator -> 18.dp
@@ -267,15 +327,10 @@ private fun PremiumBottomBar(
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
         else -> RoundedCornerShape(42.dp)
     }
-    val isTransparentBar = when (style) {
-        NavigationBarStyle.Signature,
-        NavigationBarStyle.Premium,
-        NavigationBarStyle.Compact,
-        NavigationBarStyle.IconOnly,
-        NavigationBarStyle.DotIndicator,
-        NavigationBarStyle.PillLabel -> true
-        else -> false
-    }
+    // Every style is the bar capsule only: translucent so content scrolls
+    // underneath and shows through, opaque enough to stay readable. There
+    // is never a full-width background band behind the bar.
+    val isTransparentBar = false
     val liquidGlass = LocalLiquidGlass.current
 
     Box(
@@ -291,16 +346,14 @@ private fun PremiumBottomBar(
                 .fillMaxWidth()
                 .then(if (style == NavigationBarStyle.GlassDock) Modifier.liquidGlassSpecular(barShape) else Modifier),
             shape = barShape,
-            color = when {
-                isTransparentBar -> Color.Transparent
-                style == NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.76f)
-                style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.42f)
-                style == NavigationBarStyle.GradientBar -> Color.Transparent
-                else -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.72f)
+            color = when (style) {
+                NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.82f)
+                NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+                NavigationBarStyle.GradientBar -> Color.Transparent
+                else -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.88f)
             },
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = when {
-                isTransparentBar -> null
                 style == NavigationBarStyle.GlassDock -> rockSurfaceBorder(RockSurfaceRole.Navigation)
                 style == NavigationBarStyle.GradientBar -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 style == NavigationBarStyle.NeonGlow -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
@@ -308,7 +361,6 @@ private fun PremiumBottomBar(
             },
             tonalElevation = 0.dp,
             shadowElevation = if (
-                isTransparentBar ||
                 liquidGlass ||
                 style == NavigationBarStyle.GlassDock ||
                 style == NavigationBarStyle.NeonGlow ||
@@ -335,7 +387,7 @@ private fun PremiumBottomBar(
                     .padding(horizontal = 4.dp, vertical = 4.dp)
             ) {
                 val itemWidth = maxWidth / destinations.size
-                val treatment = signatureTabTreatment(selectedDestination)
+                val treatment = selectedDestination?.let(::signatureTabTreatment) ?: SignatureTabTreatment.Pill
                 val signatureShape: Shape = when (treatment) {
                     SignatureTabTreatment.Pill -> CircleShape
                     SignatureTabTreatment.Outline -> RoundedCornerShape(18.dp)
@@ -352,9 +404,7 @@ private fun PremiumBottomBar(
                 }
                 val indicatorColor by animateColorAsState(
                     targetValue = when {
-                        style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.Outline -> Color.Transparent
-                        style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.TopBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+                        style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
                         style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                         style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary
                         style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
@@ -369,16 +419,16 @@ private fun PremiumBottomBar(
                     else -> (itemWidth - 6.dp).coerceIn(0.dp, 84.dp).coerceAtMost(itemWidth)
                 }
                 val indicatorOffset by animateDpAsState(
-                    targetValue = itemWidth * selectedIndex + (itemWidth - indicatorWidth) / 2,
+                    targetValue = itemWidth * selectedIndex.coerceAtLeast(0) + (itemWidth - indicatorWidth) / 2,
                     animationSpec = indicatorSpec(animationStyle, reduceMotion, duration),
                     label = "nav-indicator-offset"
                 )
-                // Weightless sliding active indicator over transparent backdrop.
-                Box(
+                // Sliding active indicator inside the translucent capsule.
+                if (selectedIndex >= 0) Box(
                     Modifier
                         .offset(
                             x = indicatorOffset,
-                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 10.dp else 0.dp
+                            y = if (style == NavigationBarStyle.DotIndicator) barHeight - 16.dp else 0.dp
                         )
                         .width(indicatorWidth)
                         .then(
@@ -418,13 +468,9 @@ private fun PremiumBottomBar(
                     }
                 }
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    val profileBadgeRoute = navigationBadgeRoute(destinations)
+                    val badgeCounts = navigationBadgeCounts(destinations, profileBadgeCount, downloadsBadgeCount)
                     destinations.forEach { destination ->
-                        val itemBadgeCount = when (destination.route) {
-                            profileBadgeRoute -> profileBadgeCount
-                            TopDestinationV2.Downloads.route -> downloadsBadgeCount
-                            else -> 0
-                        }
+                        val itemBadgeCount = badgeCounts[destination.route] ?: 0
                         val isDownloadingTab = destination == TopDestinationV2.Downloads && activeDownloadCount > 0
                         PremiumNavItem(
                             destination = destination,
@@ -436,6 +482,7 @@ private fun PremiumBottomBar(
                             width = itemWidth,
                             badgeCount = itemBadgeCount,
                             isDownloading = isDownloadingTab,
+                            lowPerformance = lowPerformance,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onDestinationSelected(destination)
@@ -459,6 +506,7 @@ private fun PremiumNavItem(
     width: Dp,
     badgeCount: Int = 0,
     isDownloading: Boolean = false,
+    lowPerformance: Boolean = false,
     onClick: () -> Unit
 ) {
     val activeIcon = when {
@@ -499,19 +547,25 @@ private fun PremiumNavItem(
         animationSpec = if (reduceMotion) tween(duration) else spring(stiffness = 440f, dampingRatio = 0.78f),
         label = "nav-icon-scale"
     )
-    val downloadMotionState = if (isDownloading && !reduceMotion) {
-        val infiniteTransition = rememberInfiniteTransition(label = "navDownloadMotion")
-        infiniteTransition.animateFloat(
-            initialValue = -2.2f,
-            targetValue = 2.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 650, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "navDownloadFloat"
-        )
-    } else {
-        null
+    // Finite download bounce: a few gentle cycles, then it stops instead of
+    // animating forever. Animatable (not an infinite transition) so the
+    // repeatable spec can actually finish.
+    val downloadOffset = remember { Animatable(0f) }
+    LaunchedEffect(isDownloading, reduceMotion, lowPerformance) {
+        if (isDownloading && !reduceMotion && !lowPerformance) {
+            downloadOffset.snapTo(-2.2f)
+            downloadOffset.animateTo(
+                targetValue = 2.2f,
+                animationSpec = repeatable(
+                    iterations = 6,
+                    animation = tween(durationMillis = 650, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                )
+            )
+            downloadOffset.snapTo(0f)
+        } else {
+            downloadOffset.snapTo(0f)
+        }
     }
 
     Box(
@@ -521,7 +575,7 @@ private fun PremiumNavItem(
             .clip(RoundedCornerShape(18.dp))
             .rockPressScale()
             .clickable(role = Role.Tab, onClick = onClick)
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 contentDescription = if (badgeCount > 0) {
                     val suffix = if (destination == TopDestinationV2.Downloads) "pending updates" else "unread notifications"
                     "${destination.accessibilityLabel}, $badgeCount $suffix"
@@ -543,11 +597,11 @@ private fun PremiumNavItem(
             Box(contentAlignment = Alignment.TopEnd) {
                 Icon(
                     imageVector = if (selected) destination.selectedIcon else destination.icon,
-                    contentDescription = destination.accessibilityLabel,
+                    contentDescription = null,
                     modifier = Modifier.size(iconSize).graphicsLayer {
                         scaleX = iconScale
                         scaleY = iconScale
-                        translationY = downloadMotionState?.value ?: 0f
+                        translationY = downloadOffset.value
                     },
                     tint = iconTint
                 )
@@ -555,12 +609,12 @@ private fun PremiumNavItem(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.offset(x = 8.dp, y = (-4).dp)
+                        modifier = Modifier.offset(x = 6.dp, y = (-6).dp)
                     ) {
                         Text(
                             text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                             color = MaterialTheme.colorScheme.onError,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                         )
@@ -577,8 +631,9 @@ private fun PremiumNavItem(
                     }
                     val labelLength = tr(destination.label).length.coerceAtLeast(1)
                     val fit = (width.value - 10f) / (labelLength * 0.60f)
-                    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                    minOf(base, fit / fontScale).coerceIn(8.5f, base)
+                    // Never below 10sp and never cancel the user's font
+                    // scale; the bar grows taller for large fonts instead.
+                    minOf(base, fit).coerceIn(10f, base)
                 }
                 Text(
                     text = tr(destination.label),

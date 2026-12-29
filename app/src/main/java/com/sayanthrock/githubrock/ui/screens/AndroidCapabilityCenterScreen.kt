@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.Manifest
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +50,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -109,9 +110,18 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
         state = readAndroidCapabilityState(context)
     }
 
+    var notificationDeniedInSession by rememberSaveable { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { refresh() }
+    ) { granted ->
+        if (!granted) notificationDeniedInSession = true
+        refresh()
+    }
+    val notificationAction = NotificationPermission.decideAction(
+        state = NotificationPermission.state(context),
+        deniedInSession = notificationDeniedInSession,
+        showRationale = NotificationPermission.showRationale(context)
+    )
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
@@ -130,11 +140,17 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
     AndroidCapabilityCenterContent(
         state = state,
         onBack = onBack,
+        notificationActionLabel = if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
+            "Open notification settings"
+        } else {
+            "Allow notifications"
+        },
         onRequestNotifications = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                openNotificationSettings(context)
+            when (notificationAction) {
+                NotificationPermission.Action.REQUEST_PERMISSION ->
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                NotificationPermission.Action.OPEN_SETTINGS -> openNotificationSettings(context)
+                NotificationPermission.Action.NONE -> refresh()
             }
         },
         onRequestLocalNetwork = {
@@ -161,6 +177,7 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
 private fun AndroidCapabilityCenterContent(
     state: AndroidCapabilityState,
     onBack: () -> Unit,
+    notificationActionLabel: String = "Allow notifications",
     onRequestNotifications: () -> Unit,
     onRequestLocalNetwork: () -> Unit,
     onRequestShizuku: () -> Unit,
@@ -243,11 +260,11 @@ private fun AndroidCapabilityCenterContent(
             item {
                 CapabilityCard(
                     icon = RockIcon.Notifications.vector(),
-                    title = "Download notifications",
-                    description = "Shows live APK, artifact, image, and release-download progress.",
+                    title = "Notifications",
+                    description = "Shows download progress, GitHub activity, app updates, and build results.",
                     ready = state.notificationsEnabled,
                     status = if (state.notificationsEnabled) "Allowed" else "Approval needed",
-                    actionLabel = if (state.notificationsEnabled) null else "Allow notifications",
+                    actionLabel = if (state.notificationsEnabled) null else notificationActionLabel,
                     onAction = onRequestNotifications
                 )
             }
@@ -409,12 +426,9 @@ private fun CapabilityCard(
 }
 
 internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityState {
-    val notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-        (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED)
+    // Runtime permission AND the app-level system toggle: either one off
+    // means no notification can be delivered.
+    val notificationsEnabled = NotificationPermission.canPost(context)
     val apkInstallAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
         context.packageManager.canRequestPackageInstalls()
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager

@@ -42,15 +42,15 @@ class SetupExperienceTest {
 
     @Test
     fun navigationChoicesMapToRealPersistedStyles() {
-        assertEquals(NavigationBarStyle.Signature, SetupNavigationChoice.FloatingCapsule.style)
+        assertEquals(NavigationBarStyle.Signature, SetupNavigationChoice.Signature.style)
         assertEquals(NavigationBarStyle.Classic, SetupNavigationChoice.Classic.style)
-        assertEquals(NavigationBarStyle.DotIndicator, SetupNavigationChoice.Minimal.style)
-        assertEquals(NavigationBarStyle.GlassDock, SetupNavigationChoice.Glass.style)
+        assertEquals(NavigationBarStyle.DotIndicator, SetupNavigationChoice.DotIndicator.style)
+        assertEquals(NavigationBarStyle.GlassDock, SetupNavigationChoice.GlassDock.style)
         assertEquals(NavigationBarStyle.Compact, SetupNavigationChoice.Compact.style)
         SetupNavigationChoice.entries.forEach { choice ->
             assertEquals(choice, setupNavigationChoiceFor(choice.style))
         }
-        assertEquals(SetupNavigationChoice.Glass, setupNavigationChoiceFor(NavigationBarStyle.NeonGlow))
+        assertEquals(SetupNavigationChoice.NeonGlow, setupNavigationChoiceFor(NavigationBarStyle.NeonGlow))
     }
 
     @Test

@@ -99,10 +99,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.data.settings.AccentColor
-import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
@@ -164,7 +164,6 @@ fun AppearanceScreen(
         onBack = onBack,
         startAtNavigation = startAtNavigation,
         onThemeMode = viewModel::setThemeMode,
-        onDesignPreset = viewModel::applyDesignPreset,
         onSurfaceStyle = viewModel::setSurfaceStyle,
         onShapePreset = viewModel::setShapePreset,
         onShapeScale = viewModel::setShapeScale,
@@ -229,7 +228,6 @@ fun AppearanceContent(
     state: AppearancePreferences,
     onBack: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
-    onDesignPreset: (DesignPreset) -> Unit = {},
     onSurfaceStyle: (RockSurfaceStyle) -> Unit = {},
     onShapePreset: (RockShapePreset) -> Unit = {},
     onShapeScale: (Float) -> Unit = {},
@@ -620,14 +618,14 @@ private fun NavigationBarStyleControl(
     val descriptions = mapOf(
         NavigationBarStyle.Signature to "New neat bar; every tab gets its own selected style",
         NavigationBarStyle.Premium to "Floating dock with a sliding active indicator",
-        NavigationBarStyle.Classic to "Traditional full-width bar with clear labels",
+        NavigationBarStyle.Classic to "Floating capsule bar with clear labels",
         NavigationBarStyle.Compact to "Smaller dock that gives content more room",
         NavigationBarStyle.IconOnly to "Minimal icons; labels remain available to screen readers",
         NavigationBarStyle.GlassDock to "Translucent floating dock with a soft glass surface",
-        NavigationBarStyle.NeonGlow to "Dark dock with a glowing accent outline and indicator",
+        NavigationBarStyle.NeonGlow to "Floating dock with a glowing accent outline and indicator",
         NavigationBarStyle.PillLabel to "Rounded pill bar that labels only the selected tab",
         NavigationBarStyle.DotIndicator to "Clean bar with a small dot under the selected tab",
-        NavigationBarStyle.GradientBar to "Full-width bar with a gradient accent surface",
+        NavigationBarStyle.GradientBar to "Floating capsule with a gradient accent surface",
     )
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
@@ -674,22 +672,43 @@ private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
             NavigationBarStyle.DotIndicator -> RoundedCornerShape(24.dp)
             NavigationBarStyle.GradientBar -> MaterialTheme.shapes.medium
         },
-        color = MaterialTheme.colorScheme.surface,
+        // Translucent capsule like the real bar: only the bar itself, no
+        // background band behind it.
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            repeat(3) { index ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Surface(Modifier.size(if (index == 1) 8.dp else 6.dp), shape = CircleShape, color = when {
-                            style == NavigationBarStyle.Signature && index == 0 -> MaterialTheme.colorScheme.primary
-                            style == NavigationBarStyle.Signature && index == 1 -> MaterialTheme.colorScheme.secondary
-                            style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.tertiary
-                            index == 1 -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)
-                        }) {}
-                    if (style != NavigationBarStyle.IconOnly && style != NavigationBarStyle.Compact) {
-                        Spacer(Modifier.height(3.dp))
-                        Surface(Modifier.width(10.dp).height(2.dp), shape = CircleShape, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)) {}
+        val previewDestinations = listOf(
+            TopDestinationV2.Home, TopDestinationV2.Repositories, TopDestinationV2.Profile
+        )
+        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+            previewDestinations.forEachIndexed { index, destination ->
+                val selected = index == 1
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)
+                    ) {
+                        Icon(
+                            if (selected) destination.selectedIcon else destination.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (style != NavigationBarStyle.IconOnly &&
+                            (style != NavigationBarStyle.PillLabel || selected)) {
+                            Text(
+                                destination.label,
+                                fontSize = 6.sp,
+                                maxLines = 1,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
