@@ -88,16 +88,21 @@ fun setupPreviousIndex(index: Int): Int = (index - 1).coerceAtLeast(0)
 
 /** Setup navigation choices mapped onto the real persisted navigation styles. */
 enum class SetupNavigationChoice(val label: String, val style: NavigationBarStyle) {
-    FloatingCapsule("Floating Capsule", NavigationBarStyle.Signature),
+    Signature("Signature", NavigationBarStyle.Signature),
+    Premium("Premium", NavigationBarStyle.Premium),
     Classic("Classic", NavigationBarStyle.Classic),
-    Minimal("Minimal", NavigationBarStyle.DotIndicator),
-    Glass("Glass", NavigationBarStyle.GlassDock),
-    Compact("Compact", NavigationBarStyle.Compact)
+    Compact("Compact", NavigationBarStyle.Compact),
+    IconOnly("Icon only", NavigationBarStyle.IconOnly),
+    GlassDock("Glass Dock", NavigationBarStyle.GlassDock),
+    NeonGlow("Neon Glow", NavigationBarStyle.NeonGlow),
+    PillLabel("Pill Label", NavigationBarStyle.PillLabel),
+    DotIndicator("Dot Indicator", NavigationBarStyle.DotIndicator),
+    GradientBar("Gradient Bar", NavigationBarStyle.GradientBar)
 }
 
 fun setupNavigationChoiceFor(style: NavigationBarStyle): SetupNavigationChoice =
     SetupNavigationChoice.entries.firstOrNull { it.style == style }
-        ?: SetupNavigationChoice.Glass
+        ?: SetupNavigationChoice.GlassDock
 
 /** True when the setup palette should use the dark luxury colours. */
 fun setupUsesDarkPalette(mode: ThemeMode, systemDark: Boolean): Boolean = when (mode) {
@@ -781,10 +786,12 @@ private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePrefe
                     color = palette.secondaryText
                 )
                 val navShape = when (navChoice) {
-                    SetupNavigationChoice.FloatingCapsule, SetupNavigationChoice.Glass -> CircleShape
-                    SetupNavigationChoice.Classic -> RoundedCornerShape(4.dp)
-                    SetupNavigationChoice.Minimal -> RoundedCornerShape(10.dp)
+                    SetupNavigationChoice.Signature, SetupNavigationChoice.GlassDock,
+                    SetupNavigationChoice.PillLabel, SetupNavigationChoice.IconOnly -> CircleShape
+                    SetupNavigationChoice.Classic, SetupNavigationChoice.GradientBar -> RoundedCornerShape(18.dp)
+                    SetupNavigationChoice.DotIndicator -> RoundedCornerShape(24.dp)
                     SetupNavigationChoice.Compact -> RoundedCornerShape(14.dp)
+                    else -> RoundedCornerShape(20.dp)
                 }
                 Surface(
                     modifier = Modifier
@@ -792,7 +799,7 @@ private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePrefe
                         .border(1.dp, palette.border, navShape),
                     shape = navShape,
                     color = palette.surface.copy(
-                        alpha = if (navChoice == SetupNavigationChoice.Glass) 0.6f else 1f
+                        alpha = 0.88f
                     )
                 ) {
                     Row(
