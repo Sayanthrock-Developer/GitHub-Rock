@@ -61,7 +61,7 @@ val buildTimestampUtc = System.getenv("GITHUB_RUN_STARTED_AT")?.takeIf { it.isNo
 
 android {
     namespace = "com.sayanthrock.githubrock"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.sayanthrock.githubrock"
         minSdk = 29
@@ -98,7 +98,7 @@ android {
     }
     val keystorePath = System.getenv("GITHUB_ROCK_KEYSTORE_PATH")
     if (!keystorePath.isNullOrBlank()) {
-        signingConfigs.create("githubRelease") { storeFile = file(keystorePath); storePassword = System.getenv("GITHUB_ROCK_KEYSTORE_PASSWORD"); keyAlias = System.getenv("GITHUB_ROCK_KEY_ALIAS"); keyPassword = System.getenv("GITHUB_ROCK_KEY_PASSWORD") }
+        signingConfigs.create("githubRelease") { storeFile = file(keystorePath); storePassword = System.getenv("GITHUB_ROCK_KEYSTORE_PASSWORD"); keyAlias = System.getenv("GITHUB_ROCK_KEY_ALIAS"); keyPassword = System.getenv("GITHUB_ROCK_KEY_PASSWORD"); enableV1Signing = true; enableV2Signing = true; enableV3Signing = true }
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("githubRelease")
     }
     // GitHub Rock distributes one installable APK rather than ABI-specific APKs.

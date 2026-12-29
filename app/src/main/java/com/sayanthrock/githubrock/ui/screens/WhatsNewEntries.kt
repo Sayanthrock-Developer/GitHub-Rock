@@ -16,6 +16,18 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.1",
+        date = "29 Dec 2026",
+        title = "Compact pages, swipeable screenshots and install fix",
+        highlights = listOf(
+            "Repository, README and Get the app pages are smaller and neater, with no overlapping or cut-off text on realme phones.",
+            "README text is big and readable full screen; tap a screenshot and swipe to the next one, with pinch zoom and code Copy.",
+            "Get the app now clearly shows Installed or Not installed, Open app, and Update when a newer release is available.",
+            "Send feedback bottom sheet is included.",
+            "Install fix: this APK is compiled with SDK 36 and signed with v1, v2 and v3 schemes for Android 15 phones."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.3.0",
         date = "29 Dec 2026",
         title = "Transparent navigation, offline mode and code editor",

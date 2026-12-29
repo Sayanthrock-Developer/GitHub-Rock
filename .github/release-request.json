@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.1",
   "prerelease": false,
   "public": true,
-  "note": "New APK release from current main: transparent navigation bar, offline mode, code editor, Actions log search, settings backup, in-app release publish, notification permission and update alerts (PRs #558-#581, 2026-12-29)."
+  "note": "New APK release: compact repository/README/Get-the-app UI, swipeable README screenshots, Installed/Open/Update, Send feedback, and install fix compiled with SDK 36 with v1+v2+v3 signing (PR #583, 2026-12-29)."
 }
