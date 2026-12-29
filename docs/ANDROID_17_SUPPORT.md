@@ -6,12 +6,11 @@ and what GitHub Rock does about each item that applies.
 
 ## Toolchain limitation
 
-The project currently uses AGP 8.13, Gradle 8.13 and CI SDK platform 36, so
-it compiles and targets API 36. Building against API 37 requires AGP 9.1.1+
-with Gradle 9.3.1+ and the API 37 SDK platform in CI. Raising
-compileSdk/targetSdk to 37 is therefore a separate toolchain upgrade; the
-compatibility work below is written so it already behaves correctly on
-Android 17 devices and when the target SDK is raised.
+The project uses AGP 9.5.3 with built-in Kotlin (KSP for Hilt/Room
+annotation processing) and compiles against API 37, while targetSdk stays
+36. Raising targetSdk to 37 is a separate decision; the compatibility work
+below is written so it already behaves correctly on Android 17 devices and
+when the target SDK is raised.
 
 ## Checked items
 
@@ -33,9 +32,7 @@ Android 17 devices and when the target SDK is raised.
 
 ## When raising targetSdk to 37
 
-1. Upgrade AGP to 9.1.1+ and Gradle to 9.3.1+ (check Hilt/Room kapt and
-   Compose BOM compatibility), install SDK platform 37 in CI.
-2. Set compileSdk/targetSdk to 37 and update the BuildConfig SDK constants
+1. Set targetSdk to 37 and update the BuildConfig SDK constants
    and CI build metadata.
 3. Test on an Android 17 device/emulator: local-network self-hosted forge,
    large-screen landscape/resizable windows, notifications, downloads and

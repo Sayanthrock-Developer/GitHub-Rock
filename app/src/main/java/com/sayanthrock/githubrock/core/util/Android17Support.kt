@@ -5,11 +5,10 @@ import java.util.Locale
 /**
  * Android 17 (API level 37) compatibility helpers.
  *
- * The app still compiles/targets API 36 because the current toolchain
- * (AGP 8.13 / Gradle 8.13 / CI SDK platform 36) cannot build against API 37:
- * AGP 9.1.1+ with Gradle 9.3.1+ is required for compileSdk 37. These helpers
- * use literal values instead of API 37 symbols so the same code runs on older
- * Android versions and is ready when the target SDK is raised.
+ * The app compiles against API 37 (AGP 9.5.3, built-in Kotlin) but still
+ * targets API 36. These helpers use literal values instead of API 37 symbols
+ * so the same code runs on older Android versions and is ready when the
+ * target SDK is raised.
  */
 object Android17Support {
     const val API_LEVEL = 37

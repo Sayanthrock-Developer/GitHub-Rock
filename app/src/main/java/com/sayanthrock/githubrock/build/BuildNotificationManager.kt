@@ -1,21 +1,19 @@
 package com.sayanthrock.githubrock.build
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.sayanthrock.githubrock.MainActivity
 import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.core.model.WorkflowRun
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,10 +73,8 @@ class BuildNotificationManager @Inject constructor(
         manager.notify("$owner/$repo".hashCode(), notification)
     }
 
-    private fun canNotify(): Boolean =
-        manager.areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    /** True only when a notification on this channel will really be shown. */
+    private fun canNotify(): Boolean = NotificationPermission.canPost(context, CHANNEL_ID)
 
     private fun buildIntent(owner: String, repo: String, runId: Long): PendingIntent {
         val uri = Uri.Builder()
