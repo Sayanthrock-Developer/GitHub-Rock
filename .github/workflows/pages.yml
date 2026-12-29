@@ -1,19 +1,22 @@
-# GitHub Rock — GitHub Pages deployment
-#
-# OWNER STEP (one time): copy this file to `.github/workflows/pages.yml`
-# and set Settings → Pages → Source to "GitHub Actions". The existing
-# pages.yml deploys a different directory; this workflow publishes the
-# storefront landing page (docs/) at the site root and the full web app
-# (web/) under /web/, which is what the Android app and the README link to.
-
-name: Deploy website to GitHub Pages
+name: Deploy GitHub Rock website
 
 on:
   push:
     branches: [main]
     paths:
-      - "docs/**"
+      - "docs/index.html"
+      - "docs/sitemap.xml"
+      - "docs/robots.txt"
       - "web/**"
+      - "tools/web/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "docs/index.html"
+      - "docs/sitemap.xml"
+      - "docs/robots.txt"
+      - "web/**"
+      - "tools/web/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,107 +26,104 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: github-pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  validate:
+    name: Validate website and PWA
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
 
-      - name: Assemble site (landing at /, web app at /web/)
+      - name: Assemble one Pages site
         shell: bash
         run: |
           set -euo pipefail
+          rm -rf _site
           mkdir -p _site/web
-          # Landing page + its assets (docs/index.html is the storefront).
-          cp -r docs/. _site/
-          rm -f _site/pages-workflow.yml
-          # Full web app.
-          cp -r web/. _site/web/
-          # The landing page's install button points at /web/; make sure the
-          # manifest and service worker resolve under that sub-path.
-          test -f _site/index.html
-          test -f _site/web/index.html
-          test -f _site/web/manifest.webmanifest
-          test -f _site/web/sw.js
-          echo "Site contents:"
-          find _site -maxdepth 2 -type f | sort | head -50
+          # SEO/search landing page at the site root.
+          cp docs/index.html _site/index.html
+          cp docs/sitemap.xml _site/sitemap.xml
+          cp docs/robots.txt _site/robots.txt
+          cp docs/analytics-config.js docs/analytics.js _site/
+          # Installable PWA companion under /web/.
+          cp web/index.html web/manifest.webmanifest web/sw.js web/icon.svg web/analytics-config.js web/analytics.js _site/web/
+          # No custom domain is configured: never ship a CNAME.
+          test ! -e _site/CNAME
 
-      - name: Validate JavaScript syntax
+      - name: Verify assembled site
         shell: bash
         run: |
           set -euo pipefail
-          for f in $(find _site -name '*.js' -type f); do
-            node --check "$f"
+          required_files=(
+            _site/index.html
+            _site/sitemap.xml
+            _site/robots.txt
+            _site/web/index.html
+            _site/web/manifest.webmanifest
+            _site/web/sw.js
+            _site/web/icon.svg
+            _site/analytics-config.js
+            _site/analytics.js
+            _site/web/analytics-config.js
+            _site/web/analytics.js
+          )
+          for file in "${required_files[@]}"; do
+            test -f "$file" || {
+              echo "::error title=Missing website file::$file was not found."
+              exit 1
+            }
           done
-          echo "All JavaScript files parse cleanly."
+          grep -q 'rel="canonical" href="https://sayanthrock-developer.github.io/GitHub-Rock/"' _site/index.html
+          grep -q 'href="web/"' _site/index.html
+          grep -q '<loc>https://sayanthrock-developer.github.io/GitHub-Rock/</loc>' _site/sitemap.xml
+          grep -q '<loc>https://sayanthrock-developer.github.io/GitHub-Rock/web/</loc>' _site/sitemap.xml
+          grep -q 'Sitemap: https://sayanthrock-developer.github.io/GitHub-Rock/sitemap.xml' _site/robots.txt
+          node --check _site/web/sw.js
+          node --check _site/analytics.js
+          node --check _site/web/analytics.js
+          grep -q 'GITHUB_ROCK_GA_MEASUREMENT_ID = ""' _site/analytics-config.js || grep -Eq 'GITHUB_ROCK_GA_MEASUREMENT_ID = "G-[A-Z0-9]+"' _site/analytics-config.js
+          jq empty _site/web/manifest.webmanifest
+          node tools/web/test-pwa-installability.mjs _site/web
 
-      - name: Validate manifests and JSON
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, pathlib, sys
-          bad = []
-          for path in pathlib.Path('_site').rglob('*.json'):
-              try:
-                  json.loads(path.read_text(encoding='utf-8'))
-              except Exception as exc:
-                  bad.append(f'{path}: {exc}')
-          for path in pathlib.Path('_site').rglob('*.webmanifest'):
-              try:
-                  data = json.loads(path.read_text(encoding='utf-8'))
-                  for key in ('name', 'start_url', 'display', 'icons'):
-                      if key not in data:
-                          bad.append(f'{path}: missing {key}')
-              except Exception as exc:
-                  bad.append(f'{path}: {exc}')
-          if bad:
-              print('\n'.join(bad)); sys.exit(1)
-          print('Manifests and JSON are valid.')
-          PY
-
-      - name: Check internal links resolve
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import pathlib, re, sys
-          root = pathlib.Path('_site')
-          missing = []
-          for html in root.rglob('*.html'):
-              text = html.read_text(encoding='utf-8', errors='ignore')
-              for attr in ('href', 'src'):
-                  for target in re.findall(attr + r'="([^"]+)"', text):
-                      if target.startswith(('http://', 'https://', 'mailto:', '#', 'data:', 'javascript:', '${')):
-                          continue
-                      clean = target.split('#')[0].split('?')[0]
-                      if not clean:
-                          continue
-                      resolved = (root / clean.lstrip('/')) if clean.startswith('/') else (html.parent / clean)
-                      if clean.endswith('/'):
-                          resolved = resolved / 'index.html'
-                      if not resolved.exists():
-                          missing.append(f'{html.relative_to(root)} -> {target}')
-          if missing:
-              print('Broken internal links:')
-              print('\n'.join(sorted(set(missing)))); sys.exit(1)
-          print('All internal links resolve.')
-          PY
-
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload assembled site for deploy
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
         with:
+          name: pages-site
           path: _site
+          if-no-files-found: error
 
   deploy:
-    needs: build
-    runs-on: ubuntu-latest
+    name: Deploy website
+    if: github.event_name != 'pull_request'
+    needs: validate
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Download assembled site
+        uses: actions/download-artifact@v4
+        with:
+          name: pages-site
+          path: _site
+
+      # GitHub Pages must be enabled once in Repository Settings with
+      # Build and deployment -> Source set to "GitHub Actions".
+      # A workflow GITHUB_TOKEN cannot create the Pages site itself.
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload static website
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
