@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GitHub-Rock</title>
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GitHub-Rock">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0d1117;color:#e6edf3}
+header{padding:20px 16px 8px;max-width:900px;margin:auto}h1{margin:0;font-size:28px}.sub{color:#9da7b3;margin:6px 0 0}
+main{max-width:900px;margin:auto;padding:16px}form{display:flex;gap:8px}input{flex:1;min-width:0;padding:14px;border-radius:14px;border:1px solid #30363d;background:#161b22;color:inherit;font-size:16px}
+button{padding:14px 18px;border:0;border-radius:14px;background:#0969da;color:#fff;font-weight:700;font-size:16px;cursor:pointer}
+#install{display:none;margin:12px 0;width:100%;background:#238636}.hint{color:#9da7b3;font-size:14px}
+.card{display:block;text-decoration:none;color:inherit;background:#161b22;border:1px solid #30363d;border-radius:16px;padding:16px;margin:12px 0}
+.name{font-weight:700;font-size:18px;color:#58a6ff;word-break:break-word}.desc{color:#c9d1d9;margin:8px 0}.meta{color:#9da7b3;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>GitHub-Rock</h1><p class="sub">Search GitHub repositories, or paste a repository link. Installable on Windows, Mac, iPhone and Android.</p></header>
+<main>
+<button id="install" type="button">Install GitHub-Rock</button>
+<form id="f"><input id="q" placeholder="Search, owner/repo, or paste GitHub link" autocomplete="off"><button>Search</button></form>
+<p class="hint" id="status">Public search uses the GitHub API. No password or token is asked.</p>
+<div id="results"></div>
+</main>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+let deferred; const installBtn = document.getElementById("install");
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; installBtn.style.display = "block"; });
+installBtn.onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; installBtn.style.display = "none"; };
+const results = document.getElementById("results"), status = document.getElementById("status");
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function card(r){return `<a class="card" href="${esc(r.html_url)}" target="_blank" rel="noopener"><div class="name">${esc(r.full_name)}</div><div class="desc">${esc(r.description||"No description")}</div><div class="meta">★ ${r.stargazers_count} · Forks ${r.forks_count}${r.language?" · "+esc(r.language):""}</div></a>`}
+function parseRepo(text){
+  text = text.trim().replace(/\.git$/,"");
+  let m = text.match(/github\.com\/([\w.-]+)\/([\w.-]+)/) || text.match(/^([\w.-]+)\/([\w.-]+)$/);
+  return m ? m[1]+"/"+m[2] : null;
+}
+document.getElementById("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = document.getElementById("q").value.trim(); if (!q) return;
+  status.textContent = "Searching…"; results.innerHTML = "";
+  try {
+    const repo = parseRepo(q);
+    if (repo) {
+      const r = await fetch("https://api.github.com/repos/"+repo);
+      if (!r.ok) throw new Error("Repository not found");
+      results.innerHTML = card(await r.json()); status.textContent = "Repository found.";
+      return;
+    }
+    const r = await fetch("https://api.github.com/search/repositories?per_page=20&q="+encodeURIComponent(q));
+    if (!r.ok) throw new Error("Search failed ("+r.status+")");
+    const data = await r.json();
+    results.innerHTML = data.items.map(card).join("") || "<p>No repositories found.</p>";
+    status.textContent = data.total_count + " repositories found.";
+  } catch (err) { status.textContent = err.message + ". Check internet and try again."; }
+};
+</script>
+</body>
+</html>
