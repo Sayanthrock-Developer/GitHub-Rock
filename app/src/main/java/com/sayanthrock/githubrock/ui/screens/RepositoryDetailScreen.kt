@@ -10,6 +10,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -109,6 +110,10 @@ fun RepositoryDetailScreen(
     var newReleaseName by remember { mutableStateOf("") }
     var newReleaseNotes by remember { mutableStateOf("") }
     var newReleasePrerelease by remember { mutableStateOf(false) }
+    var newReleasePublish by remember { mutableStateOf(false) }
+    var newReleaseGenerateNotes by remember { mutableStateOf(false) }
+    var newReleaseTargetBranch by remember { mutableStateOf("") }
+    var publishReleaseTarget by remember { mutableStateOf<Release?>(null) }
     var deleteReleaseTarget by remember { mutableStateOf<Release?>(null) }
     var editReleaseTarget by remember { mutableStateOf<Release?>(null) }
     var editReleaseName by remember { mutableStateOf("") }
@@ -349,11 +354,14 @@ fun RepositoryDetailScreen(
                     )
                 }
                 RepoSection.Releases -> {
-                    item { OutlinedButton(onClick = { showCreateRelease = true }, Modifier.fillMaxWidth()) { Text(tr("New draft release")) } }
+                    item { OutlinedButton(onClick = { newReleaseTargetBranch = repository?.defaultBranch.orEmpty(); showCreateRelease = true }, Modifier.fillMaxWidth()) { Text(tr("New release")) } }
                     items(state.releases, key = { it.id }) { release ->
                         SummaryCard(release.name ?: release.tagName, "${release.tagName} • ${release.assets.size} assets")
                         TextButton(onClick = { expandedRelease = if (expandedRelease == release.id) null else release.id }) {
                             Text(if (expandedRelease == release.id) "Hide release notes" else "View release notes")
+                        }
+                        if (release.draft) {
+                            TextButton(onClick = { publishReleaseTarget = release }, enabled = !state.loading) { Text(tr("Publish release")) }
                         }
                         if (expandedRelease == release.id) {
                             val notes = release.body?.takeIf(String::isNotBlank)
@@ -617,11 +625,32 @@ fun RepositoryDetailScreen(
     }
     if (showCreateRelease) {
         AlertDialog(
-            onDismissRequest = { showCreateRelease = false },
-            title = { Text(tr("New draft release")) },
+            onDismissRequest = { if (!state.loading) showCreateRelease = false },
+            title = { Text(tr("New release")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(value = newReleaseTag, onValueChange = { newReleaseTag = it }, label = { Text(tr("Tag")) }, singleLine = true)
+                    Text(tr("Target branch for a new tag"), style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val targetBranches = (listOf(repository?.defaultBranch.orEmpty()) + state.branches.map { it.name })
+                            .filter { it.isNotBlank() }.distinct()
+                        if (targetBranches.isEmpty()) {
+                            Text(tr("Repository default branch"), style = MaterialTheme.typography.bodySmall)
+                        }
+                        targetBranches.forEach { branch ->
+                            FilterChip(
+                                selected = branch == newReleaseTargetBranch.ifBlank { repository?.defaultBranch.orEmpty() },
+                                onClick = { newReleaseTargetBranch = branch },
+                                label = { Text(branch) }
+                            )
+                        }
+                    }
                     OutlinedTextField(value = newReleaseName, onValueChange = { newReleaseName = it }, label = { Text(tr("Release name (optional)")) }, singleLine = true)
                     OutlinedTextField(value = newReleaseNotes, onValueChange = { newReleaseNotes = it }, label = { Text(tr("Release notes (optional)")) }, minLines = 3, maxLines = 6)
                     TextButton(
@@ -634,13 +663,65 @@ fun RepositoryDetailScreen(
                         enabled = newReleaseTag.isNotBlank() && !state.loading
                     ) { Text(tr("Generate release notes")) }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = newReleaseGenerateNotes, onCheckedChange = { newReleaseGenerateNotes = it })
+                        Text(tr("Auto-generate notes on GitHub when creating"))
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = newReleasePrerelease, onCheckedChange = { newReleasePrerelease = it })
                         Text(tr("Mark as prerelease"))
                     }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = newReleasePublish, onCheckedChange = { newReleasePublish = it })
+                        Text(tr("Publish immediately"))
+                    }
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.createDraftRelease(newReleaseTag, newReleaseName, newReleaseNotes, newReleasePrerelease); newReleaseTag = ""; newReleaseName = ""; newReleaseNotes = ""; newReleasePrerelease = false; showCreateRelease = false }) { Text(tr("Create draft")) } },
-            dismissButton = { TextButton(onClick = { showCreateRelease = false }) { Text(tr("Cancel")) } }
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.createRelease(
+                            newReleaseTag, newReleaseName, newReleaseNotes, newReleasePrerelease,
+                            publishImmediately = newReleasePublish,
+                            targetBranch = newReleaseTargetBranch,
+                            generateReleaseNotes = newReleaseGenerateNotes
+                        ) { created ->
+                            // Only a confirmed create clears the form and closes;
+                            // on failure the dialog stays open with the input intact.
+                            if (created) {
+                                newReleaseTag = ""; newReleaseName = ""; newReleaseNotes = ""
+                                newReleasePrerelease = false; newReleasePublish = false
+                                newReleaseGenerateNotes = false; showCreateRelease = false
+                            }
+                        }
+                    },
+                    enabled = newReleaseTag.isNotBlank() && !state.loading
+                ) { Text(tr(if (newReleasePublish) "Publish release" else "Create draft")) }
+            },
+            dismissButton = { TextButton(onClick = { showCreateRelease = false }, enabled = !state.loading) { Text(tr("Cancel")) } }
+        )
+    }
+    publishReleaseTarget?.let { release ->
+        AlertDialog(
+            onDismissRequest = { if (!state.loading) publishReleaseTarget = null },
+            title = { Text("Publish ${release.tagName}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("This publishes the draft release on GitHub. Everyone who can access this repository will be able to see it and download its assets."))
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.publishRelease(release) { published ->
+                            if (published) publishReleaseTarget = null
+                        }
+                    },
+                    enabled = !state.loading
+                ) { Text(tr("Publish release")) }
+            },
+            dismissButton = { TextButton(onClick = { publishReleaseTarget = null }, enabled = !state.loading) { Text(tr("Cancel")) } }
         )
     }
     deleteReleaseTarget?.let { release ->
@@ -654,7 +735,7 @@ fun RepositoryDetailScreen(
     }
     editReleaseTarget?.let { release ->
         AlertDialog(
-            onDismissRequest = { editReleaseTarget = null },
+            onDismissRequest = { if (!state.loading) editReleaseTarget = null },
             title = { Text("Edit ${release.tagName}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -664,10 +745,20 @@ fun RepositoryDetailScreen(
                         Checkbox(checked = editReleasePrerelease, onCheckedChange = { editReleasePrerelease = it })
                         Text(tr("Mark as prerelease"))
                     }
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.updateRelease(release.id, editReleaseName, editReleaseNotes, release.draft, editReleasePrerelease); editReleaseTarget = null }) { Text(tr("Save")) } },
-            dismissButton = { TextButton(onClick = { editReleaseTarget = null }) { Text(tr("Cancel")) } }
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateRelease(release.id, editReleaseName, editReleaseNotes, release.draft, editReleasePrerelease) { saved ->
+                            if (saved) editReleaseTarget = null
+                        }
+                    },
+                    enabled = !state.loading
+                ) { Text(tr("Save")) }
+            },
+            dismissButton = { TextButton(onClick = { editReleaseTarget = null }, enabled = !state.loading) { Text(tr("Cancel")) } }
         )
     }
     fileMoveTarget?.let { entry ->

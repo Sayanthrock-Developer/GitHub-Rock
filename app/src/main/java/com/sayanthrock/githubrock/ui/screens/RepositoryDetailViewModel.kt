@@ -479,15 +479,72 @@ class RepositoryDetailViewModel @Inject constructor(
         }
     }
 
-    fun createDraftRelease(tag: String, name: String, body: String, prerelease: Boolean) = viewModelScope.launch {
+    /** [onResult] reports success so the dialog can stay open with its input on failure. */
+    fun createRelease(
+        tag: String,
+        name: String,
+        body: String,
+        prerelease: Boolean,
+        publishImmediately: Boolean,
+        targetBranch: String,
+        generateReleaseNotes: Boolean,
+        onResult: (Boolean) -> Unit
+    ) = viewModelScope.launch {
         if (tag.isBlank() || !tag.matches(Regex("^[A-Za-z0-9._/-]+$"))) {
             _state.update { it.copy(error = "Use a valid release tag") }
+            onResult(false)
             return@launch
         }
         _state.update { it.copy(loading = true, error = null, message = null) }
-        runCatching { repository.createDraftRelease(owner, repo, tag.trim(), name.trim(), body.trim(), prerelease) }
-            .onSuccess { release -> _state.update { it.copy(releases = listOf(release) + it.releases, message = "Draft release ${release.tagName} created") } }
-            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to create draft release") } }
+        runCatching {
+            repository.createRelease(
+                owner, repo, tag.trim(), name.trim(), body.trim(), prerelease,
+                publishImmediately, targetBranch.trim(), generateReleaseNotes
+            )
+        }
+            .onSuccess { release ->
+                _state.update {
+                    it.copy(
+                        releases = listOf(release) + it.releases.filterNot { existing -> existing.id == release.id },
+                        message = if (release.draft) "Draft release ${release.tagName} created" else "Release ${release.tagName} published"
+                    )
+                }
+                onResult(true)
+            }
+            .onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Unable to create release") }
+                onResult(false)
+            }
+        _state.update { it.copy(loading = false) }
+    }
+
+    /** Publishes an existing draft, keeping its name, notes and prerelease flag. */
+    fun publishRelease(release: Release, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        if (!release.draft) {
+            onResult(true)
+            return@launch
+        }
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching {
+            repository.updateRelease(
+                owner, repo, release.id,
+                release.name.orEmpty(), release.body.orEmpty(),
+                draft = false, prerelease = release.prerelease
+            )
+        }
+            .onSuccess { updated ->
+                _state.update { current ->
+                    current.copy(
+                        releases = current.releases.map { if (it.id == updated.id) updated else it },
+                        message = "Release ${updated.tagName} published"
+                    )
+                }
+                onResult(true)
+            }
+            .onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Unable to publish release") }
+                onResult(false)
+            }
         _state.update { it.copy(loading = false) }
     }
 
@@ -516,11 +573,20 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = false) }
     }
 
-    fun updateRelease(releaseId: Long, name: String, body: String, draft: Boolean, prerelease: Boolean) = viewModelScope.launch {
+    fun updateRelease(
+        releaseId: Long, name: String, body: String, draft: Boolean, prerelease: Boolean,
+        onResult: (Boolean) -> Unit = {}
+    ) = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null, message = null) }
         runCatching { repository.updateRelease(owner, repo, releaseId, name.trim(), body.trim(), draft, prerelease) }
-            .onSuccess { updated -> _state.update { current -> current.copy(releases = current.releases.map { if (it.id == updated.id) updated else it }, message = "Release ${updated.tagName} updated") } }
-            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to update release") } }
+            .onSuccess { updated ->
+                _state.update { current -> current.copy(releases = current.releases.map { if (it.id == updated.id) updated else it }, message = "Release ${updated.tagName} updated") }
+                onResult(true)
+            }
+            .onFailure { error ->
+                _state.update { it.copy(error = error.message ?: "Unable to update release") }
+                onResult(false)
+            }
         _state.update { it.copy(loading = false) }
     }
 
@@ -625,7 +691,14 @@ class RepositoryDetailViewModel @Inject constructor(
                         )
                     }
                 }
-                RepoSection.Releases -> _state.update { it.copy(releases = repository.releases(owner, repo)) }
+                RepoSection.Releases -> _state.update {
+                    it.copy(
+                        releases = repository.releases(owner, repo),
+                        // Branch names feed the new-release target picker; a
+                        // failure only leaves the default branch selectable.
+                        branches = runCatching { repository.branches(owner, repo) }.getOrDefault(it.branches)
+                    )
+                }
                 RepoSection.Security -> {
                     val advisories = repository.securityAdvisories(owner, repo)
                     val policy = repository.securityPolicy(owner, repo)
