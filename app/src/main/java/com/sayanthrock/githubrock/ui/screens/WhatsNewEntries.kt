@@ -16,6 +16,16 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.7",
+        date = "29 Dec 2026",
+        title = "Stable navigation",
+        highlights = listOf(
+            "Login no longer rebuilds the whole screen stack, so taps should not close or reset the app.",
+            "Repository, navigation bar and top buttons use simple stable navigation with no screen animations.",
+            "Multitask and side-swipe overlays are hidden in this test build; damaged saved data falls back safely."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.3.6",
         date = "29 Dec 2026",
         title = "Navigation self-heal",
