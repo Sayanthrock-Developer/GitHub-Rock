@@ -16,6 +16,18 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.2",
+        date = "29 Dec 2026",
+        title = "Navigation crash fix, side sliding and repository compare",
+        highlights = listOf(
+            "Fixed the v0.3.1 crash where tapping Profile or other bottom navigation buttons closed the app.",
+            "Side sliding is back: swipe from the screen edge to move between main tabs, without breaking scrolling or README screenshot swipe.",
+            "Multitask recent-screen tabs, PiP floating window and split screen are kept; Settings is one tap from Home.",
+            "Compare two repositories side by side from Explore with real stars, forks, issues, language, license and latest release.",
+            "Access and permissions controls for reviewing app access, tokens and SSH/GPG keys are included."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.3.1",
         date = "29 Dec 2026",
         title = "Compact pages, swipeable screenshots and install fix",
