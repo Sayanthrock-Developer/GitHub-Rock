@@ -95,9 +95,9 @@ val LocalNavigationBottomInset = staticCompositionLocalOf { 0.dp }
 
 /** Exact footprint of the floating bar capsule (height + its own insets). */
 internal fun navigationBarFootprint(style: NavigationBarStyle): Dp = when (style) {
-    NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 76.dp
-    NavigationBarStyle.DotIndicator -> 80.dp
-    else -> 90.dp
+    NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
+    NavigationBarStyle.DotIndicator -> 72.dp
+    else -> 82.dp
 }
 
 internal val rockNavigationDestinations = listOf(
@@ -307,14 +307,14 @@ private fun PremiumBottomBar(
     // Large-font users get a taller bar instead of shrunken labels.
     val fontScaleExtra = ((LocalDensity.current.fontScale - 1f).coerceIn(0f, 0.8f) * 20f).dp
     val barHeight = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 64.dp
-        NavigationBarStyle.DotIndicator -> 68.dp
-        else -> 74.dp
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 56.dp
+        NavigationBarStyle.DotIndicator -> 60.dp
+        else -> 66.dp
     } + if (style == NavigationBarStyle.IconOnly) 0.dp else fontScaleExtra
     val horizontalInset = when (style) {
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 12.dp
-        NavigationBarStyle.DotIndicator -> 18.dp
-        else -> 12.dp
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 8.dp
+        NavigationBarStyle.DotIndicator -> 12.dp
+        else -> 8.dp
     }
     val verticalInset = when (style) {
         NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 6.dp
@@ -537,9 +537,9 @@ private fun PremiumNavItem(
     // Fixed icon size: animating layout size relayouts the whole bar on every
     // frame. Downloads gets a slightly larger active icon with smooth vertical motion.
     val iconSize = when {
-        destination == TopDestinationV2.Downloads && (selected || isDownloading) -> 26.dp
-        selected && style == NavigationBarStyle.NeonGlow -> 26.dp
-        else -> 24.dp
+        destination == TopDestinationV2.Downloads && (selected || isDownloading) -> 24.dp
+        selected && style == NavigationBarStyle.NeonGlow -> 24.dp
+        else -> 22.dp
     }
     // Graphics-layer scale only: no relayout while the indicator slides.
     val iconScale by animateFloatAsState(
@@ -591,7 +591,7 @@ private fun PremiumNavItem(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             modifier = Modifier
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 2.dp)
                 .padding(bottom = if (style == NavigationBarStyle.DotIndicator) 8.dp else 0.dp)
         ) {
             Box(contentAlignment = Alignment.TopEnd) {
@@ -609,12 +609,12 @@ private fun PremiumNavItem(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.offset(x = 6.dp, y = (-6).dp)
+                        modifier = Modifier.offset(x = 5.dp, y = (-5).dp)
                     ) {
                         Text(
                             text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                             color = MaterialTheme.colorScheme.onError,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                         )
@@ -633,7 +633,7 @@ private fun PremiumNavItem(
                     val fit = (width.value - 10f) / (labelLength * 0.60f)
                     // Never below 10sp and never cancel the user's font
                     // scale; the bar grows taller for large fonts instead.
-                    minOf(base, fit).coerceIn(10f, base)
+                    minOf(base, fit).coerceIn(9f, base)
                 }
                 Text(
                     text = tr(destination.label),

@@ -115,6 +115,7 @@ import com.sayanthrock.githubrock.ui.components.RepositoryOperationLoader
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -215,13 +216,16 @@ fun RepositoryHubContent(
     LazyColumn(
         state = contentListState,
         modifier = modifier.fillMaxSize(),
+        // Compact gutters use the full phone width; the bottom padding
+        // reserves the floating navigation bar footprint so the last
+        // README/stats content can scroll clear of it (no overlap).
         contentPadding = PaddingValues(
-            start = RockSpacing.screen,
-            top = RockSpacing.sm,
-            end = RockSpacing.screen,
-            bottom = RockSpacing.xxl + RockSpacing.md
+            start = RockSpacing.sm,
+            top = RockSpacing.xs,
+            end = RockSpacing.sm,
+            bottom = LocalNavigationBottomInset.current + RockSpacing.md
         ),
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         if (loading && repository == null) {
             item(key = "loading") {
@@ -432,23 +436,22 @@ private fun RepositorySectionHeader(title: String) {
 private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus: InstalledRepoAppStatus? = null) {
     Surface(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
-                RepositoryArtwork(repository = repository, compact = false)
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .68f)))))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))) {
+                RepositoryArtwork(repository = repository, compact = true)
             }
             Column(
-                modifier = Modifier.padding(start = RockSpacing.md, end = RockSpacing.md, bottom = RockSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                modifier = Modifier.padding(start = RockSpacing.sm, end = RockSpacing.sm, top = RockSpacing.xs, bottom = RockSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                     RepositoryHubIcon(repository = repository)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr("@") + repository.owner.login, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tr("@") + repository.owner.login, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(repository.language ?: "Repository", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     }
                     RepositoryKindPill(repository)
@@ -458,12 +461,12 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus
                         Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
                         Text(tr("REPOSITORY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
-                    Text(repository.name, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(repository.fullName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(repository.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 3)
+                    Text(repository.fullName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
                 Text(
                     repository.description ?: "This repository does not have a description yet.",
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
@@ -494,8 +497,8 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus
 @Composable
 private fun RepositoryHubIcon(repository: GitHubRepositoryModel, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.size(78.dp),
-        shape = RoundedCornerShape(24.dp),
+        modifier = modifier.size(48.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.background)
     ) {
@@ -588,13 +591,13 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
                 rowTools.forEach { (label, icon, url) ->
                     Surface(
                         onClick = { onOpenUrl(url) },
-                        modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
                     ) {
                         Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(Modifier.size(38.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+                            Surface(Modifier.size(32.dp), shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
                                 Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                             }
                             Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -821,7 +824,7 @@ private fun ReleasePickerHeader(release: Release) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(36.dp),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)
         ) {
@@ -986,7 +989,7 @@ private fun EmptyPlatformDownload(platform: ReleasePlatform) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .36f))
     ) {
         Column(
-            modifier = Modifier.padding(RockSpacing.md),
+            modifier = Modifier.padding(RockSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
         ) {
             Text("No ${platform.label} file in this release", fontWeight = FontWeight.Bold)
@@ -1187,7 +1190,7 @@ private fun RepositoryStats(repository: GitHubRepositoryModel, releases: List<Re
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.height(84.dp),
+        modifier = modifier.height(62.dp),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .44f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .52f))
@@ -1196,12 +1199,12 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
             modifier = Modifier.padding(RockSpacing.md),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 value,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1525,10 +1528,10 @@ private fun ReadmeTitle(
             ) {
                 Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.padding(RockSpacing.sm), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Spacer(Modifier.width(RockSpacing.md))
+            Spacer(Modifier.width(RockSpacing.xs))
             Column {
-                Text(tr("README.md"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(tr("Project documentation"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("README.md"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(tr("Project documentation"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1563,13 +1566,24 @@ private fun RepositoryMarkdownCard(
     onOpenUrl: (String) -> Unit
 ) {
     val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
-    GlassCard {
+    val galleryImages = remember(blocks) { readmeGalleryImages(blocks) }
+    var galleryIndex by remember(markdown) { mutableStateOf<Int?>(null) }
+    // Small card padding: README text gets almost the full phone width
+    // while staying large and readable.
+    GlassCard(contentPadding = PaddingValues(10.dp)) {
         SelectionContainer {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
             ) {
-                blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalReadmeGallery provides ReadmeGalleryState(galleryImages) { galleryIndex = it }
+                ) {
+                    blocks.forEachIndexed { index, block -> MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl) }
+                }
+            }
+            galleryIndex?.let { index ->
+                ReadmeGalleryViewer(galleryImages, index, repository) { galleryIndex = null }
             }
         }
     }
@@ -1587,6 +1601,8 @@ private fun FullScreenReadmeDialog(
     onDismiss: () -> Unit
 ) {
     val blocks = remember(markdown) { MarkdownRenderer.render(markdown) }
+    val galleryImages = remember(blocks) { readmeGalleryImages(blocks) }
+    var galleryIndex by remember(markdown) { mutableStateOf<Int?>(null) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1595,7 +1611,7 @@ private fun FullScreenReadmeDialog(
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopAppBar(
-                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = tr("Close"))
@@ -1615,13 +1631,21 @@ private fun FullScreenReadmeDialog(
                         .fillMaxSize()
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = RockSpacing.screen, vertical = RockSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                        .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm)
+                        .padding(bottom = RockSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                 ) {
-                    blocks.forEachIndexed { index, block ->
-                        MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalReadmeGallery provides ReadmeGalleryState(galleryImages) { galleryIndex = it }
+                    ) {
+                        blocks.forEachIndexed { index, block ->
+                            MarkdownBlockView(block, translatedBlocks[index] ?: block.text, repository, onOpenUrl)
+                        }
                     }
                 }
+            }
+            galleryIndex?.let { index ->
+                ReadmeGalleryViewer(galleryImages, index, repository) { galleryIndex = null }
             }
         }
     }
@@ -1641,9 +1665,9 @@ private fun MarkdownBlockView(
             val emojiRegex = remember { Regex("^([\\u2700-\\u27BF]|[\\uE000-\\uF8FF]|\\uD83C[\\uDC00-\\uDFFF]|\\uD83D[\\uDC00-\\uDFFF]|[\\u2011-\\u26FF]|\\uD83E[\\uDD10-\\uDDFF])\\s+(.*)") }
             val match = emojiRegex.find(text)
             val style = when (block.level) {
-                1 -> MaterialTheme.typography.headlineMedium
-                2 -> MaterialTheme.typography.headlineSmall
-                3 -> MaterialTheme.typography.titleLarge
+                1 -> MaterialTheme.typography.headlineLarge
+                2 -> MaterialTheme.typography.headlineMedium
+                3 -> MaterialTheme.typography.headlineSmall
                 else -> MaterialTheme.typography.titleMedium
             }
             if (match != null) {
@@ -1727,14 +1751,14 @@ private fun MarkdownBlockView(
                 Column(Modifier.horizontalScroll(scrollState)) {
                     Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                         table.headers.forEach {
-                            InlineMarkdownText(it, MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), onOpenUrl, Modifier.width(120.dp), linkResolver)
+                            InlineMarkdownText(it, MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), onOpenUrl, Modifier.width(104.dp), linkResolver)
                         }
                     }
                     table.rows.forEach { row ->
                         HorizontalDivider()
                         Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                             row.forEach {
-                                InlineMarkdownText(it, MaterialTheme.typography.bodySmall, onOpenUrl, Modifier.width(120.dp), linkResolver)
+                                InlineMarkdownText(it, MaterialTheme.typography.bodySmall, onOpenUrl, Modifier.width(104.dp), linkResolver)
                             }
                         }
                     }
@@ -1744,7 +1768,7 @@ private fun MarkdownBlockView(
         MarkdownBlockKind.Image -> MarkdownImage(block.image, repository, onOpenUrl)
         MarkdownBlockKind.ImageRow -> RenderMarkdownBlock(block, onOpenUrl, repository, displayText)
         MarkdownBlockKind.Details -> RenderMarkdownBlock(block, onOpenUrl, repository, displayText)
-        MarkdownBlockKind.Paragraph -> InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, linkResolver = linkResolver)
+        MarkdownBlockKind.Paragraph -> InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, onOpenUrl, linkResolver = linkResolver)
     }
 }
 
