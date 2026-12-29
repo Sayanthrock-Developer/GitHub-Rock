@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sayanthrock-developer.github.io/GitHub-Rock/sitemap.xml
