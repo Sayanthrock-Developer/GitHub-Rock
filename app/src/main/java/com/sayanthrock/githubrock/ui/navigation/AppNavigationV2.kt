@@ -83,6 +83,7 @@ private const val BUILD_STATUS_ROUTE = "builds/status/{filter}"
 private const val NATIVE_PROFILE_ROUTE = "native-profile/{login}/{section}"
 private const val INSTALLABLE_APPS_ROUTE = "installable-apps"
 private const val CURATED_COLLECTIONS_ROUTE = "curated-collections"
+private const val REPOSITORY_COMPARE_ROUTE = "repository-compare"
 private const val ACTIVITY_ROUTE = "activity"
 private const val AUTO_MATCH_ROUTE = "auto-match"
 private const val FORGE_CONNECTIONS_ROUTE = "forge-connections"
@@ -273,7 +274,14 @@ fun MainNavigationV2(
             composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.navigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp,
                 onOpenInstallableApps = { navController.navigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
-                onOpenCollections = { navController.navigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } }) }
+                onOpenCollections = { navController.navigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenCompare = { navController.navigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } }) }
+            composable(REPOSITORY_COMPARE_ROUTE) {
+                RepositoryCompareScreen(
+                    onBack = navController::navigateUp,
+                    onOpenRepo = openRepo,
+                )
+            }
             composable(ACTIVITY_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://activity" })) {
                 ActivityScreen(onBack = navController::navigateUp, onOpenRepo = openRepo)
             }
