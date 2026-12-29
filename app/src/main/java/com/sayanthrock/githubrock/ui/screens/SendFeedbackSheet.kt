@@ -302,7 +302,7 @@ private fun FeedbackFieldLabel(label: String, required: Boolean = false) {
 @Composable
 private fun FeedbackSectionLabel(text: String) {
     Text(
-        text = text.uppercase(Locale.getDefault()),
+        text = text.uppercase(Locale.ROOT),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Medium,
         letterSpacing = 1.sp,
