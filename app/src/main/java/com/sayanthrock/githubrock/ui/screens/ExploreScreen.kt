@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,6 +102,10 @@ fun ExploreScreen(
     installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel(),
     onOpenInstallableApps: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    onOpenRepositoryByName: (String, String) -> Unit = { _, _ -> },
+    onOpenRelease: (String, String, String) -> Unit = { _, _, _ -> },
+    onOpenGitHubUrl: (String) -> Unit = {},
+    onOpenAllSearch: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
@@ -132,6 +137,16 @@ fun ExploreScreen(
     var clearMenuOpen by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val directTarget = remember(query) { parseGitHubLink(query) }
+    fun openDirect(target: GitHubLinkTarget) {
+        when (target) {
+            is GitHubLinkTarget.Repository -> onOpenRepositoryByName(target.owner, target.repo)
+            is GitHubLinkTarget.Release -> onOpenRelease(target.owner, target.repo, target.tag)
+            is GitHubLinkTarget.IssueOrPull -> onOpenGitHubUrl(target.url)
+            is GitHubLinkTarget.Profile -> onOpenProfile(target.login)
+        }
+    }
     LaunchedEffect(state.query) {
         if (state.query != lastObservedStateQuery) {
             lastObservedStateQuery = state.query
@@ -213,31 +228,56 @@ fun ExploreScreen(
             }
 
             item {
-                RockSearchBar(
-                    query = query,
-                    onQueryChange = {
-                        query = it
-                        pendingQuery = it
-                        searchJob?.cancel()
-                        searchJob = scope.launch {
-                            delay(350)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RockSearchBar(
+                        query = query,
+                        onQueryChange = {
+                            query = it
+                            pendingQuery = it
+                            searchJob?.cancel()
+                            if (parseGitHubLink(it) == null) {
+                                searchJob = scope.launch {
+                                    delay(350)
+                                    pendingQuery = null
+                                    viewModel.search(it)
+                                }
+                            } else {
+                                pendingQuery = null
+                            }
+                        },
+                        placeholder = tr("Search or paste GitHub link / owner/repo"),
+                        onSubmit = {
+                            searchJob?.cancel()
                             pendingQuery = null
-                            viewModel.search(it)
+                            directTarget?.let(::openDirect) ?: viewModel.search(query)
+                        },
+                        onClear = {
+                            query = ""
+                            searchJob?.cancel()
+                            pendingQuery = null
+                            viewModel.search("")
                         }
-                    },
-                    placeholder = tr("Search repositories, topics…"),
-                    onSubmit = {
-                        searchJob?.cancel()
-                        pendingQuery = null
-                        viewModel.search(query)
-                    },
-                    onClear = {
-                        query = ""
-                        searchJob?.cancel()
-                        pendingQuery = null
-                        viewModel.search("")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            clipboard.getText()?.text?.trim()?.takeIf { it.isNotBlank() }?.let { pasted ->
+                                query = pasted
+                                pendingQuery = null
+                                searchJob?.cancel()
+                                if (parseGitHubLink(pasted) == null) viewModel.search(pasted)
+                            }
+                        }) { Text(tr("Paste link")) }
+                        OutlinedButton(onClick = onOpenAllSearch) { Text(tr("All GitHub search")) }
                     }
-                )
+                    directTarget?.let { target ->
+                        GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { openDirect(target) }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(target.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(tr("Tap to open directly"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
 
             item {
