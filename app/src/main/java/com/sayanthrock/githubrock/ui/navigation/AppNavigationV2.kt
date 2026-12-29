@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -179,6 +180,7 @@ fun MainNavigationV2(
     startDestination: String = TopDestinationV2.Home.route
 ) {
     val mode = requireNotNull(state.mode)
+    val appContext = LocalContext.current.applicationContext
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
     // Installable Apps / Curated Collections download+track actions; outcomes
     // are surfaced via the snackbar below, never dropped silently.
@@ -234,14 +236,24 @@ fun MainNavigationV2(
         if (navController.currentBackStackEntry?.destination?.route != route) {
             // Main buttons (Explore, Downloads, Settings) must open a real
             // screen or stay put, never close the app on a stale route.
-            runCatching {
-                if (navController.graph.findNode(route) != null) {
-                    navController.navigate(route) {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+            val primary = runCatching {
+                navController.navigate(route) {
+                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
                 }
+            }
+            if (primary.isFailure) {
+                // Never leave a main button silently dead: plain navigate
+                // without saved-state handling as a guarded fallback.
+                runCatching {
+                    com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore(appContext)
+                        .record(
+                            com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory.LOG,
+                            "openTopLevel $route failed: ${primary.exceptionOrNull()?.javaClass?.name}: ${primary.exceptionOrNull()?.message}"
+                        )
+                }
+                runCatching { navController.navigate(route) { launchSingleTop = true } }
             }
         }
     } }

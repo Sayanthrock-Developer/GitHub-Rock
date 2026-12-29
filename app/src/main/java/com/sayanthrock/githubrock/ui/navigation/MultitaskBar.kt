@@ -77,10 +77,15 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
                     onClick = {
                         // A stale recent (route no longer in the graph) must
                         // never close the app.
-                        runCatching {
+                        val primary = runCatching {
                             navController.navigate(route) {
                                 launchSingleTop = true
                                 restoreState = true
+                            }
+                        }
+                        if (primary.isFailure) {
+                            runCatching {
+                                navController.navigate(route) { launchSingleTop = true }
                             }
                         }
                     },
