@@ -163,11 +163,13 @@ enum class NavigationBarStyle {
  */
 object NavigationItems {
     const val MIN = 3
-    const val MAX = 5
+    const val MAX = 6
     private const val SEPARATOR = ","
 
     val available: List<String> = listOf("home", "explore", "repositories", "builds", "downloads", "profile", "settings")
-    val default: List<String> = listOf("home", "repositories", "builds", "downloads", "profile")
+    // Settings is in the bar by default: Home -> Settings is one tap, no Profile detour.
+    val default: List<String> = listOf("home", "repositories", "builds", "downloads", "profile", "settings")
+    private val legacyDefault: List<String> = listOf("home", "repositories", "builds", "downloads", "profile")
 
     /** Drops unknown or duplicate routes, caps the list, and tops it up to the minimum. */
     fun normalize(values: Iterable<String>): List<String> {
@@ -179,8 +181,13 @@ object NavigationItems {
 
     fun encode(values: Iterable<String>): String = normalize(values).joinToString(SEPARATOR)
 
-    fun decode(value: String?): List<String> =
-        if (value.isNullOrBlank()) default else normalize(value.split(SEPARATOR))
+    fun decode(value: String?): List<String> {
+        if (value.isNullOrBlank()) return default
+        val stored = value.split(SEPARATOR).map(String::trim)
+        // Users still on the old five-item default get Settings added once;
+        // a customised bar is left exactly as the user arranged it.
+        return if (stored == legacyDefault) default else normalize(stored)
+    }
 
     /** Start tab (Komi #1048): a top-level route, Home when unset/unknown. */
     fun startTabFromStored(value: String?): String =
