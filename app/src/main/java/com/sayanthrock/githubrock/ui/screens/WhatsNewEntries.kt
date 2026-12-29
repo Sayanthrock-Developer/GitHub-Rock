@@ -24,7 +24,7 @@ val whatsNewEntries: List<WhatsNewEntry> = listOf(
             "README text is big and readable full screen; tap a screenshot and swipe to the next one, with pinch zoom and code Copy.",
             "Get the app now clearly shows Installed or Not installed, Open app, and Update when a newer release is available.",
             "Send feedback bottom sheet is included.",
-            "Install fix: this APK is compiled with SDK 36 and signed with v1, v2 and v3 schemes for Android 15 phones."
+            "Install fix: this APK is signed with v1, v2 and v3 schemes for Android 15 phones."
         )
     ),
     WhatsNewEntry(
