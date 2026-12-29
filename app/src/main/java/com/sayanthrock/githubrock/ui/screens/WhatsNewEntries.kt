@@ -16,6 +16,16 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.4",
+        date = "29 Dec 2026",
+        title = "Crash-on-tap fix",
+        highlights = listOf(
+            "Tapping anywhere no longer closes the app: tab switching no longer restores old saved screen state.",
+            "Repository, profile and build taps are guarded, and theme or language changes no longer restart the app.",
+            "If a crash still happens, Diagnostics now records the exact cause so it can be shared."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.3.3",
         date = "29 Dec 2026",
         title = "Dead navigation tap fix",

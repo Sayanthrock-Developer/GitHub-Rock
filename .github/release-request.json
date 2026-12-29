@@ -1,6 +1,6 @@
 {
-  "version": "0.3.3",
+  "version": "0.3.4",
   "prerelease": false,
   "public": true,
-  "note": "Dead-tap fix APK above v0.3.2: bottom navigation/Explore/Downloads/Settings/recent chips fall back to plain navigation and record failures in Diagnostics; appearance loading times out instead of endless spinner (PR #600, 2026-12-29). Phone test still needed."
+  "note": "Crash-on-tap fix APK above v0.3.3: plain tab switching without saved-state restore, guarded repo/profile/build taps, no restart on theme/language change, Diagnostics records exact crash cause (PR #602, 2026-12-29). Phone test still needed."
 }
