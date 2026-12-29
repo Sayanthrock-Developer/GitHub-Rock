@@ -195,23 +195,18 @@ internal fun navigateToTopLevel(navController: NavHostController, destination: T
     // outside any runCatching, and is the leading suspect for the
     // v0.3.3 crash-on-tap after in-place upgrades. Popping to the start
     // destination without saving keeps Back behaviour sane.
-    val primary = runCatching {
-        navController.navigate(destination.route) {
-            popUpTo(navController.graph.findStartDestination().id)
-            launchSingleTop = true
-        }
+    val primaryOk = navController.safeNavigate(destination.route) {
+        popUpTo(navController.graph.findStartDestination().id)
+        launchSingleTop = true
     }
-    if (primary.isFailure) {
+    if (!primaryOk) {
         runCatching {
             context?.let { DiagnosticsStore(it).record(
                 DiagnosticCategory.LOG,
-                "top-level navigate to ${destination.route} failed: " +
-                    "${primary.exceptionOrNull()?.javaClass?.name}: ${primary.exceptionOrNull()?.message}"
+                "top-level navigate to ${destination.route} failed; plain single-top fallback tried"
             ) }
         }
-        runCatching {
-            navController.navigate(destination.route) { launchSingleTop = true }
-        }
+        navController.safeNavigate(destination.route) { launchSingleTop = true }
     }
 }
 

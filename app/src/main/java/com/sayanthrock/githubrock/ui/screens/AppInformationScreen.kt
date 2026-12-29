@@ -150,8 +150,12 @@ fun AppInformationScreen(
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     var feedbackTitle by rememberSaveable { mutableStateOf("") }
     var feedbackDescription by rememberSaveable { mutableStateOf("") }
-    var feedbackCategory by rememberSaveable { mutableStateOf(FeedbackCategory.Bug) }
-    var feedbackTopic by rememberSaveable { mutableStateOf(FeedbackTopic.Other) }
+    // Saved by name, not as the enum itself: restoring an enum constant
+    // that was renamed/removed in an update crashes saved-state restore.
+    var feedbackCategoryName by rememberSaveable { mutableStateOf(FeedbackCategory.Bug.name) }
+    val feedbackCategory = FeedbackCategory.entries.firstOrNull { it.name == feedbackCategoryName } ?: FeedbackCategory.Bug
+    var feedbackTopicName by rememberSaveable { mutableStateOf(FeedbackTopic.Other.name) }
+    val feedbackTopic = FeedbackTopic.entries.firstOrNull { it.name == feedbackTopicName } ?: FeedbackTopic.Other
     var includeDeviceInfo by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
@@ -268,9 +272,9 @@ fun AppInformationScreen(
                 if (bugReportViewModel.errorMessage != null) bugReportViewModel.clearError()
             },
             selectedCategory = feedbackCategory,
-            onCategoryChange = { feedbackCategory = it },
+            onCategoryChange = { feedbackCategoryName = it.name },
             selectedTopic = feedbackTopic,
-            onTopicChange = { feedbackTopic = it },
+            onTopicChange = { feedbackTopicName = it.name },
             includeDeviceInfo = includeDeviceInfo,
             onIncludeDeviceInfoChange = { includeDeviceInfo = it },
             canSubmitDirectly = profile != null,
@@ -284,8 +288,8 @@ fun AppInformationScreen(
                         showFeedbackSheet = false
                         feedbackTitle = ""
                         feedbackDescription = ""
-                        feedbackCategory = FeedbackCategory.Bug
-                        feedbackTopic = FeedbackTopic.Other
+                        feedbackCategoryName = FeedbackCategory.Bug.name
+                        feedbackTopicName = FeedbackTopic.Other.name
                         includeDeviceInfo = true
                     }
                 )

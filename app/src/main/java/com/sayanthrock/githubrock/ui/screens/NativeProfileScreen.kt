@@ -259,7 +259,8 @@ fun NativeProfileScreen(
     val errorMessage = state.error
     val context = LocalContext.current
     var query by rememberSaveable(state.profile?.login) { mutableStateOf("") }
-    var filter by rememberSaveable(state.profile?.login) { mutableStateOf(ProfileRepositoryFilter.All) }
+    var filterName by rememberSaveable(state.profile?.login) { mutableStateOf(ProfileRepositoryFilter.All.name) }
+    val filter = ProfileRepositoryFilter.entries.firstOrNull { it.name == filterName } ?: ProfileRepositoryFilter.All
 
     LaunchedEffect(mode, ownLogin) {
         viewModel.configureFollow(mode == AppMode.Connected, ownLogin)
@@ -363,7 +364,7 @@ fun NativeProfileScreen(
                             query = query,
                             onQueryChange = { query = it },
                             selectedFilter = filter,
-                            onFilterChange = { filter = it },
+                            onFilterChange = { filterName = it.name },
                             shown = filteredRepositories.size,
                             total = state.repositories.size,
                             filterCounts = ProfileRepositoryFilter.entries.associateWith { option ->
@@ -414,7 +415,7 @@ fun NativeProfileScreen(
                                     OutlinedButton(
                                         onClick = {
                                             query = ""
-                                            filter = ProfileRepositoryFilter.All
+                                            filterName = ProfileRepositoryFilter.All.name
                                         }
                                     ) {
                                         Icon(Icons.Default.Close, contentDescription = null)

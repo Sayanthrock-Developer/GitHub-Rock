@@ -620,9 +620,10 @@ private fun RepositoryReleasePanel(
     installedStatus: InstalledRepoAppStatus? = null,
     onDownload: (ReleaseAsset) -> Unit
 ) {
-    var filter by rememberSaveable(initialTag, releases) {
-        mutableStateOf(initialReleaseFilter(releases, initialTag))
+    var filterName by rememberSaveable(initialTag, releases) {
+        mutableStateOf(initialReleaseFilter(releases, initialTag).name)
     }
+    val filter = ReleaseFilter.entries.firstOrNull { it.name == filterName } ?: ReleaseFilter.All
     val visibleReleases = releases.filterNot { it.draft }.filter { release ->
         when (filter) {
             ReleaseFilter.Stable -> !release.prerelease
@@ -670,7 +671,7 @@ private fun RepositoryReleasePanel(
             ReleaseFilter.entries.forEach { item ->
                 FilterChip(
                     selected = filter == item,
-                    onClick = { filter = item },
+                    onClick = { filterName = item.name },
                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                     label = {
                         Text(

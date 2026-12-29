@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.sayanthrock.githubrock.core.copilot.CopilotModelChoice
 import com.sayanthrock.githubrock.core.download.DownloadMirror
 import com.sayanthrock.githubrock.core.download.DownloadMirrorSettings
@@ -24,11 +25,17 @@ import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.catch
 
-private val Context.dataStore by preferencesDataStore(name = "github_rock_preferences")
+// A corrupted preferences file (killed mid-write, restored backup, storage
+// error) is replaced with empty preferences instead of throwing
+// CorruptionException into every collector and closing the app on open.
+// Settings fall back to defaults; accounts/tokens live in a separate store.
+private val Context.dataStore by preferencesDataStore(
+    name = "github_rock_preferences",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 /**
  * Stable on-phone keys for unsent issue / pull-request comment drafts.
@@ -251,15 +258,32 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     // A corrupted preferences file must never close the app when a screen
     // (Customize, Downloads settings) starts collecting: fall back to
     // defaults for that read instead of crashing the collector.
-    private val safeData = context.dataStore.data.retryWhen { error, _ ->
-        if (error is IOException) {
-            emit(emptyPreferences())
-            delay(1_000)
+    private val safeData = context.dataStore.data.catch { error ->
+        // Corruption is already replaced by the corruption handler above;
+        // any other IO failure reads as defaults for this collection
+        // instead of crashing it (the old retryWhen loop re-emitted empty
+        // preferences every second forever on a persistently bad file).
+        if (error is IOException) emit(emptyPreferences()) else throw error
+    }
+
+    /**
+     * Every settings write goes through here. A failed edit (corrupt store,
+     * disk full, IO error) must never propagate into viewModelScope /
+     * rememberCoroutineScope and close the app on a Settings tap; the value
+     * simply stays unchanged. Cancellation is always rethrown.
+     * Returns true when the edit was applied.
+     */
+    private suspend fun safeEdit(transform: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit): Boolean =
+        try {
+            context.dataStore.edit(transform)
             true
-        } else {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            false
+        } catch (_: Exception) {
             false
         }
-    }
 
     // A value stored with an unexpected type by an older build reads as
     // absent (default) instead of crashing the collector. The type check is
@@ -326,14 +350,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             compactCards = preferences.safe(COMPACT_CARDS) ?: false,
             reduceMotion = preferences.safe(REDUCE_MOTION) ?: false
         )
-    }.retryWhen { error, _ ->
-        if (error is CancellationException) {
-            false
-        } else {
-            emit(AppearancePreferences())
-            delay(1_000)
-            true
-        }
+    }.catch { error ->
+        if (error is CancellationException) throw error
+        emit(AppearancePreferences())
     }
     val dynamicColor: Flow<Boolean> = appearance.map { it.dynamicColor }
     val appLanguageTag: Flow<String?> = appearance.map { it.appLanguageTag }
@@ -400,7 +419,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         CopilotModelChoice.fromStored(it.safe(COPILOT_MODEL_CHOICE))
     }
 
-    suspend fun applyDesignPreset(preset: DesignPreset) = context.dataStore.edit { preferences ->
+    suspend fun applyDesignPreset(preset: DesignPreset) = safeEdit { preferences ->
         when (preset) {
             DesignPreset.EasyForEveryone -> {
                 // Biggest text and buttons, strongest contrast, no transparency
@@ -441,87 +460,87 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         }
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[THEME_MODE] = mode.name }
-    suspend fun setSurfaceStyle(style: RockSurfaceStyle) = context.dataStore.edit { it[SURFACE_STYLE] = style.name }
-    suspend fun setShapePreset(preset: RockShapePreset) = context.dataStore.edit { it[SHAPE_PRESET] = preset.name; it[SHAPE_SCALE] = preset.scale }
+    suspend fun setThemeMode(mode: ThemeMode) = safeEdit { it[THEME_MODE] = mode.name }
+    suspend fun setSurfaceStyle(style: RockSurfaceStyle) = safeEdit { it[SURFACE_STYLE] = style.name }
+    suspend fun setShapePreset(preset: RockShapePreset) = safeEdit { it[SHAPE_PRESET] = preset.name; it[SHAPE_SCALE] = preset.scale }
     private fun Float.coerceFiniteIn(default: Float, min: Float, max: Float): Float =
         if (isFinite()) coerceIn(min, max) else default
 
-    suspend fun setShapeScale(scale: Float) = context.dataStore.edit { it[SHAPE_SCALE] = scale.coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f) }
-    suspend fun setSurfaceOpacity(value: Float) = context.dataStore.edit { it[SURFACE_OPACITY] = value.coerceFiniteIn(1f, 0.55f, 1f) }
-    suspend fun setSurfaceBorder(value: Float) = context.dataStore.edit { it[SURFACE_BORDER] = value.coerceFiniteIn(0.38f, 0f, 1f) }
-    suspend fun setSurfaceElevation(value: Float) = context.dataStore.edit { it[SURFACE_ELEVATION] = value.coerceFiniteIn(2f, 0f, 12f) }
-    suspend fun setSurfaceBlur(value: Float) = context.dataStore.edit { it[SURFACE_BLUR] = value.coerceFiniteIn(0f, 0f, 24f) }
-    suspend fun setSurfaceContrast(value: Float) = context.dataStore.edit { it[SURFACE_CONTRAST] = value.coerceFiniteIn(1f, 0.85f, 1.15f) }
-    suspend fun setBackgroundDepth(value: Float) = context.dataStore.edit { it[BACKGROUND_DEPTH] = value.coerceFiniteIn(0.08f, 0f, 0.30f) }
-    suspend fun setThemeStyle(style: ThemeStyle) = context.dataStore.edit { it[THEME_STYLE] = style.name }
-    suspend fun setGlassBlur(blur: GlassBlur) = context.dataStore.edit { it[GLASS_BLUR] = blur.name }
-    suspend fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = context.dataStore.edit { it[DISPLAY_BACKGROUND_STYLE] = style.name }
-    suspend fun setGlowAnimated(enabled: Boolean) = context.dataStore.edit { it[GLOW_ANIMATED] = enabled }
-    suspend fun setAccentColor(color: AccentColor) = context.dataStore.edit { it[ACCENT_COLOR] = color.name; if (color != AccentColor.Custom) it[CUSTOM_ACCENT_HEX] = it[CUSTOM_ACCENT_HEX].orEmpty(); it[DYNAMIC_COLOR] = false }
-    suspend fun setSystemDynamicAccent() = context.dataStore.edit { it[DYNAMIC_COLOR] = true; it[ACCENT_COLOR] = AccentColor.DefaultGitHubRock.name }
+    suspend fun setShapeScale(scale: Float) = safeEdit { it[SHAPE_SCALE] = scale.coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f) }
+    suspend fun setSurfaceOpacity(value: Float) = safeEdit { it[SURFACE_OPACITY] = value.coerceFiniteIn(1f, 0.55f, 1f) }
+    suspend fun setSurfaceBorder(value: Float) = safeEdit { it[SURFACE_BORDER] = value.coerceFiniteIn(0.38f, 0f, 1f) }
+    suspend fun setSurfaceElevation(value: Float) = safeEdit { it[SURFACE_ELEVATION] = value.coerceFiniteIn(2f, 0f, 12f) }
+    suspend fun setSurfaceBlur(value: Float) = safeEdit { it[SURFACE_BLUR] = value.coerceFiniteIn(0f, 0f, 24f) }
+    suspend fun setSurfaceContrast(value: Float) = safeEdit { it[SURFACE_CONTRAST] = value.coerceFiniteIn(1f, 0.85f, 1.15f) }
+    suspend fun setBackgroundDepth(value: Float) = safeEdit { it[BACKGROUND_DEPTH] = value.coerceFiniteIn(0.08f, 0f, 0.30f) }
+    suspend fun setThemeStyle(style: ThemeStyle) = safeEdit { it[THEME_STYLE] = style.name }
+    suspend fun setGlassBlur(blur: GlassBlur) = safeEdit { it[GLASS_BLUR] = blur.name }
+    suspend fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = safeEdit { it[DISPLAY_BACKGROUND_STYLE] = style.name }
+    suspend fun setGlowAnimated(enabled: Boolean) = safeEdit { it[GLOW_ANIMATED] = enabled }
+    suspend fun setAccentColor(color: AccentColor) = safeEdit { it[ACCENT_COLOR] = color.name; if (color != AccentColor.Custom) it[CUSTOM_ACCENT_HEX] = it[CUSTOM_ACCENT_HEX].orEmpty(); it[DYNAMIC_COLOR] = false }
+    suspend fun setSystemDynamicAccent() = safeEdit { it[DYNAMIC_COLOR] = true; it[ACCENT_COLOR] = AccentColor.DefaultGitHubRock.name }
     suspend fun setCustomAccentHex(hex: String): Boolean {
         val normalized = normalizeHex(hex) ?: return false
-        context.dataStore.edit { it[ACCENT_COLOR] = AccentColor.Custom.name; it[DYNAMIC_COLOR] = false; it[CUSTOM_ACCENT_HEX] = normalized; val current = parseRecentAccentColors(it[RECENT_ACCENT_COLORS]); it[RECENT_ACCENT_COLORS] = encodeRecentAccentColors(buildList { add(normalized); current.filterNot { existing -> existing.equals(normalized, ignoreCase = true) }.forEach(::add) }) }
+        safeEdit { it[ACCENT_COLOR] = AccentColor.Custom.name; it[DYNAMIC_COLOR] = false; it[CUSTOM_ACCENT_HEX] = normalized; val current = parseRecentAccentColors(it[RECENT_ACCENT_COLORS]); it[RECENT_ACCENT_COLORS] = encodeRecentAccentColors(buildList { add(normalized); current.filterNot { existing -> existing.equals(normalized, ignoreCase = true) }.forEach(::add) }) }
         return true
     }
-    suspend fun setDynamicColor(enabled: Boolean) = context.dataStore.edit { it[DYNAMIC_COLOR] = enabled; if (enabled) it[ACCENT_COLOR] = AccentColor.DefaultGitHubRock.name }
-    suspend fun setDisplaySize(size: DisplaySize) = context.dataStore.edit { it[DISPLAY_SIZE] = size.name }
-    suspend fun setRefreshRate(rate: DisplayRefreshRate) = context.dataStore.edit { it[DISPLAY_REFRESH_RATE] = rate.storageKey }
-    suspend fun setFontSize(size: FontSize) = context.dataStore.edit { it[FONT_SIZE] = size.name }
-    suspend fun setFontWeight(weight: FontWeightStyle) = context.dataStore.edit { it[FONT_WEIGHT] = weight.name }
-    suspend fun setFontFamily(family: AppFontFamily) = context.dataStore.edit { it[FONT_FAMILY] = family.name }
-    suspend fun setAppLanguage(tag: String?) = context.dataStore.edit { preferences ->
+    suspend fun setDynamicColor(enabled: Boolean) = safeEdit { it[DYNAMIC_COLOR] = enabled; if (enabled) it[ACCENT_COLOR] = AccentColor.DefaultGitHubRock.name }
+    suspend fun setDisplaySize(size: DisplaySize) = safeEdit { it[DISPLAY_SIZE] = size.name }
+    suspend fun setRefreshRate(rate: DisplayRefreshRate) = safeEdit { it[DISPLAY_REFRESH_RATE] = rate.storageKey }
+    suspend fun setFontSize(size: FontSize) = safeEdit { it[FONT_SIZE] = size.name }
+    suspend fun setFontWeight(weight: FontWeightStyle) = safeEdit { it[FONT_WEIGHT] = weight.name }
+    suspend fun setFontFamily(family: AppFontFamily) = safeEdit { it[FONT_FAMILY] = family.name }
+    suspend fun setAppLanguage(tag: String?) = safeEdit { preferences ->
         if (tag.isNullOrBlank()) preferences.remove(APP_LANGUAGE_TAG) else preferences[APP_LANGUAGE_TAG] = tag
     }
-    suspend fun setLoadingStyle(style: LoadingStyle) = context.dataStore.edit { it[LOADING_STYLE] = style.name }
-    suspend fun setLoadingStyleForLocation(location: LoadingLocation, style: LoadingStyle?) = context.dataStore.edit { preferences ->
+    suspend fun setLoadingStyle(style: LoadingStyle) = safeEdit { it[LOADING_STYLE] = style.name }
+    suspend fun setLoadingStyleForLocation(location: LoadingLocation, style: LoadingStyle?) = safeEdit { preferences ->
         val updated = LoadingLocationStyles.decode(preferences[LOADING_STYLE_BY_LOCATION]).toMutableMap()
         if (style == null) updated.remove(location) else updated[location] = style
         if (updated.isEmpty()) preferences.remove(LOADING_STYLE_BY_LOCATION)
         else preferences[LOADING_STYLE_BY_LOCATION] = LoadingLocationStyles.encode(updated)
     }
-    suspend fun resetLoadingLocationStyles() = context.dataStore.edit { it.remove(LOADING_STYLE_BY_LOCATION) }
-    suspend fun setAnimationStyle(style: AnimationStyle) = context.dataStore.edit { it[ANIMATION_STYLE] = style.name }
-    suspend fun setAnimationSpeed(speed: Float) = context.dataStore.edit { it[ANIMATION_SPEED] = speed.coerceFiniteIn(1f, 0.5f, 1.5f) }
-    suspend fun setCodeColorStyle(style: CodeColorStyle) = context.dataStore.edit { it[CODE_COLOR_STYLE] = style.name }
-    suspend fun setLogDisplayStyle(style: LogDisplayStyle) = context.dataStore.edit { it[LOG_DISPLAY_STYLE] = style.name }
-    suspend fun setNavigationBarStyle(style: NavigationBarStyle) = context.dataStore.edit { it[NAVIGATION_BAR_STYLE] = style.name }
-    suspend fun setNavigationItems(routes: List<String>) = context.dataStore.edit { it[NAVIGATION_ITEMS] = NavigationItems.encode(routes) }
-    suspend fun setStartTab(route: String) = context.dataStore.edit {
+    suspend fun resetLoadingLocationStyles() = safeEdit { it.remove(LOADING_STYLE_BY_LOCATION) }
+    suspend fun setAnimationStyle(style: AnimationStyle) = safeEdit { it[ANIMATION_STYLE] = style.name }
+    suspend fun setAnimationSpeed(speed: Float) = safeEdit { it[ANIMATION_SPEED] = speed.coerceFiniteIn(1f, 0.5f, 1.5f) }
+    suspend fun setCodeColorStyle(style: CodeColorStyle) = safeEdit { it[CODE_COLOR_STYLE] = style.name }
+    suspend fun setLogDisplayStyle(style: LogDisplayStyle) = safeEdit { it[LOG_DISPLAY_STYLE] = style.name }
+    suspend fun setNavigationBarStyle(style: NavigationBarStyle) = safeEdit { it[NAVIGATION_BAR_STYLE] = style.name }
+    suspend fun setNavigationItems(routes: List<String>) = safeEdit { it[NAVIGATION_ITEMS] = NavigationItems.encode(routes) }
+    suspend fun setStartTab(route: String) = safeEdit {
         it[START_TAB] = NavigationItems.startTabFromStored(route)
     }
-    suspend fun resetNavigation() = context.dataStore.edit { it.remove(NAVIGATION_ITEMS); it.remove(NAVIGATION_BAR_STYLE); it.remove(START_TAB) }
-    suspend fun setTrueBlack(enabled: Boolean) = context.dataStore.edit { it[TRUE_BLACK] = enabled }
-    suspend fun setShowImages(enabled: Boolean) = context.dataStore.edit { it[SHOW_IMAGES] = enabled; it[REMOTE_IMAGES_ALL] = enabled }
-    suspend fun setRemoteImagesEnabled(enabled: Boolean) = context.dataStore.edit { it[REMOTE_IMAGES_ALL] = enabled; it[SHOW_IMAGES] = enabled }
-    suspend fun setRemoteImageAvatarOverride(value: RemoteImageOverride) = context.dataStore.edit { it[REMOTE_IMAGES_AVATARS] = value.name }
-    suspend fun setRemoteImageRepositoryArtworkOverride(value: RemoteImageOverride) = context.dataStore.edit { it[REMOTE_IMAGES_REPOSITORY_ARTWORK] = value.name }
-    suspend fun setRemoteImageProfileRepositoryOverride(value: RemoteImageOverride) = context.dataStore.edit { it[REMOTE_IMAGES_PROFILE_REPOSITORY] = value.name }
-    suspend fun setRemoteImageNetworkPolicy(value: RemoteImageNetworkPolicy) = context.dataStore.edit { it[REMOTE_IMAGES_NETWORK] = value.name }
-    suspend fun setRemoteImageQuality(value: RemoteImageQuality) = context.dataStore.edit { it[REMOTE_IMAGES_QUALITY] = value.name }
-    suspend fun setRemoteImageCache(enabled: Boolean) = context.dataStore.edit { it[REMOTE_IMAGES_CACHE] = enabled }
-    suspend fun setRemoteImageShape(value: RemoteImageShape) = context.dataStore.edit { it[REMOTE_IMAGES_SHAPE] = value.name }
-    suspend fun setRemoteImageSize(value: RemoteImageSize) = context.dataStore.edit { it[REMOTE_IMAGES_SIZE] = value.name }
-    suspend fun setRemoteImagePlaceholder(value: RemoteImagePlaceholder) = context.dataStore.edit { it[REMOTE_IMAGES_PLACEHOLDER] = value.name }
-    suspend fun setRemoteImageAnimation(value: RemoteImageAnimation) = context.dataStore.edit { it[REMOTE_IMAGES_ANIMATION] = value.name }
-    suspend fun resetRemoteImageSettings() = context.dataStore.edit { it.remove(REMOTE_IMAGES_ALL); it.remove(REMOTE_IMAGES_AVATARS); it.remove(REMOTE_IMAGES_REPOSITORY_ARTWORK); it.remove(REMOTE_IMAGES_PROFILE_REPOSITORY); it.remove(REMOTE_IMAGES_NETWORK); it.remove(REMOTE_IMAGES_QUALITY); it.remove(REMOTE_IMAGES_CACHE); it.remove(REMOTE_IMAGES_SHAPE); it.remove(REMOTE_IMAGES_SIZE); it.remove(REMOTE_IMAGES_PLACEHOLDER); it.remove(REMOTE_IMAGES_ANIMATION) }
-    suspend fun setWorkflowPreview(enabled: Boolean) = context.dataStore.edit { it[WORKFLOW_PREVIEW] = enabled }
-    suspend fun setWorkflowStepDetails(enabled: Boolean) = context.dataStore.edit { it[WORKFLOW_STEP_DETAILS] = enabled }
-    suspend fun setStatusColors(enabled: Boolean) = context.dataStore.edit { it[STATUS_COLORS] = enabled }
-    suspend fun setActionsControls(enabled: Boolean) = context.dataStore.edit { it[ACTIONS_CONTROLS] = enabled }
-    suspend fun setRepositoryManager(enabled: Boolean) = context.dataStore.edit { it[REPOSITORY_MANAGER] = enabled }
-    suspend fun setFileTools(enabled: Boolean) = context.dataStore.edit { it[FILE_TOOLS] = enabled }
-    suspend fun setCompactCards(enabled: Boolean) = context.dataStore.edit { it[COMPACT_CARDS] = enabled }
-    suspend fun setReduceMotion(enabled: Boolean) = context.dataStore.edit { it[REDUCE_MOTION] = enabled }
-    suspend fun setBiometricLock(enabled: Boolean) = context.dataStore.edit { it[BIOMETRIC_LOCK] = enabled }
-    suspend fun setNotificationsEnabled(enabled: Boolean) = context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
-    suspend fun setDownloadsWifiOnly(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_WIFI_ONLY] = enabled }
-    suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = context.dataStore.edit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
-    suspend fun setDownloadsExportFolderUri(uri: String?) = context.dataStore.edit { if (uri.isNullOrBlank()) it.remove(DOWNLOADS_EXPORT_FOLDER_URI) else it[DOWNLOADS_EXPORT_FOLDER_URI] = uri }
-    suspend fun setDeleteApkAfterInstall(enabled: Boolean) = context.dataStore.edit { it[DELETE_APK_AFTER_INSTALL] = enabled }
-    suspend fun setPendingUpdatesBadge(enabled: Boolean) = context.dataStore.edit { it[PENDING_UPDATES_BADGE] = enabled }
-    suspend fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = context.dataStore.edit {
+    suspend fun resetNavigation() = safeEdit { it.remove(NAVIGATION_ITEMS); it.remove(NAVIGATION_BAR_STYLE); it.remove(START_TAB) }
+    suspend fun setTrueBlack(enabled: Boolean) = safeEdit { it[TRUE_BLACK] = enabled }
+    suspend fun setShowImages(enabled: Boolean) = safeEdit { it[SHOW_IMAGES] = enabled; it[REMOTE_IMAGES_ALL] = enabled }
+    suspend fun setRemoteImagesEnabled(enabled: Boolean) = safeEdit { it[REMOTE_IMAGES_ALL] = enabled; it[SHOW_IMAGES] = enabled }
+    suspend fun setRemoteImageAvatarOverride(value: RemoteImageOverride) = safeEdit { it[REMOTE_IMAGES_AVATARS] = value.name }
+    suspend fun setRemoteImageRepositoryArtworkOverride(value: RemoteImageOverride) = safeEdit { it[REMOTE_IMAGES_REPOSITORY_ARTWORK] = value.name }
+    suspend fun setRemoteImageProfileRepositoryOverride(value: RemoteImageOverride) = safeEdit { it[REMOTE_IMAGES_PROFILE_REPOSITORY] = value.name }
+    suspend fun setRemoteImageNetworkPolicy(value: RemoteImageNetworkPolicy) = safeEdit { it[REMOTE_IMAGES_NETWORK] = value.name }
+    suspend fun setRemoteImageQuality(value: RemoteImageQuality) = safeEdit { it[REMOTE_IMAGES_QUALITY] = value.name }
+    suspend fun setRemoteImageCache(enabled: Boolean) = safeEdit { it[REMOTE_IMAGES_CACHE] = enabled }
+    suspend fun setRemoteImageShape(value: RemoteImageShape) = safeEdit { it[REMOTE_IMAGES_SHAPE] = value.name }
+    suspend fun setRemoteImageSize(value: RemoteImageSize) = safeEdit { it[REMOTE_IMAGES_SIZE] = value.name }
+    suspend fun setRemoteImagePlaceholder(value: RemoteImagePlaceholder) = safeEdit { it[REMOTE_IMAGES_PLACEHOLDER] = value.name }
+    suspend fun setRemoteImageAnimation(value: RemoteImageAnimation) = safeEdit { it[REMOTE_IMAGES_ANIMATION] = value.name }
+    suspend fun resetRemoteImageSettings() = safeEdit { it.remove(REMOTE_IMAGES_ALL); it.remove(REMOTE_IMAGES_AVATARS); it.remove(REMOTE_IMAGES_REPOSITORY_ARTWORK); it.remove(REMOTE_IMAGES_PROFILE_REPOSITORY); it.remove(REMOTE_IMAGES_NETWORK); it.remove(REMOTE_IMAGES_QUALITY); it.remove(REMOTE_IMAGES_CACHE); it.remove(REMOTE_IMAGES_SHAPE); it.remove(REMOTE_IMAGES_SIZE); it.remove(REMOTE_IMAGES_PLACEHOLDER); it.remove(REMOTE_IMAGES_ANIMATION) }
+    suspend fun setWorkflowPreview(enabled: Boolean) = safeEdit { it[WORKFLOW_PREVIEW] = enabled }
+    suspend fun setWorkflowStepDetails(enabled: Boolean) = safeEdit { it[WORKFLOW_STEP_DETAILS] = enabled }
+    suspend fun setStatusColors(enabled: Boolean) = safeEdit { it[STATUS_COLORS] = enabled }
+    suspend fun setActionsControls(enabled: Boolean) = safeEdit { it[ACTIONS_CONTROLS] = enabled }
+    suspend fun setRepositoryManager(enabled: Boolean) = safeEdit { it[REPOSITORY_MANAGER] = enabled }
+    suspend fun setFileTools(enabled: Boolean) = safeEdit { it[FILE_TOOLS] = enabled }
+    suspend fun setCompactCards(enabled: Boolean) = safeEdit { it[COMPACT_CARDS] = enabled }
+    suspend fun setReduceMotion(enabled: Boolean) = safeEdit { it[REDUCE_MOTION] = enabled }
+    suspend fun setBiometricLock(enabled: Boolean) = safeEdit { it[BIOMETRIC_LOCK] = enabled }
+    suspend fun setNotificationsEnabled(enabled: Boolean) = safeEdit { it[NOTIFICATIONS_ENABLED] = enabled }
+    suspend fun setDownloadsWifiOnly(enabled: Boolean) = safeEdit { it[DOWNLOADS_WIFI_ONLY] = enabled }
+    suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = safeEdit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
+    suspend fun setDownloadsExportFolderUri(uri: String?) = safeEdit { if (uri.isNullOrBlank()) it.remove(DOWNLOADS_EXPORT_FOLDER_URI) else it[DOWNLOADS_EXPORT_FOLDER_URI] = uri }
+    suspend fun setDeleteApkAfterInstall(enabled: Boolean) = safeEdit { it[DELETE_APK_AFTER_INSTALL] = enabled }
+    suspend fun setPendingUpdatesBadge(enabled: Boolean) = safeEdit { it[PENDING_UPDATES_BADGE] = enabled }
+    suspend fun setScheduledUpdateChecks(settings: ScheduledUpdateCheckSettings) = safeEdit {
         it[UPDATE_CHECKS_ENABLED] = settings.enabled
         it[UPDATE_CHECKS_INTERVAL_MINUTES] = settings.normalizedIntervalMinutes
         it[UPDATE_CHECKS_WIFI_ONLY] = settings.wifiOnly
@@ -533,7 +552,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             DownloadMirror.validatePrefix(settings.effectiveCustomPrefix) != null) return false
         if (settings.customPrefix.isNotBlank() &&
             DownloadMirror.validatePrefix(settings.customPrefix) != null) return false
-        context.dataStore.edit {
+        safeEdit {
             it[DOWNLOAD_MIRROR_SELECTION] = selection
             it[DOWNLOAD_MIRROR_CUSTOM_PREFIX] = settings.effectiveCustomPrefix.trim()
             settings.fastestId?.let { fastest -> it[DOWNLOAD_MIRROR_FASTEST] = fastest }
@@ -545,49 +564,49 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         return true
     }
     /** Restore defaults: Direct GitHub, custom prefix and probe result cleared. */
-    suspend fun resetDownloadMirror() = context.dataStore.edit {
+    suspend fun resetDownloadMirror() = safeEdit {
         it.remove(DOWNLOAD_MIRROR_ENABLED); it.remove(DOWNLOAD_MIRROR_PREFIX)
         it.remove(DOWNLOAD_MIRROR_SELECTION); it.remove(DOWNLOAD_MIRROR_CUSTOM_PREFIX)
         it.remove(DOWNLOAD_MIRROR_FASTEST)
     }
-    suspend fun setNotifiedUpdateKeys(keys: Set<String>) = context.dataStore.edit { it[NOTIFIED_UPDATE_KEYS] = keys }
-    suspend fun setHideNonInstalledApps(hide: Boolean) = context.dataStore.edit { it[HIDE_NON_INSTALLED_APPS] = hide }
-    suspend fun setNotificationSeenIds(ids: Set<String>) = context.dataStore.edit { it[NOTIFICATION_SEEN_IDS] = ids }
-    suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = context.dataStore.edit {
+    suspend fun setNotifiedUpdateKeys(keys: Set<String>) = safeEdit { it[NOTIFIED_UPDATE_KEYS] = keys }
+    suspend fun setHideNonInstalledApps(hide: Boolean) = safeEdit { it[HIDE_NON_INSTALLED_APPS] = hide }
+    suspend fun setNotificationSeenIds(ids: Set<String>) = safeEdit { it[NOTIFICATION_SEEN_IDS] = ids }
+    suspend fun setCopilotModelChoice(choice: CopilotModelChoice) = safeEdit {
         it[COPILOT_MODEL_CHOICE] = choice.storedValue
     }
-    suspend fun setTranslatorSettings(settings: TranslatorSettings) = context.dataStore.edit {
+    suspend fun setTranslatorSettings(settings: TranslatorSettings) = safeEdit {
         it[TRANSLATOR_PROVIDER] = settings.provider.id
         it[TRANSLATOR_TARGET_LANGUAGE] = settings.normalizedTargetLanguage
         it[TRANSLATOR_AUTO_TRANSLATE] = settings.autoTranslate
     }
-    suspend fun setTranslatorProvider(provider: TranslatorProvider) = context.dataStore.edit {
+    suspend fun setTranslatorProvider(provider: TranslatorProvider) = safeEdit {
         it[TRANSLATOR_PROVIDER] = provider.id
     }
-    suspend fun setTranslatorTargetLanguage(language: String) = context.dataStore.edit {
+    suspend fun setTranslatorTargetLanguage(language: String) = safeEdit {
         if (TranslatorSettings.isOfferedTarget(language)) {
             it[TRANSLATOR_TARGET_LANGUAGE] =
                 com.sayanthrock.githubrock.core.translation.GoogleTranslationService
                     .normalizeLanguageCode(language)
         }
     }
-    suspend fun setTranslatorAutoTranslate(enabled: Boolean) = context.dataStore.edit {
+    suspend fun setTranslatorAutoTranslate(enabled: Boolean) = safeEdit {
         it[TRANSLATOR_AUTO_TRANSLATE] = enabled
     }
     suspend fun addForgeHost(host: String) {
         val normalized = com.sayanthrock.githubrock.core.forge.ForgeHosts.normalizeHost(host) ?: return
-        context.dataStore.edit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() + normalized }
+        safeEdit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() + normalized }
     }
     suspend fun removeForgeHost(host: String) {
         val normalized = com.sayanthrock.githubrock.core.forge.ForgeHosts.normalizeHost(host) ?: return
-        context.dataStore.edit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() - normalized }
+        safeEdit { it[FORGE_HOSTS] = it[FORGE_HOSTS].orEmpty() - normalized }
     }
 
     suspend fun addRepositorySearch(query: String) {
         val normalized = query.trim().replace(HISTORY_SEPARATOR, " ").takeIf(String::isNotBlank) ?: return
-        context.dataStore.edit { preferences -> val current = preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.filter(String::isNotBlank).orEmpty(); val updated = buildList { add(normalized); current.filterNot { it.equals(normalized, ignoreCase = true) }.forEach(::add) }.take(MAX_SEARCH_HISTORY); preferences[REPOSITORY_SEARCH_HISTORY] = updated.joinToString(HISTORY_SEPARATOR) }
+        safeEdit { preferences -> val current = preferences[REPOSITORY_SEARCH_HISTORY]?.split(HISTORY_SEPARATOR)?.filter(String::isNotBlank).orEmpty(); val updated = buildList { add(normalized); current.filterNot { it.equals(normalized, ignoreCase = true) }.forEach(::add) }.take(MAX_SEARCH_HISTORY); preferences[REPOSITORY_SEARCH_HISTORY] = updated.joinToString(HISTORY_SEPARATOR) }
     }
-    suspend fun clearRepositorySearchHistory() = context.dataStore.edit { it.remove(REPOSITORY_SEARCH_HISTORY) }
+    suspend fun clearRepositorySearchHistory() = safeEdit { it.remove(REPOSITORY_SEARCH_HISTORY) }
 
     /** Unsent comment draft kept on this phone for one issue or pull request. */
     fun commentDraft(key: String): Flow<String> =
@@ -596,13 +615,13 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     /** Blank text removes the draft; very long drafts are capped, never sent anywhere. */
     suspend fun setCommentDraft(key: String, text: String) {
         val preferenceKey = stringPreferencesKey("comment_draft_$key")
-        context.dataStore.edit { preferences ->
+        safeEdit { preferences ->
             if (text.isBlank()) preferences.remove(preferenceKey)
             else preferences[preferenceKey] = text.take(MAX_COMMENT_DRAFT_LENGTH)
         }
     }
     suspend fun clearCommentDraft(key: String) = setCommentDraft(key, "")
-    suspend fun setWhatsNewTranslationLanguage(language: String?) = context.dataStore.edit { preferences ->
+    suspend fun setWhatsNewTranslationLanguage(language: String?) = safeEdit { preferences ->
         if (language.isNullOrBlank() || language == "en") preferences.remove(WHATS_NEW_TRANSLATION_LANGUAGE)
         else preferences[WHATS_NEW_TRANSLATION_LANGUAGE] = language
     }
@@ -612,7 +631,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
      * Secrets live in separate encrypted stores and are never read here.
      */
     suspend fun exportSettings(): String {
-        val preferences = context.dataStore.data.first()
+        val preferences = safeData.first()
         val values = preferences.asMap().entries.mapNotNull { (key, raw) ->
             val spec = SettingsBackup.specFor(key.name) ?: return@mapNotNull null
             val value = when (spec.kind) {
@@ -646,7 +665,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             val value = spec.validate(entry.value) ?: return@mapNotNull null
             spec to value
         }
-        context.dataStore.edit { preferences ->
+        val applied = safeEdit { preferences ->
             valid.forEach { (spec, value) ->
                 when (value) {
                     is SettingsBackupValue.Bool ->
@@ -662,22 +681,22 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
                 }
             }
         }
-        return valid.size
+        return if (applied) valid.size else 0
     }
-    suspend fun resetAppearance() = context.dataStore.edit { preferences ->
+    suspend fun resetAppearance() = safeEdit { preferences ->
         preferences.remove(APP_LANGUAGE_TAG); preferences.remove(THEME_MODE); preferences.remove(SURFACE_STYLE); preferences.remove(SHAPE_PRESET); preferences.remove(SHAPE_SCALE); preferences.remove(SURFACE_OPACITY); preferences.remove(SURFACE_BORDER); preferences.remove(SURFACE_ELEVATION); preferences.remove(SURFACE_BLUR); preferences.remove(SURFACE_CONTRAST); preferences.remove(BACKGROUND_DEPTH); preferences.remove(THEME_STYLE); preferences.remove(GLASS_BLUR); preferences.remove(DISPLAY_BACKGROUND_STYLE); preferences.remove(GLOW_ANIMATED); preferences.remove(ACCENT_COLOR); preferences.remove(CUSTOM_ACCENT_HEX); preferences.remove(RECENT_ACCENT_COLORS); preferences.remove(DISPLAY_SIZE); preferences.remove(DISPLAY_REFRESH_RATE); preferences.remove(FONT_SIZE); preferences.remove(FONT_WEIGHT); preferences.remove(FONT_FAMILY); preferences.remove(LOADING_STYLE); preferences.remove(LOADING_STYLE_BY_LOCATION); preferences.remove(ANIMATION_STYLE); preferences.remove(ANIMATION_SPEED); preferences.remove(CODE_COLOR_STYLE); preferences.remove(LOG_DISPLAY_STYLE); preferences.remove(NAVIGATION_BAR_STYLE); preferences.remove(NAVIGATION_ITEMS); preferences.remove(START_TAB); preferences.remove(DYNAMIC_COLOR); preferences.remove(TRUE_BLACK); preferences.remove(SHOW_IMAGES); preferences.remove(REMOTE_IMAGES_ALL); preferences.remove(REMOTE_IMAGES_AVATARS); preferences.remove(REMOTE_IMAGES_REPOSITORY_ARTWORK); preferences.remove(REMOTE_IMAGES_PROFILE_REPOSITORY); preferences.remove(REMOTE_IMAGES_NETWORK); preferences.remove(REMOTE_IMAGES_QUALITY); preferences.remove(REMOTE_IMAGES_CACHE); preferences.remove(REMOTE_IMAGES_SHAPE); preferences.remove(REMOTE_IMAGES_SIZE); preferences.remove(REMOTE_IMAGES_PLACEHOLDER); preferences.remove(REMOTE_IMAGES_ANIMATION); preferences.remove(WORKFLOW_PREVIEW); preferences.remove(WORKFLOW_STEP_DETAILS); preferences.remove(STATUS_COLORS); preferences.remove(ACTIONS_CONTROLS); preferences.remove(REPOSITORY_MANAGER); preferences.remove(FILE_TOOLS); preferences.remove(COMPACT_CARDS); preferences.remove(REDUCE_MOTION)
     }
     suspend fun toggleFavoriteRepository(fullName: String) {
         val normalized = fullName.trim().takeIf { it.count { character -> character == '/' } == 1 } ?: return
-        context.dataStore.edit { preferences -> val current = preferences[FAVORITE_REPOSITORIES].orEmpty().toMutableSet(); val existing = current.firstOrNull { it.equals(normalized, ignoreCase = true) }; if (existing == null) current += normalized else current -= existing; preferences[FAVORITE_REPOSITORIES] = current }
+        safeEdit { preferences -> val current = preferences[FAVORITE_REPOSITORIES].orEmpty().toMutableSet(); val existing = current.firstOrNull { it.equals(normalized, ignoreCase = true) }; if (existing == null) current += normalized else current -= existing; preferences[FAVORITE_REPOSITORIES] = current }
     }
-    suspend fun monitoredWorkflowRun(monitorKey: String): Long? = context.dataStore.data.first()[longPreferencesKey("workflow_monitor_$monitorKey")]
-    suspend fun setMonitoredWorkflowRun(monitorKey: String, runId: Long) { context.dataStore.edit { it[longPreferencesKey("workflow_monitor_$monitorKey")] = runId } }
-    suspend fun clearMonitoredWorkflowRun(monitorKey: String) { context.dataStore.edit { it.remove(longPreferencesKey("workflow_monitor_$monitorKey")) } }
+    suspend fun monitoredWorkflowRun(monitorKey: String): Long? = safeData.first().safe(longPreferencesKey("workflow_monitor_$monitorKey"))
+    suspend fun setMonitoredWorkflowRun(monitorKey: String, runId: Long) { safeEdit { it[longPreferencesKey("workflow_monitor_$monitorKey")] = runId } }
+    suspend fun clearMonitoredWorkflowRun(monitorKey: String) { safeEdit { it.remove(longPreferencesKey("workflow_monitor_$monitorKey")) } }
 
     suspend fun setRepositoryHidden(fullName: String, hidden: Boolean) {
         val normalized = fullName.trim().takeIf { it.count { character -> character == '/' } == 1 } ?: return
-        context.dataStore.edit { preferences ->
+        safeEdit { preferences ->
             val current = preferences[HIDDEN_REPOSITORIES].orEmpty().toMutableSet()
             val existing = current.firstOrNull { it.equals(normalized, ignoreCase = true) }
             if (hidden) {

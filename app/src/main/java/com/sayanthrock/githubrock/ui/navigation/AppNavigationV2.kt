@@ -217,7 +217,7 @@ fun MainNavigationV2(
             current.arguments?.getString("repo") == repo.name
         if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
             currentOnRememberRepository(repo)
-            runCatching { navController.navigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}") }
+            runCatching { navController.safeNavigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}") }
         }
     } }
     val selectBuildRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = remember(navController) { { repo -> currentOnRememberRepository(repo) } }
@@ -226,7 +226,7 @@ fun MainNavigationV2(
         val alreadyOpen = current?.destination?.route == NATIVE_PROFILE_ROUTE &&
             current.arguments?.getString("login") == login &&
             current.arguments?.getString("section") == section.routeValue
-        if (!alreadyOpen) runCatching { navController.navigate(NativeProfileDestination(login, section).route) }
+        if (!alreadyOpen) runCatching { navController.safeNavigate(NativeProfileDestination(login, section).route) }
     } }
     val openAccountProfile: (String) -> Unit = remember(openNativeProfile) { { login -> openNativeProfile(login, NativeProfileSection.Repositories) } }
     // Top-level destinations swap laterally instead of stacking on top of the
@@ -238,23 +238,21 @@ fun MainNavigationV2(
             // screen or stay put, never close the app on a stale route.
             // No saveState/restoreState (see RockNavigationChrome):
             // saved-state handling runs in composition, unguardable.
-            val primary = runCatching {
-                navController.navigate(route) {
-                    popUpTo(navController.graph.startDestinationId)
-                    launchSingleTop = true
-                }
+            val primaryOk = navController.safeNavigate(route) {
+                popUpTo(navController.graph.startDestinationId)
+                launchSingleTop = true
             }
-            if (primary.isFailure) {
+            if (!primaryOk) {
                 // Never leave a main button silently dead: plain navigate
                 // without saved-state handling as a guarded fallback.
                 runCatching {
                     com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore(appContext)
                         .record(
                             com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory.LOG,
-                            "openTopLevel $route failed: ${primary.exceptionOrNull()?.javaClass?.name}: ${primary.exceptionOrNull()?.message}"
+                            "openTopLevel $route failed; plain single-top fallback tried"
                         )
                 }
-                runCatching { navController.navigate(route) { launchSingleTop = true } }
+                navController.safeNavigate(route) { launchSingleTop = true }
             }
         }
     } }
@@ -267,7 +265,7 @@ fun MainNavigationV2(
                 current.arguments?.getString("repo") == repo.name &&
                 current.arguments?.getLong("runId") == run.id
             if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
-                runCatching { navController.navigate("build-details/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}/${run.id}") }
+                runCatching { navController.safeNavigate("build-details/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}/${run.id}") }
             }
         } }
 
@@ -284,31 +282,31 @@ fun MainNavigationV2(
             popEnterTransition = { rockNavPopEnter(motion) },
             popExitTransition = { rockNavPopExit(motion) },
         ) {
-            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.navigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
-            composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::navigateUp,
-                onOpenInstallableApps = { navController.navigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
-                onOpenCollections = { navController.navigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
-                onOpenCompare = { navController.navigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } }) }
+            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.safeNavigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
+            composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::safeNavigateUp,
+                onOpenInstallableApps = { navController.safeNavigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
+                onOpenCollections = { navController.safeNavigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenCompare = { navController.safeNavigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } }) }
             composable(REPOSITORY_COMPARE_ROUTE) {
                 RepositoryCompareScreen(
-                    onBack = navController::navigateUp,
+                    onBack = navController::safeNavigateUp,
                     onOpenRepo = openRepo,
                 )
             }
             composable(ACTIVITY_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://activity" })) {
-                ActivityScreen(onBack = navController::navigateUp, onOpenRepo = openRepo)
+                ActivityScreen(onBack = navController::safeNavigateUp, onOpenRepo = openRepo)
             }
             composable(INSTALLABLE_APPS_ROUTE) {
                 InstallableAppsScreen(onOpenRepo = openRepo, onDownload = feedActions::download,
-                    onTrack = feedActions::track, onBack = navController::navigateUp)
+                    onTrack = feedActions::track, onBack = navController::safeNavigateUp)
             }
             composable(CURATED_COLLECTIONS_ROUTE) {
                 CuratedCollectionsScreen(onOpenRepo = openRepo, onDownload = feedActions::download,
-                    onTrack = feedActions::track, onBack = navController::navigateUp)
+                    onTrack = feedActions::track, onBack = navController::safeNavigateUp)
             }
-            composable(AUTO_MATCH_ROUTE) { AutoMatchScreen(onBack = navController::navigateUp) }
-            composable(FORGE_CONNECTIONS_ROUTE) { ForgeConnectionsScreen(navController::navigateUp) }
-            composable(DIAGNOSTICS_ROUTE) { DiagnosticsScreen(navController::navigateUp) }
+            composable(AUTO_MATCH_ROUTE) { AutoMatchScreen(onBack = navController::safeNavigateUp) }
+            composable(FORGE_CONNECTIONS_ROUTE) { ForgeConnectionsScreen(navController::safeNavigateUp) }
+            composable(DIAGNOSTICS_ROUTE) { DiagnosticsScreen(navController::safeNavigateUp) }
             composable(ADVANCED_INSTALLER_ROUTE) {
                 Column(
                     Modifier
@@ -318,7 +316,7 @@ fun MainNavigationV2(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(onClick = navController::navigateUp) {
+                        IconButton(onClick = navController::safeNavigateUp) {
                             Icon(RockIcon.Back.vector(), contentDescription = tr("Back"))
                         }
                         Text(tr("Installation"), style = MaterialTheme.typography.headlineSmall)
@@ -338,20 +336,20 @@ fun MainNavigationV2(
             composable(BUILD_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L
                 val repository = buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }
-                if (repository != null && runId > 0) BuildDetailsScreen(mode, repository, runId, navController::navigateUp,
-                    { id, jobId -> navController.navigate("build-details/${Uri.encode(owner)}/${Uri.encode(repo)}/$id/job/$jobId") },
-                    { id, artifactId -> navController.navigate("build-details/${Uri.encode(owner)}/${Uri.encode(repo)}/$id/artifact/$artifactId") })
-                else Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Build unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
+                if (repository != null && runId > 0) BuildDetailsScreen(mode, repository, runId, navController::safeNavigateUp,
+                    { id, jobId -> navController.safeNavigate("build-details/${Uri.encode(owner)}/${Uri.encode(repo)}/$id/job/$jobId") },
+                    { id, artifactId -> navController.safeNavigate("build-details/${Uri.encode(owner)}/${Uri.encode(repo)}/$id/artifact/$artifactId") })
+                else Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Build unavailable")); Button(onClick = navController::safeNavigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(BUILD_JOB_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("jobId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L; val jobId = e.arguments?.getLong("jobId") ?: 0L
-                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildJobDetailsScreen(mode, it, runId, jobId, navController::navigateUp) }
-                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
+                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildJobDetailsScreen(mode, it, runId, jobId, navController::safeNavigateUp) }
+                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::safeNavigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(BUILD_ARTIFACT_DETAILS_ROUTE, arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }, navArgument("artifactId") { type = NavType.LongType })) { e ->
                 val owner = e.arguments?.getString("owner").orEmpty(); val repo = e.arguments?.getString("repo").orEmpty(); val runId = e.arguments?.getLong("runId") ?: 0L; val artifactId = e.arguments?.getLong("artifactId") ?: 0L
-                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::navigateUp) }
-                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::navigateUp) { Text(tr("Back to Builds")) } }
+                buildRepositories.firstOrNull { it.owner.login.equals(owner, true) && it.name == repo }?.let { BuildArtifactDetailsScreen(it, runId, artifactId, navController::safeNavigateUp) }
+                    ?: Column(Modifier.fillMaxSize().padding(24.dp)) { Text(tr("Repository unavailable")); Button(onClick = navController::safeNavigateUp) { Text(tr("Back to Builds")) } }
             }
             composable(TopDestinationV2.Downloads.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://downloads" })) {
                 // Update notifications open githubrock://downloads with this extra;
@@ -364,33 +362,33 @@ fun MainNavigationV2(
                 }
                 DownloadsHubScreen(
                     onOpenProfile = openAccountProfile,
-                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
                     openTrackedApps = openTrackedApps
                 )
             }
             composable(TopDestinationV2.Profile.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile" })) {
                 ProfileScreenWithMetricNavigation(mode, state.profile, state.profileExplorer, onInspectProfile,
-                    { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(FEATURES_PREVIEW_ROUTE) { launchSingleTop = true } },
-                    { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, openSettings, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } },
+                    { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.safeNavigate(FEATURES_PREVIEW_ROUTE) { launchSingleTop = true } },
+                    { navController.safeNavigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, openSettings, { navController.safeNavigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } },
                     { url -> nativeProfileDestination(url)?.let { openNativeProfile(it.login, it.section) } ?: onOpenGitHubUrl(url) }, openRepo, onLogout,
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Repositories) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Followers) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } },
-                    onOpenRepositoryByName = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } })
+                    onOpenRepositoryByName = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } })
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
-                { navController.navigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.navigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
-                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.navigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::navigateUp,
-                onOpenNotifications = { navController.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
-                onOpenForgeConnections = { navController.navigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
-                onOpenAdvancedInstaller = { navController.navigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
-                onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
-                onOpenCustomProperties = { navController.navigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } },
-                onOpenTranslator = { navController.navigate(TRANSLATOR_ROUTE) { launchSingleTop = true } },
-                onOpenNavigationBar = { navController.navigate(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { launchSingleTop = true } }) }
+                { navController.safeNavigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.safeNavigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
+                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.safeNavigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::safeNavigateUp,
+                onOpenNotifications = { navController.safeNavigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
+                onOpenForgeConnections = { navController.safeNavigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
+                onOpenAdvancedInstaller = { navController.safeNavigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
+                onOpenDiagnostics = { navController.safeNavigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
+                onOpenCustomProperties = { navController.safeNavigate(CUSTOM_PROPERTIES_ROUTE) { launchSingleTop = true } },
+                onOpenTranslator = { navController.safeNavigate(TRANSLATOR_ROUTE) { launchSingleTop = true } },
+                onOpenNavigationBar = { navController.safeNavigate(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { launchSingleTop = true } }) }
             composable(MORE_OPTIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://more-options" })) {
                 LaunchedEffect(Unit) {
-                    navController.navigate(TopDestinationV2.Options.route) {
+                    navController.safeNavigate(TopDestinationV2.Options.route) {
                         popUpTo(MORE_OPTIONS_ROUTE) { inclusive = true }
                         launchSingleTop = true
                     }
@@ -399,35 +397,35 @@ fun MainNavigationV2(
             composable(NOTIFICATIONS_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://notifications" })) {
                 ProfileUpdatesScreen(
                     section = ProfileUpdateSection.Announcements,
-                    onBack = navController::navigateUp,
-                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } }
+                    onBack = navController::safeNavigateUp,
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } }
                 )
             }
-            composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::navigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
+            composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::safeNavigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
             composable(NATIVE_PROFILE_ROUTE, arguments = listOf(navArgument("login") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile/{login}/{section}" })) {
                 NativeProfileScreen(
                     mode = mode,
                     ownLogin = state.profile?.login,
-                    onBack = navController::navigateUp,
+                    onBack = navController::safeNavigateUp,
                     onOpenRepository = openRepo,
                     onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }
                 )
             }
-            composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::navigateUp) }
-            composable(TRANSLATOR_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://translator" })) { TranslatorSettingsScreen(onBack = navController::navigateUp) }
-            composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::navigateUp) }
-            composable(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { AppearanceScreen(navController::navigateUp, startAtNavigation = true) }
+            composable(CUSTOM_PROPERTIES_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://custom-properties" })) { CustomPropertiesScreen(navController::safeNavigateUp) }
+            composable(TRANSLATOR_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://translator" })) { TranslatorSettingsScreen(onBack = navController::safeNavigateUp) }
+            composable(APP_CUSTOMIZATION_ROUTE) { AppearanceScreen(navController::safeNavigateUp) }
+            composable(APP_CUSTOMIZATION_NAVIGATION_ROUTE) { AppearanceScreen(navController::safeNavigateUp, startAtNavigation = true) }
             composable(APP_INFORMATION_ROUTE) {
                 AppInformationScreen(
-                    onBack = navController::navigateUp,
+                    onBack = navController::safeNavigateUp,
                     profile = state.profile,
-                    onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
+                    onOpenDiagnostics = { navController.safeNavigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
                     onOpenGitHubUrl = onOpenGitHubUrl
                 )
             }
-            composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::navigateUp) }
+            composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::safeNavigateUp) }
             composable("repo/{owner}/{repo}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}" }, navDeepLink { uriPattern = "https://github.com/{owner}/{repo}" })) { e ->
-                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp)
+                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::safeNavigateUp)
             }
             composable("build/{owner}/{repo}/{runId}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://build/{owner}/{repo}/{runId}" })) { e ->
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
@@ -444,9 +442,9 @@ fun MainNavigationV2(
                 val packageId = e.arguments?.getString("packageId").orEmpty()
                 MarketLinkScreen(
                     packageId = packageId,
-                    onBack = navController::navigateUp,
+                    onBack = navController::safeNavigateUp,
                     onOpenRepository = { owner, repo ->
-                        navController.navigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true }
+                        navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true }
                     },
                     onSearchPackage = { id ->
                         onSearch(com.sayanthrock.githubrock.core.model.RepositorySearchOptions(query = id))
@@ -456,7 +454,7 @@ fun MainNavigationV2(
                 )
             }
             composable("release/{owner}/{repo}/{tag}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("tag") { type = NavType.StringType })) { e ->
-                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::navigateUp, e.arguments?.getString("tag"))
+                RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::safeNavigateUp, e.arguments?.getString("tag"))
             }
         }
         }

@@ -22,6 +22,7 @@ import com.sayanthrock.githubrock.updates.UpdateCheckScheduler
 import com.sayanthrock.githubrock.updates.UpdateNotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
@@ -50,7 +51,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val pkg = intent?.data?.schemeSpecificPart?.takeIf(String::isNotBlank) ?: return
-            CoroutineScope(Dispatchers.IO).launch {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 runCatching { packageInstallTracker.reconcileInstalledDownloads(pkg) }
             }
         }
@@ -79,7 +80,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         // "Show remote images" OFF (and Wi-Fi-only / animation choices)
         // apply to every screen, not only the ones that check locally.
         // Own coroutine so it does not wait behind the startup work below.
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { appPreferences.appearance.collect { remoteImageSettings = it.remoteImages } }
         }
         // Periodic new-notification checks; the worker no-ops for guests and
@@ -87,7 +88,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         // Each startup task guarded separately: an unguarded throw here
         // (WorkManager/DataStore) kills the process just after open and
         // looks like a crash on first tap.
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
                 if (appPreferences.notificationsEnabled.first()) {
                     notificationSyncScheduler.ensureScheduled()

@@ -80,10 +80,12 @@ fun ModernNavigationChrome(
 }
 
 private fun navigate(navController: NavHostController, destination: TopDestinationV2) {
-    navController.navigate(destination.route) {
-        popUpTo(navController.graph.startDestinationId) { saveState = true }
+    // Guarded, and no saveState/restoreState: saved-state handling runs in
+    // composition after navigate() returns, outside any guard (see
+    // RockNavigationChrome.navigateToTopLevel).
+    navController.safeNavigate(destination.route) {
+        popUpTo(navController.graph.startDestinationId)
         launchSingleTop = true
-        restoreState = true
     }
 }
 
