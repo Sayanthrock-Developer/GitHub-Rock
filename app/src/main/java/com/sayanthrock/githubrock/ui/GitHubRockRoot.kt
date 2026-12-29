@@ -29,6 +29,12 @@ import com.sayanthrock.githubrock.ui.navigation.MultitaskBar
 import com.sayanthrock.githubrock.ui.navigation.RockNavigationChrome
 import com.sayanthrock.githubrock.ui.navigation.navigationBarFootprint
 import com.sayanthrock.githubrock.ui.navigation.navigationDestinationsFor
+import com.sayanthrock.githubrock.ui.navigation.navigateToTopLevel
+import com.sayanthrock.githubrock.ui.navigation.swipeDestination
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import com.sayanthrock.githubrock.ui.layout.contentMaxWidthDp
 import com.sayanthrock.githubrock.ui.layout.curvedEdgeGuardDp
 import com.sayanthrock.githubrock.ui.motion.ProvideRockMotion
@@ -193,7 +199,13 @@ fun GitHubRockRoot(
             }
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
-                Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.fillMaxSize().sideSwipeNavigation(
+                        destinations = navigationDestinations,
+                        currentRoute = currentRoute?.destination?.route,
+                        enabled = appearanceLoaded && !isTv
+                    ) { destination -> navigateToTopLevel(navController, destination) }
+                ) {
                     ProvideRockMotion(motionConfig) {
                         CompositionLocalProvider(LocalNavigationBottomInset provides navigationContentBottomPadding) {
                             if (!appearanceLoaded) {
@@ -206,7 +218,7 @@ fun GitHubRockRoot(
                                 MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
                             }
                             if (appearanceLoaded && !isTv) MultitaskBar(navController, Modifier.align(Alignment.BottomCenter).padding(bottom = navigationContentBottomPadding + 8.dp))
-                            if (appearanceLoaded) RockNavigationChrome(navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
+                            if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
                         }
                     }
                 }
@@ -233,5 +245,52 @@ private fun NavigationContent(navController: androidx.navigation.NavHostControll
                 .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .then(if (isTv) Modifier.padding(start = 220.dp, end = 40.dp, top = 24.dp) else Modifier)
         ) { content() }
+    }
+}
+
+/**
+ * Side-sliding between main tabs: a horizontal swipe that starts at either
+ * screen edge moves to the next/previous bottom-bar destination. It only
+ * observes touches in the initial pass and fires after a clear horizontal
+ * distance, so vertical scrolling, horizontal lists, sliders and the README
+ * screenshot pager keep working everywhere else.
+ */
+private fun Modifier.sideSwipeNavigation(
+    destinations: List<com.sayanthrock.githubrock.ui.navigation.TopDestinationV2>,
+    currentRoute: String?,
+    enabled: Boolean,
+    onDestination: (com.sayanthrock.githubrock.ui.navigation.TopDestinationV2) -> Unit
+): Modifier {
+    if (!enabled || destinations.size < 2) return this
+    return pointerInput(destinations, currentRoute) {
+        val edgePx = 32.dp.toPx()
+        val thresholdPx = 72.dp.toPx()
+        awaitPointerEventScope {
+            while (true) {
+                val down = awaitPointerEvent(PointerEventPass.Initial).changes
+                    .firstOrNull { it.changedToDown() } ?: continue
+                val fromEdge = down.position.x <= edgePx || down.position.x >= size.width - edgePx
+                var last = down.position
+                var totalX = 0f
+                var totalY = 0f
+                var fired = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    totalX += change.position.x - last.x
+                    totalY += change.position.y - last.y
+                    last = change.position
+                    if (fromEdge && !fired && abs(totalX) > thresholdPx &&
+                        abs(totalX) > abs(totalY) * 1.5f
+                    ) {
+                        fired = true
+                        swipeDestination(currentRoute, destinations, if (totalX < 0) -1 else 1)
+                            ?.let(onDestination)
+                        change.consume()
+                    }
+                    if (!change.pressed) break
+                }
+            }
+        }
     }
 }
