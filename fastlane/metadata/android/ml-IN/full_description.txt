@@ -8,4 +8,4 @@ GitHub Rock എന്നത് നിങ്ങളുടെ GitHub workspace-ന�
 - Malayalam ഉൾപ്പെടെ 106 ഭാഷകൾ
 - Themes, Liquid Glass design, home-screen widget
 
-GitHub Rock ഒരു independent, unofficial open-source project ആണ്. GitHub, Inc.-മായി ബന്ധമില്ല.
+Made by Sayanth Rock. GitHub എന്നത് GitHub, Inc.-യുടെ trademark ആണ്; GitHub Rock-ന് GitHub, Inc.-മായി ബന്ധമില്ല.

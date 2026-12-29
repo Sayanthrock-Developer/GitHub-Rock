@@ -22,9 +22,9 @@ GitHub Rock is a native Android app for GitHub: browse repositories, manage issu
   <img src="https://img.shields.io/github/license/Sayanthrock-Developer/GitHub-Rock?style=for-the-badge" alt="License" />
 </p>
 
-> GitHub Rock is an independent, unofficial project. It is not affiliated with or endorsed by GitHub, Inc.
->
-> GitHub Rock ഒരു സ്വതന്ത്രവും അനൗദ്യോഗികവുമായ പ്രോജക്റ്റാണ്. ഇത് GitHub, Inc.-യുമായി അഫിലിയേറ്റ് ചെയ്തിട്ടില്ല അല്ലെങ്കിൽ അംഗീകരിച്ചിട്ടില്ല.
+**Made by Sayanth Rock**
+
+<sub>GitHub is a trademark of GitHub, Inc. GitHub Rock is not affiliated with or endorsed by GitHub, Inc.</sub>
 
 </div>
 
