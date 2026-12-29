@@ -16,6 +16,16 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.3",
+        date = "29 Dec 2026",
+        title = "Dead navigation tap fix",
+        highlights = listOf(
+            "If a bottom navigation tap fails, the app now retries with a plain navigation instead of doing nothing.",
+            "Explore, Downloads, Settings and recent-screen chips get the same fallback, and failures are recorded in Diagnostics.",
+            "The app no longer waits forever on the settings store; it opens with default appearance if loading is slow."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.3.2",
         date = "29 Dec 2026",
         title = "Navigation crash fix, side sliding and repository compare",
