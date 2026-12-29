@@ -97,7 +97,7 @@ jobs:
               text = html.read_text(encoding='utf-8', errors='ignore')
               for attr in ('href', 'src'):
                   for target in re.findall(attr + r'="([^"]+)"', text):
-                      if target.startswith(('http://', 'https://', 'mailto:', '#', 'data:', 'javascript:')):
+                      if target.startswith(('http://', 'https://', 'mailto:', '#', 'data:', 'javascript:', '${')):
                           continue
                       clean = target.split('#')[0].split('?')[0]
                       if not clean:
