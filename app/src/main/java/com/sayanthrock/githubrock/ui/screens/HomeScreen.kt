@@ -208,6 +208,40 @@ fun HomeScreen(
             contentPadding = StandardScreenPadding,
             verticalArrangement = Arrangement.spacedBy(RockSpacing.lg),
         ) {
+            if (onOpenExplore != null) {
+                item {
+                    RockReveal(0) {
+                        GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenExplore) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                    Icon(
+                                        RockIcon.Explore.vector(),
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(10.dp).size(22.dp),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(tr("Explore"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        tr("Search, paste a GitHub link, trending, popular and new repositories"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Icon(RockIcon.ChevronRight.vector(), contentDescription = tr("Open Explore"), modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
             if (onOpenActivity != null) {
                 item {
                     RockReveal(1) {
