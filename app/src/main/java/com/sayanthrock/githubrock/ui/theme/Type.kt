@@ -101,15 +101,15 @@ fun rockTypography(
     val family = familyStyle.composeFamily()
     val weights = weightStyle.weights()
     return Typography(
-        displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = trackingFor(30)),
-        headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = trackingFor(26)),
-        headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 23.sp, lineHeight = 29.sp, letterSpacing = trackingFor(23)),
+        displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = trackingFor(27)),
+        headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = trackingFor(24)),
+        headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 21.sp, lineHeight = 27.sp, letterSpacing = trackingFor(21)),
         headlineSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = trackingFor(18)),
         titleLarge = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = trackingFor(18)),
         titleMedium = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 16.sp, lineHeight = 21.sp),
         titleSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.05.sp),
-        bodyLarge = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 16.sp, lineHeight = 23.sp),
-        bodyMedium = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 14.5.sp, lineHeight = 21.sp),
+        bodyLarge = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 15.5.sp, lineHeight = 22.sp),
+        bodyMedium = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 14.sp, lineHeight = 20.sp),
         bodySmall = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 12.5.sp, lineHeight = 17.5.sp),
         labelLarge = TextStyle(fontFamily = family, fontWeight = weights.label, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.1.sp),
         labelMedium = TextStyle(fontFamily = family, fontWeight = weights.label, fontSize = 12.5.sp, lineHeight = 16.5.sp, letterSpacing = 0.2.sp),

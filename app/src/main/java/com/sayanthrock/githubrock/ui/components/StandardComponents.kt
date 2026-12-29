@@ -101,7 +101,7 @@ fun StandardScreenHeader(
 ) {
     // Curved floating top bar: one Liquid Aurora glass header card on every
     // screen that uses the standard header, with room for large text and curved edges.
-    val headerShape = RoundedCornerShape(32.dp)
+    val headerShape = RoundedCornerShape(24.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -114,12 +114,12 @@ fun StandardScreenHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.md),
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
         Box(
             Modifier
-                .size(width = 56.dp, height = 6.dp)
+                .size(width = 40.dp, height = 4.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.horizontalGradient(
@@ -132,7 +132,7 @@ fun StandardScreenHeader(
         )
         Text(
             title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -208,7 +208,7 @@ fun StandardSettingsGroup(
 @Composable
 fun StandardSettingsDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = RockSpacing.md + 42.dp + RockSpacing.sm),
+        modifier = Modifier.padding(start = RockSpacing.md + 40.dp + RockSpacing.sm),
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     )
 }
@@ -262,7 +262,7 @@ fun StandardSettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = 60.dp)
             .clip(RockShapes.controlShape())
             .background(rowBackground)
             .then(interactionModifier)
@@ -288,21 +288,21 @@ fun StandardSettingsRow(
                     else -> Modifier
                 }
             )
-            .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm),
+            .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(44.dp).graphicsLayer {
+            modifier = Modifier.size(40.dp).graphicsLayer {
                 scaleX = iconScale
                 scaleY = iconScale
             },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = containerColor,
             border = BorderStroke(1.dp, accent.copy(alpha = if (selected) 0.55f else 0.28f))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -325,7 +325,7 @@ fun StandardSettingsRow(
         when {
             trailing != null -> trailing()
             onClick != null -> Surface(
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
@@ -334,7 +334,7 @@ fun StandardSettingsRow(
                         RockIcon.ChevronRight.vector(),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -348,9 +348,9 @@ fun StandardSettingsRow(
 val StandardScreenPadding: PaddingValues
     @androidx.compose.runtime.Composable
     get() = PaddingValues(
-        start = 16.dp,
-        top = RockSpacing.md,
-        end = 16.dp,
+        start = RockSpacing.screen,
+        top = RockSpacing.sm,
+        end = RockSpacing.screen,
         bottom = RockSpacing.xxl +
             com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
     )
@@ -368,7 +368,7 @@ fun RockEyebrowLabel(
     ) {
         Box(
             Modifier
-                .size(width = 24.dp, height = 5.dp)
+                .size(width = 18.dp, height = 4.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
         )
@@ -401,7 +401,7 @@ fun RockScreenHeroHeader(
         if (onBack != null) {
             Surface(
                 onClick = onBack,
-                modifier = Modifier.size(46.dp).rockPressScale(
+                modifier = Modifier.size(48.dp).rockPressScale(
                     pressedScale = 0.92f,
                     shape = RoundedCornerShape(16.dp),
                 ),
@@ -426,7 +426,7 @@ fun RockScreenHeroHeader(
             eyebrow?.let { RockEyebrowLabel(it) }
             Text(
                 text = title,
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -449,7 +449,7 @@ fun RockScreenHeroHeader(
 @Composable
 fun RockExpressiveHeroCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(RockSpacing.lg),
+    contentPadding: PaddingValues = PaddingValues(RockSpacing.md),
     onClick: (() -> Unit)? = null,
     selected: Boolean = false,
     content: @Composable BoxScope.() -> Unit
@@ -472,7 +472,7 @@ fun RockExpressiveHeroCard(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(148.dp)
+                    .size(96.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
             )
@@ -494,7 +494,7 @@ fun RockExpressiveHeroCard(
             shape = shape,
             color = rockSurfaceColor(RockSurfaceRole.Elevated),
             border = heroBorder,
-            shadowElevation = if (selected) 7.dp else 3.dp,
+            shadowElevation = if (selected) 4.dp else 2.dp,
             content = cardContent
         )
     } else {
@@ -503,7 +503,7 @@ fun RockExpressiveHeroCard(
             shape = shape,
             color = rockSurfaceColor(RockSurfaceRole.Elevated),
             border = heroBorder,
-            shadowElevation = if (selected) 7.dp else 3.dp,
+            shadowElevation = if (selected) 4.dp else 2.dp,
             content = cardContent
         )
     }
@@ -533,7 +533,7 @@ fun RockSearchBar(
     )
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = containerColor,
         border = BorderStroke(if (focused) 2.dp else 1.2.dp, borderColor),
         shadowElevation = if (focused) 4.dp else 0.dp
@@ -662,7 +662,7 @@ fun <T> RockSegmentedBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     ) {
@@ -701,12 +701,12 @@ fun <T> RockSegmentedBar(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 48.dp)
                             .graphicsLayer {
                                 scaleX = segmentScale
                                 scaleY = segmentScale
                             }
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .selectable(
                                 selected = isSelected,
                                 role = Role.Tab,
@@ -714,14 +714,14 @@ fun <T> RockSegmentedBar(
                             )
                             .rockPressScale(
                                 pressedScale = 0.94f,
-                                shape = RoundedCornerShape(20.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 highlightColor = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                             ),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = containerColor,
                         contentColor = contentColor,
                         shadowElevation = if (isSelected) 3.dp else 0.dp
@@ -759,7 +759,7 @@ fun RockStatTile(
         Column(
             modifier = Modifier
                 .liquidGlassSpecular(RockShapes.smallCardShape())
-                .padding(horizontal = RockSpacing.sm, vertical = 12.dp),
+                .padding(horizontal = RockSpacing.sm, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -801,20 +801,20 @@ fun RockEmptyStateCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .liquidGlassSpecular(RockShapes.cardShape())
-                .padding(horizontal = RockSpacing.lg, vertical = RockSpacing.xl),
+                .padding(horizontal = RockSpacing.md, vertical = RockSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
         ) {
             Surface(
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
