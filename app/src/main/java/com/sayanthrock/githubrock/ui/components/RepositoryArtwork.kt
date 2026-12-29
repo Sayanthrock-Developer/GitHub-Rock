@@ -57,8 +57,8 @@ fun RepositoryArtwork(
 ) {
     val showImages = LocalRemoteImagesEnabled.current
     val openProfile = LocalOpenGitHubProfile.current
-    val previewHeight = if (compact) 148.dp else 224.dp
-    val identityHeight = if (compact) 44.dp else 56.dp
+    val previewHeight = if (compact) 112.dp else 160.dp
+    val identityHeight = if (compact) 40.dp else 44.dp
     val artworkHeight = previewHeight + identityHeight
     val previewDescription = "${repository.fullName} repository preview image"
     val ownerAvatar = repository.owner.avatarUrl.trim().takeIf { it.startsWith("https://") }
@@ -161,7 +161,7 @@ fun RepositoryArtwork(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = if (compact) 14.dp else 108.dp, end = 14.dp),
+                    .padding(start = 12.dp, end = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

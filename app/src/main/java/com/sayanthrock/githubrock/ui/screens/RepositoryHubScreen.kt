@@ -447,7 +447,7 @@ private fun RepositoryOptionRow(icon: RockIcon, label: String, onClick: () -> Un
 @Composable
 private fun CircularOverlayButton(onClick: () -> Unit, contentDescription: String, enabled: Boolean = true, content: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f)
     ) {
@@ -466,11 +466,13 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
     TopAppBar(
         title = {
             Column {
-                ownerName?.let {
-                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                }
-                Text(repositoryName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(text = repository?.let { listOfNotNull(if (it.private) "Private" else "Public", it.defaultBranch).joinToString(" · ") } ?: when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Two compact lines only, so the repository name keeps
+                // the widest possible space beside the action icons.
+                Text(
+                    text = listOfNotNull(ownerName, repository?.let { if (it.private) "Private" else "Public" }, repository?.defaultBranch).joinToString(" · ").ifBlank { when { repositoryHasError -> "Repository unavailable"; repositoryLoading -> "Loading repository"; repositoryReady -> "Repository workspace"; else -> "Repository unavailable" } },
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold
+                )
+                Text(repositoryName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
         },
         navigationIcon = {
@@ -480,8 +482,8 @@ internal fun RepositoryWorkspaceTopBar(repository: GitHubRepositoryModel?, repos
         },
         actions = {
             repository?.let {
-                IconButton(onClick = onOpenManager, enabled = repositoryReady, modifier = Modifier.size(40.dp)) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
-                IconButton(onClick = onOpenFiles, enabled = repositoryReady, modifier = Modifier.size(40.dp)) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
+                IconButton(onClick = onOpenManager, enabled = repositoryReady, modifier = Modifier.size(36.dp)) { Icon(RockIcon.Code.vector(), contentDescription = tr("Manage repository")) }
+                IconButton(onClick = onOpenFiles, enabled = repositoryReady, modifier = Modifier.size(36.dp)) { Icon(RockIcon.FolderOpen.vector(), contentDescription = tr("Browse repository files")) }
                 CircularOverlayButton(onClick = onToggleFavourite, contentDescription = if (isFavourite) tr("Remove favourite") else tr("Favorite")) {
                     Icon(
                         RockIcon.Favorite.vector(isFavourite),

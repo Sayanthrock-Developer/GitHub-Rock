@@ -15,6 +15,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -74,6 +76,7 @@ import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -429,6 +432,115 @@ private fun CodeBlock(block: MarkdownBlock, repository: GitHubRepositoryModel?) 
     }
 }
 
+
+/** All README screenshots, so tapping one opens a swipeable gallery. */
+internal class ReadmeGalleryState(
+    val images: List<com.sayanthrock.githubrock.core.util.ImageMetadata>,
+    val open: (Int) -> Unit
+)
+
+internal val LocalReadmeGallery = compositionLocalOf<ReadmeGalleryState?> { null }
+
+internal fun readmeGalleryImages(blocks: List<MarkdownBlock>): List<com.sayanthrock.githubrock.core.util.ImageMetadata> =
+    blocks.flatMap { block ->
+        when (block.kind) {
+            MarkdownBlockKind.Image -> listOfNotNull(block.image)
+            MarkdownBlockKind.ImageRow -> block.imageRow
+            MarkdownBlockKind.Details -> readmeGalleryImages(block.details?.blocks.orEmpty())
+            else -> emptyList()
+        }
+    }
+
+/** Full-screen README screenshot gallery: swipe left/right for next/previous. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ReadmeGalleryViewer(
+    images: List<com.sayanthrock.githubrock.core.util.ImageMetadata>,
+    initialIndex: Int,
+    repository: GitHubRepositoryModel?,
+    onDismiss: () -> Unit
+) {
+    if (images.isEmpty()) return
+    val context = LocalContext.current
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(0, images.lastIndex)) { images.size }
+    val scope = rememberCoroutineScope()
+    var zoomed by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            Box(Modifier.fillMaxSize()) {
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { page ->
+                    val metadata = images[page]
+                    val raw = if (dark) metadata.darkUrl ?: metadata.lightUrl ?: metadata.fallbackUrl
+                              else metadata.lightUrl ?: metadata.darkUrl ?: metadata.fallbackUrl
+                    val model = raw?.let { resolveReadmeUrl(it, repository, image = true) }
+                    if (model == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(tr("Image unavailable"), color = Color.White)
+                        }
+                    } else {
+                        var pageScale by remember(page) { mutableFloatStateOf(1f) }
+                        var pageOffset by remember(page) { mutableStateOf(Offset.Zero) }
+                        SubcomposeAsyncImage(
+                            model = model,
+                            contentDescription = metadata.alt.ifBlank { "README image" },
+                            modifier = Modifier.fillMaxSize()
+                                .pointerInput(page) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        pageScale = (pageScale * zoom).coerceIn(1f, 5f)
+                                        pageOffset = if (pageScale <= 1f) Offset.Zero else pageOffset + pan
+                                        zoomed = pageScale > 1f
+                                    }
+                                }
+                                .pointerInput(page) {
+                                    detectTapGestures(onDoubleTap = {
+                                        if (pageScale > 1f) { pageScale = 1f; pageOffset = Offset.Zero; zoomed = false }
+                                        else { pageScale = 2.5f; zoomed = true }
+                                    })
+                                }
+                                .graphicsLayer(scaleX = pageScale, scaleY = pageScale, translationX = pageOffset.x, translationY = pageOffset.y),
+                            contentScale = ContentScale.Fit,
+                            loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) } },
+                            error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr("Image unavailable"), color = Color.White) } }
+                        )
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        .background(Color.Black.copy(alpha = .55f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) { Icon(RockIcon.Close.vector(), "Close image", tint = Color.White) }
+                    Text(
+                        images[pagerState.currentPage].alt.ifBlank { "README image" },
+                        color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("${pagerState.currentPage + 1} / ${images.size}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Color.Black.copy(alpha = .55f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(
+                        onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
+                        enabled = pagerState.currentPage > 0
+                    ) { Text(tr("Previous"), color = Color.White) }
+                    Text(tr("Swipe for next screenshot"), color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium)
+                    TextButton(
+                        onClick = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(images.lastIndex)) } },
+                        enabled = pagerState.currentPage < images.lastIndex
+                    ) { Text(tr("Next"), color = Color.White) }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MarkdownImage(
@@ -447,6 +559,8 @@ internal fun MarkdownImage(
     val model = raw?.let { resolveReadmeUrl(it, repository, image = true) }
     val link = metadata.linkUrl?.let { resolveReadmeUrl(it, repository) }
     var showViewer by remember(model) { mutableStateOf(false) }
+    val gallery = LocalReadmeGallery.current
+    val galleryIndex = gallery?.images?.indexOf(metadata) ?: -1
     var showMenu by remember(model) { mutableStateOf(false) }
     if (model == null) {
         Text(metadata.alt.ifBlank { "Unavailable image" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -463,7 +577,7 @@ internal fun MarkdownImage(
                         else ". Tap to zoom, long-press for copy and share"
                 }
                 .combinedClickable(
-                    onClick = { if (link != null) onOpenLink(link) else showViewer = true },
+                    onClick = { if (link != null) onOpenLink(link) else if (gallery != null && galleryIndex >= 0) gallery.open(galleryIndex) else showViewer = true },
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         showMenu = true
