@@ -8,4 +8,4 @@ Highlights:
 - 106 interface languages, including Malayalam
 - Themes, Liquid Glass design styles, home-screen widget
 
-GitHub Rock is an independent, unofficial open-source project. It is not affiliated with or endorsed by GitHub, Inc.
+Made by Sayanth Rock. GitHub is a trademark of GitHub, Inc.; GitHub Rock is not affiliated with or endorsed by GitHub, Inc.
