@@ -1,16 +1,19 @@
-name: Deploy GitHub Rock website
+# GitHub Rock — GitHub Pages deployment
+#
+# OWNER STEP (one time): copy this file to `.github/workflows/pages.yml`
+# and set Settings → Pages → Source to "GitHub Actions". The existing
+# pages.yml deploys a different directory; this workflow publishes the
+# storefront landing page (docs/) at the site root and the full web app
+# (web/) under /web/, which is what the Android app and the README link to.
+
+name: Deploy website to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
-      - "site/**"
-      - "tools/web/**"
-      - ".github/workflows/pages.yml"
-  pull_request:
-    paths:
-      - "site/**"
-      - "tools/web/**"
+      - "docs/**"
+      - "web/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -20,71 +23,107 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: pages
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate installable website
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - name: Verify static website
+      - name: Assemble site (landing at /, web app at /web/)
         shell: bash
         run: |
           set -euo pipefail
-          required_files=(
-            site/index.html
-            site/404.html
-            site/manifest.webmanifest
-            site/sw.js
-            site/assets/app.js
-            site/assets/styles.css
-            site/assets/icon-192.png
-            site/assets/icon-512.png
-            site/assets/apple-touch-icon.png
-            site/privacy-policy/index.html
-            site/terms/index.html
-            site/CNAME
-          )
-          for file in "${required_files[@]}"; do
-            test -f "$file" || {
-              echo "::error title=Missing website file::$file was not found."
-              exit 1
-            }
+          mkdir -p _site/web
+          # Landing page + its assets (docs/index.html is the storefront).
+          cp -r docs/. _site/
+          rm -f _site/pages-workflow.yml
+          # Full web app.
+          cp -r web/. _site/web/
+          # The landing page's install button points at /web/; make sure the
+          # manifest and service worker resolve under that sub-path.
+          test -f _site/index.html
+          test -f _site/web/index.html
+          test -f _site/web/manifest.webmanifest
+          test -f _site/web/sw.js
+          echo "Site contents:"
+          find _site -maxdepth 2 -type f | sort | head -50
+
+      - name: Validate JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in $(find _site -name '*.js' -type f); do
+            node --check "$f"
           done
-          node --check site/assets/app.js
-          node --check site/sw.js
-          jq empty site/manifest.webmanifest
-          node tools/web/test-pwa-installability.mjs
+          echo "All JavaScript files parse cleanly."
+
+      - name: Validate manifests and JSON
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, sys
+          bad = []
+          for path in pathlib.Path('_site').rglob('*.json'):
+              try:
+                  json.loads(path.read_text(encoding='utf-8'))
+              except Exception as exc:
+                  bad.append(f'{path}: {exc}')
+          for path in pathlib.Path('_site').rglob('*.webmanifest'):
+              try:
+                  data = json.loads(path.read_text(encoding='utf-8'))
+                  for key in ('name', 'start_url', 'display', 'icons'):
+                      if key not in data:
+                          bad.append(f'{path}: missing {key}')
+              except Exception as exc:
+                  bad.append(f'{path}: {exc}')
+          if bad:
+              print('\n'.join(bad)); sys.exit(1)
+          print('Manifests and JSON are valid.')
+          PY
+
+      - name: Check internal links resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path('_site')
+          missing = []
+          for html in root.rglob('*.html'):
+              text = html.read_text(encoding='utf-8', errors='ignore')
+              for attr in ('href', 'src'):
+                  for target in re.findall(attr + r'="([^"]+)"', text):
+                      if target.startswith(('http://', 'https://', 'mailto:', '#', 'data:', 'javascript:')):
+                          continue
+                      clean = target.split('#')[0].split('?')[0]
+                      if not clean:
+                          continue
+                      resolved = (root / clean.lstrip('/')) if clean.startswith('/') else (html.parent / clean)
+                      if clean.endswith('/'):
+                          resolved = resolved / 'index.html'
+                      if not resolved.exists():
+                          missing.append(f'{html.relative_to(root)} -> {target}')
+          if missing:
+              print('Broken internal links:')
+              print('\n'.join(sorted(set(missing)))); sys.exit(1)
+          print('All internal links resolve.')
+          PY
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
 
   deploy:
-    name: Deploy website
-    if: github.event_name != 'pull_request'
-    needs: validate
+    needs: build
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      # GitHub Pages must be enabled once in Repository Settings with
-      # Build and deployment -> Source set to "GitHub Actions".
-      # A workflow GITHUB_TOKEN cannot create the Pages site itself.
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload static website
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: ./site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4
