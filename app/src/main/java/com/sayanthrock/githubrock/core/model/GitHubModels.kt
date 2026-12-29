@@ -165,7 +165,7 @@ internal fun deviceVerificationUrl(verificationUri: String, verificationUriCompl
 @Serializable data class CreateIssueRequest(val title: String, val body: String? = null)
 @Serializable data class UpdateIssueRequest(val state: String? = null, val title: String? = null, val body: String? = null, val labels: List<String>? = null, val assignees: List<String>? = null, val milestone: Int? = null)
 @Serializable data class IssueReactionRequest(val content: String)
-@Serializable data class CreateReleaseRequest(@SerialName("tag_name") val tagName: String, val name: String? = null, val body: String? = null, val draft: Boolean = true, val prerelease: Boolean = false)
+@Serializable data class CreateReleaseRequest(@SerialName("tag_name") val tagName: String, val name: String? = null, val body: String? = null, val draft: Boolean = true, val prerelease: Boolean = false, @SerialName("target_commitish") val targetCommitish: String? = null, @SerialName("generate_release_notes") val generateReleaseNotes: Boolean = false)
 @Serializable data class UpdateReleaseRequest(val name: String? = null, val body: String? = null, val draft: Boolean, val prerelease: Boolean)
 @Serializable data class WorkflowDispatchRequest(val ref: String, val inputs: Map<String, String> = emptyMap())
 @Serializable data class GitRefRequest(val ref: String, val sha: String)

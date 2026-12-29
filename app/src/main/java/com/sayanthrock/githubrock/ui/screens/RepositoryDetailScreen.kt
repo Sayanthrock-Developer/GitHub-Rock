@@ -10,6 +10,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,13 +38,9 @@ import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,8 +56,6 @@ import com.sayanthrock.githubrock.core.util.DiffLineKind
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.ReleaseNotes
-import com.sayanthrock.githubrock.core.util.SyntaxHighlighter
-import com.sayanthrock.githubrock.core.util.SyntaxTokenKind
 import com.sayanthrock.githubrock.core.util.TextDiff
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.ContentTranslateText
@@ -68,8 +63,8 @@ import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
+import com.sayanthrock.githubrock.ui.components.CodeEditor
 import com.sayanthrock.githubrock.ui.components.WorkflowLogViewer
-import com.sayanthrock.githubrock.ui.theme.LocalCodeColors
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 @Composable
@@ -109,6 +104,10 @@ fun RepositoryDetailScreen(
     var newReleaseName by remember { mutableStateOf("") }
     var newReleaseNotes by remember { mutableStateOf("") }
     var newReleasePrerelease by remember { mutableStateOf(false) }
+    var newReleasePublish by remember { mutableStateOf(false) }
+    var newReleaseGenerateNotes by remember { mutableStateOf(false) }
+    var newReleaseTargetBranch by remember { mutableStateOf("") }
+    var publishReleaseTarget by remember { mutableStateOf<Release?>(null) }
     var deleteReleaseTarget by remember { mutableStateOf<Release?>(null) }
     var editReleaseTarget by remember { mutableStateOf<Release?>(null) }
     var editReleaseName by remember { mutableStateOf("") }
@@ -271,7 +270,8 @@ fun RepositoryDetailScreen(
                                 demo = repository?.id?.let { it < 0 } == true,
                                 onContentChange = viewModel::updateEditorContent,
                                 onClose = viewModel::closeEditor,
-                                onSave = viewModel::saveEditor
+                                onSave = viewModel::saveEditor,
+                                onSaveDirect = viewModel::saveEditorDirectly
                             )
                         }
                     }
@@ -349,11 +349,14 @@ fun RepositoryDetailScreen(
                     )
                 }
                 RepoSection.Releases -> {
-                    item { OutlinedButton(onClick = { showCreateRelease = true }, Modifier.fillMaxWidth()) { Text(tr("New draft release")) } }
+                    item { OutlinedButton(onClick = { newReleaseTargetBranch = repository?.defaultBranch.orEmpty(); showCreateRelease = true }, Modifier.fillMaxWidth()) { Text(tr("New release")) } }
                     items(state.releases, key = { it.id }) { release ->
                         SummaryCard(release.name ?: release.tagName, "${release.tagName} • ${release.assets.size} assets")
                         TextButton(onClick = { expandedRelease = if (expandedRelease == release.id) null else release.id }) {
                             Text(if (expandedRelease == release.id) "Hide release notes" else "View release notes")
+                        }
+                        if (release.draft) {
+                            TextButton(onClick = { publishReleaseTarget = release }, enabled = !state.loading) { Text(tr("Publish release")) }
                         }
                         if (expandedRelease == release.id) {
                             val notes = release.body?.takeIf(String::isNotBlank)
@@ -617,11 +620,32 @@ fun RepositoryDetailScreen(
     }
     if (showCreateRelease) {
         AlertDialog(
-            onDismissRequest = { showCreateRelease = false },
-            title = { Text(tr("New draft release")) },
+            onDismissRequest = { if (!state.loading) showCreateRelease = false },
+            title = { Text(tr("New release")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(value = newReleaseTag, onValueChange = { newReleaseTag = it }, label = { Text(tr("Tag")) }, singleLine = true)
+                    Text(tr("Target branch for a new tag"), style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val targetBranches = (listOf(repository?.defaultBranch.orEmpty()) + state.branches.map { it.name })
+                            .filter { it.isNotBlank() }.distinct()
+                        if (targetBranches.isEmpty()) {
+                            Text(tr("Repository default branch"), style = MaterialTheme.typography.bodySmall)
+                        }
+                        targetBranches.forEach { branch ->
+                            FilterChip(
+                                selected = branch == newReleaseTargetBranch.ifBlank { repository?.defaultBranch.orEmpty() },
+                                onClick = { newReleaseTargetBranch = branch },
+                                label = { Text(branch) }
+                            )
+                        }
+                    }
                     OutlinedTextField(value = newReleaseName, onValueChange = { newReleaseName = it }, label = { Text(tr("Release name (optional)")) }, singleLine = true)
                     OutlinedTextField(value = newReleaseNotes, onValueChange = { newReleaseNotes = it }, label = { Text(tr("Release notes (optional)")) }, minLines = 3, maxLines = 6)
                     TextButton(
@@ -634,13 +658,65 @@ fun RepositoryDetailScreen(
                         enabled = newReleaseTag.isNotBlank() && !state.loading
                     ) { Text(tr("Generate release notes")) }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = newReleaseGenerateNotes, onCheckedChange = { newReleaseGenerateNotes = it })
+                        Text(tr("Auto-generate notes on GitHub when creating"))
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = newReleasePrerelease, onCheckedChange = { newReleasePrerelease = it })
                         Text(tr("Mark as prerelease"))
                     }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = newReleasePublish, onCheckedChange = { newReleasePublish = it })
+                        Text(tr("Publish immediately"))
+                    }
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.createDraftRelease(newReleaseTag, newReleaseName, newReleaseNotes, newReleasePrerelease); newReleaseTag = ""; newReleaseName = ""; newReleaseNotes = ""; newReleasePrerelease = false; showCreateRelease = false }) { Text(tr("Create draft")) } },
-            dismissButton = { TextButton(onClick = { showCreateRelease = false }) { Text(tr("Cancel")) } }
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.createRelease(
+                            newReleaseTag, newReleaseName, newReleaseNotes, newReleasePrerelease,
+                            publishImmediately = newReleasePublish,
+                            targetBranch = newReleaseTargetBranch,
+                            generateReleaseNotes = newReleaseGenerateNotes
+                        ) { created ->
+                            // Only a confirmed create clears the form and closes;
+                            // on failure the dialog stays open with the input intact.
+                            if (created) {
+                                newReleaseTag = ""; newReleaseName = ""; newReleaseNotes = ""
+                                newReleasePrerelease = false; newReleasePublish = false
+                                newReleaseGenerateNotes = false; showCreateRelease = false
+                            }
+                        }
+                    },
+                    enabled = newReleaseTag.isNotBlank() && !state.loading
+                ) { Text(tr(if (newReleasePublish) "Publish release" else "Create draft")) }
+            },
+            dismissButton = { TextButton(onClick = { showCreateRelease = false }, enabled = !state.loading) { Text(tr("Cancel")) } }
+        )
+    }
+    publishReleaseTarget?.let { release ->
+        AlertDialog(
+            onDismissRequest = { if (!state.loading) publishReleaseTarget = null },
+            title = { Text("Publish ${release.tagName}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("This publishes the draft release on GitHub. Everyone who can access this repository will be able to see it and download its assets."))
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.publishRelease(release) { published ->
+                            if (published) publishReleaseTarget = null
+                        }
+                    },
+                    enabled = !state.loading
+                ) { Text(tr("Publish release")) }
+            },
+            dismissButton = { TextButton(onClick = { publishReleaseTarget = null }, enabled = !state.loading) { Text(tr("Cancel")) } }
         )
     }
     deleteReleaseTarget?.let { release ->
@@ -654,7 +730,7 @@ fun RepositoryDetailScreen(
     }
     editReleaseTarget?.let { release ->
         AlertDialog(
-            onDismissRequest = { editReleaseTarget = null },
+            onDismissRequest = { if (!state.loading) editReleaseTarget = null },
             title = { Text("Edit ${release.tagName}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -664,10 +740,20 @@ fun RepositoryDetailScreen(
                         Checkbox(checked = editReleasePrerelease, onCheckedChange = { editReleasePrerelease = it })
                         Text(tr("Mark as prerelease"))
                     }
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.updateRelease(release.id, editReleaseName, editReleaseNotes, release.draft, editReleasePrerelease); editReleaseTarget = null }) { Text(tr("Save")) } },
-            dismissButton = { TextButton(onClick = { editReleaseTarget = null }) { Text(tr("Cancel")) } }
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateRelease(release.id, editReleaseName, editReleaseNotes, release.draft, editReleasePrerelease) { saved ->
+                            if (saved) editReleaseTarget = null
+                        }
+                    },
+                    enabled = !state.loading
+                ) { Text(tr("Save")) }
+            },
+            dismissButton = { TextButton(onClick = { editReleaseTarget = null }, enabled = !state.loading) { Text(tr("Cancel")) } }
         )
     }
     fileMoveTarget?.let { entry ->
@@ -761,13 +847,20 @@ private fun CodeEditorCard(
     demo: Boolean,
     onContentChange: (String) -> Unit,
     onClose: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String, String) -> Unit,
+    onSaveDirect: (String) -> Unit
 ) {
     var featureBranch by remember(editor.path) { mutableStateOf("github-rock/edit-${System.currentTimeMillis() / 1000}") }
     var commitMessage by remember(editor.path) { mutableStateOf("Update ${editor.path}") }
     var showDiff by remember(editor.path) { mutableStateOf(true) }
     var showMarkdownPreview by remember(editor.path) { mutableStateOf(false) }
-    var showSyntaxPreview by remember(editor.path) { mutableStateOf(true) }
+    // Direct commit is opt-in per edit; the pull-request flow stays default.
+    // `== false` also keeps this correct if branch protection becomes
+    // unknown (null) instead of a plain Boolean.
+    var commitDirectly by remember(editor.path, editor.branch) { mutableStateOf(false) }
+    var showDirectConfirm by remember(editor.path) { mutableStateOf(false) }
+    var showCloseConfirm by remember(editor.path) { mutableStateOf(false) }
+    val canCommitDirectly = editor.branchProtected == false && editor.branch.isNotBlank()
     val changed = editor.content != editor.originalContent
     val isMarkdown = editor.path.endsWith(".md", ignoreCase = true) || editor.path.endsWith(".markdown", ignoreCase = true)
     val markdownBlocks = remember(editor.content) { MarkdownRenderer.render(editor.content) }
@@ -778,10 +871,15 @@ private fun CodeEditorCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(editor.path, style = MaterialTheme.typography.titleLarge)
             Text(
-                when (editor.branchProtected) {
-                    true -> "Protected default branch: changes require review."
-                    false -> "Changes are still isolated on a new branch before the pull request."
-                    null -> "Branch protection could not be checked. Changes are still isolated on a new branch before the pull request."
+                when {
+                    editor.branchProtected == true ->
+                        "Protected default branch: changes require review."
+                    commitDirectly && canCommitDirectly ->
+                        "This will commit directly to ${editor.branch}. No pull request will be opened."
+                    editor.branchProtected == null ->
+                        "Branch protection could not be checked. Changes are still isolated on a new branch before the pull request."
+                    else ->
+                        "Changes are still isolated on a new branch before the pull request."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -797,10 +895,6 @@ private fun CodeEditorCard(
             if (showMarkdownPreview && isMarkdown) {
                 MarkdownPreviewCard(markdownBlocks)
             } else {
-                TextButton(onClick = { showSyntaxPreview = !showSyntaxPreview }) {
-                    Text(if (showSyntaxPreview) "Hide syntax preview" else "Show syntax preview")
-                }
-                if (showSyntaxPreview) SyntaxPreviewCard(editor.path, editor.content)
                 if (changed) {
                     if (!isMarkdown) {
                         TextButton(onClick = { showDiff = !showDiff }) {
@@ -832,23 +926,43 @@ private fun CodeEditorCard(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = editor.content,
-                    onValueChange = onContentChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 16,
-                    maxLines = 28,
-                    textStyle = LocalTextStyle.current.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                    label = { Text(tr("File contents")) }
+                CodeEditor(
+                    fileName = editor.path,
+                    content = editor.content,
+                    onContentChange = onContentChange,
+                    enabled = !loading
                 )
             }
-            OutlinedTextField(
-                value = featureBranch,
-                onValueChange = { featureBranch = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(tr("Review branch")) }
-            )
+            if (canCommitDirectly) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Commit directly to") + " ${editor.branch}")
+                        Text(
+                            tr("Skip the review branch and pull request."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = commitDirectly,
+                        onCheckedChange = { commitDirectly = it },
+                        enabled = !loading
+                    )
+                }
+            }
+            if (!commitDirectly || !canCommitDirectly) {
+                OutlinedTextField(
+                    value = featureBranch,
+                    onValueChange = { featureBranch = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(tr("Review branch")) }
+                )
+            }
             OutlinedTextField(
                 value = commitMessage,
                 onValueChange = { commitMessage = it },
@@ -857,59 +971,73 @@ private fun CodeEditorCard(
                 label = { Text(tr("Commit message")) }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(tr("Close")) }
-                Button(
-                    onClick = { onSave(featureBranch, commitMessage) },
-                    enabled = changed && editor.pullRequestUrl == null && !loading && featureBranch.isNotBlank() && commitMessage.isNotBlank(),
+                OutlinedButton(
+                    onClick = { if (changed) showCloseConfirm = true else onClose() },
                     modifier = Modifier.weight(1f)
-                ) { Text(if (loading) "Saving…" else if (editor.pullRequestUrl != null) "Pull request created" else "Open pull request") }
+                ) { Text(tr("Close")) }
+                Button(
+                    onClick = {
+                        if (commitDirectly && canCommitDirectly) showDirectConfirm = true
+                        else onSave(featureBranch, commitMessage)
+                    },
+                    enabled = changed && editor.pullRequestUrl == null && !loading &&
+                        commitMessage.isNotBlank() &&
+                        ((commitDirectly && canCommitDirectly) || featureBranch.isNotBlank()),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        when {
+                            loading -> "Saving…"
+                            editor.pullRequestUrl != null -> "Pull request created"
+                            commitDirectly && canCommitDirectly -> "Commit directly"
+                            else -> "Open pull request"
+                        }
+                    )
+                }
+            }
+            if (showDirectConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showDirectConfirm = false },
+                    title = { Text(tr("Commit directly to") + " ${editor.branch}?") },
+                    text = {
+                        Text(
+                            tr("This writes") + " ${editor.path} " +
+                                tr("straight to") + " ${editor.branch} " +
+                                tr("with no review branch or pull request.")
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showDirectConfirm = false
+                            onSaveDirect(commitMessage)
+                        }) { Text(tr("Commit directly")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDirectConfirm = false }) { Text(tr("Cancel")) }
+                    }
+                )
+            }
+            if (showCloseConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showCloseConfirm = false },
+                    title = { Text(tr("Discard unsaved changes?")) },
+                    text = { Text(tr("Your edits to") + " ${editor.path} " + tr("have not been saved.")) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showCloseConfirm = false
+                            onClose()
+                        }) { Text(tr("Discard")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCloseConfirm = false }) { Text(tr("Keep editing")) }
+                    }
+                )
             }
             editor.pullRequestUrl?.let { url ->
                 val context = LocalContext.current
                 TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) { Text(tr("Open created pull request")) }
             }
         }
-    }
-}
-
-@Composable
-private fun SyntaxPreviewCard(path: String, source: String) {
-    val spans = remember(path, source) { SyntaxHighlighter.highlight(path, source) }
-    val annotated = AnnotatedString.Builder(source).apply {
-        addStyle(SpanStyle(fontFamily = FontFamily.Monospace), 0, source.length)
-        spans.forEach { span ->
-            addStyle(SpanStyle(color = syntaxColor(span.kind)), span.start, span.end)
-        }
-    }.toAnnotatedString()
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f)
-    ) {
-        SelectionContainer {
-            Text(
-                annotated,
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 18,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun syntaxColor(kind: SyntaxTokenKind): Color {
-    val colors = LocalCodeColors.current
-    return when (kind) {
-        SyntaxTokenKind.Keyword -> colors.keyword
-        SyntaxTokenKind.String -> colors.string
-        SyntaxTokenKind.Comment -> colors.comment
-        SyntaxTokenKind.Number -> colors.number
-        SyntaxTokenKind.Type -> colors.type
-        SyntaxTokenKind.Tag -> colors.type
-        SyntaxTokenKind.Attribute -> colors.property
-        SyntaxTokenKind.Property -> colors.property
-        SyntaxTokenKind.Markdown -> colors.keyword
     }
 }
 

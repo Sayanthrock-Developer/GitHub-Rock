@@ -2,6 +2,8 @@ package com.sayanthrock.githubrock.data.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -596,6 +598,64 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setWhatsNewTranslationLanguage(language: String?) = context.dataStore.edit { preferences ->
         if (language.isNullOrBlank() || language == "en") preferences.remove(WHATS_NEW_TRANSLATION_LANGUAGE)
         else preferences[WHATS_NEW_TRANSLATION_LANGUAGE] = language
+    }
+
+    /**
+     * Versioned JSON backup of allowlisted settings only (see SettingsBackup).
+     * Secrets live in separate encrypted stores and are never read here.
+     */
+    suspend fun exportSettings(): String {
+        val preferences = context.dataStore.data.first()
+        val values = preferences.asMap().entries.mapNotNull { (key, raw) ->
+            val spec = SettingsBackup.specFor(key.name) ?: return@mapNotNull null
+            val value = when (spec.kind) {
+                SettingsBackupKind.BOOLEAN -> (raw as? Boolean)?.let { SettingsBackupValue.Bool(it) }
+                SettingsBackupKind.STRING -> (raw as? String)?.let { SettingsBackupValue.Text(it) }
+                SettingsBackupKind.FLOAT -> (raw as? Float)?.let { SettingsBackupValue.FloatVal(it) }
+                SettingsBackupKind.INT -> (raw as? Int)?.let { SettingsBackupValue.IntVal(it) }
+                SettingsBackupKind.STRING_SET -> (raw as? Set<*>)
+                    ?.let { set -> set.filterIsInstance<String>().takeIf { it.size == set.size } }
+                    ?.let { SettingsBackupValue.TextSet(it.toSet()) }
+            } ?: return@mapNotNull null
+            key.name to value
+        }.toMap()
+        return SettingsBackup.encode(values, System.currentTimeMillis())
+    }
+
+    /** Parses and type-checks a backup file; applies nothing. */
+    fun previewImportSettings(json: String): SettingsBackupPreview =
+        SettingsBackup.decode(json)
+
+    /**
+     * Applies a user-confirmed preview in one atomic DataStore edit.
+     * Entries are re-validated against the allowlist here, so a preview built
+     * anywhere else still cannot write an excluded or mistyped key.
+     * Returns how many settings were applied.
+     */
+    suspend fun importSettings(preview: SettingsBackupPreview): Int {
+        val valid = preview.entries.mapNotNull { entry ->
+            val spec = SettingsBackup.specFor(entry.key) ?: return@mapNotNull null
+            if (spec.kind != entry.kind) return@mapNotNull null
+            val value = spec.validate(entry.value) ?: return@mapNotNull null
+            spec to value
+        }
+        context.dataStore.edit { preferences ->
+            valid.forEach { (spec, value) ->
+                when (value) {
+                    is SettingsBackupValue.Bool ->
+                        preferences[booleanPreferencesKey(spec.key)] = value.value
+                    is SettingsBackupValue.Text ->
+                        preferences[stringPreferencesKey(spec.key)] = value.value
+                    is SettingsBackupValue.FloatVal ->
+                        preferences[floatPreferencesKey(spec.key)] = value.value
+                    is SettingsBackupValue.IntVal ->
+                        preferences[intPreferencesKey(spec.key)] = value.value
+                    is SettingsBackupValue.TextSet ->
+                        preferences[stringSetPreferencesKey(spec.key)] = value.value
+                }
+            }
+        }
+        return valid.size
     }
     suspend fun resetAppearance() = context.dataStore.edit { preferences ->
         preferences.remove(APP_LANGUAGE_TAG); preferences.remove(THEME_MODE); preferences.remove(SURFACE_STYLE); preferences.remove(SHAPE_PRESET); preferences.remove(SHAPE_SCALE); preferences.remove(SURFACE_OPACITY); preferences.remove(SURFACE_BORDER); preferences.remove(SURFACE_ELEVATION); preferences.remove(SURFACE_BLUR); preferences.remove(SURFACE_CONTRAST); preferences.remove(BACKGROUND_DEPTH); preferences.remove(THEME_STYLE); preferences.remove(GLASS_BLUR); preferences.remove(DISPLAY_BACKGROUND_STYLE); preferences.remove(GLOW_ANIMATED); preferences.remove(ACCENT_COLOR); preferences.remove(CUSTOM_ACCENT_HEX); preferences.remove(RECENT_ACCENT_COLORS); preferences.remove(DISPLAY_SIZE); preferences.remove(DISPLAY_REFRESH_RATE); preferences.remove(FONT_SIZE); preferences.remove(FONT_WEIGHT); preferences.remove(FONT_FAMILY); preferences.remove(LOADING_STYLE); preferences.remove(LOADING_STYLE_BY_LOCATION); preferences.remove(ANIMATION_STYLE); preferences.remove(ANIMATION_SPEED); preferences.remove(CODE_COLOR_STYLE); preferences.remove(LOG_DISPLAY_STYLE); preferences.remove(NAVIGATION_BAR_STYLE); preferences.remove(NAVIGATION_ITEMS); preferences.remove(START_TAB); preferences.remove(DYNAMIC_COLOR); preferences.remove(TRUE_BLACK); preferences.remove(SHOW_IMAGES); preferences.remove(REMOTE_IMAGES_ALL); preferences.remove(REMOTE_IMAGES_AVATARS); preferences.remove(REMOTE_IMAGES_REPOSITORY_ARTWORK); preferences.remove(REMOTE_IMAGES_PROFILE_REPOSITORY); preferences.remove(REMOTE_IMAGES_NETWORK); preferences.remove(REMOTE_IMAGES_QUALITY); preferences.remove(REMOTE_IMAGES_CACHE); preferences.remove(REMOTE_IMAGES_SHAPE); preferences.remove(REMOTE_IMAGES_SIZE); preferences.remove(REMOTE_IMAGES_PLACEHOLDER); preferences.remove(REMOTE_IMAGES_ANIMATION); preferences.remove(WORKFLOW_PREVIEW); preferences.remove(WORKFLOW_STEP_DETAILS); preferences.remove(STATUS_COLORS); preferences.remove(ACTIONS_CONTROLS); preferences.remove(REPOSITORY_MANAGER); preferences.remove(FILE_TOOLS); preferences.remove(COMPACT_CARDS); preferences.remove(REDUCE_MOTION)
