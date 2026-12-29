@@ -101,6 +101,7 @@ fun ExploreScreen(
     installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel(),
     onOpenInstallableApps: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    onOpenForYou: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
@@ -197,6 +198,12 @@ fun ExploreScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenForYou) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("For you"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("From repositories you saved and searched for, on this phone"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenInstallableApps) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(tr("Installable Apps"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
