@@ -213,6 +213,7 @@ fun RepositoryHubScreen(
                 contributorsError = state.contributorsError,
                 contentListState = repositoryContentListState,
                 installedStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get),
+                offlineSavedAtEpochMillis = state.offlineSavedAtEpochMillis,
                 onDownload = { asset ->
                     val primaryUrl = asset.browserDownloadUrl?.takeIf(String::isNotBlank) ?: asset.downloadUrl
                     val fallbackUrl = asset.downloadUrl.takeIf { it.isNotBlank() && it != primaryUrl }

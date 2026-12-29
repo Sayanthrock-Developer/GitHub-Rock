@@ -5,13 +5,17 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.sayanthrock.githubrock.build.BuildNotificationManager
 import com.sayanthrock.githubrock.data.repository.PackageInstallTracker
 import com.sayanthrock.githubrock.notifications.GitHubNotificationManager
+import com.sayanthrock.githubrock.core.network.RemoteImageInterceptor
 import com.sayanthrock.githubrock.data.settings.AppPreferences
+import com.sayanthrock.githubrock.data.settings.RemoteImageSettings
 import com.sayanthrock.githubrock.notifications.NotificationSyncScheduler
 import com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore
 import com.sayanthrock.githubrock.updates.UpdateCheckScheduler
@@ -39,6 +43,9 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
     @Inject lateinit var packageInstallTracker: PackageInstallTracker
     @Inject lateinit var updateCheckScheduler: UpdateCheckScheduler
     @Inject lateinit var updateNotificationManager: UpdateNotificationManager
+
+    /** Latest saved remote-image settings, read by the Coil interceptor. */
+    @Volatile private var remoteImageSettings: RemoteImageSettings = RemoteImageSettings()
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -68,6 +75,13 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             packageFilter,
             ContextCompat.RECEIVER_EXPORTED
         )
+        // Keep the image-loader policy in step with Settings, so
+        // "Show remote images" OFF (and Wi-Fi-only / animation choices)
+        // apply to every screen, not only the ones that check locally.
+        // Own coroutine so it does not wait behind the startup work below.
+        CoroutineScope(Dispatchers.IO).launch {
+            appPreferences.appearance.collect { remoteImageSettings = it.remoteImages }
+        }
         // Periodic new-notification checks; the worker no-ops for guests and
         // signed-out users, and scheduling respects the Settings toggle.
         CoroutineScope(Dispatchers.IO).launch {
@@ -96,6 +110,12 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
                     OkHttpNetworkFetcherFactory(
                         callFactory = {
                             githubClient.newBuilder()
+                                .addInterceptor(
+                                    RemoteImageInterceptor(
+                                        settings = { remoteImageSettings },
+                                        onUnmeteredNetwork = { isOnUnmeteredNetwork(context) },
+                                    )
+                                )
                                 .addInterceptor { chain ->
                                     chain.proceed(
                                         chain.request().newBuilder()
@@ -110,6 +130,17 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
                 )
             }
             .build()
+
+    /** True on Wi-Fi/Ethernet, or when the network type cannot be read. */
+    private fun isOnUnmeteredNetwork(context: Context): Boolean = runCatching {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+            ?: return@runCatching true
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+            ?: return@runCatching true
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }.getOrDefault(true)
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

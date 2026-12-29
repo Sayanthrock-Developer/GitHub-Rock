@@ -64,6 +64,7 @@ import com.sayanthrock.githubrock.core.util.SyntaxHighlighter
 import com.sayanthrock.githubrock.core.util.SyntaxTokenKind
 import com.sayanthrock.githubrock.core.util.TextDiff
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
+import com.sayanthrock.githubrock.ui.components.ContentTranslateText
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
@@ -446,7 +447,8 @@ fun RepositoryDetailScreen(
             title = { Text("#${issue.number} ${issue.title}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(issue.body?.ifBlank { "No issue description." } ?: "No issue description.")
+                    issue.body?.takeIf(String::isNotBlank)?.let { ContentTranslateText(it) }
+                        ?: Text("No issue description.")
                     if (issue.labels.isNotEmpty()) Text("Labels: ${issue.labels.joinToString { it.name }}", style = MaterialTheme.typography.bodySmall)
                     if (issue.assignees.isNotEmpty()) Text("Assignees: ${issue.assignees.joinToString { it.login }}", style = MaterialTheme.typography.bodySmall)
                     Text("Milestone: ${issue.milestone?.title ?: "None"}", style = MaterialTheme.typography.bodySmall)
@@ -867,8 +869,11 @@ private fun CodeEditorCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(editor.path, style = MaterialTheme.typography.titleLarge)
             Text(
-                if (editor.branchProtected) "Protected default branch: changes require review."
-                else "Changes are still isolated on a new branch before the pull request.",
+                when (editor.branchProtected) {
+                    true -> "Protected default branch: changes require review."
+                    false -> "Changes are still isolated on a new branch before the pull request."
+                    null -> "Branch protection could not be checked. Changes are still isolated on a new branch before the pull request."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text("${editor.content.length} characters • ${if (changed) "unsaved changes" else "unchanged"}", style = MaterialTheme.typography.bodySmall)

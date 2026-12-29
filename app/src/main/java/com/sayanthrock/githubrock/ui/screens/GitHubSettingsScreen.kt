@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
@@ -35,14 +36,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubUser
 import com.sayanthrock.githubrock.data.auth.GitHubAppConfig
@@ -90,8 +92,44 @@ fun GitHubSettingsScreen(
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Real Android state behind the switch: runtime permission plus the
+    // app-level system toggle. The saved preference alone must not claim
+    // notifications are on while Android blocks every one of them.
+    var notificationState by remember { mutableStateOf(NotificationPermission.state(context)) }
+    var notificationDeniedInSession by rememberSaveable { mutableStateOf(false) }
+    var pendingNotificationEnable by rememberSaveable { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) notificationSettingsViewModel.setEnabled(true)
+        if (!granted) notificationDeniedInSession = true
+        notificationState = NotificationPermission.state(context)
+        if (granted && notificationState == NotificationPermission.State.ALLOWED) {
+            pendingNotificationEnable = false
+            notificationSettingsViewModel.setEnabled(true)
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationState = NotificationPermission.state(context)
+        if (pendingNotificationEnable && notificationState == NotificationPermission.State.ALLOWED) {
+            pendingNotificationEnable = false
+            notificationSettingsViewModel.setEnabled(true)
+        }
+    }
+    val notificationAction = NotificationPermission.decideAction(
+        state = notificationState,
+        deniedInSession = notificationDeniedInSession,
+        showRationale = NotificationPermission.showRationale(context)
+    )
+    fun requestNotifications() {
+        pendingNotificationEnable = true
+        when (notificationAction) {
+            NotificationPermission.Action.REQUEST_PERMISSION ->
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            NotificationPermission.Action.OPEN_SETTINGS ->
+                NotificationPermission.openSettings(context)
+            NotificationPermission.Action.NONE -> {
+                pendingNotificationEnable = false
+                notificationSettingsViewModel.setEnabled(true)
+            }
+        }
     }
     var showBuildSettings by remember { mutableStateOf(false) }
     var showEnterpriseInstallations by remember { mutableStateOf(false) }
@@ -203,13 +241,44 @@ fun GitHubSettingsScreen(
                             Text(tr("Notify this device about new GitHub notifications"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = appNotificationsEnabled, onCheckedChange = { enabled ->
-                            notificationSettingsViewModel.setEnabled(enabled)
-                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            if (!enabled) {
+                                pendingNotificationEnable = false
+                                notificationSettingsViewModel.setEnabled(false)
+                            } else if (notificationState == NotificationPermission.State.ALLOWED) {
+                                notificationSettingsViewModel.setEnabled(true)
+                            } else {
+                                // Do not save "on" yet: Android would block
+                                // every notification. Ask first; the result
+                                // (or returning from system settings) turns
+                                // the preference on for real.
+                                requestNotifications()
                             }
                         })
+                    }
+                    if (appNotificationsEnabled && notificationState != NotificationPermission.State.ALLOWED) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                tr("Android is blocking notifications for GitHub Rock, so none will arrive."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = { requestNotifications() }) {
+                                Text(
+                                    tr(
+                                        if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
+                                            "Open settings"
+                                        } else {
+                                            "Allow"
+                                        }
+                                    )
+                                )
+                            }
+                        }
                     }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Notifications, "Notification preferences", "Manage app notifications, alerts, and announcements in-app") {
@@ -276,6 +345,7 @@ fun GitHubSettingsScreen(
             item {
                 StandardSettingsGroup {
                     SettingsRow(RockIcon.CloudDownload, "Downloads & library", "Downloaded releases, artifacts, and APKs") { onOpenDownloads() }
+                    SettingsBackupRows()
                 }
             }
 

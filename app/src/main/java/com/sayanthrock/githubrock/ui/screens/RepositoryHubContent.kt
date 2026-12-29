@@ -106,6 +106,7 @@ import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
 import com.sayanthrock.githubrock.core.util.ReleaseAssetInfo
 import com.sayanthrock.githubrock.core.util.ReleaseNotes
+import com.sayanthrock.githubrock.data.repository.offlineSavedCopyLabel
 import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.RockLazyScrollArea
@@ -176,6 +177,7 @@ fun RepositoryHubContent(
     contributorsError: String? = null,
     contentListState: androidx.compose.foundation.lazy.LazyListState,
     installedStatus: InstalledRepoAppStatus? = null,
+    offlineSavedAtEpochMillis: Long? = null,
     modifier: Modifier = Modifier
 ) {
     var showTranslationPicker by rememberSaveable { mutableStateOf(false) }
@@ -231,6 +233,18 @@ fun RepositoryHubContent(
 
         error?.let { message ->
             item(key = "error") { RepositoryErrorCard(message = message, onRetry = onRetry) }
+        }
+
+        offlineSavedAtEpochMillis?.let { savedAt ->
+            item(key = "offline_saved_copy") {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        offlineSavedCopyLabel(savedAt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         repository?.let { repo ->

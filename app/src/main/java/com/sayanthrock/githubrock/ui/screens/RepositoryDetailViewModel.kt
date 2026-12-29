@@ -59,7 +59,8 @@ data class FileEditorState(
     val sha: String?,
     val content: String,
     val originalContent: String,
-    val branchProtected: Boolean,
+    /** Null when branch protection could not be checked. */
+    val branchProtected: Boolean?,
     val pullRequestUrl: String? = null
 )
 
@@ -130,7 +131,7 @@ class RepositoryDetailViewModel @Inject constructor(
             val content = SourceFileDecoder.decode(entry)
             val branchProtected = runCatching {
                 repository.branchProtected(owner, repo, baseBranch)
-            }.getOrDefault(false)
+            }.getOrNull()
             _state.update {
                 it.copy(
                     loading = false,
@@ -141,10 +142,10 @@ class RepositoryDetailViewModel @Inject constructor(
                         originalContent = content,
                         branchProtected = branchProtected
                     ),
-                    message = if (branchProtected) {
-                        "${baseBranch} is protected. Changes will be proposed through a new branch and pull request."
-                    } else {
-                        "Changes always use a new branch and pull request."
+                    message = when (branchProtected) {
+                        true -> "${baseBranch} is protected. Changes will be proposed through a new branch and pull request."
+                        false -> "Changes always use a new branch and pull request."
+                        null -> "Branch protection could not be checked. Changes always use a new branch and pull request."
                     }
                 )
             }
@@ -160,7 +161,7 @@ class RepositoryDetailViewModel @Inject constructor(
         }
         val protected = runCatching {
             repository.branchProtected(owner, repo, baseBranch)
-        }.getOrDefault(false)
+        }.getOrNull()
         _state.update {
             it.copy(
                 error = null,

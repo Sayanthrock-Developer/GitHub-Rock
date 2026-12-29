@@ -46,18 +46,24 @@ class NotificationSyncWorker @AssistedInject constructor(
             val seen = preferences.notificationSeenIds.first()
             val seenForAccount = seen.filter { it.startsWith(prefix) }
                 .map { it.removePrefix(prefix) }.toSet()
-            if (seenForAccount.isEmpty()) {
+            // Only mark threads as seen when their notification was really
+            // posted. If permission/channel state changed mid-run and a post
+            // was blocked, leave the seen set untouched so the next run can
+            // still notify instead of silently swallowing the threads.
+            val posted = if (seenForAccount.isEmpty()) {
                 // First sync for this account: one summary instead of a burst
                 // of notifications for every old unread thread.
-                if (unread.isNotEmpty()) notifications.showSummary(unread.size)
+                unread.isEmpty() || notifications.showSummary(unread.size)
             } else {
                 NotificationSyncPolicy.newNotifications(seenForAccount, unread)
                     .take(MAX_INDIVIDUAL)
-                    .forEach { notifications.show(it, unread.size) }
+                    .all { notifications.show(it, unread.size) }
             }
-            val updated = (seen.filterNot { it.startsWith(prefix) } +
-                unread.map { prefix + it.id }).takeLast(MAX_SEEN)
-            preferences.setNotificationSeenIds(updated.toSet())
+            if (posted) {
+                val updated = (seen.filterNot { it.startsWith(prefix) } +
+                    unread.map { prefix + it.id }).takeLast(MAX_SEEN)
+                preferences.setNotificationSeenIds(updated.toSet())
+            }
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
