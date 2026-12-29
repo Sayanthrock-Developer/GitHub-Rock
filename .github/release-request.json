@@ -1,6 +1,6 @@
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "prerelease": false,
   "public": true,
-  "note": "Crash-on-tap fix APK above v0.3.3: plain tab switching without saved-state restore, guarded repo/profile/build taps, no restart on theme/language change, Diagnostics records exact crash cause (PR #602, 2026-12-29). Phone test still needed."
+  "note": "Crash fix APK above v0.3.4: unconditional Compose hooks, corrupt settings file fallback, safe navigation everywhere, saved-state enum fallback, stable side swipe (PR #604, 2026-12-29). Phone test still needed."
 }
