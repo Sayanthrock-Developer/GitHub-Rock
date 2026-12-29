@@ -93,6 +93,7 @@ import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.RepositoryPlatformFilter
 import com.sayanthrock.githubrock.core.model.RepositorySearchOptions
+import com.sayanthrock.githubrock.core.model.parseRepositoryFullName
 import com.sayanthrock.githubrock.core.model.RepositorySort
 import com.sayanthrock.githubrock.core.model.RepositorySourceFilter
 import com.sayanthrock.githubrock.core.model.RepositoryTypeFilter
@@ -282,12 +283,25 @@ fun RepositoriesScreen(
         sortAscending
     ).count { it }
 
+    val directRepository = parseRepositoryFullName(query)
+
     fun submit() {
         val normalized = query.trim()
         if (normalized.isNotBlank()) historyViewModel.record(normalized)
+        if (directRepository != null) {
+            // A pasted link names one exact repository; leftover filters
+            // must not hide it (the screenshot bug: "No repositories match").
+            language = null
+            typeName = RepositoryTypeFilter.All.name
+            sourceName = RepositorySourceFilter.AllGitHub.name
+            selectedPlatformName = HomePlatform.All.name
+        }
         onSearch(
             options.copy(
                 query = normalized,
+                language = if (directRepository != null) null else language,
+                type = if (directRepository != null) RepositoryTypeFilter.All else type,
+                source = if (directRepository != null) RepositorySourceFilter.AllGitHub else source,
                 sourceOwner = when (source) {
                     RepositorySourceFilter.ConnectedAccount -> connectedLogin
                     RepositorySourceFilter.User,
@@ -308,6 +322,17 @@ fun RepositoriesScreen(
         selectedSortName = selectedMode.defaultSort.name
         sortAscending = false
         onSearch(RepositorySearchOptions(sort = selectedMode.defaultSort.apiSort))
+    }
+
+    var autoSearchedLink by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(query) {
+        val link = query.trim()
+        if (directRepository != null && link.contains("github.com", ignoreCase = true) &&
+            link != autoSearchedLink
+        ) {
+            autoSearchedLink = link
+            submit()
+        }
     }
 
     val listState = rememberLazyListState()
@@ -371,6 +396,36 @@ fun RepositoriesScreen(
                     onClear = { query = "" },
                     focusRequester = searchFocusRequester
                 )
+            }
+        }
+
+        if (directRepository != null) {
+            item {
+                RockReveal(2) {
+                    val alreadyLoaded = repositories.firstOrNull {
+                        it.fullName.equals(directRepository, ignoreCase = true)
+                    }
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Search, contentDescription = null)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(directRepository, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (alreadyLoaded != null) tr("Tap to open this repository")
+                                    else tr("Tap to find this repository"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(onClick = {
+                                if (alreadyLoaded != null) onOpen(alreadyLoaded) else submit()
+                            }) { Text(tr("Open")) }
+                        }
+                    }
+                }
             }
         }
 
@@ -640,7 +695,7 @@ private fun RepositorySearchField(
     RockSearchBar(
         query = query,
         onQueryChange = onQueryChange,
-        placeholder = tr("Search repositories, owners, or topics"),
+        placeholder = tr("Search or paste a GitHub repository link"),
         focusRequester = focusRequester,
         onSubmit = onSubmit,
         onClear = onClear
@@ -1361,6 +1416,7 @@ private fun RepositoryChoiceTile(
 }
 
 private fun GitHubRepositoryModel.matchesRepositoryQuery(query: String): Boolean {
+    parseRepositoryFullName(query)?.let { return fullName.equals(it, ignoreCase = true) }
     val normalized = query.trim().lowercase(Locale.US)
     if (normalized.isBlank()) return true
     return listOfNotNull(
