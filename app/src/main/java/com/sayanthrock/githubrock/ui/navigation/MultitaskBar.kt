@@ -21,7 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,11 +43,17 @@ import com.sayanthrock.githubrock.data.auth.findActivity
 fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val current by navController.currentBackStackEntryAsState()
-    var recents by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    // Plain remember, not rememberSaveable: this bar sits outside the NavHost
+    // and is recomposed on every destination change. Saving a List<String>
+    // through the saved-state registry on each top-level switch (which pops
+    // with saveState = true) can close the app on every
+    // bottom-bar tap in v0.3.1, the first release with this bar. Recent tabs
+    // are session state; losing them on process death is harmless.
+    var recents by remember { mutableStateOf<List<String>>(emptyList()) }
+    val currentConcreteRoute = current?.let { concreteRoute(it) }
 
-    LaunchedEffect(current?.destination?.route, current?.arguments) {
-        val entry = current ?: return@LaunchedEffect
-        val concrete = concreteRoute(entry) ?: return@LaunchedEffect
+    LaunchedEffect(currentConcreteRoute) {
+        val concrete = currentConcreteRoute ?: return@LaunchedEffect
         val item = concrete + "|" + routeLabel(concrete)
         recents = (listOf(item) + recents.filter { it.substringBefore('|') != concrete }).take(8)
     }
@@ -67,11 +73,15 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
                 val route = item.substringBefore('|')
                 val label = item.substringAfter('|', route)
                 FilterChip(
-                    selected = route == current?.let { concreteRoute(it) },
+                    selected = route == currentConcreteRoute,
                     onClick = {
-                        navController.navigate(route) {
-                            launchSingleTop = true
-                            restoreState = true
+                        // A stale recent (route no longer in the graph) must
+                        // never close the app.
+                        runCatching {
+                            navController.navigate(route) {
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     },
                     label = { Text(label, maxLines = 1) },

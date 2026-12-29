@@ -231,10 +231,16 @@ fun MainNavigationV2(
     // matter which button opened them.
     val openTopLevel: (String) -> Unit = remember(navController) { { route ->
         if (navController.currentBackStackEntry?.destination?.route != route) {
-            navController.navigate(route) {
-                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+            // Main buttons (Explore, Downloads, Settings) must open a real
+            // screen or stay put, never close the app on a stale route.
+            runCatching {
+                if (navController.graph.findNode(route) != null) {
+                    navController.navigate(route) {
+                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             }
         }
     } }

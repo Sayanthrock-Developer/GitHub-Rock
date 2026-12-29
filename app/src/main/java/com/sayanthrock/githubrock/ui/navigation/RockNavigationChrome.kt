@@ -144,12 +144,14 @@ fun RockNavigationChrome(
     }
     val density = LocalDensity.current
     val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
-    Box(modifier.fillMaxSize().zIndex(10f)) {
+    // Only the bar itself overlays the content. A fillMaxSize box here sat
+    // over every screen and swallowed side-sliding / scrolling touches
+    // outside the bar, so main options and horizontal lists felt dead.
+    Box(modifier.fillMaxWidth().zIndex(10f), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(
             visible = !keyboardVisible,
             enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter)
+            exit = fadeOut() + slideOutVertically { it / 2 }
         ) {
         PremiumBottomBar(
             selectedRoute = selectedRoute,
@@ -169,7 +171,7 @@ fun RockNavigationChrome(
     }
 }
 
-private fun navigateToTopLevel(navController: NavHostController, destination: TopDestinationV2) {
+internal fun navigateToTopLevel(navController: NavHostController, destination: TopDestinationV2) {
     val currentRoute = navController.currentDestination?.route
         ?: navController.currentBackStackEntry?.destination?.route
     if (currentRoute == destination.route) return
@@ -178,17 +180,38 @@ private fun navigateToTopLevel(navController: NavHostController, destination: To
             return
         }
     }
+    // One guarded navigation only. The old fallback navigated a second time
+    // after a failure, which could throw again uncaught and close the app.
+    // If the graph is not ready or the route is unknown, stay on this screen
+    // instead of crashing; the bar remains usable for the next tap.
     runCatching {
+        if (navController.graph.findNode(destination.route) == null) return
         navController.navigate(destination.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
             restoreState = true
         }
-    }.onFailure {
-        navController.navigate(destination.route) {
-            launchSingleTop = true
-        }
     }
+}
+
+/**
+ * Destination reached by a side swipe from [currentRoute] within the visible
+ * bar order, or null at either end / when the current screen is not a tab.
+ * Swipe left (negative [direction]) goes to the next tab, swipe right to the
+ * previous one. Detail screens map to their tab first, so swiping from a
+ * repository still moves between main tabs.
+ */
+internal fun swipeDestination(
+    currentRoute: String?,
+    destinations: List<TopDestinationV2>,
+    direction: Int
+): TopDestinationV2? {
+    if (destinations.size < 2 || direction == 0) return null
+    val tabRoute = topLevelNavigationRoute(currentRoute) ?: return null
+    val index = destinations.indexOfFirst { it.route == tabRoute }
+    if (index < 0) return null
+    val target = if (direction < 0) index + 1 else index - 1
+    return destinations.getOrNull(target)
 }
 
 internal fun topLevelNavigationRoute(route: String?): String? {

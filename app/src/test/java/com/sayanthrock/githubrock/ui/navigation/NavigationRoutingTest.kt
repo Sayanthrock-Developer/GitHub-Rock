@@ -75,6 +75,22 @@ class NavigationRoutingTest {
     }
 
     @Test
+    fun sideSwipeMovesBetweenMainTabsAndStopsAtEnds() {
+        val bar = modernTopDestinations
+        // Swipe left: next tab. Swipe right: previous tab.
+        assertEquals(TopDestinationV2.Repositories, swipeDestination("home", bar, -1))
+        assertEquals(TopDestinationV2.Downloads, swipeDestination("profile", bar, 1))
+        assertEquals(TopDestinationV2.Options, swipeDestination("profile", bar, -1))
+        // Ends and unknown/detail-without-tab routes do not move.
+        assertNull(swipeDestination("home", bar, 1))
+        assertNull(swipeDestination("settings", bar, -1))
+        assertNull(swipeDestination("unknown-route", bar, -1))
+        assertNull(swipeDestination(null, bar, -1))
+        // A detail screen swipes from its own tab.
+        assertEquals(TopDestinationV2.Builds, swipeDestination("repo/{owner}/{repo}", bar, -1))
+    }
+
+    @Test
     fun signatureTreatmentsAreDistinctForMainTabs() {
         val treatments = listOf(
             TopDestinationV2.Home,
