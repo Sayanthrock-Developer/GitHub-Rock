@@ -125,6 +125,14 @@ fun FeaturePreviewScreen(
         )
         return
     }
+    var showGists by rememberSaveable { mutableStateOf(false) }
+    if (showGists) {
+        GistsScreen(
+            onOpenGitHubUrl = onOpenGitHubUrl,
+            onBack = { showGists = false }
+        )
+        return
+    }
     var filterName by rememberSaveable { mutableStateOf(FeatureFilter.All.name) }
     val filter = FeatureFilter.entries.firstOrNull { it.name == filterName } ?: FeatureFilter.All
     var webQuery by rememberSaveable { mutableStateOf("") }
@@ -168,6 +176,7 @@ fun FeaturePreviewScreen(
                 )
             }
             item { CopilotFusionEntryCard(onClick = { showCopilotFusion = true }) }
+            item { GistsEntryCard(onClick = { showGists = true }) }
             item { GitHubWebAccessNote() }
             item {
                 GitHubWebSearch(
@@ -773,7 +782,7 @@ private val featureCategories: List<FeatureCategory> = listOf(
             GitHubFeature("Security advisories and policy", "Published repository security advisories and the SECURITY.md policy in the repository Security section.", FeatureAvailability.Connected),
             GitHubFeature("Dependabot, code and secret scanning alerts", "No native alert list yet. Open the repository Security tab on GitHub web for Dependabot, code-scanning, and secret-scanning alerts.", FeatureAvailability.NotSupported),
             GitHubFeature("Packages", "No native Packages browser. Use the Packages link in the GitHub web tools above.", FeatureAvailability.NotSupported),
-            GitHubFeature("Gists", "No native Gists browser or editor. Use the Gists link in the GitHub web tools above.", FeatureAvailability.NotSupported),
+            GitHubFeature("Gists", "Native Gists browser: list, search, read files, create public or secret gists, and delete your own gists. Needs a signed-in account with gist permission.", FeatureAvailability.Connected),
             GitHubFeature("Codespaces", "Web only and plan/quota controlled by GitHub; Codespaces usage may need a paid plan. Use the Codespaces link in the GitHub web tools above.", FeatureAvailability.NotSupported),
             GitHubFeature("Billing and plans", "Web only. Manage plan, usage, payment, and spending limits on GitHub; GitHub Rock never sees payment details.", FeatureAvailability.NotSupported),
             GitHubFeature("GitHub Copilot", "Not native and plan-controlled by GitHub. GitHub Rock only saves your Copilot Fusion preference and opens official Copilot; it does not run Copilot or fake responses in-app.", FeatureAvailability.NotSupported)
