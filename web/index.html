@@ -22,7 +22,7 @@ button{padding:14px 18px;border:0;border-radius:14px;background:#0969da;color:#f
 <body>
 <header><h1>GitHub-Rock</h1><p class="sub">Search GitHub repositories, or paste a repository link. Installable on Windows, Mac, iPhone and Android.</p></header>
 <main>
-<button id="install" type="button">Install GitHub-Rock</button>
+<button id="install" type="button" data-ga-event="install_app_click">Install GitHub-Rock</button>
 <form id="f"><input id="q" placeholder="Search, owner/repo, or paste GitHub link" autocomplete="off"><button>Search</button></form>
 <p class="hint" id="status">Public search uses the GitHub API. No password or token is asked.</p>
 <div id="results"></div>
@@ -60,5 +60,7 @@ document.getElementById("f").onsubmit = async (e) => {
   } catch (err) { status.textContent = err.message + ". Check internet and try again."; }
 };
 </script>
+<script src="analytics-config.js"></script>
+<script src="analytics.js"></script>
 </body>
 </html>
