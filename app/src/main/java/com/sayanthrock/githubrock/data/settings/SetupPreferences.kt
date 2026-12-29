@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.data.settings
 
 import android.content.Context
+import com.sayanthrock.githubrock.core.settings.safeGetBoolean
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,7 +15,7 @@ class SetupPreferences @Inject constructor(
 ) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val _setupComplete = MutableStateFlow(
-        preferences.getBoolean(KEY_SETUP_COMPLETE, false)
+        preferences.safeGetBoolean(KEY_SETUP_COMPLETE, false)
     )
 
     val setupComplete: StateFlow<Boolean> = _setupComplete
@@ -23,7 +24,7 @@ class SetupPreferences @Inject constructor(
         // commit(), not apply(): apply() only schedules the disk write, so
         // closing/killing the app right after finishing setup could lose
         // the flag and show setup again on the next open.
-        preferences.edit().putBoolean(KEY_SETUP_COMPLETE, true).commit()
+        runCatching { preferences.edit().putBoolean(KEY_SETUP_COMPLETE, true).commit() }
         _setupComplete.value = true
     }
 

@@ -28,7 +28,7 @@ class UpdateCheckScheduler @Inject constructor(
 
     fun apply(settings: ScheduledUpdateCheckSettings) {
         if (!settings.enabled) {
-            workManager.cancelUniqueWork(WORK_NAME)
+            runCatching { workManager.cancelUniqueWork(WORK_NAME) }
             return
         }
         val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
@@ -39,7 +39,7 @@ class UpdateCheckScheduler @Inject constructor(
             .addTag(WORK_NAME)
             .build()
         // UPDATE so interval/Wi-Fi changes take effect without duplicating work.
-        workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+        runCatching { workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request) }
     }
 
     /** Manual one-off background check; the in-screen Check All stays untouched. */
@@ -51,12 +51,12 @@ class UpdateCheckScheduler @Inject constructor(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .addTag(WORK_NAME)
             .build()
-        workManager.enqueueUniqueWork("$WORK_NAME-now", ExistingWorkPolicy.REPLACE, request)
+        runCatching { workManager.enqueueUniqueWork("$WORK_NAME-now", ExistingWorkPolicy.REPLACE, request) }
     }
 
     fun cancel() {
-        workManager.cancelUniqueWork(WORK_NAME)
-        workManager.cancelUniqueWork("$WORK_NAME-now")
+        runCatching { workManager.cancelUniqueWork(WORK_NAME) }
+        runCatching { workManager.cancelUniqueWork("$WORK_NAME-now") }
     }
 
     companion object {

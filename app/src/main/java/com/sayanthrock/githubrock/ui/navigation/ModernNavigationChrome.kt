@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +60,10 @@ fun ModernNavigationChrome(
     val selectedRoute = entry?.destination?.route
     if (modernTopDestinations.none { it.route == selectedRoute }) return
 
-    Box(modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Wrap-content overlay only: a fillMaxSize box here covered the whole
+    // screen and could swallow taps outside the bar/rail.
+    Box(modifier) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth.value >= 600f) {
                 ModernNavigationRail(
                     selectedRoute = selectedRoute,
@@ -117,8 +120,10 @@ internal fun ModernNavigationBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             modernTopDestinations.forEach { destination ->
-                ModernBottomItem(destination, selectedRoute == destination.route, compact) {
-                    onDestinationSelected(destination)
+                key(destination.route) {
+                    ModernBottomItem(destination, selectedRoute == destination.route, compact) {
+                        onDestinationSelected(destination)
+                    }
                 }
             }
         }
@@ -222,8 +227,10 @@ private fun ModernNavigationRail(
                 }
             }
             modernTopDestinations.forEach { destination ->
-                ModernRailItem(destination, selectedRoute == destination.route) {
-                    onDestinationSelected(destination)
+                key(destination.route) {
+                    ModernRailItem(destination, selectedRoute == destination.route) {
+                        onDestinationSelected(destination)
+                    }
                 }
             }
         }

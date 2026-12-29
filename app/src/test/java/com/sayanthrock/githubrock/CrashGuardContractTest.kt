@@ -57,8 +57,28 @@ class CrashGuardContractTest {
     @Test
     fun sideSwipeDetectorIsStable() {
         val root = source("java/com/sayanthrock/githubrock/ui/GitHubRockRoot.kt")
-        assertTrue(root.contains("pointerInput(Unit)"))
-        assertFalse(root.contains("pointerInput(destinations, currentRoute)"))
+        // Edge strips only: no whole-screen pointerInput over content/chrome,
+        // and no saveable NavController restoring a poisoned back stack.
+        assertFalse(root.contains("Modifier.fillMaxSize().sideSwipeNavigation"))
+        assertTrue(root.contains("fillMaxHeight(0.55f)"))
+        assertFalse(root.contains("rememberNavController()"))
+        assertTrue(root.contains("remember(navGeneration, navAccountKey)"))
+    }
+
+    @Test
+    fun selfHealGuardsStayInPlace() {
+        val safeNav = source("java/com/sayanthrock/githubrock/ui/navigation/SafeNavigation.kt")
+        assertTrue(safeNav.contains("plain-fallback"))
+        assertTrue(safeNav.contains("navigationFailureHandler"))
+        assertTrue(safeNav.contains("DiagnosticsStore"))
+        val motion = source("java/com/sayanthrock/githubrock/ui/motion/RockMotionComponents.kt")
+        assertFalse(motion.contains(".pointerInput("))
+        val translation = source("java/com/sayanthrock/githubrock/core/translation/UiTranslation.kt")
+        assertTrue(translation.indexOf("LaunchedEffect(translator, text)") <
+            translation.indexOf("if (translator == null"))
+        val tokenStore = source("java/com/sayanthrock/githubrock/core/security/SecureTokenStore.kt")
+        assertTrue(tokenStore.contains("MAX_ACCOUNTS"))
+        assertTrue(tokenStore.contains("safeGetInt(KEY_COUNT"))
     }
 
     @Test

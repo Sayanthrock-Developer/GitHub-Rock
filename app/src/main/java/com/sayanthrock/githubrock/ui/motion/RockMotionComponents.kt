@@ -5,8 +5,8 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.ui.theme.LocalReduceMotion
@@ -112,6 +111,7 @@ fun RockReveal(
  */
 fun Modifier.rockPressScale(
     enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     pressedScale: Float = 0.945f,
     pressedAlpha: Float = 0.86f,
     shape: Shape? = null,
@@ -128,8 +128,17 @@ fun Modifier.rockPressScale(
     val animate = motion.animatePress && !reduceMotion
     val highlight = highlightColor ?: MaterialTheme.colorScheme.primary
 
+    // No pointerInput here: a second gesture detector on every clickable
+    // competed with the real clickable/scroll detectors and could leave
+    // taps dead. Press state comes from the caller's InteractionSource
+    // when one is shared with clickable; without one this is a no-op
+    // scale that preserves the clickable exactly as-is.
+    val fallbackInteractionSource = remember { MutableInteractionSource() }
+    val interactionPressed = (interactionSource ?: fallbackInteractionSource)
+        .collectIsPressedAsState().value
     var pressed by remember { mutableStateOf(false) }
-    var pressOrigin by remember { mutableStateOf<Offset?>(null) }
+    LaunchedEffect(interactionPressed, enabled) { pressed = interactionPressed && enabled }
+    val pressOrigin by remember { mutableStateOf<Offset?>(null) }
     val progress = remember { Animatable(0f) }
     LaunchedEffect(enabled) {
         if (!enabled) pressed = false
@@ -190,31 +199,6 @@ fun Modifier.rockPressScale(
                     cornerRadius = rect.topLeftCornerRadius,
                     style = Stroke(width = 1.5.dp.toPx()),
                 )
-            }
-        }
-        .pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                if (!enabledNow) return@awaitEachGesture
-                pressOrigin = down.position
-                pressed = true
-                try {
-                    // Observe (never consume) until the finger lifts; dragging
-                    // past touch slop — e.g. starting a scroll — releases the
-                    // highlight so lists do not stay lit while scrolling.
-                    var released = false
-                    while (!released) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                        when {
-                            change == null || !change.pressed -> released = true
-                            (change.position - down.position).getDistance() >
-                                viewConfiguration.touchSlop -> pressed = false
-                        }
-                    }
-                } finally {
-                    pressed = false
-                }
             }
         }
 }

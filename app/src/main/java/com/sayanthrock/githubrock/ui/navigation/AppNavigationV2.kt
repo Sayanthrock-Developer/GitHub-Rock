@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -179,8 +178,6 @@ fun MainNavigationV2(
     onLogout: () -> Unit,
     startDestination: String = TopDestinationV2.Home.route
 ) {
-    val mode = state.mode ?: return
-    val appContext = LocalContext.current.applicationContext
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
     // Installable Apps / Curated Collections download+track actions; outcomes
     // are surfaced via the snackbar below, never dropped silently.
@@ -238,21 +235,12 @@ fun MainNavigationV2(
             // screen or stay put, never close the app on a stale route.
             // No saveState/restoreState (see RockNavigationChrome):
             // saved-state handling runs in composition, unguardable.
-            val primaryOk = navController.safeNavigate(route) {
+            // safeNavigate logs to Diagnostics, retries plain
+            // launchSingleTop without popUpTo, then recreates the
+            // NavHost generation — a main button is never silently dead.
+            navController.safeNavigate(route) {
                 popUpTo(navController.graph.startDestinationId)
                 launchSingleTop = true
-            }
-            if (!primaryOk) {
-                // Never leave a main button silently dead: plain navigate
-                // without saved-state handling as a guarded fallback.
-                runCatching {
-                    com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore(appContext)
-                        .record(
-                            com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory.LOG,
-                            "openTopLevel $route failed; plain single-top fallback tried"
-                        )
-                }
-                navController.safeNavigate(route) { launchSingleTop = true }
             }
         }
     } }
@@ -269,9 +257,11 @@ fun MainNavigationV2(
             }
         } }
 
+    val motion = LocalRockMotion.current
+    val currentEntry by navController.currentBackStackEntryAsState()
+    // Hooks above run unconditionally; only now may we bail out signed-out.
+    val mode = state.mode ?: return
     Box(Modifier.fillMaxSize()) {
-        val motion = LocalRockMotion.current
-        val currentEntry by navController.currentBackStackEntryAsState()
         ProvideLoadingLocation(loadingLocationForRoute(currentEntry?.destination?.route)) {
         NavHost(
             navController,
@@ -458,10 +448,14 @@ fun MainNavigationV2(
             }
         }
         }
-        SnackbarHost(
-            snackbarHostState,
-            Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).padding(horizontal = 16.dp, vertical = 12.dp)
-        )
+        // Host only while a snackbar exists, so an empty host never sits
+        // over the bottom of the screen swallowing taps.
+        if (snackbarHostState.currentSnackbarData != null) {
+            SnackbarHost(
+                snackbarHostState,
+                Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
     }
 }
 

@@ -29,7 +29,7 @@ class NotificationSyncScheduler @Inject constructor(
             .setBackoffCriteria(BackoffPolicy.LINEAR, 1, TimeUnit.MINUTES)
             .addTag(TAG)
             .build()
-        workManager.enqueueUniquePeriodicWork(TAG, ExistingPeriodicWorkPolicy.KEEP, request)
+        runCatching { workManager.enqueueUniquePeriodicWork(TAG, ExistingPeriodicWorkPolicy.KEEP, request) }
     }
 
     fun syncNow() {
@@ -37,12 +37,12 @@ class NotificationSyncScheduler @Inject constructor(
             .setConstraints(constraints)
             .addTag(TAG)
             .build()
-        workManager.enqueueUniqueWork("$TAG-now", ExistingWorkPolicy.REPLACE, request)
+        runCatching { workManager.enqueueUniqueWork("$TAG-now", ExistingWorkPolicy.REPLACE, request) }
     }
 
     fun cancel() {
-        workManager.cancelUniqueWork(TAG)
-        workManager.cancelUniqueWork("$TAG-now")
+        runCatching { workManager.cancelUniqueWork(TAG) }
+        runCatching { workManager.cancelUniqueWork("$TAG-now") }
     }
 
     private companion object {

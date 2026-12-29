@@ -16,9 +16,11 @@ import javax.inject.Singleton
 
 @Singleton
 class WorkflowMonitorScheduler @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext private val context: Context
 ) {
-    private val workManager = WorkManager.getInstance(context)
+    // Lazy + guarded: never touch WorkManager eagerly on the main thread
+    // during injection; a not-yet-initialised WorkManager must not crash.
+    private val workManager get() = WorkManager.getInstance(context)
 
     fun monitorDispatch(
         owner: String,
@@ -43,11 +45,11 @@ class WorkflowMonitorScheduler @Inject constructor(
             .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
             .addTag(TAG)
             .build()
-        workManager.enqueueUniqueWork("$TAG-$monitorKey", ExistingWorkPolicy.KEEP, request)
+        runCatching { workManager.enqueueUniqueWork("$TAG-$monitorKey", ExistingWorkPolicy.KEEP, request) }
     }
 
     fun cancelAll() {
-        workManager.cancelAllWorkByTag(TAG)
+        runCatching { workManager.cancelAllWorkByTag(TAG) }
     }
 
     private fun monitorKey(owner: String, repo: String, workflowId: Long, ref: String): String =
