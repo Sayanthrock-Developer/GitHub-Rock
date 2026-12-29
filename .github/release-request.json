@@ -1,6 +1,6 @@
 {
-  "version": "0.3.6",
+  "version": "0.3.7",
   "prerelease": false,
   "public": true,
-  "note": "Self-heal dead navigation after login APK above v0.3.5: no restored back stack, safe navigation with Diagnostics logging and self-heal restart at Home, whole-screen swipe/press gestures removed, corrupt token/settings degrade to login/guest (PR #606, 2026-12-29). Phone test still needed."
+  "note": "Stable navigation revert APK above v0.3.6: one standard NavController, no NavHost recreation after login, multitask/side-swipe overlays and screen animations removed, Room/DataStore failures degrade safely (PR #608, 2026-12-29). Phone test still needed."
 }
