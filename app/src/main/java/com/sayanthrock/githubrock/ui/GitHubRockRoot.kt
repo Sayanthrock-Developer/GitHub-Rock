@@ -79,7 +79,7 @@ fun GitHubRockRoot(
     // its plain fallback, recreating the NavHost from Home.
     val navGenerationState = remember { mutableIntStateOf(0) }
     val navGeneration = navGenerationState.intValue
-    val recreateNavHost = remember { { navGenerationState.intValue++ } }
+    val recreateNavHost: () -> Unit = remember { { navGenerationState.intValue++ } }
     DisposableEffect(recreateNavHost) {
         installNavigationSelfHeal(context, recreateNavHost)
         onDispose { clearNavigationSelfHeal(recreateNavHost) }
