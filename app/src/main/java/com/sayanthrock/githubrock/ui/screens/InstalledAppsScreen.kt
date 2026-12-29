@@ -35,6 +35,9 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -90,8 +93,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Device-installed launcher apps browser inspired by AppMarket's InstalledAppsScreen.
- * Uses PackageManager launcher visibility only (no QUERY_ALL_PACKAGES required).
+ * Device-installed apps browser inspired by AppMarket's InstalledAppsScreen.
+ * QUERY_ALL_PACKAGES is declared, so every installed package (system and
+ * non-launcher apps included) is scanned and joined with linked GitHub
+ * update sources; Open is offered only for apps with a launcher screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +109,7 @@ fun InstalledAppsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var selectedApp by remember { mutableStateOf<InstalledDeviceApp?>(null) }
+    var pendingUninstall by remember { mutableStateOf<InstalledDeviceApp?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -139,6 +145,58 @@ fun InstalledAppsScreen(
             onQueryChange = viewModel::setQuery,
             placeholder = tr("Search by name or package…")
         )
+
+        val updateCount = state.updatesByPackage.values.count { it.updateAvailable }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    when {
+                        updateCount > 0 -> "$updateCount ${tr("updates available")}"
+                        state.trackedPackages.isEmpty() -> tr("No apps linked for updates yet")
+                        else -> tr("Linked apps are up to date")
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "${state.allApps.size} ${tr("installed")} · ${state.trackedPackages.size} ${tr("linked")} · " +
+                        tr("Updates are checked only for linked GitHub sources."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = viewModel::checkUpdates,
+                    enabled = !state.checkingUpdates && !state.loading,
+                    shape = RoundedCornerShape(50)
+                ) {
+                    if (state.checkingUpdates) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text(tr("Checking for updates…"), modifier = Modifier.padding(start = 8.dp))
+                    } else {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(tr("Check updates"), modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                state.message?.let { message ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr(message),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = viewModel::dismissMessage) { Text(tr("OK")) }
+                    }
+                }
+            }
+        }
 
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -245,6 +303,7 @@ fun InstalledAppsScreen(
                         InstalledAppRowCard(
                             app = app,
                             isTracked = app.packageName in state.trackedPackages,
+                            updateInfo = state.updatesByPackage[app.packageName],
                             onOpen = {
                                 context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { intent ->
                                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -252,11 +311,7 @@ fun InstalledAppsScreen(
                                 }
                             },
                             onUninstall = {
-                                if (app.packageName != context.packageName) {
-                                    val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    runCatching { context.startActivity(intent) }
-                                }
+                                if (app.packageName != context.packageName) pendingUninstall = app
                             },
                             onTrack = { onTrackApp(app.packageName, app.versionName) },
                             onDetails = { selectedApp = app }
@@ -267,9 +322,41 @@ fun InstalledAppsScreen(
         }
     }
 
+    pendingUninstall?.let { app ->
+        AlertDialog(
+            onDismissRequest = { pendingUninstall = null },
+            title = { Text(tr("Uninstall") + " ${app.label}?") },
+            text = {
+                Text(
+                    tr("Android will ask you to confirm. App data will be removed by Android.") +
+                        if (app.isSystemApp) " " + tr("System apps may only be disabled or have updates removed.") else ""
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingUninstall = null
+                    val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                }) { Text(tr("Uninstall")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingUninstall = null }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+
     selectedApp?.let { app ->
         ModalBottomSheet(onDismissRequest = { selectedApp = null }) {
-            InstalledAppDetailsSheet(app = app, onClose = { selectedApp = null })
+            InstalledAppDetailsSheet(
+                app = app,
+                updateInfo = state.updatesByPackage[app.packageName],
+                onUpdate = {
+                    selectedApp = null
+                    onTrackApp(app.packageName, app.versionName)
+                },
+                onClose = { selectedApp = null }
+            )
         }
     }
 }
@@ -278,6 +365,7 @@ fun InstalledAppsScreen(
 private fun InstalledAppRowCard(
     app: InstalledDeviceApp,
     isTracked: Boolean,
+    updateInfo: InstalledAppUpdateInfo? = null,
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
     onTrack: () -> Unit,
@@ -342,7 +430,20 @@ private fun InstalledAppRowCard(
                                 )
                             }
                         }
-                        if (isTracked) {
+                        if (updateInfo?.updateAvailable == true) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
+                                Text(
+                                    tr("Update available"),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (isTracked) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)
@@ -371,6 +472,28 @@ private fun InstalledAppRowCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    updateInfo?.let { info ->
+                        Text(
+                            buildString {
+                                append(info.repository)
+                                info.latestVersionName?.takeIf(String::isNotBlank)?.let {
+                                    append(" · ")
+                                    append(if (info.updateAvailable) tr("Update to") else tr("Latest"))
+                                    append(" ")
+                                    append(it)
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (info.updateAvailable) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (info.updateAvailable) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             Row(
@@ -378,16 +501,25 @@ private fun InstalledAppRowCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(onClick = onTrack, shape = RoundedCornerShape(50)) {
-                    Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(if (isTracked) tr("Tracked") else tr("Link updates"), modifier = Modifier.padding(start = 4.dp))
+                if (updateInfo?.updateAvailable == true) {
+                    Button(onClick = onTrack, shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(tr("Update"), modifier = Modifier.padding(start = 4.dp))
+                    }
+                } else {
+                    OutlinedButton(onClick = onTrack, shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(if (isTracked) tr("Tracked") else tr("Link updates"), modifier = Modifier.padding(start = 4.dp))
+                    }
                 }
                 TextButton(onClick = onDetails) {
                     Text(tr("Details"))
                 }
-                TextButton(onClick = onOpen) {
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(tr("Open"), modifier = Modifier.padding(start = 4.dp))
+                if (app.hasLauncher) {
+                    TextButton(onClick = onOpen) {
+                        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(tr("Open"), modifier = Modifier.padding(start = 4.dp))
+                    }
                 }
                 if (app.packageName != context.packageName) {
                     TextButton(onClick = onUninstall) {
@@ -402,6 +534,8 @@ private fun InstalledAppRowCard(
 
 private fun InstalledAppFilter.label(): String = when (this) {
     InstalledAppFilter.ALL -> "All"
+    InstalledAppFilter.UPDATES -> "Updates available"
+    InstalledAppFilter.LINKED -> "Linked"
     InstalledAppFilter.USER -> "User"
     InstalledAppFilter.SYSTEM -> "System"
     InstalledAppFilter.DEBUGGABLE -> "Debuggable"
@@ -482,7 +616,12 @@ private fun formatBytes(bytes: Long): String = when {
 }
 
 @Composable
-private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Unit) {
+private fun InstalledAppDetailsSheet(
+    app: InstalledDeviceApp,
+    updateInfo: InstalledAppUpdateInfo? = null,
+    onUpdate: () -> Unit = {},
+    onClose: () -> Unit
+) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -500,6 +639,13 @@ private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Uni
             "${app.versionName ?: ""} (${app.versionCode}) · ${if (app.isSystemApp) "System" else "User"} app" +
                 if (app.debuggable) " · Debuggable" else ""
         )
+        updateInfo?.let { info ->
+            DetailRow(
+                "Update source",
+                info.repository + (info.latestVersionName?.let { " · ${tr("Latest")} $it" } ?: "") +
+                    if (info.updateAvailable) " · ${tr("Update available")}" else ""
+            )
+        }
         DetailRow("Target / minimum SDK", "API ${app.targetSdk} / API ${app.minSdk}")
         DetailRow("Installer", app.installerPackage ?: "Not reported")
         DetailRow("First installed", formatIst(app.firstInstallTime))
@@ -542,6 +688,12 @@ private fun InstalledAppDetailsSheet(app: InstalledDeviceApp, onClose: () -> Uni
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (updateInfo?.updateAvailable == true) {
+                Button(onClick = onUpdate) {
+                    Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text(tr("Update"), modifier = Modifier.padding(start = 4.dp))
+                }
+            }
             OutlinedButton(onClick = {
                 val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
                 if (intent == null) {
