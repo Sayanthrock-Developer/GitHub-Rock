@@ -155,6 +155,16 @@ class GitHubUserTokenAuthTest {
         assertTrue(metadataOnly.message.contains("not installed"))
     }
 
+    @Test fun accessControlUrlsAreRealGitHubSettingsPages() {
+        assertEquals("https://github.com/settings/applications", GitHubAppConfig.authorizedAppsUrl)
+        assertEquals("https://github.com/settings/tokens", GitHubAppConfig.personalAccessTokensUrl)
+        assertEquals("https://github.com/settings/keys", GitHubAppConfig.sshAndGpgKeysUrl)
+        assertEquals("https://github.com/settings/security", GitHubAppConfig.securitySettingsUrl)
+        assertTrue(GitHubAppConfig.requiredPermissions.contains("contents:write"))
+        assertTrue(GitHubAppConfig.requiredPermissions.contains("pull_requests:write"))
+        assertFalse(GitHubAppConfig.requiredPermissions.any { it.contains("delete") })
+    }
+
     @Test fun guestModeNeverAttachesSavedToken() {
         assertFalse(shouldAttachGitHubToken("api.github.com", isHttps = true, guestMode = true))
         assertTrue(shouldAttachGitHubToken("api.github.com", isHttps = true, guestMode = false))
