@@ -63,6 +63,18 @@ class NavigationRoutingTest {
     }
 
     @Test
+    fun settingsAndExploreAreDirectTabsInDefaultBar() {
+        // Home -> Settings is one tap: Settings sits in the default bar.
+        assertEquals(TopDestinationV2.Options, modernTopDestinations.last())
+        assertEquals(TopDestinationV2.Options.route, topLevelNavigationRoute("settings"))
+        assertEquals(TopDestinationV2.Explore.route, topLevelNavigationRoute("explore"))
+        assertEquals(
+            TopDestinationV2.Options.route,
+            selectedNavigationRoute("settings", modernTopDestinations)
+        )
+    }
+
+    @Test
     fun signatureTreatmentsAreDistinctForMainTabs() {
         val treatments = listOf(
             TopDestinationV2.Home,

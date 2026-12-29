@@ -105,7 +105,8 @@ internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Repositories,
     TopDestinationV2.Builds,
     TopDestinationV2.Downloads,
-    TopDestinationV2.Profile
+    TopDestinationV2.Profile,
+    TopDestinationV2.Options
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -204,9 +205,10 @@ internal fun topLevelNavigationRoute(route: String?): String? {
         route.startsWith("repo/") || route.startsWith("release/") -> TopDestinationV2.Repositories.route
         route.startsWith("build/") || route.startsWith("builds/") ||
             route.startsWith("build-details/") -> TopDestinationV2.Builds.route
-        route == TopDestinationV2.Explore.route -> TopDestinationV2.Repositories.route
+        route == TopDestinationV2.Explore.route -> TopDestinationV2.Explore.route
+        route == TopDestinationV2.Options.route -> TopDestinationV2.Options.route
         route.startsWith("native-profile/") || route == "accounts-organizations" ||
-            route == "settings" || route == "more-options" ||
+            route == "more-options" ||
             route.startsWith("app-customization") || route == "app-information" ||
             route == "features-preview" || route == "notifications" ||
             route == "forge-connections" || route == "diagnostics" ||
@@ -347,7 +349,7 @@ private fun PremiumBottomBar(
                 .then(if (style == NavigationBarStyle.GlassDock) Modifier.liquidGlassSpecular(barShape) else Modifier),
             shape = barShape,
             color = when (style) {
-                NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.82f)
+                NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.76f)
                 NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
                 NavigationBarStyle.GradientBar -> Color.Transparent
                 else -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.88f)

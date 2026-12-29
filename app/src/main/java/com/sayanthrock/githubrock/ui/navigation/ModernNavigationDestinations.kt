@@ -7,6 +7,7 @@ internal val modernTopDestinations = listOf(
     TopDestinationV2.Builds,
     TopDestinationV2.Downloads,
     TopDestinationV2.Profile,
+    TopDestinationV2.Options,
 )
 
 /** Every destination the user can place in the navigation bar, in menu order. */

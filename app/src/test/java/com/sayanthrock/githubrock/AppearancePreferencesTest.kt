@@ -153,11 +153,16 @@ class AppearancePreferencesTest {
         assertEquals(NavigationItems.default, NavigationItems.decode(null))
         assertEquals(listOf("profile", "home", "builds"), NavigationItems.decode("profile,home,builds"))
         assertEquals(listOf("home", "builds", "profile"), NavigationItems.decode("home,builds,bogus,home,profile"))
-        assertEquals(5, NavigationItems.normalize(listOf("home", "explore", "repositories", "builds", "downloads", "profile", "settings")).size)
+        assertEquals(6, NavigationItems.normalize(listOf("home", "explore", "repositories", "builds", "downloads", "profile", "settings")).size)
         val single = NavigationItems.normalize(listOf("downloads"))
         assertEquals(3, single.size)
         assertTrue("downloads" in single)
         assertEquals(NavigationItems.default, NavigationItems.normalize(emptyList()))
+        // Settings is one tap from Home by default, and the old default upgrades.
+        assertTrue("settings" in NavigationItems.default)
+        assertEquals(NavigationItems.default, NavigationItems.decode("home,repositories,builds,downloads,profile"))
+        // A customised bar without Settings stays as arranged.
+        assertEquals(listOf("home", "profile", "downloads"), NavigationItems.decode("home,profile,downloads"))
     }
 
     @Test fun accentHexValidationAcceptsSixAndEightDigitHex() {
