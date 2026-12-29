@@ -153,7 +153,7 @@ fun GitHubRockRoot(
             }
         }
     } }
-    val openNativeProfile = remember(navController) { { login: String -> navController.navigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { launchSingleTop = true } } }
+    val openNativeProfile = remember(navController) { { login: String -> runCatching { navController.navigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { launchSingleTop = true } }; Unit } }
     val currentRoute by navController.currentBackStackEntryAsState()
     LaunchedEffect(currentRoute?.destination?.route) {
         // Returning from Notifications (mark read / mark all read) refreshes the badge.
@@ -223,7 +223,12 @@ fun GitHubRockRoot(
                                     CircularProgressIndicator()
                                 }
                             } else NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
-                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
+                                // Freeze the start tab once appearance first
+                                // loads: changing NavHost startDestination
+                                // later (timeout -> stored value) resets the
+                                // graph under the user.
+                                val frozenStartTab = remember { appearanceState.startTab }
+                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = frozenStartTab)
                             }
                             if (appearanceLoaded && !isTv) MultitaskBar(navController, Modifier.align(Alignment.BottomCenter).padding(bottom = navigationContentBottomPadding + 8.dp))
                             if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
@@ -302,3 +307,4 @@ private fun Modifier.sideSwipeNavigation(
         }
     }
 }
+

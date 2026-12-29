@@ -179,7 +179,7 @@ fun MainNavigationV2(
     onLogout: () -> Unit,
     startDestination: String = TopDestinationV2.Home.route
 ) {
-    val mode = requireNotNull(state.mode)
+    val mode = state.mode ?: return
     val appContext = LocalContext.current.applicationContext
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
     // Installable Apps / Curated Collections download+track actions; outcomes
@@ -217,7 +217,7 @@ fun MainNavigationV2(
             current.arguments?.getString("repo") == repo.name
         if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
             currentOnRememberRepository(repo)
-            navController.navigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}")
+            runCatching { navController.navigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}") }
         }
     } }
     val selectBuildRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = remember(navController) { { repo -> currentOnRememberRepository(repo) } }
@@ -226,7 +226,7 @@ fun MainNavigationV2(
         val alreadyOpen = current?.destination?.route == NATIVE_PROFILE_ROUTE &&
             current.arguments?.getString("login") == login &&
             current.arguments?.getString("section") == section.routeValue
-        if (!alreadyOpen) navController.navigate(NativeProfileDestination(login, section).route)
+        if (!alreadyOpen) runCatching { navController.navigate(NativeProfileDestination(login, section).route) }
     } }
     val openAccountProfile: (String) -> Unit = remember(openNativeProfile) { { login -> openNativeProfile(login, NativeProfileSection.Repositories) } }
     // Top-level destinations swap laterally instead of stacking on top of the
@@ -236,11 +236,12 @@ fun MainNavigationV2(
         if (navController.currentBackStackEntry?.destination?.route != route) {
             // Main buttons (Explore, Downloads, Settings) must open a real
             // screen or stay put, never close the app on a stale route.
+            // No saveState/restoreState (see RockNavigationChrome):
+            // saved-state handling runs in composition, unguardable.
             val primary = runCatching {
                 navController.navigate(route) {
-                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    popUpTo(navController.graph.startDestinationId)
                     launchSingleTop = true
-                    restoreState = true
                 }
             }
             if (primary.isFailure) {
@@ -266,7 +267,7 @@ fun MainNavigationV2(
                 current.arguments?.getString("repo") == repo.name &&
                 current.arguments?.getLong("runId") == run.id
             if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
-                navController.navigate("build-details/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}/${run.id}")
+                runCatching { navController.navigate("build-details/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}/${run.id}") }
             }
         } }
 
@@ -480,3 +481,4 @@ internal fun loadingLocationForRoute(route: String?): LoadingLocation = when {
     route == NOTIFICATIONS_ROUTE -> LoadingLocation.Notifications
     else -> LoadingLocation.Settings
 }
+

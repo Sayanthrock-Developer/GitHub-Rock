@@ -80,7 +80,6 @@ fun MultitaskBar(navController: NavHostController, modifier: Modifier = Modifier
                         val primary = runCatching {
                             navController.navigate(route) {
                                 launchSingleTop = true
-                                restoreState = true
                             }
                         }
                         if (primary.isFailure) {
@@ -153,3 +152,4 @@ internal fun routeLabel(route: String): String {
         else -> parts[0].replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
 }
+
