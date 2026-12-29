@@ -465,10 +465,11 @@ internal fun ReadmeGalleryViewer(
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(0, images.lastIndex)) { images.size }
     val scope = rememberCoroutineScope()
+    var zoomed by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Color.Black) {
             Box(Modifier.fillMaxSize()) {
-                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { page ->
                     val metadata = images[page]
                     val raw = if (dark) metadata.darkUrl ?: metadata.lightUrl ?: metadata.fallbackUrl
                               else metadata.lightUrl ?: metadata.darkUrl ?: metadata.fallbackUrl
@@ -478,10 +479,26 @@ internal fun ReadmeGalleryViewer(
                             Text(tr("Image unavailable"), color = Color.White)
                         }
                     } else {
+                        var pageScale by remember(page) { mutableFloatStateOf(1f) }
+                        var pageOffset by remember(page) { mutableStateOf(Offset.Zero) }
                         SubcomposeAsyncImage(
                             model = model,
                             contentDescription = metadata.alt.ifBlank { "README image" },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize()
+                                .pointerInput(page) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        pageScale = (pageScale * zoom).coerceIn(1f, 5f)
+                                        pageOffset = if (pageScale <= 1f) Offset.Zero else pageOffset + pan
+                                        zoomed = pageScale > 1f
+                                    }
+                                }
+                                .pointerInput(page) {
+                                    detectTapGestures(onDoubleTap = {
+                                        if (pageScale > 1f) { pageScale = 1f; pageOffset = Offset.Zero; zoomed = false }
+                                        else { pageScale = 2.5f; zoomed = true }
+                                    })
+                                }
+                                .graphicsLayer(scaleX = pageScale, scaleY = pageScale, translationX = pageOffset.x, translationY = pageOffset.y),
                             contentScale = ContentScale.Fit,
                             loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) } },
                             error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr("Image unavailable"), color = Color.White) } }

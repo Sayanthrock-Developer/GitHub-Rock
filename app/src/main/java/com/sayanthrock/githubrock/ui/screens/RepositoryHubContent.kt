@@ -1658,6 +1658,7 @@ private fun MarkdownBlockView(
     repository: GitHubRepositoryModel?,
     onOpenUrl: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val linkResolver: (String) -> String? = { raw -> resolveReadmeUrl(raw, repository) }
     when (block.kind) {
         MarkdownBlockKind.Heading -> {
@@ -1723,6 +1724,14 @@ private fun MarkdownBlockView(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.background.copy(alpha = .72f)
             ) {
+              Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { copyReadmeText(context, "README code", block.text) }) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(RockSpacing.xxs))
+                        Text(tr("Copy"))
+                    }
+                }
                 Text(
                     block.text,
                     modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).padding(RockSpacing.sm),
@@ -1730,6 +1739,7 @@ private fun MarkdownBlockView(
                     style = MaterialTheme.typography.bodySmall,
                     softWrap = false
                 )
+              }
             }
         }
         MarkdownBlockKind.Divider -> HorizontalDivider()
