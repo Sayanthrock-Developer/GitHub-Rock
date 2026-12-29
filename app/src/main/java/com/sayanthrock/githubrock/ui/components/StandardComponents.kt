@@ -342,12 +342,18 @@ fun StandardSettingsRow(
     }
 }
 
-val StandardScreenPadding = PaddingValues(
-    start = 16.dp,
-    top = RockSpacing.md,
-    end = 16.dp,
-    bottom = RockSpacing.xxl
-)
+/** Screen padding whose bottom also clears the floating navigation bar, so
+ * content scrolls under the transparent bar and the last item can scroll
+ * fully above it. */
+val StandardScreenPadding: PaddingValues
+    @androidx.compose.runtime.Composable
+    get() = PaddingValues(
+        start = 16.dp,
+        top = RockSpacing.md,
+        end = 16.dp,
+        bottom = RockSpacing.xxl +
+            com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
+    )
 
 /** Expressive eyebrow accent strip paired with an uppercase section tag. */
 @Composable
