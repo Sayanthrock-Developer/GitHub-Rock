@@ -261,6 +261,61 @@ class ReleaseAssetClassifierTest {
         )
     }
 
+    @Test fun gluedArchitectureNamesAreDetected() {
+        // Publishers that concatenate app name + architecture with no
+        // separator (Brave, Komi #1254) must not read as unspecified.
+        val cases = mapOf(
+            "Bravearm64Universal.apk" to "ARM64",
+            "BraveMonoarm64.apk" to "ARM64",
+            "BravearmUniversal.apk" to "ARMv7",
+            "BraveMonoarm.apk" to "ARMv7",
+            "BraveMonox64.apk" to "x64",
+            "BraveMonox86.apk" to "x86",
+            "myappx64.apk" to "x64",
+            "myappuniversal.apk" to "Universal"
+        )
+        cases.forEach { (name, architecture) ->
+            assertEquals(name, architecture, ReleaseAssetClassifier.classify(name).architecture)
+        }
+        // Words that merely end alike are not architecture markers.
+        listOf("alarm.apk", "charm64.apk", "max64.apk", "fatcat-2.0.apk").forEach { name ->
+            assertEquals(
+                name,
+                "Architecture not specified",
+                ReleaseAssetClassifier.classify(name).architecture
+            )
+        }
+    }
+
+    @Test fun braveStyleAssetsPickTheDeviceArchitecture() {
+        val assets = listOf(
+            asset(1, "BraveMonox64.apk"),
+            asset(2, "BraveMonox86.apk"),
+            asset(3, "BraveMonoarm.apk"),
+            asset(4, "Bravearm64Universal.apk")
+        )
+        assertEquals(
+            "Bravearm64Universal.apk",
+            ReleaseAssetClassifier.preferredAsset(
+                assets, ReleasePlatform.Android, listOf("arm64-v8a", "armeabi-v7a")
+            )?.name
+        )
+        assertEquals(
+            "BraveMonox64.apk",
+            ReleaseAssetClassifier.preferredAsset(
+                assets, ReleasePlatform.Android, listOf("x86_64", "x86")
+            )?.name
+        )
+        // A glued debug build never beats the normal release APK.
+        val withDebug = listOf(asset(1, "myappdebug.apk"), asset(2, "myapp.apk"))
+        assertEquals(
+            "myapp.apk",
+            ReleaseAssetClassifier.preferredAsset(
+                withDebug, ReleasePlatform.Android, listOf("arm64-v8a")
+            )?.name
+        )
+    }
+
     private fun asset(id: Long, name: String) = ReleaseAsset(
         id = id,
         name = name,
