@@ -211,7 +211,7 @@ fun HomeScreen(
         }
     }
     val featuredRepositories = remember(visibleRepositories) {
-        visibleRepositories.sortedByDescending { it.stargazersCount }.take(5)
+        visibleRepositories.sortedByDescending { it.stars }.take(5)
     }
 
     PullToRefreshBox(
