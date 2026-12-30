@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class RepoSection(val title: String) { Overview("Overview"), Code("Code"), Issues("Issues"), Pulls("Pull Requests"), Actions("Actions"), Releases("Releases"), Security("Security") }
+enum class RepoSection(val title: String) { Overview("Overview"), Code("Code"), Issues("Issues"), Pulls("Pull Requests"), Actions("Actions"), Releases("Releases"), Security("Security"), Insights("Insights") }
 
 data class RepositoryDetailState(
     val section: RepoSection = RepoSection.Overview,
@@ -51,7 +51,8 @@ data class RepositoryDetailState(
     val createdFork: GitHubRepositoryModel? = null,
     val jobLog: String? = null,
     val hashAlgorithm: RepositoryHashAlgorithm? = null,
-    val hashAlgorithmLoaded: Boolean = false
+    val hashAlgorithmLoaded: Boolean = false,
+    val insights: RepositoryInsights? = null
 )
 
 data class FileEditorState(
@@ -337,7 +338,7 @@ class RepositoryDetailViewModel @Inject constructor(
 
     private fun requireSignedIn(): Boolean {
         val signedIn = !tokenStore.guestMode() && tokenStore.read() != null
-        if (!signedIn) _state.update { it.copy(error = "Guest mode is read-only. Sign in with GitHub to edit or delete files.") }
+        if (!signedIn) _state.update { it.copy(error = "Guest mode is read-only. Sign in with GitHub to make changes.") }
         return signedIn
     }
 
@@ -352,6 +353,43 @@ class RepositoryDetailViewModel @Inject constructor(
                 if (result.merged) load(RepoSection.Pulls)
             }
             .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to merge pull request") } }
+        _state.update { it.copy(loading = false) }
+    }
+
+    fun setPullDraft(number: Int, draft: Boolean) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching { repository.setPullRequestDraft(owner, repo, number, draft) }
+            .onSuccess {
+                _state.update {
+                    it.copy(
+                        message = if (draft) "Pull request #$number converted to draft"
+                        else "Pull request #$number marked ready for review"
+                    )
+                }
+                load(RepoSection.Pulls)
+            }
+            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to change the draft state") } }
+        _state.update { it.copy(loading = false) }
+    }
+
+    fun setPullAutoMerge(number: Int, enabled: Boolean, method: String = "merge") = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching { repository.setPullRequestAutoMerge(owner, repo, number, enabled, method) }
+            .onSuccess { updated ->
+                _state.update {
+                    it.copy(
+                        message = when {
+                            updated.merged -> "Auto-merge merged pull request #$number"
+                            enabled -> "Auto-merge is on for #$number. GitHub merges when every requirement passes."
+                            else -> "Auto-merge is off for #$number"
+                        }
+                    )
+                }
+                load(RepoSection.Pulls)
+            }
+            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to change auto-merge") } }
         _state.update { it.copy(loading = false) }
     }
 
@@ -765,6 +803,9 @@ class RepositoryDetailViewModel @Inject constructor(
                         // failure only leaves the default branch selectable.
                         branches = runCatching { repository.branches(owner, repo) }.getOrDefault(it.branches)
                     )
+                }
+                RepoSection.Insights -> _state.update {
+                    it.copy(insights = repository.repositoryInsights(owner, repo))
                 }
                 RepoSection.Security -> {
                     val advisories = repository.securityAdvisories(owner, repo)

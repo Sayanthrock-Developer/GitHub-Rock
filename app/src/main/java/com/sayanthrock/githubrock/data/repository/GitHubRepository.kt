@@ -2,7 +2,9 @@ package com.sayanthrock.githubrock.data.repository
 
 import android.util.Base64
 import com.sayanthrock.githubrock.core.model.*
+import com.sayanthrock.githubrock.core.network.GitHubGraphQlApi
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.core.network.GraphQlRequest
 import com.sayanthrock.githubrock.core.util.BuildRunTracker
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.util.SourceFileDecoder
@@ -24,6 +26,7 @@ import javax.inject.Singleton
 @Singleton
 class GitHubRepository @Inject constructor(
     private val api: GitHubRestApi,
+    private val graphQlApi: GitHubGraphQlApi,
     private val recentDao: RepositoryDao,
     private val artworkResolver: RepositoryArtworkResolver,
     private val profileDetailsResolver: GitHubProfileDetailsResolver
@@ -587,6 +590,52 @@ class GitHubRepository @Inject constructor(
     suspend fun releases(owner: String, repo: String) = api.releases(owner, repo)
     suspend fun contributors(owner: String, repo: String) = api.contributors(owner, repo, perPage = 100)
 
+    /**
+     * Real Insights: 14-day views/clones, popular pages/referrers and
+     * contributors. Traffic needs push (admin/write) access on GitHub; when
+     * GitHub refuses, the traffic fields stay null and [RepositoryInsights.trafficError]
+     * explains it — numbers are never invented. Contributors are public and
+     * still load. Each part is isolated so one failure hides nothing else.
+     */
+    suspend fun repositoryInsights(owner: String, repo: String): RepositoryInsights =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                val views = async { runCatchingPreservingCancellation { api.trafficViews(owner, repo) }.getOrNull() }
+                val clones = async { runCatchingPreservingCancellation { api.trafficClones(owner, repo) }.getOrNull() }
+                val paths = async { runCatchingPreservingCancellation { api.trafficPopularPaths(owner, repo) }.getOrNull() }
+                val referrers = async { runCatchingPreservingCancellation { api.trafficPopularReferrers(owner, repo) }.getOrNull() }
+                val contributors = async {
+                    runCatchingPreservingCancellation { api.contributors(owner, repo, perPage = 100) }
+                }
+                val viewsResponse = views.await()
+                val clonesResponse = clones.await()
+                val pathsResponse = paths.await()
+                val referrersResponse = referrers.await()
+                val contributorsResult = contributors.await()
+                val failedCode = listOf(
+                    viewsResponse?.code(), clonesResponse?.code(),
+                    pathsResponse?.code(), referrersResponse?.code()
+                ).firstOrNull { it != null && it !in 200..299 }
+                RepositoryInsights(
+                    views = viewsResponse?.takeIf { it.isSuccessful }?.body(),
+                    clones = clonesResponse?.takeIf { it.isSuccessful }?.body(),
+                    popularPaths = pathsResponse?.takeIf { it.isSuccessful }?.body().orEmpty(),
+                    popularReferrers = referrersResponse?.takeIf { it.isSuccessful }?.body().orEmpty(),
+                    contributors = contributorsResult.getOrDefault(emptyList()),
+                    trafficError = when {
+                        failedCode != null -> RepositoryInsightsPolicy.trafficErrorMessage(failedCode)
+                        viewsResponse == null || clonesResponse == null ||
+                            pathsResponse == null || referrersResponse == null ->
+                            "Traffic could not be loaded. Check your connection, then try again."
+                        else -> null
+                    },
+                    contributorsError = contributorsResult.exceptionOrNull()?.let {
+                        it.message ?: "Contributors could not be loaded."
+                    }
+                )
+            }
+        }
+
     suspend fun dispatch(
         owner: String,
         repo: String,
@@ -827,6 +876,80 @@ class GitHubRepository @Inject constructor(
         }
 
         return api.mergePullRequest(owner, repo, pullNumber, mapOf("merge_method" to normalizedMethod))
+    }
+
+    /**
+     * Real draft <-> ready-for-review toggle through GitHub GraphQL
+     * (`convertPullRequestToDraft` / `markPullRequestReadyForReview`).
+     * Returns the freshly loaded detail only after GitHub confirms the change;
+     * permission or state problems surface as honest errors, never a fake toggle.
+     */
+    suspend fun setPullRequestDraft(
+        owner: String,
+        repo: String,
+        pullNumber: Int,
+        draft: Boolean
+    ): PullRequestDetail {
+        val detail = api.pullRequest(owner, repo, pullNumber)
+        check(detail.state == "open") { "Pull request #$pullNumber is not open" }
+        check(detail.draft != draft) {
+            if (draft) "Pull request #$pullNumber is already a draft"
+            else "Pull request #$pullNumber is already ready for review"
+        }
+        val response = graphQlApi.query(GraphQlRequest(PullRequestGraphQl.draftMutation(detail.nodeId, draft)))
+        check(response.errors.isEmpty()) {
+            PullRequestGraphQl.friendlyMutationError(
+                response.errors.firstOrNull()?.message,
+                if (draft) "convert this pull request to draft" else "mark this pull request ready for review"
+            )
+        }
+        check(PullRequestGraphQl.draftFromResponse(response.data, draft) == draft) {
+            "GitHub did not confirm the draft change for #$pullNumber. Refresh and try again."
+        }
+        return api.pullRequest(owner, repo, pullNumber)
+    }
+
+    /**
+     * Real auto-merge on/off through GitHub GraphQL
+     * (`enablePullRequestAutoMerge` / `disablePullRequestAutoMerge`).
+     * Needs "Allow auto-merge" in the repository settings plus write access;
+     * when GitHub refuses, its reason is shown instead of pretending it worked.
+     * Enabling can merge immediately when every requirement already passes.
+     */
+    suspend fun setPullRequestAutoMerge(
+        owner: String,
+        repo: String,
+        pullNumber: Int,
+        enabled: Boolean,
+        method: String
+    ): PullRequestDetail {
+        val normalizedMethod = method.trim().lowercase(Locale.ROOT)
+        check(normalizedMethod in MERGE_METHODS) { "Use merge, squash, or rebase" }
+        val detail = api.pullRequest(owner, repo, pullNumber)
+        check(detail.state == "open") { "Pull request #$pullNumber is not open" }
+        check(!detail.merged) { "Pull request #$pullNumber is already merged" }
+        if (enabled) {
+            check(!detail.draft) {
+                "Draft pull requests cannot use auto-merge. Mark it ready for review first."
+            }
+        }
+        check((detail.autoMerge != null) != enabled) {
+            if (enabled) "Auto-merge is already on for #$pullNumber"
+            else "Auto-merge is already off for #$pullNumber"
+        }
+        val response = graphQlApi.query(
+            GraphQlRequest(PullRequestGraphQl.autoMergeMutation(detail.nodeId, enabled, normalizedMethod))
+        )
+        check(response.errors.isEmpty()) {
+            PullRequestGraphQl.friendlyMutationError(
+                response.errors.firstOrNull()?.message,
+                if (enabled) "turn on auto-merge" else "turn off auto-merge"
+            )
+        }
+        check(PullRequestGraphQl.autoMergeEnabledFromResponse(response.data, enabled) == enabled) {
+            "GitHub did not confirm the auto-merge change for #$pullNumber. Refresh and try again."
+        }
+        return api.pullRequest(owner, repo, pullNumber)
     }
 
     suspend fun workflowJobs(owner: String, repo: String, runId: Long) =

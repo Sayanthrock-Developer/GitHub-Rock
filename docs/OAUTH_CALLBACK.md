@@ -93,11 +93,13 @@ Checked against GitHub's "Authorizing OAuth apps" documentation:
 - Sayanth Rock Mobile (GitHub App) requests no OAuth scopes except
   `offline_access`; access comes from the app's fine-grained permissions
   and repository installation selection.
-- Classic OAuth App fallback requests every scope GitHub Rock can
-  genuinely use: `repo`, `workflow`, `gist`, `user`, `write:org`,
-  `notifications`, `write:discussion`, `project`, `write:packages`.
-  Dangerous scopes (`delete_repo`, `admin:*`) are never requested, and
-  paid-plan scopes such as `codespace` are not requested either. A
+- Classic OAuth App fallback requests the full classic permission list
+  at the owner's explicit request (2026-12-30): `repo`, `workflow`, `notifications`, `user`, `admin:org`, `gist`, `project`, `write:packages`, `delete:packages`, `delete_repo`, `admin:org_hook`, `admin:public_key`, `admin:ssh_signing_key`, `admin:gpg_key`, `admin:repo_hook`, `codespace`, `read:audit_log`, `copilot`, plus narrower `read:org`, `read:discussion`, `read:project`, `read:packages`.
+  This includes dangerous scopes (`delete_repo`, `delete:packages`,
+  `admin:*`) and paid-plan scopes such as `codespace`/`copilot`; a
+  granted token can delete repositories/packages and administer
+  organizations, keys and hooks. The user approves or reduces them on
+  GitHub's permission screen and can revoke them there at any time. A
   saved account whose session expires or is revoked is kept for
   sign-in again; only explicit logout/remove deletes it.
 - Granted scopes may be less than requested. `OAuthScopes` understands

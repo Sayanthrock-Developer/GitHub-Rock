@@ -84,11 +84,14 @@ data class DashboardPayload(
 @Serializable data class Milestone(val number: Int, val title: String, val state: String = "open")
 @Serializable data class IssueReactionSummary(@SerialName("+1") val plusOne: Int = 0, @SerialName("-1") val minusOne: Int = 0, val laugh: Int = 0, val hooray: Int = 0, val confused: Int = 0, val heart: Int = 0, val rocket: Int = 0, val eyes: Int = 0)
 @Serializable data class IssueReaction(val id: Long = 0, val content: String = "")
-@Serializable data class PullRequestSummary(val id: Long, val number: Int, val title: String, val state: String, val draft: Boolean = false, val user: Owner, val merged: Boolean? = null, val updatedAt: String = "")
+@Serializable data class PullRequestSummary(val id: Long, @SerialName("node_id") val nodeId: String = "", val number: Int, val title: String, val state: String, val draft: Boolean = false, val user: Owner, val merged: Boolean? = null, val updatedAt: String = "", @SerialName("auto_merge") val autoMerge: PullRequestAutoMerge? = null)
+
+/** Real auto-merge state from GitHub REST (`auto_merge`); null means auto-merge is off. */
+@Serializable data class PullRequestAutoMerge(@SerialName("merge_method") val mergeMethod: String = "")
 
 @Serializable
 data class PullRequestDetail(
-    val id: Long, val number: Int, val title: String, val state: String, val body: String? = null,
+    val id: Long, @SerialName("node_id") val nodeId: String = "", val number: Int, val title: String, val state: String, val body: String? = null,
     val draft: Boolean = false, val merged: Boolean = false, @SerialName("mergeable") val mergeable: Boolean? = null,
     @SerialName("mergeable_state") val mergeableState: String? = null, @SerialName("html_url") val htmlUrl: String = "",
     @SerialName("created_at") val createdAt: String = "", @SerialName("updated_at") val updatedAt: String = "",
@@ -96,7 +99,8 @@ data class PullRequestDetail(
     val requestedReviewers: List<Owner> = emptyList(), val labels: List<GitHubLabel> = emptyList(),
     val head: PullRequestBranch, val base: PullRequestBranch, @SerialName("commits") val commitCount: Int = 0,
     @SerialName("changed_files") val changedFiles: Int = 0, @SerialName("additions") val additions: Int = 0,
-    @SerialName("deletions") val deletions: Int = 0
+    @SerialName("deletions") val deletions: Int = 0,
+    @SerialName("auto_merge") val autoMerge: PullRequestAutoMerge? = null
 )
 @Serializable data class PullRequestBranch(val label: String = "", val ref: String = "", val sha: String = "", val repo: GitHubRepositoryModel? = null)
 @Serializable data class Workflow(val id: Long, val name: String, val path: String, val state: String)

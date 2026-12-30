@@ -66,6 +66,12 @@ interface GitHubRestApi {
     @GET("search/issues") suspend fun searchIssues(@Query("q") query: String, @Query("sort") sort: String = "updated", @Query("order") order: String = "desc", @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): IssueSearchResponse
     @GET("search/commits") suspend fun searchCommits(@Query("q") query: String, @Query("sort") sort: String = "committer-date", @Query("order") order: String = "desc", @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): CommitSearchResponse
     @GET("repos/{owner}/{repo}/contributors") suspend fun contributors(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<com.sayanthrock.githubrock.core.model.Contributor>
+    // Repository traffic (last 14 days). GitHub requires push access, so
+    // these return Response: a refusal is shown honestly, never as zeroes.
+    @GET("repos/{owner}/{repo}/traffic/views") suspend fun trafficViews(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per") per: String = "day"): Response<TrafficViews>
+    @GET("repos/{owner}/{repo}/traffic/clones") suspend fun trafficClones(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per") per: String = "day"): Response<TrafficClones>
+    @GET("repos/{owner}/{repo}/traffic/popular/paths") suspend fun trafficPopularPaths(@Path("owner") owner: String, @Path("repo") repo: String): Response<List<PopularPath>>
+    @GET("repos/{owner}/{repo}/traffic/popular/referrers") suspend fun trafficPopularReferrers(@Path("owner") owner: String, @Path("repo") repo: String): Response<List<PopularReferrer>>
     @GET("repos/{owner}/{repo}/readme") suspend fun readme(@Path("owner") owner: String, @Path("repo") repo: String, @Query("ref") ref: String? = null): ContentEntry
     @GET("repos/{owner}/{repo}/contents/{path}") suspend fun contents(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Query("ref") ref: String? = null): List<ContentEntry>
     @GET("repos/{owner}/{repo}/contents/{path}") suspend fun file(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Query("ref") ref: String? = null): ContentEntry
@@ -156,6 +162,20 @@ interface GitHubRestApi {
     @GET("gists/{gistId}") suspend fun gist(@Path("gistId") gistId: String): JsonObject
     @POST("gists") suspend fun createGist(@Body body: JsonObject): JsonObject
     @DELETE("gists/{gistId}") suspend fun deleteGist(@Path("gistId") gistId: String): Response<Unit>
+    // GitHub Packages (read-only). package_type is required by the API and
+    // must be one of: npm, maven, rubygems, docker, nuget, container.
+    // Classic OAuth/PAT tokens need the read:packages scope; GitHub App and
+    // fine-grained tokens need the packages:read permission. Package names
+    // can contain "/" (scoped npm, container paths), so the name path
+    // segment stays URL-encoded (Retrofit encodes it by default).
+    @GET("user/packages") suspend fun userPackages(@Query("package_type") packageType: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("orgs/{org}/packages") suspend fun organizationPackages(@Path("org") org: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("user/packages/{packageType}/{packageName}") suspend fun userPackage(@Path("packageType") packageType: String, @Path("packageName") packageName: String): JsonObject
+    @GET("orgs/{org}/packages/{packageType}/{packageName}") suspend fun organizationPackage(@Path("org") org: String, @Path("packageType") packageType: String, @Path("packageName") packageName: String): JsonObject
+    @GET("user/packages/{packageType}/{packageName}/versions") suspend fun userPackageVersions(@Path("packageType") packageType: String, @Path("packageName") packageName: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("orgs/{org}/packages/{packageType}/{packageName}/versions") suspend fun organizationPackageVersions(@Path("org") org: String, @Path("packageType") packageType: String, @Path("packageName") packageName: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("user/packages/{packageType}/{packageName}/versions/{versionId}") suspend fun userPackageVersion(@Path("packageType") packageType: String, @Path("packageName") packageName: String, @Path("versionId") versionId: Long): JsonObject
+    @GET("orgs/{org}/packages/{packageType}/{packageName}/versions/{versionId}") suspend fun organizationPackageVersion(@Path("org") org: String, @Path("packageType") packageType: String, @Path("packageName") packageName: String, @Path("versionId") versionId: Long): JsonObject
     @GET("meta") suspend fun meta(): JsonObject
     @GET("emojis") suspend fun emojis(): JsonObject
     @GET("licenses/{key}") suspend fun license(@Path("key") key: String): JsonObject

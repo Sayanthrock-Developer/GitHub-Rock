@@ -6,7 +6,7 @@ import retrofit2.http.Body
 import retrofit2.http.POST
 
 @Serializable
-data class GraphQlRequest(val query: String)
+data class GraphQlRequest(val query: String, val variables: JsonObject? = null)
 
 @Serializable
 data class GraphQlResponse(

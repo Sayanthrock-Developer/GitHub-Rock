@@ -617,7 +617,7 @@ private fun AccessPanel(onOpenGitHubUrl: (String) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                tr("GitHub does not offer a notifications permission for GitHub Apps. Notifications need a personal access token or classic OAuth sign-in. Dangerous scopes such as delete_repo and admin access are never requested."),
+                tr("GitHub does not offer a notifications permission for GitHub Apps. Notifications need a personal access token or classic OAuth sign-in. Classic OAuth sign-in requests the full permission list, including delete_repo and admin access, for your approval on GitHub."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

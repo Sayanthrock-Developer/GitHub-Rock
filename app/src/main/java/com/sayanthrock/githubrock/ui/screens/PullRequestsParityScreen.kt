@@ -222,6 +222,39 @@ class PullWorkspaceViewModel @Inject constructor(
         }
     }
 
+    fun setDraft(number: Int, draft: Boolean, onDone: () -> Unit = {}) =
+        action(if (draft) "Converted to draft" else "Marked ready for review") {
+            requireSignedIn()
+            val updated = repository.setPullRequestDraft(owner, repo, number, draft)
+            _state.update { it.copy(detail = updated) }
+            onDone()
+        }
+
+    fun setAutoMerge(number: Int, enabled: Boolean, method: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, message = null) }
+            runCatching {
+                requireSignedIn()
+                repository.setPullRequestAutoMerge(owner, repo, number, enabled, method)
+            }.onSuccess { updated ->
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        detail = updated,
+                        message = when {
+                            updated.merged -> "Auto-merge merged this pull request"
+                            enabled -> "Auto-merge is on. GitHub merges when every requirement passes."
+                            else -> "Auto-merge is off"
+                        }
+                    )
+                }
+                onDone()
+            }.onFailure { error ->
+                _state.update { it.copy(loading = false, error = friendlyError(error)) }
+            }
+        }
+    }
+
     private fun action(successMessage: String, block: suspend () -> Unit) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, message = null) }
@@ -233,7 +266,7 @@ class PullWorkspaceViewModel @Inject constructor(
 
     private fun requireSignedIn() {
         check(!tokenStore.guestMode() && tokenStore.read() != null) {
-            "Guest mode is read-only. Sign in with GitHub to comment, review, merge, edit, or delete files."
+            "Guest mode is read-only. Sign in with GitHub to comment, review, merge, change draft or auto-merge, edit, or delete files."
         }
     }
 }
@@ -303,6 +336,7 @@ fun PullRequestsParityScreen(
                                 append(if (pull.merged == true) "Merged" else pull.state.replaceFirstChar { it.uppercase() })
                                 append(" • ")
                                 if (pull.draft) append("Draft • ")
+                                if (pull.autoMerge != null) append("Auto-merge on • ")
                                 append(pull.user.login)
                             },
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -362,6 +396,71 @@ fun PullRequestsParityScreen(
                                     Text("${detail.user.login} wants to merge ${detail.commitCount} commits into ${detail.base.ref} from ${detail.head.ref}.")
                                     Text("${detail.changedFiles} files changed • +${detail.additions} −${detail.deletions} • ${workspace.checks.size} checks • ${workspace.builds.size} builds")
                                     if (detail.htmlUrl.isNotBlank()) TextButton(onClick = { uriHandler.openUri(detail.htmlUrl) }) { Text(tr("Open on GitHub")) }
+                                    if (detail.state == "open") {
+                                        Text(
+                                            buildString {
+                                                append(if (detail.draft) "Draft" else "Ready for review")
+                                                append(" • Auto-merge ")
+                                                val autoMerge = detail.autoMerge
+                                                if (autoMerge == null) append("off")
+                                                else append("on (${autoMerge.mergeMethod.lowercase()})")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Row(
+                                            Modifier.horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    workspaceViewModel.setDraft(pull.number, !detail.draft) {
+                                                        viewModel.select(RepoSection.Pulls)
+                                                    }
+                                                },
+                                                enabled = !workspace.loading
+                                            ) {
+                                                Text(tr(if (detail.draft) "Ready for review" else "Convert to draft"))
+                                            }
+                                            if (detail.autoMerge != null) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        workspaceViewModel.setAutoMerge(pull.number, false, mergeMethod) {
+                                                            viewModel.select(RepoSection.Pulls)
+                                                        }
+                                                    },
+                                                    enabled = !workspace.loading
+                                                ) { Text(tr("Turn off auto-merge")) }
+                                            } else {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        workspaceViewModel.setAutoMerge(pull.number, true, mergeMethod) {
+                                                            viewModel.select(RepoSection.Pulls)
+                                                        }
+                                                    },
+                                                    enabled = !workspace.loading && !detail.draft
+                                                ) { Text(tr("Turn on auto-merge")) }
+                                            }
+                                        }
+                                        if (detail.autoMerge == null && !detail.draft) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                FilterChip(selected = mergeMethod == "merge", onClick = { mergeMethod = "merge" }, label = { Text(tr("Merge")) })
+                                                FilterChip(selected = mergeMethod == "squash", onClick = { mergeMethod = "squash" }, label = { Text(tr("Squash")) })
+                                                FilterChip(selected = mergeMethod == "rebase", onClick = { mergeMethod = "rebase" }, label = { Text(tr("Rebase")) })
+                                            }
+                                        }
+                                        Text(
+                                            tr(
+                                                if (detail.draft) {
+                                                    "Draft pull requests cannot use auto-merge. Mark it ready for review first."
+                                                } else {
+                                                    "Auto-merge needs Allow auto-merge turned on in the repository settings and write access. If GitHub refuses, the real reason is shown here."
+                                                }
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }

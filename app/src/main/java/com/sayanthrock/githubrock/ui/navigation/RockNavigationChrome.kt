@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,18 +92,22 @@ import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
+import kotlinx.coroutines.launch
 
 /** Bottom space scrollable content must reserve so its last item can scroll
  * clear of the floating bar, while the content itself fills the whole screen
  * and scrolls underneath the transparent bar (no background band). */
 val LocalNavigationBottomInset = staticCompositionLocalOf { 0.dp }
 
-/** Exact footprint of the floating bar capsule (height + its own insets). */
+/** Footprint of the floating bottom container: search pill row (52.dp)
+ * + gap + container padding + bar capsule. Content reserves this much
+ * bottom space so the last item can scroll clear of the whole container,
+ * search pill included. */
 internal fun navigationBarFootprint(style: NavigationBarStyle): Dp = when (style) {
     NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
     NavigationBarStyle.DotIndicator -> 72.dp
     else -> 82.dp
-}
+} + 74.dp
 
 internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Home,
@@ -759,26 +765,49 @@ private fun NavSearchRow(
     var platform by remember { mutableStateOf("All") }
     var expanded by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Scrolling shrinks the pill but it must never disappear: compact is
+    // 48.dp (a full touch target, icon + text still readable), normal is
+    // 52.dp and tapping search expands to 60.dp with animation. When the
+    // user scrolls again the expanded state resets so it shrinks back.
+    LaunchedEffect(compact) {
+        if (compact) expanded = false
+    }
     val rowHeight by animateDpAsState(
         targetValue = when {
             expanded -> 60.dp
-            compact -> 42.dp
+            compact -> 48.dp
             else -> 52.dp
         },
         animationSpec = tween(if (reduceMotion) 0 else 260),
         label = "nav-search-height"
     )
     Row(
-        modifier = Modifier.fillMaxWidth().height(rowHeight),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).height(rowHeight),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            onClick = { expanded = true; onSearch() },
+            onClick = {
+                // Expand first so the animation is actually seen, then open
+                // search. Previously navigation happened in the same frame,
+                // so the expand animation never showed on the phone.
+                if (expanded || reduceMotion) {
+                    expanded = true
+                    onSearch()
+                } else {
+                    expanded = true
+                    scope.launch {
+                        kotlinx.coroutines.delay(260)
+                        onSearch()
+                    }
+                }
+            },
             modifier = Modifier.weight(1f).fillMaxHeight(),
             shape = RoundedCornerShape(percent = 50),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -792,7 +821,11 @@ private fun NavSearchRow(
                 )
                 Text(
                     tr("Search repo, developer..."),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (compact && !expanded) {
+                        MaterialTheme.typography.bodyMedium
+                    } else {
+                        MaterialTheme.typography.bodyLarge
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -62,7 +62,9 @@ import com.sayanthrock.githubrock.data.repository.offlineSavedCopyLabel
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.CommentDraftKey
 import kotlinx.coroutines.flow.first
+import com.sayanthrock.githubrock.data.repository.IssueHierarchy
 import com.sayanthrock.githubrock.data.repository.IssueOrganiseOptions
+import com.sayanthrock.githubrock.data.repository.RelatedIssue
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -92,6 +94,12 @@ data class IssuesUiState(
     val artifactsLoading: Boolean = false,
     val artifactsError: String? = null,
     val commentDraft: String = "",
+    val pinnedIssues: List<RelatedIssue> = emptyList(),
+    val pinnedLoading: Boolean = false,
+    val pinnedError: String? = null,
+    val hierarchy: IssueHierarchy = IssueHierarchy(),
+    val hierarchyLoading: Boolean = false,
+    val hierarchyError: String? = null,
     val error: String? = null,
     /** Set when the list shows a saved offline copy instead of live data. */
     val offlineSavedAtEpochMillis: Long? = null
@@ -109,7 +117,7 @@ class IssuesViewModel @Inject constructor(
     private val _state = MutableStateFlow(IssuesUiState())
     val state = _state.asStateFlow()
 
-    init { load(IssueListState.OPEN) }
+    init { load(IssueListState.OPEN); loadPinned() }
 
     fun select(state: IssueListState) {
         _state.update { it.copy(selected = state, selectedIssue = null, comments = emptyList(), commentDraft = "") }
@@ -121,6 +129,7 @@ class IssuesViewModel @Inject constructor(
             it.copy(
                 selectedIssue = issue, comments = emptyList(), commentsLoading = true,
                 artifacts = emptyList(), artifactsLoading = true, artifactsError = null,
+                hierarchy = IssueHierarchy(), hierarchyLoading = true, hierarchyError = null,
                 commentDraft = "", error = null
             )
         }
@@ -130,6 +139,7 @@ class IssuesViewModel @Inject constructor(
                 .onFailure { error -> _state.update { if (it.selectedIssue?.number == issue.number) it.copy(commentsLoading = false, error = friendlyError(error)) else it } }
         }
         loadArtifacts(issue.number)
+        loadHierarchy(issue.number)
         // Restore an unsent draft kept on this phone, even after the app was closed.
         val draftKey = CommentDraftKey.issue(owner, repo, issue.number)
         if (draftKey != null) viewModelScope.launch {
@@ -240,6 +250,83 @@ class IssuesViewModel @Inject constructor(
         repository.addToProject(checkNotNull(_state.value.selectedIssue), project)
     }
 
+    fun loadPinned() {
+        _state.update { it.copy(pinnedLoading = true, pinnedError = null) }
+        viewModelScope.launch {
+            runCatching { repository.pinnedIssues(owner, repo) }
+                .onSuccess { pinned ->
+                    _state.update { it.copy(pinnedIssues = pinned, pinnedLoading = false) }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(pinnedLoading = false, pinnedError = friendlyError(error))
+                    }
+                }
+        }
+    }
+
+    fun isPinned(issue: GitHubIssue): Boolean =
+        _state.value.pinnedIssues.any { it.issue.number == issue.number }
+
+    fun togglePin() {
+        val issue = _state.value.selectedIssue ?: return
+        val pin = !isPinned(issue)
+        action(if (pin) "Issue pinned" else "Issue unpinned") {
+            repository.setPinned(issue, pin)
+            _state.update { it.copy(pinnedIssues = repository.pinnedIssues(owner, repo)) }
+        }
+    }
+
+    fun loadHierarchy(issueNumber: Int? = _state.value.selectedIssue?.number) {
+        val number = issueNumber ?: return
+        _state.update { it.copy(hierarchyLoading = true, hierarchyError = null) }
+        viewModelScope.launch {
+            runCatching { repository.hierarchy(owner, repo, number) }
+                .onSuccess { hierarchy ->
+                    _state.update {
+                        if (it.selectedIssue?.number == number) {
+                            it.copy(hierarchy = hierarchy, hierarchyLoading = false)
+                        } else it
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        if (it.selectedIssue?.number == number) {
+                            it.copy(hierarchyLoading = false, hierarchyError = friendlyError(error))
+                        } else it
+                    }
+                }
+        }
+    }
+
+    fun addSubIssue(reference: String) = action("Sub-issue added") {
+        val issue = checkNotNull(_state.value.selectedIssue)
+        repository.addSubIssue(owner, repo, issue, reference)
+        _state.update { it.copy(hierarchy = repository.hierarchy(owner, repo, issue.number)) }
+    }
+
+    fun removeSubIssue(child: RelatedIssue) = action("Sub-issue removed") {
+        val issue = checkNotNull(_state.value.selectedIssue)
+        repository.removeSubIssue(issue, child)
+        _state.update { it.copy(hierarchy = repository.hierarchy(owner, repo, issue.number)) }
+    }
+
+    fun isSameRepository(related: RelatedIssue): Boolean =
+        related.repositoryFullName.isBlank() ||
+            related.repositoryFullName.equals("$owner/$repo", ignoreCase = true)
+
+    /** Opens a pinned/parent/sub-issue from this repository with fresh details. */
+    fun openRelated(related: RelatedIssue) {
+        if (!isSameRepository(related)) return
+        viewModelScope.launch {
+            runCatching { repository.issue(owner, repo, related.issue.number) }
+                .onSuccess { open(it) }
+                .onFailure { error ->
+                    _state.update { it.copy(error = friendlyError(error)) }
+                }
+        }
+    }
+
     private suspend fun refreshIssue(number: Int) {
         val updated = repository.issue(owner, repo, number)
         _state.update { it.copy(selectedIssue = updated) }
@@ -254,7 +341,7 @@ class IssuesViewModel @Inject constructor(
         }
     }
 
-    fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList(), artifacts = emptyList(), artifactsError = null, commentDraft = "") }
+    fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList(), artifacts = emptyList(), artifactsError = null, hierarchy = IssueHierarchy(), hierarchyError = null, commentDraft = "") }
     fun retry() = load(_state.value.selected)
 
     private fun load(state: IssueListState) {
@@ -335,13 +422,19 @@ fun IssuesScreen(onBack: () -> Unit, viewModel: IssuesViewModel = hiltViewModel(
                     OutlinedButton(onClick = viewModel::retry) { Text(tr("Retry")) }
                 }
             }
-            if (state.loading) {
+            if (state.loading && state.issues.isEmpty()) {
                 Spacer(Modifier.size(24.dp)); AppLoadingIndicator()
-            } else if (state.issues.isEmpty() && state.error == null) {
-                Text(if (state.selected == IssueListState.OPEN) "No open issues" else "No closed issues", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.issues, key = { it.id }) { issue -> IssueCard(issue) { viewModel.open(issue) } }
+                    item { PinnedIssuesSection(state, viewModel) }
+                    if (state.loading) {
+                        item { AppLoadingIndicator(compact = true) }
+                    } else if (state.issues.isEmpty() && state.error == null) {
+                        item {
+                            Text(if (state.selected == IssueListState.OPEN) "No open issues" else "No closed issues", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    items(state.issues, key = { it.id }) { issue -> IssueCard(issue, pinned = viewModel.isPinned(issue)) { viewModel.open(issue) } }
                 }
             }
         }
@@ -349,7 +442,34 @@ fun IssuesScreen(onBack: () -> Unit, viewModel: IssuesViewModel = hiltViewModel(
 }
 
 @Composable
-private fun IssueCard(issue: GitHubIssue, onClick: () -> Unit) {
+private fun PinnedIssuesSection(state: IssuesUiState, viewModel: IssuesViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            tr("Pinned issues") + " (${state.pinnedIssues.size}/3)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        when {
+            state.pinnedLoading -> AppLoadingIndicator(compact = true)
+            state.pinnedError != null -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(state.pinnedError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = viewModel::loadPinned) { Text(tr("Retry")) }
+            }
+            state.pinnedIssues.isEmpty() -> Text(
+                tr("No pinned issues. Open an issue and choose Pin issue; pinning needs write access."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            else -> state.pinnedIssues.forEach { related ->
+                IssueCard(related.issue, pinned = true) { viewModel.openRelated(related) }
+            }
+        }
+        Spacer(Modifier.size(4.dp))
+    }
+}
+
+@Composable
+private fun IssueCard(issue: GitHubIssue, pinned: Boolean = false, onClick: () -> Unit) {
     androidx.compose.material3.Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +478,10 @@ private fun IssueCard(issue: GitHubIssue, onClick: () -> Unit) {
                     Text(issue.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("#${issue.number} · ${issue.user.login}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(issue.state.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium)
+                Column(horizontalAlignment = Alignment.End) {
+                    if (pinned) Text(tr("Pinned"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(issue.state.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium)
+                }
             }
             if (issue.labels.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { issue.labels.take(4).forEach { label -> AssistChip(onClick = {}, enabled = false, label = { Text(label.name) }) } }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -389,10 +512,19 @@ private fun IssueDetailsScreen(
                     if (issue.labels.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { issue.labels.forEach { AssistChip(onClick = {}, enabled = false, label = { Text(it.name) }) } }
                     Text("Assignees: ${issue.assignees.joinToString { it.login }.ifBlank { "None" }}", style = MaterialTheme.typography.bodySmall)
                     Text("Milestone: ${issue.milestone?.let { "#${it.number} ${it.title}" } ?: "None"}", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (viewModel.isPinned(issue)) {
+                        Text(tr("Pinned issue"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedButton(onClick = { showOrganise = true; viewModel.loadOrganiseOptions() }, enabled = !state.actionLoading) { Text(tr("Organise")) }
                         OutlinedButton(onClick = viewModel::toggleState, enabled = !state.actionLoading) {
                             Text(if (issue.state == "open") "Close issue" else "Reopen issue")
+                        }
+                        OutlinedButton(onClick = viewModel::togglePin, enabled = !state.actionLoading) {
+                            Text(if (viewModel.isPinned(issue)) tr("Unpin issue") else tr("Pin issue"))
                         }
                     }
                     state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
@@ -408,6 +540,7 @@ private fun IssueDetailsScreen(
             }
             item { ReactionRow(issue.reactions, enabled = !state.actionLoading) { viewModel.addReaction(it) } }
             item { IssueArtifactsSection(state, viewModel) }
+            item { SubIssuesSection(issue, state, viewModel) }
             item { Text("Comments (${issue.commentCount})", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             if (state.commentsLoading) item { AppLoadingIndicator(compact = true) }
             state.error?.let { message -> item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(message, color = MaterialTheme.colorScheme.error); TextButton(onClick = onRetry) { Text(tr("Retry")) } } } }
@@ -783,4 +916,100 @@ private fun ArtifactEditorDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
     )
+}
+
+@Composable
+private fun SubIssuesSection(issue: GitHubIssue, state: IssuesUiState, viewModel: IssuesViewModel) {
+    val context = LocalContext.current
+    var reference by remember(issue.number) { mutableStateOf("") }
+    val hierarchy = state.hierarchy
+
+    fun openOnGitHub(related: RelatedIssue) {
+        val url = related.url.takeIf(String::isNotBlank)
+            ?: "https://github.com/${related.repositoryFullName}/issues/${related.issue.number}"
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            tr("Sub-issues") + if (hierarchy.total > 0) {
+                " (${hierarchy.completed}/${hierarchy.total} " + tr("completed") + ")"
+            } else "",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        hierarchy.parent?.let { parent ->
+            Text(tr("Parent issue"), fontWeight = FontWeight.SemiBold)
+            RelatedIssueRow(parent, viewModel, onOpenOnGitHub = { openOnGitHub(parent) })
+        }
+        when {
+            state.hierarchyLoading -> AppLoadingIndicator(compact = true)
+            state.hierarchyError != null -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(state.hierarchyError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { viewModel.loadHierarchy() }) { Text(tr("Retry")) }
+            }
+            hierarchy.subIssues.isEmpty() -> Text(
+                tr("No sub-issues yet."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            else -> hierarchy.subIssues.forEach { child ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    RelatedIssueRow(child, viewModel, onOpenOnGitHub = { openOnGitHub(child) })
+                    TextButton(
+                        onClick = { viewModel.removeSubIssue(child) },
+                        enabled = !state.actionLoading
+                    ) { Text(tr("Remove sub-issue")) }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = reference,
+            onValueChange = { reference = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(tr("Add existing issue: number, owner/repo#12, or issue link")) }
+        )
+        Button(
+            onClick = { viewModel.addSubIssue(reference); reference = "" },
+            enabled = !state.actionLoading && reference.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(tr("Add sub-issue")) }
+        Text(
+            tr("Adding and removing need access to update both issues. An issue that already has a parent is not moved, and a parent can have at most 100 sub-issues."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun RelatedIssueRow(
+    related: RelatedIssue,
+    viewModel: IssuesViewModel,
+    onOpenOnGitHub: () -> Unit
+) {
+    val sameRepository = viewModel.isSameRepository(related)
+    androidx.compose.material3.Card(
+        onClick = { if (sameRepository) viewModel.openRelated(related) else onOpenOnGitHub() },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(related.issue.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                (if (sameRepository) "#${related.issue.number}" else "${related.repositoryFullName}#${related.issue.number}") +
+                    " · ${related.issue.user.login} · ${related.issue.state}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!sameRepository) {
+                Text(
+                    tr("In another repository; tap to open on GitHub."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }

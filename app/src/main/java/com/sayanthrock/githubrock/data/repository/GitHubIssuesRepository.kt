@@ -1,6 +1,8 @@
 package com.sayanthrock.githubrock.data.repository
 
 import com.sayanthrock.githubrock.core.model.GitHubIssue
+import com.sayanthrock.githubrock.core.model.GitHubLabel
+import com.sayanthrock.githubrock.core.model.Owner
 import com.sayanthrock.githubrock.core.model.IssueComment
 import com.sayanthrock.githubrock.core.model.IssueArtifact
 import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
@@ -17,6 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,6 +33,20 @@ data class IssueOrganiseOptions(
     val projects: List<ProjectSummary> = emptyList(),
     val projectError: String? = null,
     val optionsError: String? = null
+)
+
+/** An issue reached through pinned issues, a parent, or sub-issues. */
+data class RelatedIssue(
+    val issue: GitHubIssue,
+    val repositoryFullName: String = "",
+    val url: String = ""
+)
+
+data class IssueHierarchy(
+    val parent: RelatedIssue? = null,
+    val subIssues: List<RelatedIssue> = emptyList(),
+    val total: Int = 0,
+    val completed: Int = 0
 )
 
 @Singleton
@@ -136,6 +153,150 @@ class GitHubIssuesRepository @Inject constructor(
         }
     }
 
+    /**
+     * Pinned issues for this repository (GitHub allows at most 3), read with
+     * the GraphQL `pinnedIssues` connection. GraphQL needs a signed-in
+     * account, so guest mode gets an honest message instead of a fake list.
+     */
+    suspend fun pinnedIssues(owner: String, repo: String): List<RelatedIssue> =
+        withContext(Dispatchers.IO) {
+            requireGraphQlSignedIn("Pinned issues")
+            val query = "query { repository(owner: \"${safeGraphQlName(owner, "owner")}\", " +
+                "name: \"${safeGraphQlName(repo, "repository")}\") " +
+                "{ pinnedIssues(first: 3) { nodes { issue { $GRAPHQL_ISSUE_FIELDS } } } } }"
+            parsePinnedIssues(graphQl(query, "Pinned issues could not be loaded."))
+        }
+
+    /** Pin or unpin this issue. GitHub requires write access and allows 3 pins. */
+    suspend fun setPinned(issue: GitHubIssue, pinned: Boolean) {
+        requireSignedIn()
+        val nodeId = issue.nodeId.takeIf { GRAPHQL_NODE_ID.matches(it) }
+            ?: throw IllegalStateException(
+                "This issue cannot be pinned yet. Refresh the issue list and try again."
+            )
+        withContext(Dispatchers.IO) {
+            val mutation = if (pinned) "pinIssue" else "unpinIssue"
+            val query = "mutation { $mutation(input: {issueId: \"$nodeId\"}) { issue { number } } }"
+            graphQl(
+                query,
+                if (pinned) {
+                    "GitHub did not pin this issue. Pinning needs write access to the " +
+                        "repository, and at most 3 issues can be pinned."
+                } else {
+                    "GitHub did not unpin this issue. Unpinning needs write access " +
+                        "to the repository."
+                }
+            )
+        }
+    }
+
+    /** Parent issue, sub-issues and completion summary for one issue. */
+    suspend fun hierarchy(owner: String, repo: String, issueNumber: Int): IssueHierarchy =
+        withContext(Dispatchers.IO) {
+            requireGraphQlSignedIn("Sub-issues")
+            val query = "query { repository(owner: \"${safeGraphQlName(owner, "owner")}\", " +
+                "name: \"${safeGraphQlName(repo, "repository")}\") " +
+                "{ issue(number: $issueNumber) { parent { $GRAPHQL_ISSUE_FIELDS } " +
+                "subIssues(first: 100) { totalCount nodes { $GRAPHQL_ISSUE_FIELDS } } " +
+                "subIssuesSummary { total completed } } } }"
+            parseIssueHierarchy(graphQl(query, "Sub-issues could not be loaded."))
+                ?: throw IllegalStateException(
+                    "GitHub could not find issue #$issueNumber, or your account cannot access it."
+                )
+        }
+
+    /**
+     * Add an existing issue as a sub-issue. [reference] is an issue number in
+     * this repository, `owner/repo#12`, or a github.com issue link. An issue
+     * that already has a parent is not moved; GitHub's error is shown as-is.
+     */
+    suspend fun addSubIssue(
+        owner: String,
+        repo: String,
+        parent: GitHubIssue,
+        reference: String
+    ) {
+        requireSignedIn()
+        val (childOwner, childRepo, childNumber) =
+            parseIssueReference(reference, owner, repo)
+                ?: throw IllegalStateException(
+                    "Type an issue number, owner/repo#12, or a github.com issue link."
+                )
+        check(childNumber != parent.number || childOwner != owner || childRepo != repo) {
+            "An issue cannot be its own sub-issue."
+        }
+        withContext(Dispatchers.IO) {
+            val parentNodeId = parent.nodeId.takeIf { GRAPHQL_NODE_ID.matches(it) }
+                ?: api.issue(owner, repo, parent.number).nodeId
+            check(GRAPHQL_NODE_ID.matches(parentNodeId)) {
+                "This issue cannot take sub-issues yet. Refresh and try again."
+            }
+            val childQuery = "query { repository(owner: \"${safeGraphQlName(childOwner, "owner")}\", " +
+                "name: \"${safeGraphQlName(childRepo, "repository")}\") " +
+                "{ issue(number: $childNumber) { id } } }"
+            val childData = graphQl(
+                childQuery,
+                "Issue $childOwner/$childRepo#$childNumber could not be found."
+            )
+            val childNodeId = childData?.get("repository")?.jsonObject
+                ?.get("issue")?.let { runCatching { it.jsonObject }.getOrNull() }
+                ?.get("id")?.jsonPrimitive?.contentOrNull
+                ?: throw IllegalStateException(
+                    "Issue $childOwner/$childRepo#$childNumber was not found, or your " +
+                        "account cannot access it. Pull requests cannot be sub-issues."
+                )
+            val mutation = "mutation { addSubIssue(input: {issueId: \"$parentNodeId\", " +
+                "subIssueId: \"$childNodeId\"}) { subIssue { number } } }"
+            graphQl(
+                mutation,
+                "GitHub did not add the sub-issue. Adding needs access to update " +
+                    "both issues, the sub-issue must not already have a parent, and a " +
+                    "parent can have at most 100 sub-issues."
+            )
+        }
+    }
+
+    /** Remove a sub-issue from its parent. The issue itself is not deleted. */
+    suspend fun removeSubIssue(parent: GitHubIssue, child: RelatedIssue) {
+        requireSignedIn()
+        val parentNodeId = parent.nodeId.takeIf { GRAPHQL_NODE_ID.matches(it) }
+            ?: throw IllegalStateException("Refresh the issue and try again.")
+        val childNodeId = child.issue.nodeId.takeIf { GRAPHQL_NODE_ID.matches(it) }
+            ?: throw IllegalStateException("Refresh the sub-issues and try again.")
+        withContext(Dispatchers.IO) {
+            val mutation = "mutation { removeSubIssue(input: {issueId: \"$parentNodeId\", " +
+                "subIssueId: \"$childNodeId\"}) { subIssue { number } } }"
+            graphQl(
+                mutation,
+                "GitHub did not remove the sub-issue. Removing needs access " +
+                    "to update both issues."
+            )
+        }
+    }
+
+    private fun requireGraphQlSignedIn(feature: String) {
+        check(!tokenStore.guestMode() && tokenStore.read() != null) {
+            "$feature use the GitHub GraphQL API, which needs a signed-in account. " +
+                "Guest mode cannot load them; sign in with GitHub to see them."
+        }
+    }
+
+    private fun safeGraphQlName(value: String, label: String): String {
+        check(GRAPHQL_NAME.matches(value)) { "Invalid $label name." }
+        return value
+    }
+
+    /** Runs one GraphQL operation and surfaces GitHub's own error message. */
+    private suspend fun graphQl(query: String, failureHint: String): JsonObject? {
+        val response = graphQlApi.query(GraphQlRequest(query))
+        check(response.errors.isEmpty()) {
+            val detail = response.errors.map { it.message }.filter(String::isNotBlank)
+                .joinToString("; ")
+            if (detail.isBlank()) failureHint else "$failureHint GitHub said: $detail"
+        }
+        return response.data
+    }
+
     private suspend fun loadProjects(owner: String, repo: String): List<ProjectSummary> {
         val safeOwner = owner.replace("\"", "")
         val safeRepo = repo.replace("\"", "")
@@ -230,6 +391,12 @@ class GitHubIssuesRepository @Inject constructor(
 
     companion object {
         val REACTIONS = setOf("+1", "-1", "laugh", "confused", "heart", "hooray", "rocket", "eyes")
+        private val GRAPHQL_NAME = Regex("[A-Za-z0-9_.-]+")
+        private val GRAPHQL_NODE_ID = Regex("[A-Za-z0-9_=-]+")
+        private const val GRAPHQL_ISSUE_FIELDS =
+            "id databaseId number title state url updatedAt author { login } " +
+                "comments { totalCount } labels(first: 10) { nodes { name color } } " +
+                "repository { nameWithOwner }"
     }
 }
 
@@ -243,4 +410,101 @@ internal fun parseProjects(data: JsonObject?): List<ProjectSummary> {
         val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
         ProjectSummary(id, title, obj["number"]?.jsonPrimitive?.intOrNull ?: 0)
     }
+}
+
+internal fun parsePinnedIssues(data: JsonObject?): List<RelatedIssue> {
+    val nodes = data?.get("repository")?.jsonObject
+        ?.get("pinnedIssues")?.jsonObject
+        ?.get("nodes")?.jsonArray ?: return emptyList()
+    return nodes.mapNotNull { node ->
+        val issue = runCatching { node.jsonObject["issue"]?.jsonObject }.getOrNull()
+            ?: return@mapNotNull null
+        parseRelatedIssue(issue)
+    }
+}
+
+internal fun parseIssueHierarchy(data: JsonObject?): IssueHierarchy? {
+    val issue = data?.get("repository")?.jsonObject
+        ?.get("issue")?.let { runCatching { it.jsonObject }.getOrNull() }
+        ?: return null
+    val parent = issue["parent"]?.let { runCatching { it.jsonObject }.getOrNull() }
+        ?.let(::parseRelatedIssue)
+    val subIssues = issue["subIssues"]?.jsonObject
+        ?.get("nodes")?.jsonArray
+        ?.mapNotNull { node ->
+            runCatching { node.jsonObject }.getOrNull()?.let(::parseRelatedIssue)
+        }
+        ?: emptyList()
+    val summary = issue["subIssuesSummary"]?.let { runCatching { it.jsonObject }.getOrNull() }
+    return IssueHierarchy(
+        parent = parent,
+        subIssues = subIssues,
+        total = summary?.get("total")?.jsonPrimitive?.intOrNull ?: subIssues.size,
+        completed = summary?.get("completed")?.jsonPrimitive?.intOrNull
+            ?: subIssues.count { it.issue.state == "closed" }
+    )
+}
+
+internal fun parseRelatedIssue(obj: JsonObject): RelatedIssue? {
+    val number = obj["number"]?.jsonPrimitive?.intOrNull ?: return null
+    val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return null
+    val labels = obj["labels"]?.jsonObject?.get("nodes")?.jsonArray
+        ?.mapNotNull { node ->
+            val label = runCatching { node.jsonObject }.getOrNull()
+                ?: return@mapNotNull null
+            val name = label["name"]?.jsonPrimitive?.contentOrNull
+                ?: return@mapNotNull null
+            GitHubLabel(name, label["color"]?.jsonPrimitive?.contentOrNull.orEmpty())
+        }
+        ?: emptyList()
+    val author = obj["author"]?.let { runCatching { it.jsonObject }.getOrNull() }
+        ?.get("login")?.jsonPrimitive?.contentOrNull
+    return RelatedIssue(
+        issue = GitHubIssue(
+            id = obj["databaseId"]?.jsonPrimitive?.longOrNull ?: number.toLong(),
+            nodeId = obj["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+            number = number,
+            title = title,
+            state = obj["state"]?.jsonPrimitive?.contentOrNull?.lowercase() ?: "open",
+            user = Owner(author?.takeIf(String::isNotBlank) ?: "unknown"),
+            labels = labels,
+            commentCount = obj["comments"]?.jsonObject
+                ?.get("totalCount")?.jsonPrimitive?.intOrNull ?: 0,
+            updatedAt = obj["updatedAt"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        ),
+        repositoryFullName = obj["repository"]?.jsonObject
+            ?.get("nameWithOwner")?.jsonPrimitive?.contentOrNull.orEmpty(),
+        url = obj["url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    )
+}
+
+/**
+ * Parses `12`, `#12`, `owner/repo#12` and github.com issue links into
+ * (owner, repository, number). Returns null for anything else, including
+ * pull-request links, which cannot be sub-issues.
+ */
+internal fun parseIssueReference(
+    reference: String,
+    defaultOwner: String,
+    defaultRepo: String
+): Triple<String, String, Int>? {
+    val text = reference.trim()
+    val name = "[A-Za-z0-9_.-]+"
+    Regex("""^https?://github\.com/($name)/($name)/issues/(\d+)(?:[/?#].*)?$""")
+        .matchEntire(text)?.let { match ->
+            val number = match.groupValues[3].toIntOrNull()?.takeIf { it > 0 }
+                ?: return null
+            return Triple(match.groupValues[1], match.groupValues[2], number)
+        }
+    Regex("""^($name)/($name)#(\d+)$""").matchEntire(text)?.let { match ->
+        val number = match.groupValues[3].toIntOrNull()?.takeIf { it > 0 }
+            ?: return null
+        return Triple(match.groupValues[1], match.groupValues[2], number)
+    }
+    Regex("""^#?(\d+)$""").matchEntire(text)?.let { match ->
+        val number = match.groupValues[1].toIntOrNull()?.takeIf { it > 0 }
+            ?: return null
+        return Triple(defaultOwner, defaultRepo, number)
+    }
+    return null
 }
