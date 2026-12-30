@@ -66,6 +66,12 @@ interface GitHubRestApi {
     @GET("search/issues") suspend fun searchIssues(@Query("q") query: String, @Query("sort") sort: String = "updated", @Query("order") order: String = "desc", @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): IssueSearchResponse
     @GET("search/commits") suspend fun searchCommits(@Query("q") query: String, @Query("sort") sort: String = "committer-date", @Query("order") order: String = "desc", @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): CommitSearchResponse
     @GET("repos/{owner}/{repo}/contributors") suspend fun contributors(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<com.sayanthrock.githubrock.core.model.Contributor>
+    // Repository traffic (last 14 days). GitHub requires push access, so
+    // these return Response: a refusal is shown honestly, never as zeroes.
+    @GET("repos/{owner}/{repo}/traffic/views") suspend fun trafficViews(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per") per: String = "day"): Response<TrafficViews>
+    @GET("repos/{owner}/{repo}/traffic/clones") suspend fun trafficClones(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per") per: String = "day"): Response<TrafficClones>
+    @GET("repos/{owner}/{repo}/traffic/popular/paths") suspend fun trafficPopularPaths(@Path("owner") owner: String, @Path("repo") repo: String): Response<List<PopularPath>>
+    @GET("repos/{owner}/{repo}/traffic/popular/referrers") suspend fun trafficPopularReferrers(@Path("owner") owner: String, @Path("repo") repo: String): Response<List<PopularReferrer>>
     @GET("repos/{owner}/{repo}/readme") suspend fun readme(@Path("owner") owner: String, @Path("repo") repo: String, @Query("ref") ref: String? = null): ContentEntry
     @GET("repos/{owner}/{repo}/contents/{path}") suspend fun contents(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Query("ref") ref: String? = null): List<ContentEntry>
     @GET("repos/{owner}/{repo}/contents/{path}") suspend fun file(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "path", encoded = true) path: String, @Query("ref") ref: String? = null): ContentEntry

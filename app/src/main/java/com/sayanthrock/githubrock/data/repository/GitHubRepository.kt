@@ -587,6 +587,52 @@ class GitHubRepository @Inject constructor(
     suspend fun releases(owner: String, repo: String) = api.releases(owner, repo)
     suspend fun contributors(owner: String, repo: String) = api.contributors(owner, repo, perPage = 100)
 
+    /**
+     * Real Insights: 14-day views/clones, popular pages/referrers and
+     * contributors. Traffic needs push (admin/write) access on GitHub; when
+     * GitHub refuses, the traffic fields stay null and [RepositoryInsights.trafficError]
+     * explains it — numbers are never invented. Contributors are public and
+     * still load. Each part is isolated so one failure hides nothing else.
+     */
+    suspend fun repositoryInsights(owner: String, repo: String): RepositoryInsights =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                val views = async { runCatchingPreservingCancellation { api.trafficViews(owner, repo) }.getOrNull() }
+                val clones = async { runCatchingPreservingCancellation { api.trafficClones(owner, repo) }.getOrNull() }
+                val paths = async { runCatchingPreservingCancellation { api.trafficPopularPaths(owner, repo) }.getOrNull() }
+                val referrers = async { runCatchingPreservingCancellation { api.trafficPopularReferrers(owner, repo) }.getOrNull() }
+                val contributors = async {
+                    runCatchingPreservingCancellation { api.contributors(owner, repo, perPage = 100) }
+                }
+                val viewsResponse = views.await()
+                val clonesResponse = clones.await()
+                val pathsResponse = paths.await()
+                val referrersResponse = referrers.await()
+                val contributorsResult = contributors.await()
+                val failedCode = listOf(
+                    viewsResponse?.code(), clonesResponse?.code(),
+                    pathsResponse?.code(), referrersResponse?.code()
+                ).firstOrNull { it != null && it !in 200..299 }
+                RepositoryInsights(
+                    views = viewsResponse?.takeIf { it.isSuccessful }?.body(),
+                    clones = clonesResponse?.takeIf { it.isSuccessful }?.body(),
+                    popularPaths = pathsResponse?.takeIf { it.isSuccessful }?.body().orEmpty(),
+                    popularReferrers = referrersResponse?.takeIf { it.isSuccessful }?.body().orEmpty(),
+                    contributors = contributorsResult.getOrDefault(emptyList()),
+                    trafficError = when {
+                        failedCode != null -> RepositoryInsightsPolicy.trafficErrorMessage(failedCode)
+                        viewsResponse == null || clonesResponse == null ||
+                            pathsResponse == null || referrersResponse == null ->
+                            "Traffic could not be loaded. Check your connection, then try again."
+                        else -> null
+                    },
+                    contributorsError = contributorsResult.exceptionOrNull()?.let {
+                        it.message ?: "Contributors could not be loaded."
+                    }
+                )
+            }
+        }
+
     suspend fun dispatch(
         owner: String,
         repo: String,

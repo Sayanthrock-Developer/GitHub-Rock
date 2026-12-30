@@ -35,6 +35,10 @@ creation helpers (gitignore templates, licenses list).
 - Actions: artifacts list/delete, caches, secrets list (names only),
   variables list, rerun failed jobs.
 - Releases: release assets list.
+- Repository Insights: traffic views/clones (14 days), popular paths and
+  popular referrers (`GET /repos/{owner}/{repo}/traffic/...`, push access
+  required — refusal is shown honestly, never as invented zeroes), plus
+  contributors.
 
 These use the Sayanth Rock Mobile GitHub App permissions already granted on
 the public registration where applicable. Responses are exposed as JSON at
