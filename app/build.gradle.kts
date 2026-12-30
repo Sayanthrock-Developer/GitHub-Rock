@@ -55,6 +55,7 @@ val firebaseAppId = sequenceOf(gsClientInfo?.get("mobilesdk_app_id") as? String,
 val firebaseApiKey = sequenceOf(gsFirstApiKey, localProperties.getProperty("FIREBASE_API_KEY"), System.getenv("FIREBASE_API_KEY"), providers.gradleProperty("FIREBASE_API_KEY").orNull).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 val configuredVersionName = providers.gradleProperty("GITHUB_ROCK_VERSION_NAME").orNull?.trim()?.takeIf(String::isNotBlank) ?: "0.1.0"
 val configuredVersionCode = providers.gradleProperty("GITHUB_ROCK_VERSION_CODE").orNull?.toIntOrNull()?.takeIf { it > 0 } ?: 1
+val configuredAbiFilter = providers.gradleProperty("GITHUB_ROCK_ABI_FILTER").orNull?.trim()?.takeIf(String::isNotBlank)
 val gitCommit = sequenceOf(System.getenv("GITHUB_SHA"), providers.gradleProperty("GITHUB_SHA").orNull).firstOrNull { !it.isNullOrBlank() } ?: "local"
 val gitRef = sequenceOf(System.getenv("GITHUB_REF_NAME"), providers.gradleProperty("GITHUB_REF_NAME").orNull).firstOrNull { !it.isNullOrBlank() } ?: "local"
 val buildTimestampUtc = System.getenv("GITHUB_RUN_STARTED_AT")?.takeIf { it.isNotBlank() } ?: Instant.now().toString()
@@ -68,6 +69,13 @@ android {
         targetSdk = 36
         versionCode = configuredVersionCode
         versionName = configuredVersionName
+        // Optional single-ABI build (e.g. arm64-v8a) for the release workflow.
+        // Unset = universal APK with every ABI, exactly as before. The arm64
+        // APK keeps the same versionCode as universal so users can switch
+        // between them and future universal updates still install.
+        if (configuredAbiFilter != null) {
+            ndk { abiFilters += configuredAbiFilter }
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("String", "GITHUB_CLIENT_ID", quotedBuildConfig(githubClientId))
@@ -101,9 +109,9 @@ android {
         signingConfigs.create("githubRelease") { storeFile = file(keystorePath); storePassword = System.getenv("GITHUB_ROCK_KEYSTORE_PASSWORD"); keyAlias = System.getenv("GITHUB_ROCK_KEY_ALIAS"); keyPassword = System.getenv("GITHUB_ROCK_KEY_PASSWORD"); enableV1Signing = true; enableV2Signing = true; enableV3Signing = true }
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("githubRelease")
     }
-    // GitHub Rock distributes one installable APK rather than ABI-specific APKs.
-    // Keep ABI splitting explicitly disabled so future Gradle/AGP changes cannot
-    // silently turn the release into arm/x86 split artifacts.
+    // ABI splitting stays disabled: the release workflow builds the universal
+    // APK first, then a separate arm64-v8a APK via GITHUB_ROCK_ABI_FILTER.
+    // Both keep the same versionCode and signing certificate.
     splits {
         abi {
             isEnable = false
