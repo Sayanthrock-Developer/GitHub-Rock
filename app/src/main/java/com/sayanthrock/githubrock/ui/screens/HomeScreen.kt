@@ -973,6 +973,7 @@ private fun HomeMyPublicToggle(showMy: Boolean, onShowMy: (Boolean) -> Unit) {
  * Touch/swipe pauses it; system reduced-motion (animator scale 0) disables
  * auto-advance. Manual swipe always works.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeFeaturedCarousel(
     repositories: List<GitHubRepositoryModel>,
