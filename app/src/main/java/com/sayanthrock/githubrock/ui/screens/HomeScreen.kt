@@ -997,7 +997,7 @@ private fun HomeFeaturedCarousel(
             kotlinx.coroutines.delay(4000)
             if (!pagerState.isScrollInProgress) {
                 val next = (pagerState.currentPage + 1) % repositories.size
-                runCatching { pagerState.animateScrollToPage(next) }
+                pagerState.animateScrollToPage(next)
             }
         }
     }

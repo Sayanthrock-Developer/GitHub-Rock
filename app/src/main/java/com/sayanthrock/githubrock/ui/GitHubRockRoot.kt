@@ -216,12 +216,12 @@ fun GitHubRockRoot(
             }
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
-                var navCompact by remember { mutableStateOf(false) }
+                val navCompactState = remember { mutableStateOf(false) }
                 val navScrollConnection = remember {
                     object : NestedScrollConnection {
                         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                            if (available.y < -6f) navCompact = true
-                            else if (available.y > 6f) navCompact = false
+                            if (available.y < -6f) navCompactState.value = true
+                            else if (available.y > 6f) navCompactState.value = false
                             return Offset.Zero
                         }
                     }
@@ -242,7 +242,7 @@ fun GitHubRockRoot(
                                 // graph under the user.
                                 MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
                             }
-                            if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount, compactOnScroll = navCompact)
+                            if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount, compactOnScroll = navCompactState.value)
                         }
                     }
                 }
