@@ -89,19 +89,22 @@ class GitHubNotificationManager @Inject constructor(
     }
 
     /**
-     * Tapping one notification opens its exact repository inside the app
-     * (the existing `githubrock://repo/{owner}/{repo}` deep link), not just
-     * the inbox. The subject type/URL ride along as extras for the exact
-     * issue/pull-request subject; there is no native issue/PR deep-link
-     * route yet, so the repository is the deepest in-app destination that
-     * really exists today. Falls back to the inbox if the repository name
-     * is somehow malformed.
+     * Tapping one notification opens the exact native section inside the
+     * app: issue -> Issues, pull request -> Pull Requests, release ->
+     * Releases, discussion/commit -> Code, otherwise the repository.
+     * Browser is never used here; the inbox is only the fallback when the
+     * repository name is malformed.
      */
     private fun notificationIntent(notification: GitHubNotification): PendingIntent {
         val owner = notification.repository.owner.login.trim()
         val repo = notification.repository.name.trim()
+        val section = NotificationDeepLink.sectionFor(notification.subject.type, notification.subject.url)
         val uri = if (owner.isNotBlank() && repo.isNotBlank()) {
-            "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}"
+            if (section != null) {
+                "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}/$section"
+            } else {
+                "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}"
+            }
         } else {
             "githubrock://notifications"
         }
@@ -140,5 +143,22 @@ class GitHubNotificationManager @Inject constructor(
         const val EXTRA_SUBJECT_TYPE = "github_notification_subject_type"
         const val EXTRA_SUBJECT_URL = "github_notification_subject_url"
         const val SUMMARY_ID = 0x47484E01
+    }
+}
+
+/** Pure subject -> native section mapping, unit-testable without Android. */
+object NotificationDeepLink {
+    fun sectionFor(subjectType: String?, subjectUrl: String?): String? {
+        val type = subjectType.orEmpty()
+        val url = subjectUrl.orEmpty()
+        return when {
+            type.equals("Issue", true) || url.contains("/issues/") -> "issues"
+            type.equals("PullRequest", true) || url.contains("/pulls/") -> "pulls"
+            type.equals("Release", true) || url.contains("/releases/") -> "releases"
+            type.equals("Discussion", true) || url.contains("/discussions/") -> "code"
+            type.equals("Commit", true) || url.contains("/commits/") -> "code"
+            type.equals("CheckSuite", true) || url.contains("/check-suites/") -> "actions"
+            else -> null
+        }
     }
 }

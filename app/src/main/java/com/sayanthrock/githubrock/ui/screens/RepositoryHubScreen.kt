@@ -79,6 +79,7 @@ fun RepositoryHubScreen(
     repository: GitHubRepositoryModel?,
     onBack: () -> Unit,
     initialTag: String? = null,
+    initialSectionName: String? = null,
     viewModel: RepositoryHubViewModel = hiltViewModel(),
     downloadsViewModel: DownloadsViewModel = hiltViewModel(),
     installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel()
@@ -90,6 +91,22 @@ fun RepositoryHubScreen(
     val scope = rememberCoroutineScope()
     var workspacePage by rememberSaveable { mutableStateOf("overview") }
     var nativeSectionName by rememberSaveable { mutableStateOf<String?>(null) }
+    // Notification / search deep link: open the exact native section
+    // (issues, pulls, releases, actions, code) inside the app.
+    LaunchedEffect(initialSectionName) {
+        val section = when (initialSectionName?.lowercase()) {
+            "issues" -> RepoSection.Issues
+            "pulls", "pull" -> RepoSection.Pulls
+            "releases", "release" -> RepoSection.Releases
+            "actions" -> RepoSection.Actions
+            "code", "commits", "commit", "discussions", "discussion" -> RepoSection.Code
+            else -> null
+        }
+        if (section != null) {
+            nativeSectionName = section.name
+            workspacePage = "manager"
+        }
+    }
     val nativeSection = RepoSection.entries.firstOrNull { it.name == nativeSectionName }
     var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
     var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }

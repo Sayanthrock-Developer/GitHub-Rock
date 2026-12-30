@@ -81,14 +81,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private enum class ExploreCategory(val title: String, val keywords: Set<String>) {
-    All("All", emptySet()),
-    AI("AI", setOf("ai", "artificial intelligence", "machine learning", "llm", "gpt", "neural")),
-    Privacy("Privacy", setOf("privacy", "encryption", "encrypted", "vpn", "password", "security")),
-    Networking("Networking", setOf("network", "server", "ssh", "proxy", "http", "socket")),
-    Media("Media", setOf("photo", "image", "video", "camera", "audio", "music")),
-    Developer("Developer", setOf("developer", "github", "git", "android", "kotlin", "compose", "sdk", "build")),
-    Utilities("Utilities", setOf("utility", "tool", "manager", "battery", "screen", "qr")),
+private enum class ExploreCategory(val title: String, val keywords: Set<String>, val globalQuery: String) {
+    All("All", emptySet(), ""),
+    AI("AI", setOf("ai", "artificial intelligence", "machine learning", "llm", "gpt", "neural"), "topic:artificial-intelligence"),
+    Privacy("Privacy", setOf("privacy", "encryption", "encrypted", "vpn", "password", "security"), "topic:privacy"),
+    Networking("Networking", setOf("network", "server", "ssh", "proxy", "http", "socket"), "topic:networking"),
+    Media("Media", setOf("photo", "image", "video", "camera", "audio", "music"), "topic:media"),
+    Developer("Developer", setOf("developer", "github", "git", "android", "kotlin", "compose", "sdk", "build"), "topic:developer-tools"),
+    Utilities("Utilities", setOf("utility", "tool", "manager", "battery", "screen", "qr"), "topic:utilities"),
+    Games("Games", setOf("game", "games", "gaming"), "topic:game"),
+    Education("Education", setOf("education", "learning", "course", "tutorial"), "topic:education"),
+    Health("Health", setOf("health", "fitness", "medical"), "topic:health"),
+    Finance("Finance", setOf("finance", "banking", "crypto", "wallet"), "topic:finance"),
+    Automation("Automation", setOf("automation", "workflow", "bot", "script"), "topic:automation"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -417,7 +422,19 @@ fun ExploreScreen(
                         RockFilterPill(
                             selected = selectedCategory == category,
                             label = category.title,
-                            onClick = { selectedCategory = category }
+                            onClick = {
+                                selectedCategory = category
+                                // Global category: search all of GitHub by
+                                // topic, not only the already-loaded list.
+                                // All restores the normal Explore feed.
+                                if (category == ExploreCategory.All) {
+                                    query = ""
+                                    viewModel.search("")
+                                } else {
+                                    query = category.globalQuery
+                                    viewModel.search(category.globalQuery)
+                                }
+                            }
                         )
                     }
                 }

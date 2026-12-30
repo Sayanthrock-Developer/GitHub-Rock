@@ -284,6 +284,9 @@ fun MainNavigationV2(
                     onBack = navController::safeNavigateUp,
                     onOpenRepository = openRepo,
                     onOpenOwner = { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
+                    onOpenRepoSection = { owner, repo, section ->
+                        navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}") { launchSingleTop = true }
+                    },
                     currentLogin = state.profile?.login
                 )
             }
@@ -426,6 +429,13 @@ fun MainNavigationV2(
             composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::safeNavigateUp) }
             composable("repo/{owner}/{repo}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}" }, navDeepLink { uriPattern = "https://github.com/{owner}/{repo}" })) { e ->
                 RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::safeNavigateUp)
+            }
+            composable("repo/{owner}/{repo}/{section}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}/{section}" })) { e ->
+                RepositoryHubScreen(
+                    buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") },
+                    navController::safeNavigateUp,
+                    initialSectionName = e.arguments?.getString("section")
+                )
             }
             composable("build/{owner}/{repo}/{runId}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://build/{owner}/{repo}/{runId}" })) { e ->
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,
