@@ -1,6 +1,6 @@
 {
-  "version": "0.3.8",
+  "version": "0.3.9",
   "prerelease": false,
   "public": true,
-  "note": "GitHub Rock v0.3.8 above v0.3.7. Included merged PRs: #610 safer login scopes, #611 native Gists, #613 smaller and neater layers, #615 download progress details, and #616 installed-app scan with linked update list. Not included: draft PR #612 setup redesign and draft PR #614 repository link search, which are still awaiting a merge decision. Phone test is still needed after publish: the earlier crash is not proven fixed on the phone yet."
+  "note": "GitHub Rock v0.3.9 above v0.3.8. Included merged PR #620: Search all GitHub from Explore and the bottom search pill, repository-link search, global topic categories, Home My/Public repositories toggle with Featured carousel, avatar shape and placeholder options, Downloads storage check and Check now, notification tap opens the exact in-app section, theme colours on Setup and App Information, tappable followers/following profiles, and scaling caps. Phone test is still needed after publish: install/update, login, all tabs, repository open, Back, top buttons, search, Downloads update/install. CI green is not phone proof."
 }
