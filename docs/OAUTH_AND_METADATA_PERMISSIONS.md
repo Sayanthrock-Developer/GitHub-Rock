@@ -21,7 +21,7 @@ POST bodies (fixed in the user-to-server audit).
 - Classic OAuth fallback requests the full classic permission list at
   the owner's explicit request (2026-12-30): `repo`, `workflow`, `notifications`, `user`, `admin:org`, `gist`, `project`, `write:packages`, `delete:packages`, `delete_repo`, `admin:org_hook`, `admin:public_key`, `admin:ssh_signing_key`, `admin:gpg_key`, `admin:repo_hook`, `codespace`, `read:audit_log`, `copilot`, plus narrower `read:org`, `read:discussion`, `read:project`, `read:packages`.
   This includes dangerous `delete_repo`/`delete:packages`/`admin:*`
-  scopes (including `project`, required for Projects board editing); the user approves or reduces them on GitHub's permission
+  scopes; the user approves or reduces them on GitHub's permission
   screen and can revoke them there. A saved account whose session expires or is revoked
   is kept for sign-in again; only explicit logout/remove deletes it.
 - Expiring tokens refresh single-flight with rotation; a refresh is
@@ -62,7 +62,7 @@ POST bodies (fixed in the user-to-server audit).
 Required for GitHub-Rock features: metadata read (mandatory);
 contents, issues, pull requests, Actions, workflows, checks, commit
 statuses, deployments and Pages write; discussions, packages and
-repository/organization projects write (Projects board editing; registration must change from read to write and users approve again); members
+repository/organization projects read; members
 read; profile, email addresses, followers, starring, watching, gists,
 blocking write. Everything else on the current registration
 (enterprise, SCIM, billing, Codespaces admin, etc.) is optional for

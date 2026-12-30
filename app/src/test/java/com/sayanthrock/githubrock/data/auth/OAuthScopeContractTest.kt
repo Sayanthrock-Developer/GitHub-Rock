@@ -17,7 +17,6 @@ class OAuthScopeContractTest {
         assertTrue("read:org" in scopes)
         assertTrue("notifications" in scopes)
         assertTrue("read:discussion" in scopes)
-        assertTrue("project" in scopes) // Projects board editing needs project write
         assertTrue("read:project" in scopes)
         assertTrue("read:packages" in scopes)
         // Full classic permission list requested at the owner's explicit
