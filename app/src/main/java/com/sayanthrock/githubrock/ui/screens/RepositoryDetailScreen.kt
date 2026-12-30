@@ -358,6 +358,16 @@ fun RepositoryDetailScreen(
                         }
                     }
                 }
+                RepoSection.Collaborators -> item {
+                    RepositoryCollaboratorsSection(
+                        state = state,
+                        repositoryOwnerLogin = repository?.owner?.login,
+                        onRefresh = { viewModel.select(RepoSection.Collaborators) },
+                        onAddOrUpdate = viewModel::addOrUpdateCollaborator,
+                        onRemove = viewModel::removeCollaborator,
+                        onCancelInvitation = viewModel::cancelCollaboratorInvitation
+                    )
+                }
                 RepoSection.Insights -> item {
                     RepositoryInsightsSection(
                         insights = state.insights,

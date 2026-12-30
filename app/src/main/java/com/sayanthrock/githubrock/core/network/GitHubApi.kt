@@ -191,7 +191,13 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/tags") suspend fun repositoryTags(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("repos/{owner}/{repo}/commits") suspend fun repositoryCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Query("sha") sha: String? = null, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<JsonObject>
     @GET("repos/{owner}/{repo}/compare/{basehead}") suspend fun compareCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "basehead", encoded = true) basehead: String): JsonObject
-    @GET("repos/{owner}/{repo}/collaborators") suspend fun collaborators(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/collaborators") suspend fun collaborators(@Path("owner") owner: String, @Path("repo") repo: String, @Query("affiliation") affiliation: String = "all", @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): Response<List<RepositoryCollaborator>>
+    // Add or change a collaborator: 201 = invitation created, 204 = added
+    // immediately or existing permission updated. Admin access required.
+    @PUT("repos/{owner}/{repo}/collaborators/{username}") suspend fun addCollaborator(@Path("owner") owner: String, @Path("repo") repo: String, @Path("username") username: String, @Body request: CollaboratorPermissionRequest): Response<RepositoryInvitation>
+    @DELETE("repos/{owner}/{repo}/collaborators/{username}") suspend fun removeCollaborator(@Path("owner") owner: String, @Path("repo") repo: String, @Path("username") username: String): Response<Unit>
+    @GET("repos/{owner}/{repo}/invitations") suspend fun repositoryInvitations(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): Response<List<RepositoryInvitation>>
+    @DELETE("repos/{owner}/{repo}/invitations/{invitationId}") suspend fun deleteRepositoryInvitation(@Path("owner") owner: String, @Path("repo") repo: String, @Path("invitationId") invitationId: Long): Response<Unit>
     @GET("repos/{owner}/{repo}/forks") suspend fun forks(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<GitHubRepositoryModel>
     @GET("repos/{owner}/{repo}/stargazers") suspend fun stargazers(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
     @GET("repos/{owner}/{repo}/subscribers") suspend fun subscribers(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
