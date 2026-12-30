@@ -30,7 +30,7 @@ object GitHubAppConfig {
         "metadata:read", "contents:write", "issues:write", "pull_requests:write",
         "actions:write", "workflows:write", "checks:write", "statuses:write",
         "deployments:write", "discussions:read", "packages:read", "pages:write",
-        "repository_projects:read", "organization_projects:read",
+        "repository_projects:write", "organization_projects:write",
         "members:read", "profile:write", "emails:write", "followers:write",
         "starring:write", "watching:write", "gists:write", "blocking:write"
     )

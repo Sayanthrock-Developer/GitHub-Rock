@@ -27,7 +27,7 @@ enum class GitHubCapability(
     Issues("Issues", Group.Repository, GitHubCapabilityState.Available),
     PullRequests("Pull requests", Group.Repository, GitHubCapabilityState.Available),
     Discussions("Discussions", Group.Repository, GitHubCapabilityState.Unsupported, "No native Discussions implementation is currently present."),
-    Projects("Projects", Group.Repository, GitHubCapabilityState.Unsupported, "No native Projects implementation is currently present."),
+    Projects("Projects", Group.Repository, GitHubCapabilityState.Partial, "Native board list/open, Status moves, adding issues/pull requests and draft items; table/roadmap views and other fields stay on GitHub. Board editing needs Projects write permission."),
 
     Workflows("Workflows", Group.Actions, GitHubCapabilityState.Available),
     Runs("Runs", Group.Actions, GitHubCapabilityState.Available),
