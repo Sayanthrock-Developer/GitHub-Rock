@@ -81,7 +81,6 @@ import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.core.util.ExternalActionResult
-import com.sayanthrock.githubrock.core.util.ExternalAppActions
 import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.updates.ExodusPrivacy
 import androidx.core.content.FileProvider
@@ -712,10 +711,6 @@ private fun InstalledAppDetailsSheet(
                         }
                 }
             }) { Text(tr("Open")) }
-            OutlinedButton(onClick = {
-                val result = ExternalAppActions.inspectWithAppManager(context, app.packageName)
-                if (result !is ExternalActionResult.Started) externalPrompt = result
-            }) { Text(tr("Inspect with App Manager")) }
             OutlinedButton(onClick = {
                 runCatching {
                     context.startActivity(

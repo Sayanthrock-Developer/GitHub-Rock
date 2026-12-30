@@ -16,6 +16,7 @@ import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.RepositoryReadmePolicy
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
+import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.GitHubRepository
 import com.sayanthrock.githubrock.data.repository.OfflineRepositoryCache
 import com.sayanthrock.githubrock.data.repository.isOfflineSnapshotFailure
@@ -166,6 +167,53 @@ class RepositoryHubViewModel @Inject constructor(
                         else -> "Could not update star. Sign in to GitHub and try again."
                     }
                 )
+            }
+        }
+    }
+
+    fun trackRepository(
+        packageName: String? = null,
+        installedVersionName: String? = null,
+        latestVersionName: String? = null,
+        latestReleaseUrl: String? = null
+    ) {
+        viewModelScope.launch {
+            runCatchingPreservingCancellation {
+                val existing = trackedAppDao.findBySource(owner, repoName)
+                if (existing != null) {
+                    val updated = existing.copy(
+                        enabled = true,
+                        permanentlyIgnored = false,
+                        packageName = existing.packageName ?: packageName?.takeIf(String::isNotBlank),
+                        installedVersionName = existing.installedVersionName ?: installedVersionName?.takeIf(String::isNotBlank),
+                        latestVersionName = latestVersionName?.takeIf(String::isNotBlank) ?: existing.latestVersionName,
+                        latestReleaseUrl = latestReleaseUrl?.takeIf(String::isNotBlank) ?: existing.latestReleaseUrl
+                    )
+                    trackedAppDao.upsert(updated)
+                    existing.id
+                } else {
+                    trackedAppDao.upsert(
+                        TrackedAppEntity(
+                            sourceUrl = "https://github.com/$owner/$repoName",
+                            owner = owner,
+                            repository = repoName,
+                            packageName = packageName?.takeIf(String::isNotBlank),
+                            installedVersionName = installedVersionName?.takeIf(String::isNotBlank),
+                            latestVersionName = latestVersionName?.takeIf(String::isNotBlank),
+                            latestReleaseUrl = latestReleaseUrl?.takeIf(String::isNotBlank),
+                            enabled = true
+                        )
+                    )
+                }
+            }.onSuccess { id ->
+                _state.update {
+                    it.copy(
+                        linkedTrackedAppId = id,
+                        actionMessage = "Tracking $owner/$repoName updates inside GitHub Rock."
+                    )
+                }
+            }.onFailure {
+                _state.update { it.copy(actionMessage = "Could not track updates for this repository.") }
             }
         }
     }

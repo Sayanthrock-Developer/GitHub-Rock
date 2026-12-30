@@ -37,9 +37,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
@@ -51,12 +53,16 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.LaptopMac
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -108,6 +114,9 @@ import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.ReleaseAssetClassifier
 import com.sayanthrock.githubrock.core.util.ReleaseAssetInfo
 import com.sayanthrock.githubrock.core.util.ReleaseNotes
+import com.sayanthrock.githubrock.data.local.DownloadEntity
+import com.sayanthrock.githubrock.data.local.DownloadState
+import com.sayanthrock.githubrock.data.local.state
 import com.sayanthrock.githubrock.data.repository.offlineSavedCopyLabel
 import com.sayanthrock.githubrock.core.util.ReleasePlatform
 import com.sayanthrock.githubrock.ui.components.GlassCard
@@ -118,7 +127,9 @@ import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset
+import com.sayanthrock.githubrock.ui.theme.RockBorderWidth
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.ui.theme.tabular
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -181,6 +192,11 @@ fun RepositoryHubContent(
     contentListState: androidx.compose.foundation.lazy.LazyListState,
     installedStatus: InstalledRepoAppStatus? = null,
     offlineSavedAtEpochMillis: Long? = null,
+    downloads: List<DownloadEntity> = emptyList(),
+    isTracked: Boolean = false,
+    onTrackRepo: (() -> Unit)? = null,
+    onInstallDownload: ((DownloadEntity) -> Unit)? = null,
+    onUninstallPackage: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var showTranslationPicker by rememberSaveable { mutableStateOf(false) }
@@ -263,6 +279,11 @@ fun RepositoryHubContent(
                     error = releasesError,
                     initialTag = initialTag,
                     installedStatus = installedStatus,
+                    downloads = downloads,
+                    isTracked = isTracked,
+                    onTrackRepo = onTrackRepo,
+                    onInstallDownload = onInstallDownload,
+                    onUninstallPackage = onUninstallPackage,
                     onDownload = onDownload
                 )
             }
@@ -614,6 +635,7 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RepositoryReleasePanel(
     releases: List<Release>,
@@ -621,8 +643,14 @@ private fun RepositoryReleasePanel(
     error: String?,
     initialTag: String?,
     installedStatus: InstalledRepoAppStatus? = null,
+    downloads: List<DownloadEntity> = emptyList(),
+    isTracked: Boolean = false,
+    onTrackRepo: (() -> Unit)? = null,
+    onInstallDownload: ((DownloadEntity) -> Unit)? = null,
+    onUninstallPackage: ((String) -> Unit)? = null,
     onDownload: (ReleaseAsset) -> Unit
 ) {
+    val context = LocalContext.current
     var filterName by rememberSaveable(initialTag, releases) {
         mutableStateOf(initialReleaseFilter(releases, initialTag).name)
     }
@@ -657,219 +685,377 @@ private fun RepositoryReleasePanel(
         ?: ReleaseAssetClassifier.preferredAsset(releaseAssets, selectedPlatform)
     val selectedAssetInfo = selectedAsset?.let { ReleaseAssetClassifier.classify(it.name) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-            RepositorySectionHeader("Get the app")
-            Text(
-                tr("Choose a platform, version, and file from the publisher's GitHub Release."),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
+    val matchingDownload = selectedAsset?.let { asset ->
+        downloads.firstOrNull { row ->
+            (asset.id != 0L && row.assetId == asset.id) ||
+                (!asset.browserDownloadUrl.isNullOrBlank() && row.sourceUrl == asset.browserDownloadUrl) ||
+                (asset.downloadUrl.isNotBlank() && row.sourceUrl == asset.downloadUrl)
         }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.lg), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(RockSpacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-        ) {
-            ReleaseFilter.entries.forEach { item ->
-                FilterChip(
-                    selected = filter == item,
-                    onClick = { filterName = item.name },
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
-                    label = {
-                        Text(
-                            item.label,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                )
-            }
-        }
-        }
+    }
+    val isSelectedAssetDownloaded = matchingDownload?.let {
+        (it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE) &&
+            it.localPath?.let { path -> java.io.File(path).isFile } == true
+    } == true
+    val isSelectedAssetDownloading = matchingDownload?.let {
+        it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING ||
+            it.state == DownloadState.RETRYING || it.state == DownloadState.VERIFYING
+    } == true
+    val isSelectedApk = selectedPlatform == ReleasePlatform.Android && selectedAssetInfo?.format == "APK"
 
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        // Bold editorial section header + compact channel chip row
+        BentoSectionHeader(
+            title = tr("Get the app"),
+            trailing = selectedRelease?.let { "${it.assets.size} asset${if (it.assets.size == 1) "" else "s"}" }
+        )
+
+        // Bento Application Status & Lifecycle Bar (Open / Update / Install / Uninstall / Track)
         installedStatus?.let { installed ->
-            val context = LocalContext.current
             val latestTag = visibleReleases.firstOrNull()?.tagName
             val updateAvailable = installed.installed && latestTag != null &&
                 isNewerVersion(latestTag, installed.versionName)
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(RockRadius.md),
-                color = MaterialTheme.colorScheme.tertiary.copy(alpha = .1f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .3f))
+            val canUninstall = installed.installed && installed.packageName != context.packageName && onUninstallPackage != null
+            val preferredApkDownload = visibleReleases.firstOrNull()?.assets?.let { assets ->
+                ReleaseAssetClassifier.preferredAsset(assets, ReleasePlatform.Android)
+                    ?.takeIf { ReleaseAssetClassifier.classify(it.name).format == "APK" }
+            }
+            val readyApkDownload = preferredApkDownload?.let { asset ->
+                downloads.firstOrNull { row ->
+                    ((asset.id != 0L && row.assetId == asset.id) ||
+                        (!asset.browserDownloadUrl.isNullOrBlank() && row.sourceUrl == asset.browserDownloadUrl) ||
+                        (asset.downloadUrl.isNotBlank() && row.sourceUrl == asset.downloadUrl)) &&
+                        (row.state == DownloadState.COMPLETED || row.state == DownloadState.INSTALLABLE) &&
+                        row.localPath?.let { path -> java.io.File(path).isFile } == true
+                }
+            }
+            BentoSurface(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = when {
+                    updateAvailable -> MaterialTheme.colorScheme.primaryContainer
+                    installed.installed -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surface
+                },
+                borderColor = when {
+                    updateAvailable -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    installed.installed -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                },
+                radius = RockRadius.lg,
+                contentPadding = PaddingValues(RockSpacing.md)
             ) {
-                Row(
-                    Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            if (installed.installed) {
-                                "Installed" + (installed.versionName?.let { " · v$it" } ?: "")
-                            } else tr("Not installed"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            when {
-                                updateAvailable -> "Update available · $latestTag"
-                                installed.installed -> tr("You have the latest version shown here")
-                                else -> tr("Download below to install")
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(RockRadius.sm))
+                                .background(
+                                    when {
+                                        updateAvailable -> MaterialTheme.colorScheme.primary
+                                        installed.installed -> MaterialTheme.colorScheme.secondary
+                                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    updateAvailable -> Icons.Default.SystemUpdate
+                                    installed.installed -> Icons.Default.CheckCircle
+                                    else -> Icons.Default.Android
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = when {
+                                    updateAvailable -> MaterialTheme.colorScheme.onPrimary
+                                    installed.installed -> MaterialTheme.colorScheme.onSecondary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    updateAvailable -> "Update available · $latestTag"
+                                    installed.installed -> "Installed" + (installed.versionName?.let { " · v$it" } ?: "")
+                                    else -> tr("Not installed on this device")
+                                },
+                                style = MaterialTheme.typography.titleSmall.tabular,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = when {
+                                    updateAvailable -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    installed.installed -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 2
+                            )
+                            Text(
+                                text = when {
+                                    updateAvailable -> "Installed v${installed.versionName ?: "current"} — update directly inside GitHub Rock"
+                                    installed.installed -> tr("You are running the latest version shown here.")
+                                    else -> tr("Download and install directly below — no external app needed.")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    updateAvailable -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    installed.installed -> MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
-                    if (installed.installed) {
-                        OutlinedButton(onClick = {
-                            val intent = context.packageManager.getLaunchIntentForPackage(installed.packageName)
-                            if (intent != null) context.startActivity(intent)
-                            else Toast.makeText(context, "App cannot be opened", Toast.LENGTH_SHORT).show()
-                        }) { Text(tr("Open app"), maxLines = 1, softWrap = false) }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                    ) {
+                        if (updateAvailable && readyApkDownload != null && onInstallDownload != null) {
+                            BentoActionButton(
+                                label = tr("Install update"),
+                                icon = Icons.Default.SystemUpdate,
+                                onClick = { onInstallDownload(readyApkDownload) },
+                                tone = BentoButtonTone.Primary,
+                                minHeight = 40.dp
+                            )
+                        } else if (updateAvailable && preferredApkDownload != null) {
+                            BentoActionButton(
+                                label = tr("Update"),
+                                icon = Icons.Default.SystemUpdate,
+                                onClick = { onDownload(preferredApkDownload) },
+                                tone = BentoButtonTone.Primary,
+                                minHeight = 40.dp
+                            )
+                        }
+                        if (installed.installed) {
+                            BentoActionButton(
+                                label = tr("Open"),
+                                icon = Icons.Default.OpenInNew,
+                                onClick = {
+                                    val intent = context.packageManager.getLaunchIntentForPackage(installed.packageName)
+                                    if (intent != null) context.startActivity(intent)
+                                    else Toast.makeText(context, "App cannot be opened", Toast.LENGTH_SHORT).show()
+                                },
+                                tone = if (updateAvailable) BentoButtonTone.Secondary else BentoButtonTone.Primary,
+                                minHeight = 40.dp
+                            )
+                        }
+                        if (canUninstall) {
+                            BentoActionButton(
+                                label = tr("Uninstall"),
+                                icon = Icons.Default.Delete,
+                                onClick = { onUninstallPackage(installed.packageName) },
+                                tone = BentoButtonTone.Destructive,
+                                minHeight = 40.dp
+                            )
+                        }
+                        if (onTrackRepo != null) {
+                            BentoActionButton(
+                                label = if (isTracked) tr("Tracked") else tr("Track updates"),
+                                icon = if (isTracked) Icons.Default.CheckCircle else Icons.Default.VerifiedUser,
+                                onClick = onTrackRepo,
+                                tone = BentoButtonTone.Outlined,
+                                enabled = !isTracked,
+                                minHeight = 40.dp
+                            )
+                        }
                     }
                 }
             }
         }
 
+        // Main Bento Release & Asset Picker
         when {
-            loading -> GlassCard {
+            loading -> BentoSurface(containerColor = MaterialTheme.colorScheme.surface) {
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                    Text(tr("Loading releases…"))
+                    Text(tr("Loading releases…"), fontWeight = FontWeight.SemiBold)
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-            visibleReleases.isEmpty() -> GlassCard {
+            visibleReleases.isEmpty() -> BentoSurface(containerColor = MaterialTheme.colorScheme.surface) {
                 Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                    Text("No ${filter.label.lowercase(Locale.ROOT)} release found", fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                    ) {
+                        ReleaseFilter.entries.forEach { item ->
+                            BentoFilterChip(
+                                label = item.label,
+                                selected = filter == item,
+                                onClick = { filterName = item.name }
+                            )
+                        }
+                    }
+                    Text(
+                        "No ${filter.label.lowercase(Locale.ROOT)} release found",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(
                         error ?: "This repository has no matching published release assets.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            selectedRelease == null -> GlassCard {
+            selectedRelease == null -> BentoSurface(containerColor = MaterialTheme.colorScheme.surface) {
                 Text(
                     tr("No matching release selected."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            else -> GlassCard(contentPadding = PaddingValues(10.dp)) {
+            else -> {
                 val activeRelease = selectedRelease
-                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                    ReleasePickerHeader(activeRelease)
-                    ReleaseDropdown(
-                        label = "Version",
-                        value = activeRelease.tagName,
-                        options = visibleReleases.map { it.tagName },
-                        onSelected = { selectedTag = it }
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ReleasePlatformSelector(
-                        assets = releaseAssets,
-                        selected = selectedPlatform,
-                        onSelected = { selectedPlatformName = it.name }
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                        ReleaseStepHeader(
-                            number = 3,
-                            title = tr("Choose a file"),
-                            subtitle = tr("Tap a file to select it for download.")
+                BentoSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    radius = RockRadius.lg,
+                    contentPadding = PaddingValues(RockSpacing.md)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
+                        // Release Header + Channel Chips + Version Dropdown unified cleanly
+                        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+                            ReleasePickerHeader(activeRelease)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                            ) {
+                                ReleaseFilter.entries.forEach { item ->
+                                    BentoFilterChip(
+                                        label = item.label,
+                                        selected = filter == item,
+                                        onClick = { filterName = item.name }
+                                    )
+                                }
+                            }
+                            ReleaseDropdown(
+                                label = tr("Release version"),
+                                value = activeRelease.tagName,
+                                options = visibleReleases.map { it.tagName },
+                                onSelected = { selectedTag = it }
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Platform Bento Grid
+                        ReleasePlatformSelector(
+                            assets = releaseAssets,
+                            selected = selectedPlatform,
+                            onSelected = { selectedPlatformName = it.name }
                         )
-                        if (platformAssets.isEmpty()) {
-                            EmptyPlatformDownload(platform = selectedPlatform)
-                        } else {
-                            platformAssets.forEach { asset ->
-                                ReleaseAssetOption(
-                                    asset = asset,
-                                    selected = asset.id == selectedAsset?.id,
-                                    onSelected = { selectedAssetId = asset.id }
-                                )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Asset Selection Cards
+                        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                            BentoSectionHeader(
+                                title = tr("Choose file"),
+                                trailing = "${platformAssets.size} ${if (platformAssets.size == 1) "file" else "files"}"
+                            )
+                            if (platformAssets.isEmpty()) {
+                                EmptyPlatformDownload(platform = selectedPlatform)
+                            } else {
+                                platformAssets.forEach { asset ->
+                                    val assetDownload = downloads.firstOrNull { row ->
+                                        (asset.id != 0L && row.assetId == asset.id) ||
+                                            (!asset.browserDownloadUrl.isNullOrBlank() && row.sourceUrl == asset.browserDownloadUrl) ||
+                                            (asset.downloadUrl.isNotBlank() && row.sourceUrl == asset.downloadUrl)
+                                    }
+                                    ReleaseAssetOption(
+                                        asset = asset,
+                                        selected = asset.id == selectedAsset?.id,
+                                        downloadedState = assetDownload?.state,
+                                        onSelected = { selectedAssetId = asset.id }
+                                    )
+                                }
                             }
                         }
-                    }
-                    Button(
-                        onClick = { selectedAsset?.let(onDownload) },
-                        enabled = selectedAsset != null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .semantics { contentDescription = "Download selected release asset" },
-                        shape = RoundedCornerShape(RockRadius.lg)
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = null)
-                        Spacer(Modifier.width(RockSpacing.sm))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                selectedAsset?.let {
-                                    if (installedStatus?.installed == true && isNewerVersion(activeRelease.tagName, installedStatus.versionName)) {
-                                        "Update to ${activeRelease.tagName}"
-                                    } else "Download for ${selectedPlatform.label}"
+
+                        // Built-in Primary Action Bar (Download / Install now / Update / Downloading)
+                        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                            when {
+                                selectedAsset != null && isSelectedAssetDownloaded && isSelectedApk &&
+                                    matchingDownload != null && onInstallDownload != null -> {
+                                    val isUpdate = installedStatus?.installed == true &&
+                                        isNewerVersion(activeRelease.tagName, installedStatus.versionName)
+                                    BentoActionButton(
+                                        label = if (isUpdate) "Install update (${activeRelease.tagName})" else tr("Install APK now"),
+                                        icon = if (isUpdate) Icons.Default.SystemUpdate else Icons.Default.InstallMobile,
+                                        onClick = { onInstallDownload(matchingDownload) },
+                                        tone = BentoButtonTone.Primary,
+                                        minHeight = 52.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics { contentDescription = "Install selected release asset" }
+                                    )
+                                    BentoActionButton(
+                                        label = tr("Download again"),
+                                        icon = Icons.Default.Refresh,
+                                        onClick = { onDownload(selectedAsset) },
+                                        tone = BentoButtonTone.Outlined,
+                                        minHeight = 40.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
-                                    ?: "No ${selectedPlatform.label} download",
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Text(
-                                selectedAsset?.let { asset ->
-                                    listOfNotNull(
-                                        selectedAssetInfo?.format,
-                                        selectedAssetInfo?.architecture,
-                                        formatBytes(asset.size)
-                                    ).joinToString(" · ")
-                                } ?: "Try another platform or version",
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 2
-                            )
+                                selectedAsset != null && isSelectedAssetDownloading -> {
+                                    val pct = matchingDownload?.let { row ->
+                                        if (row.totalBytes > 0) ((row.downloadedBytes * 100) / row.totalBytes).toInt().coerceIn(0, 100) else null
+                                    }
+                                    BentoActionButton(
+                                        label = if (pct != null) "Downloading… $pct%" else tr("Queued in Downloads…"),
+                                        icon = Icons.Default.Download,
+                                        onClick = {},
+                                        tone = BentoButtonTone.Secondary,
+                                        enabled = false,
+                                        minHeight = 52.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                else -> {
+                                    val primaryLabel = selectedAsset?.let {
+                                        if (installedStatus?.installed == true && isNewerVersion(activeRelease.tagName, installedStatus.versionName)) {
+                                            "Update to ${activeRelease.tagName}"
+                                        } else if (isSelectedApk) {
+                                            "Download APK · ${formatBytes(selectedAsset.size)}"
+                                        } else {
+                                            "Download for ${selectedPlatform.label} · ${formatBytes(selectedAsset.size)}"
+                                        }
+                                    } ?: "No ${selectedPlatform.label} download"
+                                    BentoActionButton(
+                                        label = primaryLabel,
+                                        icon = if (installedStatus?.installed == true && isNewerVersion(activeRelease.tagName, installedStatus.versionName)) {
+                                            Icons.Default.SystemUpdate
+                                        } else {
+                                            Icons.Default.Download
+                                        },
+                                        onClick = { selectedAsset?.let(onDownload) },
+                                        tone = BentoButtonTone.Primary,
+                                        enabled = selectedAsset != null,
+                                        minHeight = 52.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics { contentDescription = "Download selected release asset" }
+                                    )
+                                }
+                            }
                         }
-                        Icon(Icons.Default.Lock, contentDescription = null)
+
+                        ReleaseProtectionCard(
+                            platform = selectedPlatform,
+                            assetInfo = selectedAssetInfo
+                        )
                     }
-                    ReleaseProtectionCard(
-                        platform = selectedPlatform,
-                        assetInfo = selectedAssetInfo
-                    )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ReleaseStepHeader(number: Int, title: String, subtitle: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
-        verticalAlignment = Alignment.Top
-    ) {
-        Surface(
-            modifier = Modifier.size(24.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    number.toString(),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(
-                subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
         }
     }
 }
@@ -877,67 +1063,63 @@ private fun ReleaseStepHeader(number: Int, title: String, subtitle: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReleasePickerHeader(release: Release) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
-    Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(RockSpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+        verticalAlignment = Alignment.Top
     ) {
-        Surface(
-            modifier = Modifier.size(32.dp),
-            shape = RoundedCornerShape(RockRadius.md),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(RockRadius.md))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.Download,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+            Icon(
+                Icons.Default.Download,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
+            )
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+        ) {
             Text(
                 release.name?.takeIf(String::isNotBlank) ?: release.tagName,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(RockRadius.pill),
-                    color = if (release.prerelease) {
-                        MaterialTheme.colorScheme.secondary.copy(alpha = .13f)
+                BentoTagPill(
+                    label = if (release.prerelease) tr("Pre-release") else tr("Stable"),
+                    containerColor = if (release.prerelease) {
+                        MaterialTheme.colorScheme.secondaryContainer
                     } else {
-                        MaterialTheme.colorScheme.tertiary.copy(alpha = .13f)
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = if (release.prerelease) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
                     }
-                ) {
-                    Text(
-                        if (release.prerelease) "Pre-release" else "Stable",
-                        modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs),
-                        color = if (release.prerelease) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.tertiary
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
+                )
+                ReleaseNotes.formatPublishedIst(release.publishedAt)?.let { published ->
+                    BentoTagPill(
+                        label = published,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
-                Text(
-                    ReleaseNotes.formatPublishedIst(release.publishedAt)?.let { "Published $it" } ?: release.tagName,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(vertical = RockSpacing.xxs)
-                )
             }
         }
-    }
-    }
     }
 }
 
@@ -952,17 +1134,16 @@ private fun ReleasePlatformSelector(
             ReleaseAssetClassifier.assetsForPlatform(assets, ReleasePlatform.Other).isNotEmpty()
     }
     Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        ReleaseStepHeader(
-            number = 2,
-            title = tr("Choose your platform"),
-            subtitle = tr("Available files are detected from the release asset names.")
-        )
+        BentoSectionHeader(title = tr("Platform"))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val fontScale = LocalDensity.current.fontScale
-            val columns = if (maxWidth < 360.dp || fontScale > 1.25f) 2 else 3
+            val columns = if (maxWidth < 380.dp || fontScale > 1.2f) 2 else 3
             Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                 visiblePlatforms.chunked(columns).forEach { rowPlatforms ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                    ) {
                         rowPlatforms.forEach { platform ->
                             val count = ReleaseAssetClassifier.assetsForPlatform(assets, platform).size
                             ReleasePlatformTile(
@@ -990,52 +1171,60 @@ private fun ReleasePlatformTile(
     modifier: Modifier = Modifier
 ) {
     val hasFiles = count > 0
-    val color = when {
-        selected -> MaterialTheme.colorScheme.primary
-        hasFiles -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)
+    val scheme = MaterialTheme.colorScheme
+    val bg = when {
+        selected -> scheme.primaryContainer
+        hasFiles -> scheme.surfaceContainerLow
+        else -> scheme.surfaceContainerLow.copy(alpha = 0.65f)
+    }
+    val border = if (selected) scheme.primary else scheme.outlineVariant
+    val fg = when {
+        selected -> scheme.onPrimaryContainer
+        hasFiles -> scheme.onSurface
+        else -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
     }
     Surface(
         onClick = onClick,
-        modifier = modifier
-            .semantics { contentDescription = "Select ${platform.label} downloads" },
-        shape = RoundedCornerShape(RockRadius.lg),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = .13f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .46f)
-        },
-        border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = if (hasFiles) .42f else .22f)
-        )
+        modifier = modifier.semantics { contentDescription = "Select ${platform.label} downloads" },
+        shape = RoundedCornerShape(RockRadius.md),
+        color = bg,
+        border = BorderStroke(if (selected) 1.5.dp else RockBorderWidth, border)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = RockSpacing.xs, vertical = RockSpacing.xs).heightIn(min = 62.dp),
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+            modifier = Modifier
+                .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm)
+                .heightIn(min = 66.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(platformIcon(platform), contentDescription = null, tint = color)
+                Icon(platformIcon(platform), contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
                 if (selected) {
                     Icon(
-                        RockIcon.Check.vector(),
+                        Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        tint = scheme.primary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
-            Text(platform.label, color = color, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Text(
-                if (hasFiles) "$count ${if (count == 1) "file" else "files"}" else tr("No files"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (hasFiles) 1f else .55f),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (hasFiles) FontWeight.Normal else FontWeight.SemiBold
+                text = platform.label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (hasFiles) "$count ${if (count == 1) "file" else "files"}" else tr("None"),
+                color = if (selected) scheme.onPrimaryContainer.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall.tabular,
+                maxLines = 1
             )
         }
     }
@@ -1043,17 +1232,18 @@ private fun ReleasePlatformTile(
 
 @Composable
 private fun EmptyPlatformDownload(platform: ReleasePlatform) {
-    Surface(
+    BentoSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RockRadius.lg),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .36f))
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        radius = RockRadius.md,
+        contentPadding = PaddingValues(RockSpacing.sm)
     ) {
-        Column(
-            modifier = Modifier.padding(RockSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
-        ) {
-            Text("No ${platform.label} file in this release", fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+            Text(
+                "No ${platform.label} file in this release",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
             Text(
                 tr("Choose another platform or version. GitHub Rock only shows files the publisher actually uploaded."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1068,54 +1258,71 @@ private fun EmptyPlatformDownload(platform: ReleasePlatform) {
 private fun ReleaseAssetOption(
     asset: ReleaseAsset,
     selected: Boolean,
+    downloadedState: DownloadState? = null,
     onSelected: () -> Unit
 ) {
     val info = ReleaseAssetClassifier.classify(asset.name)
+    val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onSelected,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RockRadius.lg),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = .1f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .38f)
-        },
-        border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = .34f)
-        )
+        shape = RoundedCornerShape(RockRadius.md),
+        color = if (selected) scheme.primaryContainer else scheme.surfaceContainerLow,
+        border = BorderStroke(if (selected) 1.5.dp else RockBorderWidth, if (selected) scheme.primary else scheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(RockSpacing.sm).heightIn(min = 52.dp),
+            modifier = Modifier
+                .padding(RockSpacing.sm)
+                .heightIn(min = 52.dp),
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(Modifier.size(38.dp), shape = RoundedCornerShape(RockRadius.md), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f), border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .5f) else MaterialTheme.colorScheme.outline.copy(alpha = .35f))) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (selected) RockIcon.Check.vector() else Icons.Default.InsertDriveFile,
-                        contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(RockRadius.sm))
+                    .background(if (selected) scheme.primary else scheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.InsertDriveFile,
+                    contentDescription = null,
+                    tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+            ) {
                 Text(
                     asset.name,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (selected) MiniPill(tr("Selected"))
-                    MiniPill(info.format)
-                    MiniPill(info.architecture)
-                    MiniPill(formatBytes(asset.size))
+                    if (downloadedState == DownloadState.COMPLETED || downloadedState == DownloadState.INSTALLABLE) {
+                        BentoTagPill(
+                            label = tr("Downloaded"),
+                            containerColor = scheme.secondaryContainer,
+                            contentColor = scheme.onSecondaryContainer
+                        )
+                    } else if (downloadedState == DownloadState.DOWNLOADING || downloadedState == DownloadState.QUEUED) {
+                        BentoTagPill(
+                            label = tr("Downloading"),
+                            containerColor = scheme.tertiaryContainer,
+                            contentColor = scheme.onTertiaryContainer
+                        )
+                    }
+                    BentoTagPill(label = info.format)
+                    BentoTagPill(label = info.architecture)
+                    BentoTagPill(label = formatBytes(asset.size))
                 }
             }
         }
@@ -1129,43 +1336,48 @@ private fun ReleaseProtectionCard(
 ) {
     val explanation = when {
         assetInfo?.isSupportFile == true ->
-            "This publisher-supplied checksum or signature file is saved beside your other downloads."
+            "Checksum or signature file saved alongside your downloads."
         platform == ReleasePlatform.Android && assetInfo?.format == "APK" ->
-            "A SHA-256 fingerprint is recorded after download. APK package details, permissions, SDK levels, and signing certificate are inspected before Android's installer opens."
+            "Built-in SHA-256 verification, signing-certificate check, SDK & permissions inspector before Android's installer opens."
         assetInfo?.format?.endsWith("module") == true ->
-            "A SHA-256 fingerprint is recorded after download. This is a root module, not an app: install it from the Magisk, Zygisk or KernelSU app on a rooted device. GitHub Rock cannot flash it."
+            "Root module, not an installable APK. SHA-256 is verified after download."
         platform == ReleasePlatform.Android && assetInfo?.format == "AAB" ->
-            "A SHA-256 fingerprint is recorded after download. Android App Bundles are publishing artifacts and cannot be installed directly on a device."
+            "Android App Bundle (publishing artifact); cannot be installed directly."
         assetInfo != null ->
-            "A SHA-256 fingerprint is recorded after download. ${platform.label} files are saved for sharing or transfer and cannot run on this Android device."
+            "SHA-256 fingerprint is recorded after download. ${platform.label} files are saved for transfer."
         else ->
-            "Select a published file to enable the protected background download queue."
+            "Select a published file to enable built-in download & verification."
     }
-    Surface(
+    BentoSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RockRadius.lg),
-        color = MaterialTheme.colorScheme.tertiary.copy(alpha = .08f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .24f))
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        radius = RockRadius.md,
+        contentPadding = PaddingValues(RockSpacing.sm)
     ) {
         Row(
-            modifier = Modifier.padding(RockSpacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.Top
         ) {
-            Surface(Modifier.size(36.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.tertiary.copy(alpha = .14f)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp)) }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                Text(tr("Standard download protection"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            Icon(
+                Icons.Default.Security,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp).padding(top = 2.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    tr("Built-in verification & installer"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     explanation,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    tr("A local fingerprint proves file consistency, not publisher identity, unless it is compared with a trusted checksum or signature."),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
@@ -1190,29 +1402,34 @@ private fun ReleaseDropdown(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-        ReleaseStepHeader(
-            number = 1,
-            title = label,
-            subtitle = tr("Pick the release version you want.")
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box {
             Surface(
                 onClick = { if (options.isNotEmpty()) expanded = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
-                shape = RoundedCornerShape(RockRadius.lg),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(RockRadius.sm),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .54f))
+                border = BorderStroke(RockBorderWidth, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                    modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         value.ifBlank { "Unavailable" },
                         modifier = Modifier.weight(1f),
-                        maxLines = 3,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.bodyMedium.tabular,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                 }

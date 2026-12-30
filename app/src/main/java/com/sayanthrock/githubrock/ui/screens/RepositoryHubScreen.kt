@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
@@ -65,9 +66,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
-import com.sayanthrock.githubrock.core.util.ExternalActionResult
-import com.sayanthrock.githubrock.core.util.ExternalAppActions
-import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -86,6 +84,7 @@ fun RepositoryHubScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
+    val downloads by downloadsViewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -111,7 +110,6 @@ fun RepositoryHubScreen(
     }
     val nativeSection = RepoSection.entries.firstOrNull { it.name == nativeSectionName }
     var showOptionsSheet by rememberSaveable { mutableStateOf(false) }
-    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
     var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
     var showForkSheet by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.actionMessage) {
@@ -234,6 +232,28 @@ fun RepositoryHubScreen(
                 contentListState = repositoryContentListState,
                 installedStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get),
                 offlineSavedAtEpochMillis = state.offlineSavedAtEpochMillis,
+                downloads = downloads,
+                isTracked = state.linkedTrackedAppId != null,
+                onTrackRepo = {
+                    val repoStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get)
+                    val latestRelease = state.releases.firstOrNull { !it.draft }
+                    viewModel.trackRepository(
+                        packageName = repoStatus?.packageName,
+                        installedVersionName = repoStatus?.versionName,
+                        latestVersionName = latestRelease?.tagName,
+                        latestReleaseUrl = latestRelease?.htmlUrl
+                    )
+                },
+                onInstallDownload = { item ->
+                    downloadsViewModel.installDownload(item) { message ->
+                        scope.launch { snackbar.showSnackbar(message) }
+                    }
+                },
+                onUninstallPackage = { pkg ->
+                    requestPackageUninstall(context, pkg).onFailure { err ->
+                        scope.launch { snackbar.showSnackbar(err.message ?: "Unable to uninstall application.") }
+                    }
+                },
                 onDownload = { asset ->
                     val primaryUrl = asset.browserDownloadUrl?.takeIf(String::isNotBlank) ?: asset.downloadUrl
                     val fallbackUrl = asset.downloadUrl.takeIf { it.isNotBlank() && it != primaryUrl }
@@ -276,16 +296,16 @@ fun RepositoryHubScreen(
             onToggleStar = { showOptionsSheet = false; viewModel.toggleStar() },
             onToggleFavourite = { showOptionsSheet = false; viewModel.toggleFavourite() },
             onShare = { showOptionsSheet = false; shareRepository() },
-            onOpenInObtainium = {
+            onTrackUpdates = {
                 showOptionsSheet = false
-                val repoUrl = displayedRepository?.htmlUrl?.takeIf(String::isNotBlank)
-                    ?: displayedRepository?.fullName?.takeIf(String::isNotBlank)?.let { "https://github.com/$it" }
-                if (repoUrl == null) {
-                    scope.launch { snackbar.showSnackbar("Repository link is not available yet") }
-                } else {
-                    val result = ExternalAppActions.openInObtainium(context, repoUrl)
-                    if (result !is ExternalActionResult.Started) externalPrompt = result
-                }
+                val repoStatus = normalizeRepoFullName(displayedRepository?.fullName)?.let(installedByRepo::get)
+                val latestRelease = state.releases.firstOrNull { !it.draft }
+                viewModel.trackRepository(
+                    packageName = repoStatus?.packageName,
+                    installedVersionName = repoStatus?.versionName,
+                    latestVersionName = latestRelease?.tagName,
+                    latestReleaseUrl = latestRelease?.htmlUrl
+                )
             },
             onCopyLink = {
                 showOptionsSheet = false
@@ -306,8 +326,6 @@ fun RepositoryHubScreen(
             onUnlink = { showOptionsSheet = false; if (state.linkedTrackedAppId != null) showUnlinkConfirm = true else viewModel.unlinkFromRepo() }
         )
     }
-
-    ExternalActionPrompt(externalPrompt) { externalPrompt = null }
 
     if (showForkSheet) {
         displayedRepository?.let { repo ->
@@ -359,7 +377,7 @@ private fun RepositoryOptionsSheet(
     onToggleStar: () -> Unit,
     onToggleFavourite: () -> Unit,
     onShare: () -> Unit,
-    onOpenInObtainium: () -> Unit = {},
+    onTrackUpdates: () -> Unit = {},
     onCopyLink: () -> Unit,
     onFork: () -> Unit,
     forkCount: Int,
@@ -408,14 +426,27 @@ private fun RepositoryOptionsSheet(
             }
             RepositoryOptionRow(RockIcon.Copy, tr("Copy repository link"), onCopyLink)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onOpenInObtainium).padding(horizontal = 24.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !isLinked, role = Role.Button, onClick = onTrackUpdates).padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(24.dp))
+                Icon(
+                    Icons.Default.VerifiedUser,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (isLinked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
                 Spacer(Modifier.width(20.dp))
                 Column {
-                    Text(tr("Open in Obtainium"), style = MaterialTheme.typography.bodyLarge)
-                    Text(tr("Manage updates automatically"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (isLinked) tr("Tracking updates in GitHub Rock") else tr("Track updates in GitHub Rock"),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (isLinked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        tr("Built-in release checks without external apps"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             RepositoryOptionRow(RockIcon.Sync, tr("Fork") + " $forkCount", onFork)
