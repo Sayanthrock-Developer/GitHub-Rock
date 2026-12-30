@@ -826,7 +826,7 @@ private fun NavSearchRow(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(tr("Choose your OS"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                listOf("All", "Android", "macOS", "Windows", "Linux").forEach { option ->
+                for (option in listOf("All", "Android", "macOS", "Windows", "Linux")) {
                     val label = if (option == "All") "All platforms" else option
                     Surface(
                         onClick = {

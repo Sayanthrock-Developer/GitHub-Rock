@@ -945,7 +945,7 @@ private fun HomeMyPublicToggle(showMy: Boolean, onShowMy: (Boolean) -> Unit) {
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf(true to "My repositories", false to "Public repositories").forEach { (isMy, label) ->
+        for ((isMy, label) in listOf(true to "My repositories", false to "Public repositories")) {
             val selected = showMy == isMy
             Surface(
                 onClick = { onShowMy(isMy) },
@@ -1020,7 +1020,7 @@ private fun HomeFeaturedCarousel(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
         ) {
-            repositories.indices.forEach { index ->
+            for (index in repositories.indices) {
                 Box(
                     Modifier.padding(horizontal = 3.dp)
                         .size(width = if (index == pagerState.currentPage) 18.dp else 7.dp, height = 7.dp)
