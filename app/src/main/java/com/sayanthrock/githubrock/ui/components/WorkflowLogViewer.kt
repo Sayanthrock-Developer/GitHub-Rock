@@ -392,7 +392,7 @@ private fun LogHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(TerminalRed, TerminalYellow, TerminalGreen).forEach { color ->
                 Surface(Modifier.size(9.dp), shape = androidx.compose.foundation.shape.CircleShape, color = color) {}
             }

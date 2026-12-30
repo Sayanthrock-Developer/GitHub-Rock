@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -161,7 +163,7 @@ fun DownloadMirrorCard(
         val isPending = pendingSelection == id
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = if (isPending) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                     else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.45f),
             border = androidx.compose.foundation.BorderStroke(
@@ -259,7 +261,7 @@ fun DownloadMirrorCard(
                 },
                 enabled = hasPendingChange && !probing,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(RockRadius.md)
             ) {
                 Text(
                     when {

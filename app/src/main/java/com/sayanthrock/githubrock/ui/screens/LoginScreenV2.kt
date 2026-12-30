@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -189,7 +191,7 @@ private fun RockLogoHeader() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
             modifier = Modifier.size(76.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(RockRadius.xl),
             color = colors.primaryContainer,
             border = BorderStroke(1.dp, colors.primary.copy(alpha = .28f))
         ) {
@@ -253,7 +255,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, 
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -277,7 +279,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, 
                     border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -298,7 +300,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, 
                 color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
             ) {
-                Column(modifier = Modifier.padding(horizontal = 17.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable(enabled = !loading) { tokenExpanded = !tokenExpanded },
                         verticalAlignment = Alignment.CenterVertically,
@@ -331,7 +333,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, 
                             onClick = { onTokenLogin(token); token = "" },
                             enabled = token.isNotBlank() && !loading,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).semantics { contentDescription = "Sign in with token" },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(RockRadius.md),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
                         ) {
                             Text(tr("Sign in with token"), fontWeight = FontWeight.Bold)
@@ -349,7 +351,7 @@ private fun WelcomeCard(configured: Boolean, loading: Boolean, status: String?, 
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .clickable(onClick = onGuest)
                     .semantics { contentDescription = "Continue with public repositories" },
-                shape = RoundedCornerShape(17.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 color = colors.surface.copy(alpha = .30f),
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .70f))
             ) {
@@ -406,7 +408,7 @@ private fun SecurityRow() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = colors.primary.copy(alpha = .10f)) {
+            Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(RockRadius.md), color = colors.primary.copy(alpha = .10f)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(RockIcon.Security.vector(), contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
                 }
@@ -452,7 +454,7 @@ private fun BrowserAuthorizationCard(
             )
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 color = colors.surfaceContainerHigh,
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
             ) {
@@ -468,7 +470,7 @@ private fun BrowserAuthorizationCard(
             Button(
                 onClick = { onOpen(url) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).semantics { contentDescription = "$openText page again" },
-                shape = RoundedCornerShape(19.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
@@ -503,15 +505,15 @@ private fun AuthorizationCard(
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(RockRadius.xl),
         color = colors.surfaceContainer.copy(alpha = .96f),
         border = BorderStroke(1.dp, colors.primary.copy(alpha = .18f))
     ) {
-        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(tr("Authorize GitHub Rock"), color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(status ?: "Complete the one-time authorization in GitHub.", color = colors.onSurfaceVariant, fontSize = 14.sp)
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 color = colors.surfaceContainerLowest.copy(alpha = .72f),
                 border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .55f))
             ) {
@@ -546,7 +548,7 @@ private fun AuthorizationCard(
             Button(
                 onClick = { onOpenGitHubUrl(code.directVerificationUri) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).semantics { contentDescription = "Open GitHub authorization page" },
-                shape = RoundedCornerShape(19.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
             ) {
                 Icon(RockIcon.OpenInBrowser.vector(), contentDescription = null)
@@ -557,7 +559,7 @@ private fun AuthorizationCard(
                 onClick = onCheckAuthorization,
                 enabled = !loading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).semantics { contentDescription = "Check GitHub authorization" },
-                shape = RoundedCornerShape(17.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.surfaceContainerHigh,
                     contentColor = colors.onSurface

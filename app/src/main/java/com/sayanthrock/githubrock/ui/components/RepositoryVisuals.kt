@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -183,7 +185,7 @@ fun GitHubAvatar(
     // theme shape (the previous behaviour).
     val effectiveShape = when (LocalRemoteImageShape.current) {
         RemoteImageShape.Rounded -> MaterialTheme.shapes.large
-        RemoteImageShape.Square -> androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+        RemoteImageShape.Square -> androidx.compose.foundation.shape.RoundedCornerShape(RockRadius.xs)
         RemoteImageShape.Adaptive -> shape
     }
     Surface(
@@ -307,7 +309,7 @@ private fun RepositoryMetaPill(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

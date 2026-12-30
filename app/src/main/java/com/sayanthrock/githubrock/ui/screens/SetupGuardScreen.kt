@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
@@ -99,7 +101,7 @@ fun SetupGuardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Icon(
@@ -132,7 +134,7 @@ fun SetupGuardScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
@@ -192,7 +194,7 @@ fun SetupGuardScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
@@ -226,7 +228,7 @@ fun SetupGuardScreen(
             Button(
                 onClick = onSetupComplete,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(RockRadius.md)
             ) {
                 Text(tr("Continue"))
             }
@@ -259,7 +261,7 @@ private fun SetupPermissionRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = MaterialTheme.colorScheme.secondaryContainer
         ) {
             Icon(
@@ -292,7 +294,7 @@ private fun SetupPermissionRow(
         } else {
             OutlinedButton(
                 onClick = onAction,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(RockRadius.sm)
             ) {
                 Text(actionLabel)
             }

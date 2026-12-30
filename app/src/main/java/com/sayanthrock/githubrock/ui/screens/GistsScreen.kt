@@ -406,7 +406,7 @@ fun GistsEntryCard(onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Gists"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     tr("See, read, create and delete your gists inside GitHub Rock."),
@@ -661,7 +661,7 @@ fun GistsScreen(
                 }
                 items(visible, key = { it.id }) { gist ->
                     Card(onClick = { viewModel.openDetail(gist) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 gist.description.ifBlank { gist.files.firstOrNull()?.filename ?: gist.id },
                                 fontWeight = FontWeight.Bold

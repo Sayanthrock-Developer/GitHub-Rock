@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
@@ -438,7 +440,7 @@ private fun RepositorySectionHeader(title: String) {
 private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus: InstalledRepoAppStatus? = null) {
     Surface(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
@@ -500,7 +502,7 @@ private fun RepositoryHubHero(repository: GitHubRepositoryModel, installedStatus
 private fun RepositoryHubIcon(repository: GitHubRepositoryModel, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(48.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(RockRadius.md),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.background)
     ) {
@@ -547,7 +549,7 @@ private fun RepositoryKindPill(repository: GitHubRepositoryModel) {
         else -> "Repository"
     }
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(RockRadius.md),
         color = MaterialTheme.colorScheme.primary.copy(alpha = .14f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .32f))
     ) {
@@ -564,7 +566,7 @@ private fun RepositoryKindPill(repository: GitHubRepositoryModel) {
 @Composable
 private fun MiniPill(text: String) {
     Surface(
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(RockRadius.pill),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .68f)
     ) {
         Text(
@@ -594,12 +596,12 @@ private fun RepositoryQuickTools(repository: GitHubRepositoryModel, onOpenUrl: (
                     Surface(
                         onClick = { onOpenUrl(url) },
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(RockRadius.lg),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
                     ) {
                         Row(Modifier.padding(RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(Modifier.size(32.dp), shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+                            Surface(Modifier.size(32.dp), shape = RoundedCornerShape(RockRadius.sm), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
                                 Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                             }
                             Text(label, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -664,7 +666,7 @@ private fun RepositoryReleasePanel(
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.lg), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(RockSpacing.xs),
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
@@ -696,7 +698,7 @@ private fun RepositoryReleasePanel(
                 isNewerVersion(latestTag, installed.versionName)
             Surface(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.tertiary.copy(alpha = .1f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .3f))
             ) {
@@ -800,7 +802,7 @@ private fun RepositoryReleasePanel(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .semantics { contentDescription = "Download selected release asset" },
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(RockRadius.lg)
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null)
                         Spacer(Modifier.width(RockSpacing.sm))
@@ -875,7 +877,7 @@ private fun ReleaseStepHeader(number: Int, title: String, subtitle: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReleasePickerHeader(release: Release) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
     Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(RockSpacing.sm),
@@ -884,7 +886,7 @@ private fun ReleasePickerHeader(release: Release) {
     ) {
         Surface(
             modifier = Modifier.size(32.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -907,7 +909,7 @@ private fun ReleasePickerHeader(release: Release) {
                 verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(RockRadius.pill),
                     color = if (release.prerelease) {
                         MaterialTheme.colorScheme.secondary.copy(alpha = .13f)
                     } else {
@@ -997,7 +999,7 @@ private fun ReleasePlatformTile(
         onClick = onClick,
         modifier = modifier
             .semantics { contentDescription = "Select ${platform.label} downloads" },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = if (selected) {
             MaterialTheme.colorScheme.primary.copy(alpha = .13f)
         } else {
@@ -1043,7 +1045,7 @@ private fun ReleasePlatformTile(
 private fun EmptyPlatformDownload(platform: ReleasePlatform) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .36f))
     ) {
@@ -1072,7 +1074,7 @@ private fun ReleaseAssetOption(
     Surface(
         onClick = onSelected,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = if (selected) {
             MaterialTheme.colorScheme.primary.copy(alpha = .1f)
         } else {
@@ -1089,7 +1091,7 @@ private fun ReleaseAssetOption(
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(Modifier.size(38.dp), shape = RoundedCornerShape(12.dp), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f), border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .5f) else MaterialTheme.colorScheme.outline.copy(alpha = .35f))) {
+            Surface(Modifier.size(38.dp), shape = RoundedCornerShape(RockRadius.md), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f), border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .5f) else MaterialTheme.colorScheme.outline.copy(alpha = .35f))) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         if (selected) RockIcon.Check.vector() else Icons.Default.InsertDriveFile,
@@ -1141,7 +1143,7 @@ private fun ReleaseProtectionCard(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.tertiary.copy(alpha = .08f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .24f))
     ) {
@@ -1150,7 +1152,7 @@ private fun ReleaseProtectionCard(
             horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
             verticalAlignment = Alignment.Top
         ) {
-            Surface(Modifier.size(36.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiary.copy(alpha = .14f)) {
+            Surface(Modifier.size(36.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.tertiary.copy(alpha = .14f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp)) }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
@@ -1198,7 +1200,7 @@ private fun ReleaseDropdown(
             Surface(
                 onClick = { if (options.isNotEmpty()) expanded = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .54f))
             ) {
@@ -1251,7 +1253,7 @@ private fun RepositoryStats(repository: GitHubRepositoryModel, releases: List<Re
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.height(62.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .44f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .52f))
     ) {
@@ -1278,7 +1280,7 @@ private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl
         Button(
             onClick = { onOpenUrl("$base/issues") },
             modifier = Modifier.weight(1f).height(54.dp),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(RockRadius.lg)
         ) {
             Icon(Icons.Default.Description, contentDescription = null)
             Spacer(Modifier.width(RockSpacing.xs))
@@ -1287,7 +1289,7 @@ private fun RepositoryActionButtons(repository: GitHubRepositoryModel, onOpenUrl
         OutlinedButton(
             onClick = { onOpenUrl("$base/security") },
             modifier = Modifier.weight(1f).height(54.dp),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(RockRadius.lg)
         ) {
             Icon(Icons.Default.Security, contentDescription = null)
             Spacer(Modifier.width(RockSpacing.xs))
@@ -1413,7 +1415,7 @@ private fun WhatsNewCard(
         ) {
             RepositorySectionHeader("What’s New")
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(RockRadius.pill),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
             ) {
                 TextButton(onClick = onTranslateClick, enabled = !translationLoading) {
@@ -1604,7 +1606,7 @@ private fun ReadmeTitle(
                 }
             }
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(RockRadius.pill),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
             ) {
                 TextButton(
@@ -1762,14 +1764,14 @@ private fun MarkdownBlockView(
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Alert -> Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
         ) {
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, onOpenUrl, Modifier.padding(RockSpacing.sm), linkResolver)
         }
         MarkdownBlockKind.Quote -> Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
         ) {
@@ -1781,7 +1783,7 @@ private fun MarkdownBlockView(
                 saver = androidx.compose.foundation.ScrollState.Saver
             ) { androidx.compose.foundation.ScrollState(0) }
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.background.copy(alpha = .72f)
             ) {
               Column {
@@ -1814,7 +1816,7 @@ private fun MarkdownBlockView(
             ) { androidx.compose.foundation.ScrollState(0) }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .35f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .4f))
             ) {

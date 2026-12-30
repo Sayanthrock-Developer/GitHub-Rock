@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -236,7 +238,7 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                Surface(shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primaryContainer) {
                                     Icon(
                                         RockIcon.Announcement.vector(),
                                         contentDescription = null,
@@ -562,12 +564,12 @@ private fun DiscoveryRepositoryCard(
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     modifier = Modifier.size(58.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(RockRadius.lg),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
@@ -589,14 +591,14 @@ private fun DiscoveryRepositoryCard(
                     }
                 }
 
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         rank?.let {
                             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
-                                Text("#$it", Modifier.padding(horizontal = 9.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("#$it", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             }
                         }
                         Text(
@@ -720,8 +722,8 @@ private fun RepositoryPlatformChip(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -765,7 +767,7 @@ private fun HomePlatformPickerSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
                     Text(tr("PLATFORM"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -779,14 +781,14 @@ private fun HomePlatformPickerSheet(
                         Surface(
                             onClick = { onSelect(platform) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(RockRadius.lg),
                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
                             contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f)),
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(Modifier.size(44.dp), shape = RoundedCornerShape(15.dp), color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f) else MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+                                    Surface(Modifier.size(44.dp), shape = RoundedCornerShape(RockRadius.md), color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = .18f) else MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(platform.icon, contentDescription = null, tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                                         }
@@ -1044,7 +1046,7 @@ private fun HomeFeaturedCarousel(
         ) {
             for (index in repositories.indices) {
                 Box(
-                    Modifier.padding(horizontal = 3.dp)
+                    Modifier.padding(horizontal = 4.dp)
                         .size(width = if (index == pagerState.currentPage) 18.dp else 7.dp, height = 7.dp)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(

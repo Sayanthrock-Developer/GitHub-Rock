@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.ClipData
@@ -343,13 +345,13 @@ internal fun RenderMarkdownBlock(
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyLarge, openLink, Modifier.weight(1f), linkResolver)
         }
         MarkdownBlockKind.Quote -> Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
             InlineMarkdownText(displayText, MaterialTheme.typography.bodyMedium, openLink, Modifier.padding(12.dp), linkResolver)
         }
         MarkdownBlockKind.Alert -> Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = MaterialTheme.colorScheme.secondaryContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -769,7 +771,7 @@ private fun MarkdownImageRow(
 private fun MarkdownDetails(details: com.sayanthrock.githubrock.core.util.DetailsMetadata?, openLink: (String) -> Unit, repository: GitHubRepositoryModel?) {
     if (details == null) return
     var expanded by remember(details.summary) { mutableStateOf(false) }
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.fillMaxWidth()) {
             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
                 Text(details.summary, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)

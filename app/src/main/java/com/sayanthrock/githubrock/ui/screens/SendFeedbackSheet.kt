@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -214,7 +216,7 @@ internal fun SendFeedbackSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(RockRadius.md))
                         .toggleable(
                             value = includeDeviceInfo,
                             enabled = !submitting,
@@ -240,7 +242,7 @@ internal fun SendFeedbackSheet(
                 errorMessage?.let { message ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(RockRadius.md),
                         color = MaterialTheme.colorScheme.errorContainer
                     ) {
                         Text(
@@ -363,7 +365,7 @@ private fun FeedbackOptionChip(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(RockRadius.md)
     val duration = if (LocalReduceMotion.current || LocalRockMotion.current.reduceMotion) 0 else RockMotion.Fast
     val containerColor by animateColorAsState(
         targetValue = if (selected) {

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
@@ -308,7 +310,7 @@ private fun BuildSummary(health: BuildHealthSummary, preferences: AppearancePref
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                Surface(Modifier.size(if (preferences.compactCards) 40.dp else 46.dp), shape = RoundedCornerShape(15.dp), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .35f))) {
+                Surface(Modifier.size(if (preferences.compactCards) 40.dp else 46.dp), shape = RoundedCornerShape(RockRadius.md), color = statusAccent.copy(alpha = .16f), border = BorderStroke(1.dp, statusAccent.copy(alpha = .35f))) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Build, null, tint = statusAccent) }
                 }
                 Column(Modifier.weight(1f)) {
@@ -411,7 +413,7 @@ private fun WorkflowCodePanel(actionState: BuildsActionState, preferences: Appea
         Column {
             Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
+                    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
@@ -445,7 +447,7 @@ private fun WorkflowHealthFrame(health: WorkflowPreviewHealth, title: String, de
         WorkflowPreviewHealth.Running -> MaterialTheme.colorScheme.primary
         WorkflowPreviewHealth.Unknown -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .5f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.lg), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .5f))) {
         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Info, title, tint = accent)
             Column(Modifier.weight(1f)) {
@@ -550,7 +552,7 @@ private fun BuildExecutionPanel(
 
             Surface(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(RockRadius.xl),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, buildAccent.copy(alpha = .4f))
             ) {
@@ -635,7 +637,7 @@ private fun BuildExecutionPanel(
                         Text(workflow.path, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     if (preferences.actionsControls && workflow != null) {
-                        OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text(tr("Branch or tag")) }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp))
+                        OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth(), label = { Text(tr("Branch or tag")) }, singleLine = true, textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(RockRadius.lg))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             Button({ dispatch(ref) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = BuildRunTracker.isSafeRef(ref) && !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text(tr("Run workflow")) }
                             OutlinedButton(onRefresh, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !actionState.loading && !actionState.tracking, shape = RoundedCornerShape(50)) { Text(tr("Refresh")) }
@@ -699,7 +701,7 @@ private fun BuildExecutionPanel(
 private fun RunFrame(run: WorkflowRun, preferences: AppearancePreferences) {
     val state = run.displayState()
     val accent = runColor(state, preferences)
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = .10f), border = BorderStroke(1.dp, accent.copy(alpha = .38f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.md), color = accent.copy(alpha = .10f), border = BorderStroke(1.dp, accent.copy(alpha = .38f))) {
         Row(Modifier.padding(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             StatusIcon(state, accent)
             Column(Modifier.weight(1f)) {
@@ -747,12 +749,12 @@ private fun RecentRunCard(run: WorkflowRun, preferences: AppearancePreferences, 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = if (preferences.compactCards) 60.dp else 72.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
         Row(Modifier.padding(if (preferences.compactCards) RockSpacing.xs else RockSpacing.sm).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Surface(Modifier.size(if (preferences.compactCards) 36.dp else 44.dp), shape = RoundedCornerShape(14.dp), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) {
+            Surface(Modifier.size(if (preferences.compactCards) 36.dp else 44.dp), shape = RoundedCornerShape(RockRadius.md), color = accent.copy(alpha = .14f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) {
                 Box(contentAlignment = Alignment.Center) { StatusIcon(state, accent) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -944,7 +946,7 @@ private fun RunDetailsDialog(
                         }
                     }
                     item {
-                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, accent.copy(alpha = .4f))) {
+                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, accent.copy(alpha = .4f))) {
                             Box(Modifier.background(Brush.linearGradient(listOf(accent.copy(alpha = .2f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .42f))))) {
                             Column(Modifier.padding(RockSpacing.md), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
@@ -1066,7 +1068,7 @@ private fun RunDetailsDialog(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                                         Text(job.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
-                                            Text("${job.status} · ${job.conclusion ?: "in progress"}", Modifier.padding(horizontal = RockSpacing.xs, vertical = 3.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${job.status} · ${job.conclusion ?: "in progress"}", Modifier.padding(horizontal = RockSpacing.xs, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                     Icon(if (selected) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Toggle job")
@@ -1092,7 +1094,7 @@ private fun RunDetailsDialog(
                                                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     WorkflowStepTimer(step)
                                                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
-                                                        Text(step.conclusion ?: step.status, Modifier.padding(horizontal = RockSpacing.xs, vertical = 3.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                        Text(step.conclusion ?: step.status, Modifier.padding(horizontal = RockSpacing.xs, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
@@ -1156,7 +1158,7 @@ private fun WorkflowStepTimer(step: WorkflowStep) {
 }
 
 @Composable private fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .66f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
+    Surface(modifier, shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.surface.copy(alpha = .66f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
         Column(Modifier.padding(RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1224,7 +1226,7 @@ private fun CreateWorkflowPanel(
         OutlinedTextField(
             module, { module = it }, Modifier.fillMaxWidth(),
             label = { Text(tr("Android module")) }, singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp)
+            textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(RockRadius.lg)
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
             FilterChip(
@@ -1243,7 +1245,7 @@ private fun CreateWorkflowPanel(
         OutlinedTextField(
             reviewBranch, { reviewBranch = it }, Modifier.fillMaxWidth(),
             label = { Text(tr("Review branch")) }, singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(20.dp)
+            textStyle = MaterialTheme.typography.bodyMedium, shape = RoundedCornerShape(RockRadius.lg)
         )
         generated.exceptionOrNull()?.let { error ->
             Text(

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.background
@@ -101,7 +103,7 @@ fun CopilotFusionEntryCard(onClick: () -> Unit) {
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Copilot Fusion"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
                     tr("Select Fusion from the model picker and let Copilot handle model selection."),
@@ -155,11 +157,11 @@ fun CopilotFusionScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(RockRadius.xl),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Column(
-                        modifier = Modifier.padding(22.dp),
+                        modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
@@ -226,7 +228,7 @@ fun CopilotFusionScreen(
                             tint = if (selected) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(option.label, fontWeight = FontWeight.Bold)
                             Text(option.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

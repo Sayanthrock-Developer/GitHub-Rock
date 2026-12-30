@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -196,12 +198,12 @@ fun CodeEditor(
         modifier = modifier
             .fillMaxWidth()
             .height(380.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(RockRadius.md))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(RockRadius.md)
             )
     ) {
         Row(

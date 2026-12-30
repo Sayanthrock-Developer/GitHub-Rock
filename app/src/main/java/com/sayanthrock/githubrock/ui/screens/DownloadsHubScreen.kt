@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +151,7 @@ fun DownloadsHubScreen(
                             ) {
                                 Surface(
                                     modifier = Modifier.size(46.dp),
-                                    shape = RoundedCornerShape(15.dp),
+                                    shape = RoundedCornerShape(RockRadius.md),
                                     color = if (pendingUpdates > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {

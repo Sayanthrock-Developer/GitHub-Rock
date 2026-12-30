@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -149,7 +151,7 @@ fun InstalledAppsScreen(
         val updateCount = state.updatesByPackage.values.count { it.updateAvailable }
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(RockRadius.lg),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
         ) {
@@ -245,7 +247,7 @@ fun InstalledAppsScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(RockRadius.lg),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
         ) {
@@ -275,7 +277,7 @@ fun InstalledAppsScreen(
             state.visibleApps.isEmpty() -> {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(RockRadius.xl),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
                 ) {
@@ -388,7 +390,7 @@ private fun InstalledAppRowCard(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
     ) {
@@ -396,7 +398,7 @@ private fun InstalledAppRowCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
                     Modifier.size(46.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -420,7 +422,7 @@ private fun InstalledAppRowCard(
                         )
                         if (app.isSystemApp) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(RockRadius.sm),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
@@ -432,7 +434,7 @@ private fun InstalledAppRowCard(
                         }
                         if (updateInfo?.updateAvailable == true) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(RockRadius.sm),
                                 color = MaterialTheme.colorScheme.errorContainer
                             ) {
                                 Text(
@@ -445,7 +447,7 @@ private fun InstalledAppRowCard(
                             }
                         } else if (isTracked) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(RockRadius.sm),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)
                             ) {
                                 Text(

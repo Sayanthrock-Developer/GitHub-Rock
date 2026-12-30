@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.animation.core.LinearEasing
@@ -432,7 +434,7 @@ fun RockLoadingWithTimeout(
             ) {
                 Surface(
                     modifier = Modifier.size(46.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -597,7 +599,7 @@ fun RepositoryOperationSkeleton(
 ) {
     val effectiveReduce = reduceMotion || LocalRockMotion.current.reduceMotion ||
         LocalRockMotion.current.lowPerformance
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(RockRadius.xl)
     Surface(
         modifier = modifier.liquidGlassSpecular(shape),
         shape = shape,

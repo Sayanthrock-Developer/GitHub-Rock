@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -609,7 +611,7 @@ fun ExploreScreen(
                                 draft = if (checked) draft + filter else draft - filter
                             },
                         )
-                        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Surface(shape = RoundedCornerShape(RockRadius.sm), color = MaterialTheme.colorScheme.primaryContainer) {
                             Icon(
                                 activityFilterIcon(filter).vector(),
                                 contentDescription = null,
@@ -706,12 +708,12 @@ private fun ExploreRepositoryCard(
 ) {
     val showImages = LocalRemoteImagesEnabled.current
     GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpenRepo(repository) }) {
-        Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (showImages && !repository.previewImageUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = repository.previewImageUrl,
                     contentDescription = "${repository.fullName} banner",
-                    modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(18.dp)),
+                    modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(RockRadius.lg)),
                     contentScale = ContentScale.Crop,
                 )
             }
@@ -743,7 +745,7 @@ private fun ExploreRepositoryCard(
                         }
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         repository.name,
                         style = MaterialTheme.typography.titleLarge,
@@ -765,7 +767,7 @@ private fun ExploreRepositoryCard(
                 ) {
                     Text(
                         tr("Public"),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
@@ -783,8 +785,8 @@ private fun ExploreRepositoryCard(
 
             if (repository.topics.isNotEmpty() || installedStatus != null) {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     installedStatus?.let { installed ->
                         val ver = installed.versionName?.let { " · v$it" }.orEmpty()
@@ -827,7 +829,7 @@ private fun ExploreRepositoryCard(
             ) {
                 ExploreMetric(RockIcon.Star.vector(), formatCompact(repository.stars) + " stars")
                 repository.language?.takeIf(String::isNotBlank)?.let { language ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         exploreLanguageColor(language)?.let { hex ->
                             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(hex)))
                         }
@@ -890,7 +892,7 @@ private fun ExploreRepositoryCard(
 @Composable
 private fun ExploreMetric(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String) {
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
-        Row(Modifier.padding(horizontal = 9.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             Text(value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }

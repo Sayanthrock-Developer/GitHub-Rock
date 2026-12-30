@@ -414,7 +414,7 @@ fun PackagesEntryCard(onClick: () -> Unit) {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     tr("Packages"),
                     style = MaterialTheme.typography.titleMedium,
@@ -554,7 +554,7 @@ fun PackagesScreen(
                         ) {
                             Column(
                                 Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(version.name, fontWeight = FontWeight.Bold)
                                 val meta = listOfNotNull(
@@ -641,7 +641,7 @@ fun PackagesScreen(
                         ) {
                             Column(
                                 Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(pkg.name, fontWeight = FontWeight.Bold)
                                 val meta = listOfNotNull(

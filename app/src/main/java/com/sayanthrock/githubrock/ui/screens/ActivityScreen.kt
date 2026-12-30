@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -179,7 +181,7 @@ fun ActivityScreen(
                         val sectionEvents = events.filter { it.type in filter.eventTypes }
                         item(key = "header-${filter.name}") {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                Surface(shape = RoundedCornerShape(RockRadius.sm), color = MaterialTheme.colorScheme.primaryContainer) {
                                     Icon(
                                         activitySectionIcon(filter).vector(),
                                         contentDescription = null,
@@ -258,7 +260,7 @@ fun ActivityScreen(
                             checked = filter in draft,
                             onCheckedChange = { checked -> draft = if (checked) draft + filter else draft - filter },
                         )
-                        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Surface(shape = RoundedCornerShape(RockRadius.sm), color = MaterialTheme.colorScheme.primaryContainer) {
                             Icon(
                                 activitySectionIcon(filter).vector(),
                                 contentDescription = null,

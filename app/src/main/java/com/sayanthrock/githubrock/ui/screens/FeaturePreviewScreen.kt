@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
@@ -209,7 +211,7 @@ fun FeaturePreviewScreen(
             }
 
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         tr("Native product coverage"),
                         style = MaterialTheme.typography.titleLarge,
@@ -253,7 +255,7 @@ private fun GitHubWebSearch(
     totalCount: Int,
     onQueryChange: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
@@ -283,7 +285,7 @@ private fun GitHubWebSearch(
 @Composable
 private fun EmptyGitHubWebSearch(query: String) {
     GlassCard {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("No GitHub tool matches “${query.trim()}”", fontWeight = FontWeight.Bold)
             Text(
                 tr("Try a shorter name such as issues, security, billing, or apps."),
@@ -310,17 +312,17 @@ private fun FeaturePreviewHero(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 shape = shape
             )
-            .padding(22.dp),
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(RockRadius.pill),
             color = MaterialTheme.colorScheme.primary.copy(alpha = .16f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .26f))
         ) {
             Text(
                 text = tr("GITHUB ROCK · PRODUCT PREVIEW"),
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold
@@ -357,12 +359,12 @@ private fun FeaturePreviewHero(
 @Composable
 private fun PreviewMetric(value: String, label: String) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(value, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -375,7 +377,7 @@ private fun PreviewMetric(value: String, label: String) {
 private fun GitHubWebAccessNote() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.tertiary.copy(alpha = .09f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .24f))
     ) {
@@ -415,7 +417,7 @@ private fun GitHubWebSectionCard(
             ) {
                 Surface(
                     modifier = Modifier.size(46.dp),
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.tertiary.copy(alpha = .13f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -478,7 +480,7 @@ private fun GitHubWebDestinationRow(
                 .size(10.dp)
                 .background(MaterialTheme.colorScheme.tertiary, CircleShape)
         )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 destination.title,
                 fontWeight = FontWeight.SemiBold,
@@ -492,13 +494,13 @@ private fun GitHubWebDestinationRow(
             )
         }
         Surface(
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(RockRadius.pill),
             color = MaterialTheme.colorScheme.tertiary.copy(alpha = .12f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = .24f))
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -520,7 +522,7 @@ private fun GitHubWebDestinationRow(
 
 @Composable
 private fun FeatureFilterRow(selected: FeatureFilter, onSelected: (FeatureFilter) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Explore capabilities"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(FeatureFilter.entries, key = { it.name }) { filter ->
@@ -545,7 +547,7 @@ private fun FeatureCategoryCard(category: FeatureCategory, features: List<GitHub
             ) {
                 Surface(
                     modifier = Modifier.size(46.dp),
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -600,7 +602,7 @@ private fun FeatureRow(feature: GitHubFeature) {
                 .size(10.dp)
                 .background(availabilityColor(feature.availability), CircleShape)
         )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 feature.title,
                 fontWeight = FontWeight.SemiBold,
@@ -621,13 +623,13 @@ private fun FeatureRow(feature: GitHubFeature) {
 private fun AvailabilityPill(availability: FeatureAvailability) {
     val color = availabilityColor(availability)
     Surface(
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(RockRadius.pill),
         color = color.copy(alpha = .12f),
         border = BorderStroke(1.dp, color.copy(alpha = .24f))
     ) {
         Text(
             availability.label,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             color = color,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold
@@ -645,7 +647,7 @@ private fun availabilityColor(availability: FeatureAvailability): Color = when (
 @Composable
 private fun CustomerWorkflowSection() {
     val workflows = customerWorkflows
-    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Customer workflows"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
             tr("Designed to serve individual developers, open-source maintainers, teams, and Android release managers."),
@@ -659,18 +661,18 @@ private fun CustomerWorkflowSection() {
 private fun CustomerWorkflowCard(workflow: CustomerWorkflow) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .48f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .38f))
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(13.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
                 modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -690,7 +692,7 @@ private fun CustomerWorkflowCard(workflow: CustomerWorkflow) {
 private fun HonestPreviewNote() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f))
     ) {

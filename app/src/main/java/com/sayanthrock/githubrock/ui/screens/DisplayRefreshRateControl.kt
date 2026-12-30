@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
@@ -108,7 +110,7 @@ fun DisplayRefreshRateControl(
             ) {
                 Surface(
                     modifier = Modifier.size(44.dp),
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -212,7 +214,7 @@ private fun RefreshRateOptionRow(
                 onClick = onClick,
             )
             .rockPressScale(enabled = available),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(RockRadius.md),
         color = containerColor,
         border = border,
     ) {
@@ -250,7 +252,7 @@ private fun RefreshRateOptionRow(
                         ) {
                             Text(
                                 text = tr(tierLabel),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 maxLines = 1,
@@ -264,7 +266,7 @@ private fun RefreshRateOptionRow(
                         ) {
                             Text(
                                 text = tr("Active"),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,

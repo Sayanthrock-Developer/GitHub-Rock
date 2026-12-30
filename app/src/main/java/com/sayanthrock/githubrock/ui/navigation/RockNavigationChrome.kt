@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.res.Configuration
@@ -170,9 +172,9 @@ fun RockNavigationChrome(
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(32.dp))
+                .clip(RoundedCornerShape(RockRadius.xl))
                 .background(rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.94f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(32.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(RockRadius.xl))
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -395,10 +397,10 @@ private fun PremiumBottomBar(
         else -> 8.dp
     }
     val barShape = when (style) {
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(30.dp)
-        NavigationBarStyle.NeonGlow -> RoundedCornerShape(36.dp)
+        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(RockRadius.xl)
+        NavigationBarStyle.NeonGlow -> RoundedCornerShape(RockRadius.xl)
         NavigationBarStyle.PillLabel -> RoundedCornerShape(percent = 50)
-        else -> RoundedCornerShape(42.dp)
+        else -> RoundedCornerShape(RockRadius.xl)
     }
     // Every style is the bar capsule only: translucent so content scrolls
     // underneath and shows through, opaque enough to stay readable. There
@@ -463,8 +465,8 @@ private fun PremiumBottomBar(
                 val treatment = selectedDestination?.let(::signatureTabTreatment) ?: SignatureTabTreatment.Pill
                 val signatureShape: Shape = when (treatment) {
                     SignatureTabTreatment.Pill -> CircleShape
-                    SignatureTabTreatment.Outline -> RoundedCornerShape(18.dp)
-                    SignatureTabTreatment.TopBar -> RoundedCornerShape(16.dp)
+                    SignatureTabTreatment.Outline -> RoundedCornerShape(RockRadius.lg)
+                    SignatureTabTreatment.TopBar -> RoundedCornerShape(RockRadius.md)
                     SignatureTabTreatment.Halo -> CircleShape
                     SignatureTabTreatment.Leaf -> RoundedCornerShape(topStart = 24.dp, topEnd = 10.dp, bottomEnd = 24.dp, bottomStart = 10.dp)
                     SignatureTabTreatment.Diamond -> CutCornerShape(12.dp)
@@ -473,7 +475,7 @@ private fun PremiumBottomBar(
                     style == NavigationBarStyle.DotIndicator -> CircleShape
                     style == NavigationBarStyle.Signature -> signatureShape
                     style == NavigationBarStyle.PillLabel || style == NavigationBarStyle.GlassDock -> CircleShape
-                    else -> RoundedCornerShape(22.dp)
+                    else -> RoundedCornerShape(RockRadius.lg)
                 }
                 val indicatorColor by animateColorAsState(
                     targetValue = when {
@@ -647,7 +649,7 @@ private fun PremiumNavItem(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(RockRadius.lg))
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = if (badgeCount > 0) {
@@ -868,7 +870,7 @@ private fun NavSearchRow(
                             onPlatform(option)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(RockRadius.lg),
                         color = if (platform == option) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainer
                     ) {

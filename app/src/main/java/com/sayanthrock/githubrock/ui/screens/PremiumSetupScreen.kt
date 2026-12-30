@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.core.translation.tr
 
@@ -135,7 +137,7 @@ private fun setupPalette(dark: Boolean, amoled: Boolean): SetupPalette {
     )
 }
 
-private val SetupCardShape = RoundedCornerShape(20.dp)
+private val SetupCardShape = RoundedCornerShape(RockRadius.lg)
 
 /**
  * Setup Experience 2.0: Welcome -> Connect GitHub (existing Device Flow,
@@ -440,11 +442,11 @@ private fun SetupFooter(
     onFinish: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = palette.surface.copy(alpha = 0.88f),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, palette.border, RoundedCornerShape(22.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(RockRadius.lg))
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -660,11 +662,11 @@ private fun ConnectStep(
                     color = palette.primaryText
                 )
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = palette.accent.copy(alpha = 0.12f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(RockRadius.md))
                 ) {
                     Column(
                         modifier = Modifier.padding(vertical = 14.dp),
@@ -846,8 +848,8 @@ private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePrefe
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, palette.border, RoundedCornerShape(18.dp)),
-            shape = RoundedCornerShape(18.dp),
+                .border(1.dp, palette.border, RoundedCornerShape(RockRadius.lg)),
+            shape = RoundedCornerShape(RockRadius.lg),
             color = palette.background
         ) {
             Column(
@@ -868,10 +870,10 @@ private fun AppearancePreview(palette: SetupPalette, appearance: AppearancePrefe
                 val navShape = when (navChoice) {
                     SetupNavigationChoice.Signature, SetupNavigationChoice.GlassDock,
                     SetupNavigationChoice.PillLabel, SetupNavigationChoice.IconOnly -> CircleShape
-                    SetupNavigationChoice.Classic, SetupNavigationChoice.GradientBar -> RoundedCornerShape(18.dp)
-                    SetupNavigationChoice.DotIndicator -> RoundedCornerShape(24.dp)
-                    SetupNavigationChoice.Compact -> RoundedCornerShape(14.dp)
-                    else -> RoundedCornerShape(20.dp)
+                    SetupNavigationChoice.Classic, SetupNavigationChoice.GradientBar -> RoundedCornerShape(RockRadius.lg)
+                    SetupNavigationChoice.DotIndicator -> RoundedCornerShape(RockRadius.xl)
+                    SetupNavigationChoice.Compact -> RoundedCornerShape(RockRadius.md)
+                    else -> RoundedCornerShape(RockRadius.lg)
                 }
                 Surface(
                     modifier = Modifier
@@ -1095,7 +1097,7 @@ private fun ChoiceRow(
         color = if (selected) palette.accent.copy(alpha = 0.16f) else palette.surface.copy(alpha = 0.72f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -1136,7 +1138,7 @@ private fun StyleChip(
     onSelected: (ThemeStyle) -> Unit,
     modifier: Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(RockRadius.md)
     Surface(
         modifier = modifier
             .clip(shape)
@@ -1152,7 +1154,7 @@ private fun StyleChip(
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 15.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
             style = MaterialTheme.typography.labelLarge,
             color = palette.primaryText
         )
@@ -1176,7 +1178,7 @@ private fun StatusRow(
                 icon,
                 contentDescription = null,
                 tint = palette.accent,
-                modifier = Modifier.padding(9.dp).size(20.dp)
+                modifier = Modifier.padding(8.dp).size(20.dp)
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1222,7 +1224,7 @@ private fun PermissionRow(
                 icon,
                 contentDescription = null,
                 tint = palette.accent,
-                modifier = Modifier.padding(9.dp).size(20.dp)
+                modifier = Modifier.padding(8.dp).size(20.dp)
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1245,7 +1247,7 @@ private fun PermissionRow(
                 tint = palette.accent
             )
         } else {
-            OutlinedButton(onClick = action, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = action, modifier = Modifier.height(48.dp), shape = RoundedCornerShape(RockRadius.md)) {
                 Text(actionLabel, color = palette.primaryText)
             }
         }
