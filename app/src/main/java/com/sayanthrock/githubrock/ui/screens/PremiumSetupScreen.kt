@@ -143,7 +143,7 @@ private fun setupPalette(dark: Boolean, amoled: Boolean): SetupPalette = if (dar
     )
 }
 
-private val SetupCardShape = RoundedCornerShape(24.dp)
+private val SetupCardShape = RoundedCornerShape(20.dp)
 
 /**
  * Setup Experience 2.0: Welcome -> Connect GitHub (existing Device Flow,
@@ -356,34 +356,79 @@ fun PremiumSetupScreen(
 
 @Composable
 private fun SetupProgress(stepIndex: Int, palette: SetupPalette) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val stepNames = listOf(
+        tr("Welcome"), tr("Connect GitHub"), tr("Appearance"),
+        tr("Permissions"), tr("Complete")
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SetupStep.entries.forEachIndexed { index, _ ->
-                Box(
+                val done = index < stepIndex
+                val current = index == stepIndex
+                Surface(
+                    shape = CircleShape,
+                    color = if (done || current) palette.accent else palette.surface,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(if (index <= stepIndex) palette.accent else palette.border)
+                        .size(if (current) 34.dp else 28.dp)
+                        .border(1.dp, if (done || current) palette.accent else palette.border, CircleShape)
                         .semantics {
-                            contentDescription = "Step ${index + 1} of ${SetupStep.entries.size}"
+                            contentDescription = "Step ${index + 1} of ${SetupStep.entries.size}: ${stepNames[index]}"
                         }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (done) {
+                            Icon(
+                                RockIcon.Check.vector(),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        } else {
+                            Text(
+                                "${index + 1}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (current) Color.White else palette.secondaryText
+                            )
+                        }
+                    }
+                }
+                if (index < SetupStep.entries.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(if (done) palette.accent else palette.border)
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stepNames[stepIndex],
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = palette.primaryText
+            )
+            Surface(shape = CircleShape, color = palette.accent.copy(alpha = 0.14f)) {
+                Text(
+                    text = "${stepIndex + 1} / ${SetupStep.entries.size}",
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.accent
                 )
             }
         }
-        val stepNames = listOf(
-            tr("Welcome"), tr("Connect GitHub"), tr("Appearance"),
-            tr("Permissions"), tr("Complete")
-        )
-        Text(
-            text = "Step ${stepIndex + 1} of ${SetupStep.entries.size} · ${stepNames[stepIndex]}",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.primaryText
-        )
         Text(
             text = tr("You can go back at any time. Your choices are saved on this device."),
             style = MaterialTheme.typography.bodySmall,
@@ -402,34 +447,47 @@ private fun SetupFooter(
     onSkipConnect: () -> Unit,
     onFinish: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (step) {
-            SetupStep.Welcome -> GlassButton(palette, tr("Get Started"), onNext)
-            SetupStep.Connect -> {
-                GlassButton(
-                    palette,
-                    if (connected) tr("Continue") else tr("Continue without connecting"),
-                    onNext
-                )
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(tr("Back"), color = palette.secondaryText)
-                }
-                if (!connected) {
-                    TextButton(onClick = onSkipConnect, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        Text(tr("Skip for now"), color = palette.secondaryText)
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = palette.surface.copy(alpha = 0.88f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, palette.border, RoundedCornerShape(22.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            when (step) {
+                SetupStep.Welcome -> GlassButton(palette, tr("Get Started"), onNext)
+                SetupStep.Connect -> {
+                    GlassButton(
+                        palette,
+                        if (connected) tr("Continue") else tr("Continue without connecting"),
+                        onNext
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onBack, modifier = Modifier.weight(1f).height(48.dp)) {
+                            Text(tr("Back"), color = palette.secondaryText)
+                        }
+                        if (!connected) {
+                            TextButton(onClick = onSkipConnect, modifier = Modifier.weight(1f).height(48.dp)) {
+                                Text(tr("Skip for now"), color = palette.secondaryText)
+                            }
+                        }
                     }
                 }
-            }
-            SetupStep.Appearance, SetupStep.Permissions -> {
-                GlassButton(palette, tr("Continue"), onNext)
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(tr("Back"), color = palette.secondaryText)
+                SetupStep.Appearance, SetupStep.Permissions -> {
+                    GlassButton(palette, tr("Continue"), onNext)
+                    TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text(tr("Back"), color = palette.secondaryText)
+                    }
                 }
-            }
-            SetupStep.Complete -> {
-                GlassButton(palette, tr("Enter GitHub Rock"), onFinish)
-                TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(tr("Back"), color = palette.secondaryText)
+                SetupStep.Complete -> {
+                    GlassButton(palette, tr("Enter GitHub Rock"), onFinish)
+                    TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text(tr("Back"), color = palette.secondaryText)
+                    }
                 }
             }
         }
@@ -442,7 +500,7 @@ private fun GlassButton(palette: SetupPalette, label: String, onClick: () -> Uni
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(58.dp)
             .border(1.dp, palette.accent.copy(alpha = 0.55f), CircleShape),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
@@ -451,6 +509,7 @@ private fun GlassButton(palette: SetupPalette, label: String, onClick: () -> Uni
         )
     ) {
         Text(label, fontWeight = FontWeight.Bold)
+        Text("  ›", fontWeight = FontWeight.Bold)
     }
 }
 
@@ -489,6 +548,13 @@ private fun RockLogo(palette: SetupPalette, size: Int, reduceMotion: Boolean) {
 @Composable
 private fun StepTitle(palette: SetupPalette, title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            modifier = Modifier
+                .widthIn(min = 44.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(palette.accent)
+        )
         Text(
             title,
             style = MaterialTheme.typography.headlineMedium,
@@ -524,7 +590,7 @@ private fun GlassCard(
         color = palette.surface.copy(alpha = alpha)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) { content() }
     }
@@ -554,6 +620,7 @@ private fun WelcomeStep(palette: SetupPalette, reduceMotion: Boolean) {
         )
     }
     GlassCard(palette) {
+        SectionLabel(palette, tr("What you get"))
         StatusRow(palette, RockIcon.Security.vector(), tr("Secure GitHub sign-in"), tr("Device Flow in your browser. No password or token is typed here."), null)
         StatusRow(palette, RockIcon.Palette.vector(), tr("Make it yours"), tr("Themes, surfaces and navigation preview live as you choose."), null)
         StatusRow(palette, RockIcon.Check.vector(), tr("Nothing fake"), tr("Every option works and is saved on this device."), null)
@@ -600,6 +667,17 @@ private fun ConnectStep(
                     fontWeight = FontWeight.SemiBold,
                     color = palette.primaryText
                 )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.accent.copy(alpha = 0.12f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                 Text(
                     deviceCode.userCode,
                     style = MaterialTheme.typography.headlineMedium,
@@ -608,6 +686,16 @@ private fun ConnectStep(
                     modifier = Modifier.semantics {
                         contentDescription = "One-time code ${deviceCode.userCode}"
                     }
+                )
+                    }
+                }
+                Text(
+                    tr("1. Copy code   2. Open GitHub   3. Approve"),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.accent,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Text(
                     if (codeCopied) tr("Code copied. Paste it on GitHub.") else tr("Copy the code, then open GitHub."),
@@ -974,12 +1062,23 @@ private fun CompleteStep(
 
 @Composable
 private fun SectionLabel(palette: SetupPalette, label: String) {
-    Text(
-        label,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = palette.primaryText
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 4.dp, height = 18.dp)
+                .clip(CircleShape)
+                .background(palette.accent)
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.primaryText
+        )
+    }
 }
 
 @Composable
@@ -1004,7 +1103,7 @@ private fun ChoiceRow(
         color = if (selected) palette.accent.copy(alpha = 0.16f) else palette.surface.copy(alpha = 0.72f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -1014,13 +1113,23 @@ private fun ChoiceRow(
                 fontWeight = FontWeight.SemiBold,
                 color = palette.primaryText
             )
-            if (selected) {
-                Icon(
-                    RockIcon.Check.vector(),
-                    contentDescription = tr("Selected"),
-                    tint = palette.accent,
-                    modifier = Modifier.size(20.dp)
-                )
+            Surface(
+                shape = CircleShape,
+                color = if (selected) palette.accent else Color.Transparent,
+                modifier = Modifier
+                    .size(24.dp)
+                    .border(1.5.dp, if (selected) palette.accent else palette.border, CircleShape)
+            ) {
+                if (selected) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            RockIcon.Check.vector(),
+                            contentDescription = tr("Selected"),
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -1070,7 +1179,14 @@ private fun StatusRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+        Surface(shape = CircleShape, color = palette.accent.copy(alpha = 0.13f)) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.padding(9.dp).size(20.dp)
+            )
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,
@@ -1109,7 +1225,14 @@ private fun PermissionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+        Surface(shape = CircleShape, color = palette.accent.copy(alpha = 0.13f)) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.padding(9.dp).size(20.dp)
+            )
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,
