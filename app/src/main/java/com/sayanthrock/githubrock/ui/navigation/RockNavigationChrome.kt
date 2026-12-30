@@ -773,6 +773,8 @@ private fun NavSearchRow(
     onSearch: () -> Unit,
     onPlatform: (String) -> Unit
 ) {
+    val searchLabel = tr("Search repositories")
+    val platformLabel = tr("Choose platform")
     var platform by remember { mutableStateOf("All") }
     var expanded by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
@@ -813,7 +815,7 @@ private fun NavSearchRow(
                     }
                 }
             },
-            modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = tr("Search repositories") },
+            modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = searchLabel },
             shape = RoundedCornerShape(percent = 50),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -843,7 +845,7 @@ private fun NavSearchRow(
         }
         Surface(
             onClick = { showSheet = true },
-            modifier = Modifier.fillMaxHeight().semantics { contentDescription = tr("Choose platform") },
+            modifier = Modifier.fillMaxHeight().semantics { contentDescription = platformLabel },
             shape = RoundedCornerShape(percent = 50),
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
