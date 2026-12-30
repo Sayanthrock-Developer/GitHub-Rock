@@ -61,7 +61,7 @@ class OAuthScopesTest {
         assertNull(OAuthScopes.reducedGrantNote(requested, requested))
         assertNull(
             OAuthScopes.reducedGrantNote(
-                listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "read:discussion", "read:project", "read:packages"),
+                listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "write:discussion", "read:project", "read:packages"),
                 requested
             )
         )
