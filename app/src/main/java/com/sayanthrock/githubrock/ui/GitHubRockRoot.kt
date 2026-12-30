@@ -43,6 +43,8 @@ import com.sayanthrock.githubrock.ui.screens.LoginScreenV2
 import com.sayanthrock.githubrock.ui.screens.PremiumSetupScreen
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
 import com.sayanthrock.githubrock.ui.theme.ProvideLoadingLocation
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -216,12 +218,24 @@ fun GitHubRockRoot(
             }
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
+                // While the user is scrolling, only the navigation bar
+                // stays on screen: the search row collapses into it.
+                // When scrolling stops (idle for a short moment, which
+                // includes reaching the top), the search row returns.
                 val navCompactState = remember { mutableStateOf(false) }
+                val navScrollScope = rememberCoroutineScope()
+                val navIdleJob = remember { mutableStateOf<Job?>(null) }
                 val navScrollConnection = remember {
                     object : NestedScrollConnection {
                         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                            if (available.y < -6f) navCompactState.value = true
-                            else if (available.y > 6f) navCompactState.value = false
+                            if (kotlin.math.abs(available.y) > 2f) {
+                                navCompactState.value = true
+                                navIdleJob.value?.cancel()
+                                navIdleJob.value = navScrollScope.launch {
+                                    delay(400)
+                                    navCompactState.value = false
+                                }
+                            }
                             return Offset.Zero
                         }
                     }

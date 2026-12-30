@@ -44,3 +44,19 @@ Appearance scales the whole scale together; Rounded is the default.
 3. One accent action per surface; everything else neutral.
 4. Keep tap targets at least 48 dp and text at `bodyMedium` or above
    for primary content.
+
+## Default neat style (every screen)
+
+- Screen header: plain `headlineSmall` semibold title + `bodyMedium`
+  muted subtitle on the canvas. No header card, gradient or glow.
+- Section header: small uppercase muted label, GitHub-style. Content
+  carries the emphasis.
+- List/settings rows: neutral icon chip (`surfaceContainerHigh`),
+  accent only for the selected state or the one primary action.
+- Empty/loading/error states: flat bordered card, neutral icon chip,
+  semibold title, muted explanation, one tonal action.
+- Buttons/chips/dialogs/sheets use the same radius scale and flat
+  surfaces; selected = `primaryContainer`, never a coloured border
+  sprayed on unselected items.
+- While scrolling, only the navigation bar stays: the search row
+  collapses into it and returns when scrolling stops.

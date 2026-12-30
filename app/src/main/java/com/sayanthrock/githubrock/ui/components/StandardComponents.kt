@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,41 +100,18 @@ fun StandardScreenHeader(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    // Curved floating top bar: one Liquid Aurora glass header card on every
-    // screen that uses the standard header, with room for large text and curved edges.
-    val headerShape = RoundedCornerShape(RockRadius.xl)
-    Surface(
+    // Neat default header: plain title hierarchy on the canvas, no glass
+    // card, no gradient decoration, no shadow. One style on every screen.
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .liquidGlassSpecular(shape = headerShape),
-        shape = headerShape,
-        color = rockSurfaceColor(RockSurfaceRole.Card),
-        border = rockSurfaceBorder(RockSurfaceRole.Card),
-        shadowElevation = 4.dp
+            .padding(horizontal = RockSpacing.xxs, vertical = RockSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
     ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-    ) {
-        Box(
-            Modifier
-                .size(width = 40.dp, height = 4.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary
-                        )
-                    )
-                )
-        )
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -149,7 +125,6 @@ fun StandardScreenHeader(
             )
         }
     }
-    }
 }
 
 @Composable
@@ -158,23 +133,21 @@ fun StandardSectionHeader(
     supporting: String? = null,
     modifier: Modifier = Modifier
 ) {
+    // GitHub-style section label: small, quiet, uppercase. The content
+    // below it carries the emphasis, not the header decoration.
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = RockSpacing.xxs),
+        modifier = modifier.fillMaxWidth().padding(top = RockSpacing.sm, bottom = RockSpacing.xxs),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(9.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-        )
         Text(
-            title,
+            title.uppercase(),
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         supporting?.let {
@@ -200,10 +173,7 @@ fun StandardSettingsGroup(
         color = rockSurfaceColor(RockSurfaceRole.Card),
         border = rockSurfaceBorder(RockSurfaceRole.Card)
     ) {
-        Column(
-            modifier = Modifier.liquidGlassSpecular(RockShapes.cardShape()),
-            content = content
-        )
+        Column(content = content)
     }
 }
 
@@ -231,8 +201,8 @@ fun StandardSettingsRow(
     val containerColor by animateColorAsState(
         targetValue = when {
             destructive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
-            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-            else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            selected -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
         animationSpec = tween(stateMillis),
         label = "settings row icon container",
@@ -447,7 +417,7 @@ fun RockScreenHeroHeader(
     }
 }
 
-/** Layered Material 3 Expressive hero surface with tonal gradient and subtle corner glow. */
+/** Flat hero surface: same neat card language as everywhere else. */
 @Composable
 fun RockExpressiveHeroCard(
     modifier: Modifier = Modifier,
@@ -458,26 +428,7 @@ fun RockExpressiveHeroCard(
 ) {
     val shape = RockShapes.largeCardShape()
     val cardContent: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .liquidGlassSpecular(shape = shape, selected = selected)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-                            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.56f)
-                        )
-                    )
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-            )
+        Box {
             Box(
                 modifier = Modifier.padding(contentPadding),
                 content = content
@@ -496,7 +447,7 @@ fun RockExpressiveHeroCard(
             shape = shape,
             color = rockSurfaceColor(RockSurfaceRole.Elevated),
             border = heroBorder,
-            shadowElevation = if (selected) 4.dp else 2.dp,
+            shadowElevation = 0.dp,
             content = cardContent
         )
     } else {
@@ -505,7 +456,7 @@ fun RockExpressiveHeroCard(
             shape = shape,
             color = rockSurfaceColor(RockSurfaceRole.Elevated),
             border = heroBorder,
-            shadowElevation = if (selected) 4.dp else 2.dp,
+            shadowElevation = 0.dp,
             content = cardContent
         )
     }
@@ -760,8 +711,7 @@ fun RockStatTile(
     ) {
         Column(
             modifier = Modifier
-                .liquidGlassSpecular(RockShapes.smallCardShape())
-                .padding(horizontal = RockSpacing.sm, vertical = 10.dp),
+                .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -802,7 +752,6 @@ fun RockEmptyStateCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlassSpecular(RockShapes.cardShape())
                 .padding(horizontal = RockSpacing.md, vertical = RockSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
@@ -810,14 +759,14 @@ fun RockEmptyStateCard(
             Surface(
                 modifier = Modifier.size(48.dp),
                 shape = RoundedCornerShape(RockRadius.md),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

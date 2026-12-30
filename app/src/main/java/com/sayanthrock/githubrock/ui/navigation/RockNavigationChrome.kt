@@ -15,8 +15,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -178,6 +180,11 @@ fun RockNavigationChrome(
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            AnimatedVisibility(
+                visible = !compactOnScroll,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
             NavSearchRow(
                 compact = compactOnScroll,
                 reduceMotion = reduceMotion,
@@ -196,6 +203,7 @@ fun RockNavigationChrome(
                     runCatching { navController.navigate(route) { launchSingleTop = true } }
                 }
             )
+            }
         PremiumBottomBar(
             selectedRoute = selectedRoute,
             destinations = visibleDestinations,
@@ -753,8 +761,9 @@ private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: In
 
 /**
  * Search pill + platform dropdown above the nav icons, inside the same
- * rounded bottom container (own implementation). Scrolling shrinks it;
- * tapping search expands it with animation before opening search.
+ * rounded bottom container (own implementation). While scrolling this
+ * row collapses away so only the navigation bar shows; it returns when
+ * scrolling stops. Tapping search expands it before opening search.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -768,10 +777,9 @@ private fun NavSearchRow(
     var expanded by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Scrolling shrinks the pill but it must never disappear: compact is
-    // 48.dp (a full touch target, icon + text still readable), normal is
-    // 52.dp and tapping search expands to 60.dp with animation. When the
-    // user scrolls again the expanded state resets so it shrinks back.
+    // Normal height is 52.dp; tapping search expands to 60.dp with
+    // animation. Scrolling hides the whole row (see caller), and the
+    // expanded state resets so it comes back at normal height.
     LaunchedEffect(compact) {
         if (compact) expanded = false
     }
