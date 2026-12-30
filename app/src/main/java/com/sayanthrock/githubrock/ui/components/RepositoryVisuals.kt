@@ -34,6 +34,10 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.data.settings.RemoteImagePlaceholder
+import com.sayanthrock.githubrock.data.settings.RemoteImageShape
+import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagePlaceholder
+import com.sayanthrock.githubrock.ui.theme.LocalRemoteImageShape
 import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
 
 /** Returns an explicit repository preview URL or GitHub's generated Open Graph image. */
@@ -174,9 +178,17 @@ fun GitHubAvatar(
     shape: Shape = MaterialTheme.shapes.extraLarge
 ) {
     val showImages = LocalRemoteImagesEnabled.current
+    // Saved avatar shape really applies: Rounded keeps a soft rounded
+    // corner, Square is nearly square, Adaptive follows the caller's
+    // theme shape (the previous behaviour).
+    val effectiveShape = when (LocalRemoteImageShape.current) {
+        RemoteImageShape.Rounded -> MaterialTheme.shapes.large
+        RemoteImageShape.Square -> androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+        RemoteImageShape.Adaptive -> shape
+    }
     Surface(
         modifier = modifier.semantics { this.contentDescription = contentDescription },
-        shape = shape,
+        shape = effectiveShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
@@ -238,13 +250,24 @@ private fun RepositoryPreviewFallback(repository: GitHubRepositoryModel, showPro
 
 @Composable
 private fun AvatarFallback(fallbackText: String) {
+    // Saved placeholder choice: initials, a profile icon, or a clean
+    // empty surface. Shown while loading, on error and when images are off.
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            fallbackText.trim().take(2).uppercase().ifBlank { "GH" },
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
+        when (LocalRemoteImagePlaceholder.current) {
+            RemoteImagePlaceholder.Initials -> Text(
+                fallbackText.trim().take(2).uppercase().ifBlank { "GH" },
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            RemoteImagePlaceholder.Icon -> Icon(
+                RockIcon.Profile.vector(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            RemoteImagePlaceholder.None -> Unit
+        }
     }
 }
 

@@ -118,7 +118,9 @@ import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.data.settings.loadingStyleFor
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.NavigationItems
+import com.sayanthrock.githubrock.data.settings.RemoteImagePlaceholder
 import com.sayanthrock.githubrock.data.settings.RemoteImageQuality
+import com.sayanthrock.githubrock.data.settings.RemoteImageShape
 import com.sayanthrock.githubrock.data.settings.RemoteImageSize
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 import com.sayanthrock.githubrock.data.settings.RockShapePreset
@@ -199,6 +201,8 @@ fun AppearanceScreen(
         onShowImages = viewModel::setShowImages,
         onRemoteImageQuality = viewModel::setRemoteImageQuality,
         onRemoteImageSize = viewModel::setRemoteImageSize,
+        onRemoteImageShape = viewModel::setRemoteImageShape,
+        onRemoteImagePlaceholder = viewModel::setRemoteImagePlaceholder,
         onNavigationBarStyle = viewModel::setNavigationBarStyle,
         onNavigationItems = viewModel::setNavigationItems,
         onStartTab = viewModel::setStartTab,
@@ -265,6 +269,8 @@ fun AppearanceContent(
     onShowImages: (Boolean) -> Unit = {},
     onRemoteImageQuality: (RemoteImageQuality) -> Unit = {},
     onRemoteImageSize: (RemoteImageSize) -> Unit = {},
+    onRemoteImageShape: (RemoteImageShape) -> Unit = {},
+    onRemoteImagePlaceholder: (RemoteImagePlaceholder) -> Unit = {},
     onNavigationBarStyle: (NavigationBarStyle) -> Unit = {},
     onNavigationItems: (List<String>) -> Unit = {},
     onStartTab: (String) -> Unit = {},
@@ -349,7 +355,7 @@ fun AppearanceContent(
             item { ThemePreview(state) }
             item { ChoiceCard(tr("Design style"), tr("Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass"), Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
-            item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages, onRemoteImageQuality, onRemoteImageSize) }
+            item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages, onRemoteImageQuality, onRemoteImageSize, onRemoteImageShape, onRemoteImagePlaceholder) }
             item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
             item { AppearanceSectionHeader(tr("Liquid Glass (Beta)")) }
             item { ChoiceCard(tr("Blur"), tr("Glass translucency and sheen intensity"), Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
@@ -1156,7 +1162,7 @@ private fun selectedHex(hue: Float, saturation: Float, brightness: Float): Strin
     )
 }
 
-@Composable private fun ThemeControls(state: AppearancePreferences, onThemeMode: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onTrueBlack: (Boolean) -> Unit, onShowImages: (Boolean) -> Unit, onRemoteImageQuality: (RemoteImageQuality) -> Unit, onRemoteImageSize: (RemoteImageSize) -> Unit) = StandardSettingsGroup {
+@Composable private fun ThemeControls(state: AppearancePreferences, onThemeMode: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onTrueBlack: (Boolean) -> Unit, onShowImages: (Boolean) -> Unit, onRemoteImageQuality: (RemoteImageQuality) -> Unit, onRemoteImageSize: (RemoteImageSize) -> Unit, onRemoteImageShape: (RemoteImageShape) -> Unit = {}, onRemoteImagePlaceholder: (RemoteImagePlaceholder) -> Unit = {}) = StandardSettingsGroup {
     Column(Modifier.fillMaxWidth().padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Icon(Icons.Default.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
@@ -1209,6 +1215,38 @@ private fun selectedHex(hue: Float, saturation: Float, brightness: Float): Strin
                     onClick = { onRemoteImageSize(size) },
                     label = { Text(label) },
                     leadingIcon = if (state.remoteImages.size == size) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
+                )
+            }
+        }
+        Text(tr("Avatar shape"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Rounded, square, or follow the theme shape"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            listOf(
+                RemoteImageShape.Rounded to tr("Rounded"),
+                RemoteImageShape.Square to tr("Square"),
+                RemoteImageShape.Adaptive to tr("Adaptive"),
+            ).forEach { (shape, label) ->
+                FilterChip(
+                    selected = state.remoteImages.shape == shape,
+                    onClick = { onRemoteImageShape(shape) },
+                    label = { Text(label) },
+                    leadingIcon = if (state.remoteImages.shape == shape) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
+                )
+            }
+        }
+        Text(tr("Avatar placeholder"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Shown while an avatar loads or images are off"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            listOf(
+                RemoteImagePlaceholder.Initials to tr("Initials"),
+                RemoteImagePlaceholder.Icon to tr("Icon"),
+                RemoteImagePlaceholder.None to tr("None"),
+            ).forEach { (placeholder, label) ->
+                FilterChip(
+                    selected = state.remoteImages.placeholder == placeholder,
+                    onClick = { onRemoteImagePlaceholder(placeholder) },
+                    label = { Text(label) },
+                    leadingIcon = if (state.remoteImages.placeholder == placeholder) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
                 )
             }
         }

@@ -102,6 +102,7 @@ fun ExploreScreen(
     onOpenInstallableApps: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
+    onOpenUnifiedSearch: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
@@ -198,6 +199,12 @@ fun ExploreScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenUnifiedSearch) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(tr("Search all GitHub"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("Repositories, code, issues, pull requests, users, commits and topics in one place"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onOpenInstallableApps) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(tr("Installable Apps"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

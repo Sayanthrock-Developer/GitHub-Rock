@@ -186,9 +186,9 @@ fun GlassCard(
                     // never per-item blur, so lists stay smooth.
                     Brush.linearGradient(
                         colors = listOf(
-                            scheme.primary.copy(alpha = if (selected) 0.14f else 0.07f),
+                            scheme.primary.copy(alpha = if (selected) 0.11f else 0.05f),
                             Color.Transparent,
-                            scheme.tertiary.copy(alpha = if (selected) 0.10f else 0.05f)
+                            scheme.tertiary.copy(alpha = if (selected) 0.08f else 0.035f)
                         )
                     )
                 )
@@ -217,11 +217,11 @@ fun GlassCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .fillMaxWidth(if (selected) 0.92f else 0.42f)
-                    .height(3.dp)
+                    .height(2.dp)
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                scheme.primary.copy(alpha = if (selected) 1f else 0.85f),
+                                scheme.primary.copy(alpha = if (selected) 0.9f else 0.6f),
                                 scheme.tertiary.copy(alpha = if (selected) 0.8f else 0.55f),
                                 Color.Transparent
                             )
