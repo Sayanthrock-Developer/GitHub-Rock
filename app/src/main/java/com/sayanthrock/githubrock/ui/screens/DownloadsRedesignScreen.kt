@@ -1,13 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
-import com.sayanthrock.githubrock.ui.theme.RockRadius
-
-import com.sayanthrock.githubrock.core.translation.tr
-import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
-
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -22,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,8 +41,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.OpenInNew
@@ -54,22 +50,16 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,17 +74,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,6 +86,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -111,28 +96,26 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.core.util.ApkInspection
-import com.sayanthrock.githubrock.core.util.ExternalActionResult
-import com.sayanthrock.githubrock.core.util.ExternalAppActions
-import com.sayanthrock.githubrock.ui.components.ExternalActionPrompt
 import com.sayanthrock.githubrock.core.util.InstalledApkState
 import com.sayanthrock.githubrock.core.util.InstalledApkStateResolver
+import com.sayanthrock.githubrock.core.util.PublicDownloadExporter
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.local.state
-import com.sayanthrock.githubrock.ui.components.GlassCard
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
-import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
-import com.sayanthrock.githubrock.ui.components.RockEyebrowLabel
-import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
-import com.sayanthrock.githubrock.ui.components.RockStatTile
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockReveal
-import com.sayanthrock.githubrock.ui.motion.rockPressScale
-import com.sayanthrock.githubrock.ui.theme.RockShapes
+import com.sayanthrock.githubrock.ui.theme.RockBorderWidth
+import com.sayanthrock.githubrock.ui.theme.RockRadius
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.tabular
 import java.io.File
@@ -140,6 +123,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class DownloadListFilter(val label: String) {
     All("All"), Active("Active"), Completed("Completed"), Failed("Failed"), Paused("Paused"), Queued("Queued"), Applications("Apps"), Files("Files")
@@ -183,13 +169,23 @@ internal fun preferredApplicationName(fileName: String, extractedLabel: String?)
 internal fun downloadRepositoryOwner(repositoryFullName: String): String? =
     repositoryFullName.substringBefore('/', missingDelimiterValue = "").trim().takeIf { it.isNotBlank() }
 
+/**
+ * Downloads list redesigned in Modern App-Store Bento style.
+ * Every app lifecycle action (Update, Install, Uninstall, Open, Inspect,
+ * Check update, Track auto-updates) runs directly inside GitHub Rock without
+ * handing off to Obtainium, App Manager, or third-party installers.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsRedesignScreen(
     viewModel: DownloadsViewModel = hiltViewModel(),
     onOpenProfile: (String) -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
-    quickToolsHeader: (@Composable () -> Unit)? = null
+    quickToolsHeader: (@Composable () -> Unit)? = null,
+    pendingUpdatesCount: Int = 0,
+    onOpenAppUpdates: (() -> Unit)? = null,
+    trackedRepoKeys: Set<String> = emptySet(),
+    onTrackDownload: ((DownloadEntity, InstalledApkState?) -> Unit)? = null
 ) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -208,10 +204,6 @@ fun DownloadsRedesignScreen(
     var inspection by remember { mutableStateOf<ApkInspection?>(null) }
     var inspectionLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var externalPrompt by remember { mutableStateOf<ExternalActionResult?>(null) }
-    fun handleExternal(result: ExternalActionResult) {
-        if (result !is ExternalActionResult.Started) externalPrompt = result
-    }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var confirmClearCompleted by rememberSaveable { mutableStateOf(false) }
 
@@ -237,10 +229,35 @@ fun DownloadsRedesignScreen(
         }
     }
 
+    val openInspector: (DownloadEntity) -> Unit = { item ->
+        val file = item.localPath?.let(::File)?.takeIf(File::exists)
+        if (file == null) {
+            errorMessage = "The downloaded APK file is no longer available. Download it again."
+        } else {
+            inspectionLoading = true
+            viewModel.inspectApk(file) { result ->
+                inspectionLoading = false
+                inspection = result.getOrNull()
+                errorMessage = result.exceptionOrNull()?.message
+            }
+        }
+    }
+
+    val triggerUninstall: (DownloadEntity) -> Unit = { item ->
+        val pkg = appStates[item.id]?.packageName ?: item.packageName
+        if (pkg.isNullOrBlank()) {
+            errorMessage = "Package identity is unavailable for this download."
+        } else {
+            uninstallInstalledApplication(context, pkg).onFailure { errorMessage = it.message }
+        }
+    }
+
     DownloadsRedesignContent(
         downloads = downloads,
         selectedFilter = selectedFilter,
         onSelectFilter = { selectedFilterName = it.name },
+        pendingUpdatesCount = pendingUpdatesCount,
+        onOpenAppUpdates = onOpenAppUpdates,
         onPrimaryAction = { item ->
             val apkState = appStates[item.id]
             when (item.state) {
@@ -260,6 +277,14 @@ fun DownloadsRedesignScreen(
                 DownloadState.VERIFYING -> Unit
             }
         },
+        onCheckUpdate = { item ->
+            val apkState = appStates[item.id]
+            viewModel.checkForDownloadUpdate(item, apkState?.installedVersionName) { msg ->
+                infoMessage = msg
+            }
+        },
+        onUninstall = triggerUninstall,
+        onInspectApk = openInspector,
         onOpenActions = { actionTargetId = it.id },
         onOpenProfile = onOpenProfile,
         onOpenRepository = onOpenRepository,
@@ -268,15 +293,24 @@ fun DownloadsRedesignScreen(
         onRetryFailed = { viewModel.retryFailed(downloads) },
         onClearCompleted = { confirmClearCompleted = true },
         quickToolsHeader = quickToolsHeader,
-        appStates = appStates
+        appStates = appStates,
+        selfPackageName = context.packageName,
+        trackedRepoKeys = trackedRepoKeys
     )
+
     if (confirmClearCompleted) {
         val completedCount = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
         AlertDialog(
             onDismissRequest = { confirmClearCompleted = false },
-            title = { Text(tr("Clear completed downloads?")) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(RockRadius.lg),
+            title = { Text(tr("Clear completed downloads?"), fontWeight = FontWeight.Bold) },
             text = { Text("This deletes $completedCount completed download${if (completedCount == 1) "" else "s"} and their local files to free storage. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { viewModel.clearCompleted(downloads); confirmClearCompleted = false }) { Text(tr("Clear completed")) } },
+            confirmButton = {
+                TextButton(onClick = { viewModel.clearCompleted(downloads); confirmClearCompleted = false }) {
+                    Text(tr("Clear completed"), color = MaterialTheme.colorScheme.error)
+                }
+            },
             dismissButton = { TextButton(onClick = { confirmClearCompleted = false }) { Text(tr("Keep")) } }
         )
     }
@@ -284,11 +318,19 @@ fun DownloadsRedesignScreen(
     actionTarget?.let { item ->
         val apkState = appStates[item.id]
         val uninstallPackage = apkState?.takeIf { it.installed && it.packageName != context.packageName }?.packageName
-        ModalBottomSheet(onDismissRequest = { actionTargetId = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        val repoKey = item.repositoryFullName?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val isTracked = repoKey.isNotBlank() && repoKey in trackedRepoKeys
+        ModalBottomSheet(
+            onDismissRequest = { actionTargetId = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+            shape = RoundedCornerShape(topStart = RockRadius.xl, topEnd = RockRadius.xl)
+        ) {
             DownloadActionsSheet(
                 item = item,
                 apkState = apkState,
                 canUninstall = uninstallPackage != null,
+                isTracked = isTracked,
                 onPause = { viewModel.pause(item); actionTargetId = null },
                 onResume = { viewModel.resume(item); actionTargetId = null },
                 onRetry = { viewModel.retry(item); actionTargetId = null },
@@ -300,6 +342,12 @@ fun DownloadsRedesignScreen(
                         infoMessage = msg
                     }
                 },
+                onTrackUpdates = if (onTrackDownload != null && !item.repositoryFullName.isNullOrBlank() && !isTracked) {
+                    {
+                        actionTargetId = null
+                        onTrackDownload(item, apkState)
+                    }
+                } else null,
                 onUninstall = {
                     actionTargetId = null
                     uninstallPackage?.let { pkg ->
@@ -309,17 +357,8 @@ fun DownloadsRedesignScreen(
                 onApproveSigningChange = { viewModel.approveSigningChange(item) },
                 onOpen = { openInstalledApplication(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
                 onInspect = {
-                    val file = item.localPath?.let(::File)?.takeIf(File::exists)
                     actionTargetId = null
-                    if (file == null) errorMessage = "The downloaded APK file is no longer available. Download it again."
-                    else {
-                        inspectionLoading = true
-                        viewModel.inspectApk(file) { result ->
-                            inspectionLoading = false
-                            inspection = result.getOrNull()
-                            errorMessage = result.exceptionOrNull()?.message
-                        }
-                    }
+                    openInspector(item)
                 },
                 onShare = { shareDownloadedFile(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
                 onSaveToDownloads = {
@@ -329,63 +368,126 @@ fun DownloadsRedesignScreen(
                     else {
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                com.sayanthrock.githubrock.core.util.PublicDownloadExporter
-                                    .exportToDownloads(context, file, item.fileName)
+                                PublicDownloadExporter.exportToDownloads(context, file, item.fileName)
                             }
-                                .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${com.sayanthrock.githubrock.core.util.PublicDownloadExporter.SUBFOLDER}." }
+                                .onSuccess { infoMessage = "Saved ${item.fileName} to Download/${PublicDownloadExporter.SUBFOLDER}." }
                                 .onFailure { errorMessage = it.message }
                         }
                     }
-                },
-                onOpenInObtainium = {
-                    actionTargetId = null
-                    val repo = item.repositoryFullName?.trim().orEmpty()
-                    if (repo.isBlank()) errorMessage = "This download has no repository link to give Obtainium."
-                    else handleExternal(ExternalAppActions.openInObtainium(context, "https://github.com/" + repo))
-                },
-                onInspectWithAppManager = {
-                    actionTargetId = null
-                    handleExternal(ExternalAppActions.inspectWithAppManager(context, apkState?.packageName))
-                },
-                onOpenExternalInstaller = {
-                    actionTargetId = null
-                    handleExternal(
-                        ExternalAppActions.openWithExternalInstaller(
-                            context, item.localPath?.let(::File)
-                        )
-                    )
                 },
                 onViewRelease = { viewRelease(context, item).onFailure { errorMessage = it.message }; actionTargetId = null },
                 onDelete = { actionTargetId = null; deleteTargetId = item.id }
             )
         }
     }
-    if (inspectionLoading) AlertDialog(onDismissRequest = {}, icon = { AppLoadingIndicator(compact = true) }, title = { Text(tr("Inspecting APK")) }, text = { Text(tr("Reading the application identity, SDK, signature, hash, and permissions.")) }, confirmButton = {})
-    inspection?.let { apk -> ApkSummaryDialog(apk = apk, onDismiss = { inspection = null }) }
+
+    if (inspectionLoading) {
+        AlertDialog(
+            onDismissRequest = {},
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(RockRadius.lg),
+            icon = { AppLoadingIndicator(compact = true) },
+            title = { Text(tr("Inspecting APK"), fontWeight = FontWeight.Bold) },
+            text = { Text(tr("Reading package identity, SDK levels, ABIs, SHA-256, signing certificate, and permissions.")) },
+            confirmButton = {}
+        )
+    }
+
+    inspection?.let { apk ->
+        val matchingItem = downloads.firstOrNull { it.packageName == apk.packageName || appStates[it.id]?.packageName == apk.packageName }
+        val isInstalled = matchingItem?.let { appStates[it.id]?.installed == true } == true
+        val canUninstallInspected = isInstalled && apk.packageName != context.packageName
+        BentoApkInspectorDialog(
+            apk = apk,
+            onDismiss = { inspection = null },
+            canUninstall = canUninstallInspected,
+            onUninstall = {
+                val pkg = apk.packageName
+                inspection = null
+                uninstallInstalledApplication(context, pkg).onFailure { errorMessage = it.message }
+            }
+        )
+    }
+
     cancelTarget?.let { item ->
-        AlertDialog(onDismissRequest = { cancelTargetId = null }, title = { Text(tr("Cancel download?")) }, text = { Text(tr("The partial file will be removed. You can restart this download later.")) }, confirmButton = { TextButton(onClick = { viewModel.cancel(item); cancelTargetId = null }) { Text(tr("Cancel download")) } }, dismissButton = { TextButton(onClick = { cancelTargetId = null }) { Text(tr("Keep downloading")) } })
+        AlertDialog(
+            onDismissRequest = { cancelTargetId = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(RockRadius.lg),
+            title = { Text(tr("Cancel download?"), fontWeight = FontWeight.Bold) },
+            text = { Text(tr("The partial file will be removed. You can restart this download later.")) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.cancel(item); cancelTargetId = null }) {
+                    Text(tr("Cancel download"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { cancelTargetId = null }) { Text(tr("Keep downloading")) } }
+        )
     }
+
     deleteTarget?.let { item ->
-        AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text(tr("Delete download?")) }, text = { Text(tr("This removes the local file and its download history. This cannot be undone.")) }, confirmButton = { TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) { Text(tr("Delete")) } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text(tr("Keep")) } })
+        AlertDialog(
+            onDismissRequest = { deleteTargetId = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(RockRadius.lg),
+            title = { Text(tr("Delete download?"), fontWeight = FontWeight.Bold) },
+            text = { Text(tr("This removes the local file and its download history. This cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) {
+                    Text(tr("Delete"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text(tr("Keep")) } }
+        )
     }
-    ExternalActionPrompt(externalPrompt) { externalPrompt = null }
+
     errorMessage?.takeIf(String::isNotBlank)?.let { message ->
-        AlertDialog(onDismissRequest = { errorMessage = null }, icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null) }, title = { Text(tr("Action unavailable")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } })
+        AlertDialog(
+            onDismissRequest = { errorMessage = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(RockRadius.lg),
+            icon = { Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text(tr("Action unavailable"), fontWeight = FontWeight.Bold) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(tr("Close")) } }
+        )
     }
+
     infoMessage?.takeIf(String::isNotBlank)?.let { message ->
-        AlertDialog(onDismissRequest = { infoMessage = null }, icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) }, title = { Text(tr("Downloads")) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { infoMessage = null }) { Text(tr("OK")) } })
+        AlertDialog(
+            onDismissRequest = { infoMessage = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(RockRadius.lg),
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text(tr("Downloads"), fontWeight = FontWeight.Bold) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { infoMessage = null }) { Text(tr("OK")) } }
+        )
     }
 }
 
 @Composable
 internal fun DownloadsRedesignContent(
-    downloads: List<DownloadEntity>, selectedFilter: DownloadListFilter, onSelectFilter: (DownloadListFilter) -> Unit,
-    onPrimaryAction: (DownloadEntity) -> Unit, onOpenActions: (DownloadEntity) -> Unit, onOpenProfile: (String) -> Unit,
+    downloads: List<DownloadEntity>,
+    selectedFilter: DownloadListFilter,
+    onSelectFilter: (DownloadListFilter) -> Unit,
+    onPrimaryAction: (DownloadEntity) -> Unit,
+    onOpenActions: (DownloadEntity) -> Unit,
+    onOpenProfile: (String) -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
-    onPauseAll: () -> Unit = {}, onResumeAll: () -> Unit = {},
-    onRetryFailed: () -> Unit = {}, onClearCompleted: () -> Unit = {},
+    onPauseAll: () -> Unit = {},
+    onResumeAll: () -> Unit = {},
+    onRetryFailed: () -> Unit = {},
+    onClearCompleted: () -> Unit = {},
     quickToolsHeader: (@Composable () -> Unit)? = null,
-    appStates: Map<Long, InstalledApkState> = emptyMap()
+    appStates: Map<Long, InstalledApkState> = emptyMap(),
+    pendingUpdatesCount: Int = 0,
+    onOpenAppUpdates: (() -> Unit)? = null,
+    onCheckUpdate: (DownloadEntity) -> Unit = {},
+    onUninstall: (DownloadEntity) -> Unit = {},
+    onInspectApk: (DownloadEntity) -> Unit = {},
+    selfPackageName: String = "",
+    trackedRepoKeys: Set<String> = emptySet()
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortName by rememberSaveable { mutableStateOf(DownloadSort.Newest.name) }
@@ -393,112 +495,219 @@ internal fun DownloadsRedesignContent(
     val visibleDownloads = remember(downloads, selectedFilter, searchQuery, sort) {
         searchAndSortDownloads(filterDownloads(downloads, selectedFilter), searchQuery, sort)
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = StandardScreenPadding, verticalArrangement = Arrangement.spacedBy(RockSpacing.md)) {
-        item { RockReveal(0) { DownloadsHeader(downloads = downloads, visibleCount = visibleDownloads.size, selectedFilter = selectedFilter) } }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = StandardScreenPadding,
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+    ) {
+        item {
+            RockReveal(0) {
+                DownloadsBentoMasthead(
+                    downloads = downloads,
+                    pendingUpdatesCount = pendingUpdatesCount,
+                    onOpenAppUpdates = onOpenAppUpdates
+                )
+            }
+        }
         if (quickToolsHeader != null) {
             item { RockReveal(1) { quickToolsHeader() } }
         }
-        item { RockReveal(1) { DownloadFilterRow(selected = selectedFilter, downloads = downloads, onSelect = onSelectFilter) } }
-        if (downloads.isNotEmpty()) item {
-            RockReveal(2) {
-                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        item {
+            RockReveal(1) {
+                BentoSectionHeader(
+                    title = if (selectedFilter == DownloadListFilter.All) tr("Applications & Files") else selectedFilter.label,
+                    trailing = "${visibleDownloads.size} item${if (visibleDownloads.size == 1) "" else "s"}",
+                    modifier = Modifier.padding(top = RockSpacing.xs)
+                )
+            }
+        }
+        if (downloads.isNotEmpty()) {
+            item {
+                RockReveal(2) {
                     RockSearchBar(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
-                        placeholder = tr("Search downloads…")
+                        placeholder = tr("Search apps, repositories, or files…")
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                        items(DownloadSort.entries, key = { it.name }) { option ->
-                            RockFilterPill(
-                                selected = option == sort,
-                                label = option.label,
-                                onClick = { sortName = option.name }
-                            )
-                        }
-                    }
                 }
-            }
-        }
-        if (downloads.isNotEmpty()) item {
-            RockReveal(2) {
-                DownloadBulkActionsRow(
-                    downloads = downloads,
-                    onPauseAll = onPauseAll, onResumeAll = onResumeAll,
-                    onRetryFailed = onRetryFailed, onClearCompleted = onClearCompleted
-                )
             }
         }
         item {
             RockReveal(2) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(selectedFilter.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("${visibleDownloads.size} item${if (visibleDownloads.size == 1) "" else "s"}", style = MaterialTheme.typography.labelLarge.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DownloadFilterRow(
+                    selected = selectedFilter,
+                    downloads = downloads,
+                    onSelect = onSelectFilter
+                )
+            }
+        }
+        if (downloads.isNotEmpty()) {
+            item {
+                RockReveal(2) {
+                    DownloadSortAndBulkBar(
+                        downloads = downloads,
+                        sort = sort,
+                        onSelectSort = { sortName = it.name },
+                        onPauseAll = onPauseAll,
+                        onResumeAll = onResumeAll,
+                        onRetryFailed = onRetryFailed,
+                        onClearCompleted = onClearCompleted
+                    )
                 }
             }
         }
-        if (visibleDownloads.isEmpty()) item { RockReveal(3) { EmptyDownloadsCard(selectedFilter) } }
-        itemsIndexed(visibleDownloads, key = { _, item -> item.id }) { index, item -> RockReveal(index + 3) { DownloadListCard(item, { onPrimaryAction(item) }, { onOpenActions(item) }, onOpenProfile, onOpenRepository, appStates[item.id]) } }
+        if (visibleDownloads.isEmpty()) {
+            item { RockReveal(3) { EmptyDownloadsCard(selectedFilter) } }
+        }
+        itemsIndexed(visibleDownloads, key = { _, item -> item.id }) { index, item ->
+            val repoKey = item.repositoryFullName?.trim()?.lowercase(Locale.ROOT).orEmpty()
+            RockReveal(index + 3) {
+                BentoDownloadCard(
+                    item = item,
+                    apkState = appStates[item.id],
+                    selfPackageName = selfPackageName,
+                    isTracked = repoKey.isNotBlank() && repoKey in trackedRepoKeys,
+                    onPrimaryAction = { onPrimaryAction(item) },
+                    onCheckUpdate = { onCheckUpdate(item) },
+                    onUninstall = { onUninstall(item) },
+                    onInspectApk = { onInspectApk(item) },
+                    onOpenActions = { onOpenActions(item) },
+                    onOpenProfile = onOpenProfile,
+                    onOpenRepository = onOpenRepository
+                )
+            }
+        }
         item { Spacer(Modifier.height(RockSpacing.xs)) }
     }
 }
 
 @Composable
-private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, selectedFilter: DownloadListFilter) {
-    val active = downloads.count { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.RETRYING || it.state == DownloadState.QUEUED }
-    val completed = downloads.count { it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE }
-    RockExpressiveHeroCard(contentPadding = PaddingValues(RockSpacing.md)) {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    RockEyebrowLabel(tr("LIBRARY"))
-                    Text(tr("Downloads"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (selectedFilter == DownloadListFilter.All) "Files from GitHub, ready when you are." else selectedFilter.label + " downloads",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Surface(
-                    Modifier.size(48.dp),
-                    shape = RoundedCornerShape(RockRadius.md),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
+private fun DownloadsBentoMasthead(
+    downloads: List<DownloadEntity>,
+    pendingUpdatesCount: Int,
+    onOpenAppUpdates: (() -> Unit)?
+) {
+    val active = downloads.count {
+        it.state == DownloadState.DOWNLOADING || it.state == DownloadState.RETRYING || it.state == DownloadState.QUEUED
+    }
+    val completed = downloads.count {
+        it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE
+    }
+    val storageLabel = formatDownloadBytes(downloadStorageBytes(downloads))
+
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+        // Bold editorial title row — flat, no card wrapper, no gradient wash
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = tr("LIBRARY"),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = tr("Downloads"),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = tr("Install, update, inspect & uninstall built in."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                RockStatTile(tr("Total"), downloads.size.toString(), Modifier.weight(1f))
-                RockStatTile(tr("Active"), active.toString(), Modifier.weight(1f), accent = MaterialTheme.colorScheme.tertiary)
-                RockStatTile(tr("Ready"), completed.toString(), Modifier.weight(1f))
-                RockStatTile(tr("Shown"), visibleCount.toString(), Modifier.weight(1f))
-            }
-            Text(
-                "Storage used: ${formatDownloadBytes(downloadStorageBytes(downloads))}",
-                style = MaterialTheme.typography.labelMedium.tabular,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            BentoTagPill(
+                label = storageLabel,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                leadingIcon = Icons.Default.Folder
             )
+        }
+
+        // 2x2 Bento KPI Grid — plenty of horizontal width so no word ever truncates
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+            ) {
+                BentoMetricCell(
+                    label = tr("Total"),
+                    value = downloads.size.toString(),
+                    caption = if (downloads.size == 1) tr("Saved item") else tr("Saved items"),
+                    modifier = Modifier.weight(1f)
+                )
+                BentoMetricCell(
+                    label = tr("Active"),
+                    value = active.toString(),
+                    caption = if (active > 0) tr("Transferring now") else tr("Queue idle"),
+                    accent = if (active > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+            ) {
+                BentoMetricCell(
+                    label = tr("Ready"),
+                    value = completed.toString(),
+                    caption = tr("Install or open"),
+                    modifier = Modifier.weight(1f)
+                )
+                BentoMetricCell(
+                    label = tr("Updates"),
+                    value = pendingUpdatesCount.toString(),
+                    caption = if (pendingUpdatesCount > 0) tr("Tap to update") else tr("All up to date"),
+                    accent = if (pendingUpdatesCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    highlighted = pendingUpdatesCount > 0,
+                    onClick = onOpenAppUpdates,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadFilterRow(selected: DownloadListFilter, downloads: List<DownloadEntity>, onSelect: (DownloadListFilter) -> Unit) {
+private fun DownloadFilterRow(
+    selected: DownloadListFilter,
+    downloads: List<DownloadEntity>,
+    onSelect: (DownloadListFilter) -> Unit
+) {
     val counts = remember(downloads) {
         DownloadListFilter.entries.associateWith { filterDownloads(downloads, it).size }
     }
-    LazyRow(
+    // Keep non-empty filters + All + Applications + Active visible cleanly without clipping
+    val displayFilters = remember(downloads, selected) {
+        DownloadListFilter.entries.filter { filter ->
+            filter == DownloadListFilter.All ||
+                filter == DownloadListFilter.Applications ||
+                filter == DownloadListFilter.Active ||
+                filter == selected ||
+                (counts[filter] ?: 0) > 0
+        }
+    }
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
     ) {
-        items(DownloadListFilter.entries, key = { it.name }) { filter ->
+        displayFilters.forEach { filter ->
             val count = counts[filter] ?: 0
-            val label = if (filter == DownloadListFilter.All && downloads.isEmpty()) filter.label else "${filter.label} · $count"
-            RockFilterPill(
+            BentoFilterChip(
+                label = filter.label,
+                count = if (downloads.isNotEmpty() || filter != DownloadListFilter.All) count else null,
                 selected = filter == selected,
-                label = label,
                 onClick = { onSelect(filter) }
             )
         }
@@ -506,10 +715,14 @@ private fun DownloadFilterRow(selected: DownloadListFilter, downloads: List<Down
 }
 
 @Composable
-private fun DownloadBulkActionsRow(
+private fun DownloadSortAndBulkBar(
     downloads: List<DownloadEntity>,
-    onPauseAll: () -> Unit, onResumeAll: () -> Unit,
-    onRetryFailed: () -> Unit, onClearCompleted: () -> Unit
+    sort: DownloadSort,
+    onSelectSort: (DownloadSort) -> Unit,
+    onPauseAll: () -> Unit,
+    onResumeAll: () -> Unit,
+    onRetryFailed: () -> Unit,
+    onClearCompleted: () -> Unit
 ) {
     val (active, paused, failed, completed) = remember(downloads) {
         var activeCount = 0
@@ -527,15 +740,78 @@ private fun DownloadBulkActionsRow(
         }
         listOf(activeCount, pausedCount, failedCount, completedCount)
     }
-    if (active == 0 && paused == 0 && failed == 0 && completed == 0) return
-    GlassCard(contentPadding = PaddingValues(RockSpacing.sm)) {
-        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-            Text(tr("Manage downloads"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                if (active > 0) item { RockFilterPill(selected = false, label = "Pause all ($active)", onClick = onPauseAll, leadingIcon = Icons.Default.Pause) }
-                if (paused > 0) item { RockFilterPill(selected = false, label = "Resume all ($paused)", onClick = onResumeAll, leadingIcon = Icons.Default.PlayArrow) }
-                if (failed > 0) item { RockFilterPill(selected = false, label = "Retry failed ($failed)", onClick = onRetryFailed, leadingIcon = Icons.Default.Refresh) }
-                if (completed > 0) item { RockFilterPill(selected = false, label = "Clear completed ($completed)", onClick = onClearCompleted, leadingIcon = Icons.Default.Delete) }
+    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item {
+                Text(
+                    text = tr("Sort:"),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 2.dp)
+                )
+            }
+            items(DownloadSort.entries, key = { it.name }) { option ->
+                BentoFilterChip(
+                    label = option.label,
+                    selected = option == sort,
+                    onClick = { onSelectSort(option) }
+                )
+            }
+        }
+        if (active > 0 || paused > 0 || failed > 0 || completed > 0) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+            ) {
+                if (active > 0) {
+                    item {
+                        BentoActionButton(
+                            label = "Pause all ($active)",
+                            icon = Icons.Default.Pause,
+                            onClick = onPauseAll,
+                            tone = BentoButtonTone.Outlined,
+                            minHeight = 36.dp
+                        )
+                    }
+                }
+                if (paused > 0) {
+                    item {
+                        BentoActionButton(
+                            label = "Resume all ($paused)",
+                            icon = Icons.Default.PlayArrow,
+                            onClick = onResumeAll,
+                            tone = BentoButtonTone.Outlined,
+                            minHeight = 36.dp
+                        )
+                    }
+                }
+                if (failed > 0) {
+                    item {
+                        BentoActionButton(
+                            label = "Retry failed ($failed)",
+                            icon = Icons.Default.Refresh,
+                            onClick = onRetryFailed,
+                            tone = BentoButtonTone.Outlined,
+                            minHeight = 36.dp
+                        )
+                    }
+                }
+                if (completed > 0) {
+                    item {
+                        BentoActionButton(
+                            label = "Clear done ($completed)",
+                            icon = Icons.Default.Delete,
+                            onClick = onClearCompleted,
+                            tone = BentoButtonTone.Destructive,
+                            minHeight = 36.dp
+                        )
+                    }
+                }
             }
         }
     }
@@ -546,41 +822,54 @@ private fun EmptyDownloadsCard(filter: DownloadListFilter) {
     RockEmptyStateCard(
         icon = Icons.Default.Folder,
         title = if (filter == DownloadListFilter.All) "No downloads yet" else "No ${filter.label.lowercase(Locale.ROOT)} downloads",
-        subtitle = if (filter == DownloadListFilter.All) "Repository files, release assets, APKs, and build artifacts will appear here automatically." else "Downloads matching this filter will appear here automatically."
+        subtitle = if (filter == DownloadListFilter.All) {
+            "Repository APKs, release files, and build artifacts appear here — ready to install, update, inspect, or uninstall."
+        } else {
+            "Downloads matching this filter will appear here automatically."
+        }
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DownloadListCard(
+private fun BentoDownloadCard(
     item: DownloadEntity,
+    apkState: InstalledApkState?,
+    selfPackageName: String,
+    isTracked: Boolean,
     onPrimaryAction: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onUninstall: () -> Unit,
+    onInspectApk: () -> Unit,
     onOpenActions: () -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenRepository: (String, String) -> Unit,
-    apkState: InstalledApkState? = null
+    onOpenRepository: (String, String) -> Unit
 ) {
     val state = item.state
     val progress = downloadProgressPercent(item)
     val accent = downloadStatusColor(state)
     val isTerminal = state == DownloadState.COMPLETED || state == DownloadState.INSTALLABLE
-    val isTransferActive = state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING || state == DownloadState.VERIFYING
+    val isTransferActive = state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED ||
+        state == DownloadState.RETRYING || state == DownloadState.VERIFYING
+    val isApk = item.isApkDownload()
     val localFileExists = item.localPath?.let(::File)?.isFile == true
+    val isInstalled = apkState?.installed == true
+    val canUninstall = isTerminal && isApk && isInstalled &&
+        (apkState?.packageName ?: item.packageName).orEmpty().let { it.isNotBlank() && it != selfPackageName }
     val reduceMotion = LocalRockMotion.current.reduceMotion
+
     val appIcon = apkState?.icon
     val appIconBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = appIcon) {
-        value = if (appIcon == null) {
-            null
-        } else {
-            withContext(Dispatchers.Default) {
-                runCatching {
-                    val targetDrawable = appIcon.constantState?.newDrawable()?.mutate() ?: appIcon
-                    val width = targetDrawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
-                    val height = targetDrawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
-                    targetDrawable.toBitmap(width = width, height = height).asImageBitmap()
-                }.getOrNull()
-            }
+        value = if (appIcon == null) null else withContext(Dispatchers.Default) {
+            runCatching {
+                val targetDrawable = appIcon.constantState?.newDrawable()?.mutate() ?: appIcon
+                val width = targetDrawable.intrinsicWidth.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
+                val height = targetDrawable.intrinsicHeight.takeIf { it > 0 }?.coerceAtMost(192) ?: 192
+                targetDrawable.toBitmap(width = width, height = height).asImageBitmap()
+            }.getOrNull()
         }
     }
+
     val repoFullName = item.repositoryFullName?.trim().orEmpty()
     val repoOwner = repoFullName.substringBefore('/', "").trim()
     val repoName = repoFullName.substringAfter('/', "").trim()
@@ -588,139 +877,367 @@ private fun DownloadListCard(
     val iconFloatOffsetState = if (isTransferActive && !reduceMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "downloadCardMotion")
         infiniteTransition.animateFloat(
-            initialValue = -2.5f,
-            targetValue = 2.5f,
+            initialValue = -2f,
+            targetValue = 2f,
             animationSpec = infiniteRepeatable(
                 animation = tween(durationMillis = 700, easing = LinearEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "downloadIconFloat"
         )
-    } else {
-        null
-    }
-    GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
+    } else null
+
+    BentoSurface(
+        containerColor = MaterialTheme.colorScheme.surface,
+        borderColor = if (apkState?.isUpdateAvailable == true) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        borderWidth = if (apkState?.isUpdateAvailable == true) 1.5.dp else RockBorderWidth,
+        radius = RockRadius.lg,
+        contentPadding = PaddingValues(RockSpacing.md)
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.size(48.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
+            // App-Store Header Row: 56dp Icon + Full Title + Owner/Repo + Status badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+                verticalAlignment = Alignment.Top
+            ) {
+                Surface(
+                    modifier = Modifier.size(56.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    border = BorderStroke(RockBorderWidth, MaterialTheme.colorScheme.outlineVariant)
+                ) {
                     Box(contentAlignment = Alignment.Center) {
                         val iconBitmap = appIconBitmap
                         if (iconBitmap != null && !isTransferActive) {
                             Image(
                                 bitmap = iconBitmap,
                                 contentDescription = preferredApplicationName(item.fileName, apkState?.label),
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(RockRadius.md)),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(RockRadius.md)),
                                 contentScale = ContentScale.Crop
                             )
                         } else {
                             Icon(
-                                if (isTransferActive) Icons.Default.Download else if (item.isApkDownload()) Icons.Default.Android else Icons.Default.InsertDriveFile,
-                                null,
-                                Modifier.size(24.dp).graphicsLayer {
-                                    if (iconFloatOffsetState != null) translationY = iconFloatOffsetState.value
+                                imageVector = when {
+                                    isTransferActive -> Icons.Default.Download
+                                    isApk -> Icons.Default.Android
+                                    else -> Icons.Default.InsertDriveFile
                                 },
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .graphicsLayer {
+                                        if (iconFloatOffsetState != null) translationY = iconFloatOffsetState.value
+                                    },
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    Text(
-                        preferredApplicationName(item.fileName, apkState?.label),
-                        modifier = if (canOpenRepo) Modifier.clickable { onOpenRepository(repoOwner, repoName) } else Modifier,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = preferredApplicationName(item.fileName, apkState?.label),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = RockSpacing.xs)
+                                .then(if (canOpenRepo) Modifier.clickable { onOpenRepository(repoOwner, repoName) } else Modifier),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        StatusBadge(
+                            label = when {
+                                isTerminal && isApk && apkState?.isUpdateAvailable == true -> tr("Update")
+                                isTerminal && isApk && isInstalled -> tr("Installed")
+                                else -> downloadStatusLabel(state)
+                            },
+                            accent = if (isTerminal && isApk && apkState?.isUpdateAvailable == true) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                accent
+                            }
+                        )
+                    }
+
                     if (repoFullName.isNotBlank()) {
                         val owner = downloadRepositoryOwner(repoFullName)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (owner != null) {
-                                Text(owner, modifier = Modifier.clickable { onOpenProfile(owner) }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (owner != null) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
-                                    repoFullName.removePrefix(owner),
+                                    text = owner,
+                                    modifier = Modifier.clickable { onOpenProfile(owner) },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = repoFullName.removePrefix(owner),
                                     modifier = if (canOpenRepo) Modifier.clickable { onOpenRepository(repoOwner, repoName) } else Modifier,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            } else Text(repoFullName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else {
+                            Text(
+                                text = repoFullName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                    val release = item.releaseName?.takeIf { it.isNotBlank() }
-                    Text(listOfNotNull(release, "${downloadTypeLabel(item.fileName)} · ${item.fileName.substringAfterLast('.', "FILE").uppercase(Locale.ROOT)}").joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+                    val versionSubtitle = when {
+                        isTerminal && isApk && apkState?.isUpdateAvailable == true ->
+                            "v${apkState.installedVersionName ?: apkState.installedVersionCode} → v${apkState.downloadedVersionName ?: item.releaseName ?: apkState.downloadedVersionCode}"
+                        isTerminal && isApk && isInstalled ->
+                            "v${apkState?.installedVersionName ?: item.releaseName ?: "current"} · Android APK"
+                        else -> listOfNotNull(
+                            item.releaseName?.takeIf { it.isNotBlank() },
+                            downloadTypeLabel(item.fileName),
+                            item.fileName.substringAfterLast('.', "FILE").uppercase(Locale.ROOT)
+                        ).joinToString(" · ")
+                    }
+                    Text(
+                        text = versionSubtitle,
+                        style = MaterialTheme.typography.bodySmall.tabular,
+                        fontWeight = if (apkState?.isUpdateAvailable == true) FontWeight.Bold else FontWeight.Normal,
+                        color = if (apkState?.isUpdateAvailable == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                StatusBadge(downloadStatusLabel(state), accent)
             }
-            if (isTerminal && item.isApkDownload() && apkState != null) {
-                val appStatusText = when {
-                    apkState.isUpdateAvailable -> "Update ready · ${apkState.installedVersionName ?: apkState.installedVersionCode} → ${apkState.downloadedVersionName ?: item.releaseName ?: apkState.downloadedVersionCode}"
-                    apkState.installed -> "Installed · ${apkState.installedVersionName ?: apkState.installedVersionCode ?: "current"}"
-                    else -> "Ready to install · ${apkState.downloadedVersionName ?: item.releaseName ?: "APK"}"
+
+            // Crisp Wrapping Metadata Tag Strip — zero awkward text clipping
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (item.totalBytes > 0) {
+                    BentoTagPill(label = formatDownloadBytes(item.totalBytes))
                 }
+                if (isTerminal && item.checksumVerificationStatus == "verified") {
+                    BentoTagPill(
+                        label = tr("Verified"),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        leadingIcon = Icons.Default.VerifiedUser
+                    )
+                } else if (isTerminal && isApk && item.checksumVerificationStatus == "unavailable") {
+                    BentoTagPill(label = tr("Unverified"))
+                }
+                if (item.installBlocked) {
+                    BentoTagPill(
+                        label = tr("Review signing"),
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        leadingIcon = Icons.Default.Security
+                    )
+                }
+                if (isTracked) {
+                    BentoTagPill(
+                        label = tr("Auto-tracked"),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                item.downloadSource?.takeIf(String::isNotBlank)?.let { source ->
+                    BentoTagPill(label = compactDownloadSource(source))
+                }
+            }
+
+            // Active Transfer Progress / Partial Transfer Bar
+            if (state in setOf(
+                    DownloadState.QUEUED,
+                    DownloadState.DOWNLOADING,
+                    DownloadState.RETRYING,
+                    DownloadState.PAUSED,
+                    DownloadState.VERIFYING
+                ) || (item.downloadedBytes > 0 && !isTerminal)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (item.totalBytes > 0) {
+                                "${formatDownloadBytes(item.downloadedBytes)} / ${formatDownloadBytes(item.totalBytes)}"
+                            } else {
+                                formatDownloadBytes(item.downloadedBytes)
+                            },
+                            style = MaterialTheme.typography.labelSmall.tabular,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (state == DownloadState.VERIFYING) tr("Verifying") else if (item.totalBytes <= 0L) downloadStatusLabel(state) else "$progress%",
+                            style = MaterialTheme.typography.labelSmall.tabular,
+                            fontWeight = FontWeight.Bold,
+                            color = accent
+                        )
+                    }
+                    val targetProgress = if (state == DownloadState.VERIFYING) 1f else progress / 100f
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = targetProgress,
+                        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 350),
+                        label = "downloadProgress"
+                    )
+                    AnimatedMovingDownloadBar(
+                        progress = animatedProgress,
+                        indeterminate = isTransferActive && item.totalBytes <= 0L && state != DownloadState.VERIFYING,
+                        active = isTransferActive,
+                        accent = accent,
+                        reduceMotion = reduceMotion
+                    )
+                }
+            }
+
+            if (state == DownloadState.DOWNLOADING || state == DownloadState.RETRYING || state == DownloadState.PAUSED) {
+                TransferMeta(item)
+            }
+            if (state == DownloadState.FAILED && !item.errorMessage.isNullOrBlank()) {
                 Text(
-                    appStatusText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (apkState.isUpdateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    item.errorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            if (state in setOf(DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.RETRYING, DownloadState.PAUSED, DownloadState.VERIFYING) || item.downloadedBytes > 0) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (item.totalBytes > 0) "${formatDownloadBytes(item.downloadedBytes)} of ${formatDownloadBytes(item.totalBytes)}" else formatDownloadBytes(item.downloadedBytes), style = MaterialTheme.typography.labelMedium.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (state == DownloadState.VERIFYING) "Verifying" else if (item.totalBytes <= 0L) downloadStatusLabel(state) else "$progress%", color = accent, style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.Bold)
-                }
-                val targetProgress = if (state == DownloadState.VERIFYING) 1f else progress / 100f
-                val animatedProgress by animateFloatAsState(
-                    targetValue = targetProgress,
-                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 350),
-                    label = "downloadProgress"
-                )
-                AnimatedMovingDownloadBar(
-                    progress = animatedProgress,
-                    indeterminate = isTransferActive && item.totalBytes <= 0L && state != DownloadState.VERIFYING,
-                    active = isTransferActive,
-                    accent = accent,
-                    reduceMotion = reduceMotion
+            if (isTerminal && isApk && !localFileExists) {
+                Text(
+                    tr("APK file is missing. Tap More → Delete or download it again."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
-            if (state == DownloadState.DOWNLOADING || state == DownloadState.RETRYING || state == DownloadState.PAUSED) TransferMeta(item)
-            // A calculated hash alone is not verification: only a matched trusted digest is "Verified".
-            if (isTerminal && item.checksumVerificationStatus == "verified") Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CheckCircle, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary); Text(tr("Verified ✓"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
-            else if (isTerminal && item.isApkDownload() && item.checksumVerificationStatus == "unavailable") Text(tr("Unverified"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            item.downloadSource?.takeIf { it.isNotBlank() }?.let { source -> Text(tr("Source: ") + source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (state == DownloadState.FAILED && !item.errorMessage.isNullOrBlank()) Text(item.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (isTerminal && item.isApkDownload() && !localFileExists) Text(tr("APK file is missing. Retry to download it again."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = onPrimaryAction,
-                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).rockPressScale(),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    contentPadding = PaddingValues(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent),
-                    enabled = state != DownloadState.VERIFYING
+
+            // Direct App Lifecycle Actions (Install / Update / Open / Uninstall / Check Update / Inspect)
+            Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(primaryActionIcon(item, apkState), null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(RockSpacing.xs))
-                    Text(primaryActionLabel(item, apkState), fontWeight = FontWeight.Bold)
+                    BentoActionButton(
+                        label = primaryActionLabel(item, apkState),
+                        icon = primaryActionIcon(item, apkState),
+                        onClick = onPrimaryAction,
+                        tone = BentoButtonTone.Primary,
+                        enabled = state != DownloadState.VERIFYING,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isTerminal && isApk && localFileExists) {
+                        BentoActionButton(
+                            label = tr("Inspect"),
+                            icon = Icons.Default.Security,
+                            onClick = onInspectApk,
+                            tone = BentoButtonTone.Secondary
+                        )
+                    }
+                    Surface(
+                        onClick = onOpenActions,
+                        modifier = Modifier.size(44.dp),
+                        shape = RoundedCornerShape(RockRadius.sm),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(RockBorderWidth, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.MoreHoriz,
+                                contentDescription = "More actions for ${item.fileName}",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
-                Surface(
-                    onClick = onOpenActions,
-                    modifier = Modifier.size(46.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.MoreHoriz, "More actions for ${item.fileName}")
+
+                // Second inline row directly exposing Check Update & Uninstall on installed APKs
+                if (isTerminal && isApk && (canUninstall || !item.repositoryFullName.isNullOrBlank())) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                    ) {
+                        if (!item.repositoryFullName.isNullOrBlank()) {
+                            BentoActionButton(
+                                label = tr("Check update"),
+                                icon = Icons.Default.SystemUpdate,
+                                onClick = onCheckUpdate,
+                                tone = BentoButtonTone.Outlined,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (canUninstall) {
+                            BentoActionButton(
+                                label = tr("Uninstall"),
+                                icon = Icons.Default.Delete,
+                                onClick = onUninstall,
+                                tone = BentoButtonTone.Destructive,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Schedule, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Added ${formatDownloadTimestamp(item.createdAt)}", style = MaterialTheme.typography.labelSmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Added ${formatDownloadTimestamp(item.createdAt)}",
+                        style = MaterialTheme.typography.labelSmall.tabular,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (isApk && isInstalled && !canUninstall) {
+                    Text(
+                        tr("Current app"),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -745,18 +1262,16 @@ private fun AnimatedMovingDownloadBar(
             ),
             label = "shimmerSweep"
         )
-    } else {
-        null
-    }
+    } else null
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .height(9.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
+            .height(6.dp)
+            .clip(RoundedCornerShape(RockRadius.pill))
             .drawWithCache {
                 val trackColor = accent.copy(alpha = 0.16f)
                 val fillFraction = progress.coerceIn(0f, 1f)
-                val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f)
+                val corner = CornerRadius(size.height / 2f, size.height / 2f)
                 val indeterminateWidth = size.width * 0.5f
                 val indeterminateBrush = if (indeterminateWidth > 0f) {
                     Brush.horizontalGradient(
@@ -764,9 +1279,7 @@ private fun AnimatedMovingDownloadBar(
                         startX = 0f,
                         endX = indeterminateWidth
                     )
-                } else {
-                    null
-                }
+                } else null
                 val shimmerHighlight = Color.White.copy(alpha = 0.45f)
                 val fillWidth = size.width * fillFraction
                 val determinateWidth = fillWidth * 0.44f
@@ -776,9 +1289,7 @@ private fun AnimatedMovingDownloadBar(
                         startX = 0f,
                         endX = determinateWidth
                     )
-                } else {
-                    null
-                }
+                } else null
                 onDrawBehind {
                     drawRect(color = trackColor)
                     if (active && !reduceMotion && indeterminate) {
@@ -815,97 +1326,202 @@ private fun AnimatedMovingDownloadBar(
     )
 }
 
-@Composable private fun TransferMeta(item: DownloadEntity) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { val speed = item.speedBytesPerSecond; Text(if (speed > 0) "${formatDownloadBytes(speed)}/s" else "Speed unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); val eta = item.etaSeconds; Text(if (eta != null && eta >= 0) "${formatEta(eta)} left" else "Time left unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-@Composable private fun StatusBadge(label: String, accent: Color) { Surface(shape = MaterialTheme.shapes.large, color = accent.copy(alpha = .12f), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) { Text(label, Modifier.padding(horizontal = RockSpacing.xs, vertical = RockSpacing.xxs), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) } }
+@Composable
+private fun TransferMeta(item: DownloadEntity) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val speed = item.speedBytesPerSecond
+        Text(
+            if (speed > 0) "${formatDownloadBytes(speed)}/s" else tr("Speed unavailable"),
+            style = MaterialTheme.typography.labelSmall.tabular,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        val eta = item.etaSeconds
+        Text(
+            if (eta != null && eta >= 0) "${formatEta(eta)} left" else tr("Time left unavailable"),
+            style = MaterialTheme.typography.labelSmall.tabular,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun StatusBadge(label: String, accent: Color) {
+    Surface(
+        shape = RoundedCornerShape(RockRadius.xs),
+        color = accent.copy(alpha = 0.14f),
+        border = BorderStroke(RockBorderWidth, accent.copy(alpha = 0.35f))
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = RockSpacing.xs, vertical = 3.dp),
+            color = accent,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
 
 @Composable
 private fun DownloadActionsSheet(
     item: DownloadEntity,
     apkState: InstalledApkState? = null,
     canUninstall: Boolean = false,
+    isTracked: Boolean = false,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
     onCancel: () -> Unit,
     onInstall: () -> Unit,
     onCheckUpdate: () -> Unit = {},
+    onTrackUpdates: (() -> Unit)? = null,
     onUninstall: () -> Unit = {},
     onOpen: () -> Unit,
     onInspect: () -> Unit,
     onShare: () -> Unit,
     onSaveToDownloads: () -> Unit,
     onViewRelease: () -> Unit,
-    onOpenInObtainium: () -> Unit = {},
-    onInspectWithAppManager: () -> Unit = {},
-    onOpenExternalInstaller: () -> Unit = {},
     onDelete: () -> Unit,
     onApproveSigningChange: () -> Unit = {}
 ) {
     val state = item.state
     val localFileExists = item.localPath?.let(::File)?.isFile == true
     val terminal = state == DownloadState.COMPLETED || state == DownloadState.INSTALLABLE
-    Column(Modifier.fillMaxWidth().padding(horizontal = RockSpacing.lg).padding(bottom = RockSpacing.xxl), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-        Text(item.fileName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        item.repositoryFullName?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item.releaseName?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = RockSpacing.lg)
+            .padding(bottom = RockSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+    ) {
+        Text(
+            item.fileName,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        item.repositoryFullName?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item.releaseName?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SecurityVerificationSection(item, onApproveSigningChange = onApproveSigningChange)
-        if (state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING) ActionRow(Icons.Default.Pause, "Pause download", onPause)
-        if (state == DownloadState.PAUSED) ActionRow(Icons.Default.PlayArrow, "Resume download", onResume)
-        if (state == DownloadState.FAILED || state == DownloadState.CANCELLED) ActionRow(Icons.Default.Refresh, "Retry download", onRetry)
-        if (state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING || state == DownloadState.PAUSED) ActionRow(Icons.Default.Cancel, "Cancel download", onCancel, destructive = true)
+        if (state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING) {
+            ActionRow(Icons.Default.Pause, tr("Pause download"), onPause)
+        }
+        if (state == DownloadState.PAUSED) {
+            ActionRow(Icons.Default.PlayArrow, tr("Resume download"), onResume)
+        }
+        if (state == DownloadState.FAILED || state == DownloadState.CANCELLED) {
+            ActionRow(Icons.Default.Refresh, tr("Retry download"), onRetry)
+        }
+        if (state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED || state == DownloadState.RETRYING || state == DownloadState.PAUSED) {
+            ActionRow(Icons.Default.Cancel, tr("Cancel download"), onCancel, destructive = true)
+        }
         if (terminal && item.isApkDownload() && localFileExists) {
-            val installTitle = if (apkState?.isUpdateAvailable == true) "Update application" else "Install application"
-            ActionRow(Icons.Default.InstallMobile, installTitle, onInstall)
+            val installTitle = if (apkState?.isUpdateAvailable == true) tr("Update application") else tr("Install application")
+            ActionRow(Icons.Default.InstallMobile, installTitle, onInstall, subtitle = tr("Uses GitHub Rock built-in installer"))
             if (apkState?.installed == true) {
-                ActionRow(Icons.Default.OpenInNew, "Open installed application", onOpen)
+                ActionRow(Icons.Default.OpenInNew, tr("Open installed application"), onOpen)
             }
-            ActionRow(Icons.Default.Security, "Inspect APK", onInspect)
-            ActionRow(
-                Icons.Default.InstallMobile,
-                "Open with external installer",
-                onOpenExternalInstaller,
-                subtitle = "Use a third-party app to install the APK"
-            )
-        }
-        if (!item.repositoryFullName.isNullOrBlank()) {
-            ActionRow(
-                Icons.Default.SystemUpdate,
-                "Open in Obtainium",
-                onOpenInObtainium,
-                subtitle = "Manage updates automatically"
-            )
-        }
-        if (item.isApkDownload()) {
-            ActionRow(
-                Icons.Default.Security,
-                "Inspect with App Manager",
-                onInspectWithAppManager,
-                subtitle = "Check permissions, trackers & security"
-            )
+            ActionRow(Icons.Default.Security, tr("Inspect APK & permissions"), onInspect, subtitle = tr("Built-in package, SDK, SHA-256 & cert viewer"))
         }
         if (!item.repositoryFullName.isNullOrBlank() && state != DownloadState.DOWNLOADING && state != DownloadState.QUEUED) {
-            ActionRow(Icons.Default.SystemUpdate, "Check for GitHub update", onCheckUpdate)
+            ActionRow(Icons.Default.SystemUpdate, tr("Check for GitHub update"), onCheckUpdate)
+        }
+        if (onTrackUpdates != null) {
+            ActionRow(
+                Icons.Default.VerifiedUser,
+                tr("Track updates in GitHub Rock"),
+                onTrackUpdates,
+                subtitle = tr("Automatic release checks without external apps")
+            )
+        } else if (isTracked) {
+            BentoTagPill(
+                label = tr("Tracked for auto-updates inside GitHub Rock"),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                leadingIcon = Icons.Default.CheckCircle
+            )
         }
         if (canUninstall) {
-            ActionRow(Icons.Default.Delete, "Uninstall application", onUninstall, destructive = true)
+            ActionRow(Icons.Default.Delete, tr("Uninstall application"), onUninstall, destructive = true)
         }
         if (terminal && localFileExists) {
-            ActionRow(Icons.Default.Download, "Save to Download folder", onSaveToDownloads)
-            ActionRow(Icons.Default.Share, "Share file", onShare)
+            ActionRow(Icons.Default.Download, tr("Save to Download folder"), onSaveToDownloads)
+            ActionRow(Icons.Default.Share, tr("Share file"), onShare)
         }
-        if (item.releaseUrl?.isNotBlank() == true) ActionRow(Icons.Default.Link, "View release", onViewRelease)
-        if (state != DownloadState.DOWNLOADING && state != DownloadState.QUEUED && state != DownloadState.RETRYING && state != DownloadState.PAUSED && state != DownloadState.VERIFYING) ActionRow(Icons.Default.Delete, "Delete file and history", onDelete, destructive = true)
+        if (item.releaseUrl?.isNotBlank() == true) {
+            ActionRow(Icons.Default.Link, tr("View release"), onViewRelease)
+        }
+        if (state != DownloadState.DOWNLOADING && state != DownloadState.QUEUED && state != DownloadState.RETRYING && state != DownloadState.PAUSED && state != DownloadState.VERIFYING) {
+            ActionRow(Icons.Default.Delete, tr("Delete file and history"), onDelete, destructive = true)
+        }
     }
 }
 
-@Composable private fun ActionRow(icon: ImageVector, title: String, onClick: () -> Unit, destructive: Boolean = false, subtitle: String? = null) { val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary; Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MaterialTheme.shapes.extraLarge, color = tint.copy(alpha = .08f), border = BorderStroke(1.dp, tint.copy(alpha = .20f))) { Row(Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = tint); Column(Modifier.weight(1f)) { Text(title, color = tint, fontWeight = FontWeight.Bold); subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } } } } }
-@Composable private fun ApkSummaryDialog(apk: ApkInspection, onDismiss: () -> Unit) { AlertDialog(onDismissRequest = onDismiss, title = { Text(apk.appName) }, text = { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { SummaryRow("Package", apk.packageName); SummaryRow("Version", "${apk.versionName} (${apk.versionCode})"); SummaryRow("SDK", "API ${apk.minSdk}–${apk.targetSdk}"); SummaryRow("Size", formatDownloadBytes(apk.fileSize)); SummaryRow("Permissions", apk.permissions.size.toString()) } }, confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }) }
-@Composable private fun SummaryRow(label: String, value: String) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f)); Text(value, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.2f), maxLines = 2, overflow = TextOverflow.Ellipsis) } }
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    destructive: Boolean = false,
+    subtitle: String? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (destructive) scheme.errorContainer else scheme.surface
+    val fg = if (destructive) scheme.onErrorContainer else scheme.onSurface
+    val border = if (destructive) scheme.error.copy(alpha = 0.35f) else scheme.outlineVariant
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp),
+        shape = RoundedCornerShape(RockRadius.md),
+        color = bg.copy(alpha = 1f),
+        border = BorderStroke(RockBorderWidth, border)
+    ) {
+        Row(
+            Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = if (destructive) scheme.error else scheme.primary, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                subtitle?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = if (destructive) fg.copy(alpha = 0.85f) else scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
 
 @Composable
-private fun downloadStatusColor(state: DownloadState): Color = when (state) { DownloadState.COMPLETED, DownloadState.INSTALLABLE -> MaterialTheme.colorScheme.primary; DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.error; DownloadState.PAUSED -> MaterialTheme.colorScheme.tertiary; DownloadState.QUEUED -> MaterialTheme.colorScheme.secondary; DownloadState.DOWNLOADING, DownloadState.RETRYING, DownloadState.VERIFYING -> MaterialTheme.colorScheme.primary }
-private fun downloadStatusLabel(state: DownloadState): String = when (state) { DownloadState.QUEUED -> "Queued"; DownloadState.DOWNLOADING -> "Downloading"; DownloadState.PAUSED -> "Paused"; DownloadState.VERIFYING -> "Verifying"; DownloadState.COMPLETED -> "Completed"; DownloadState.INSTALLABLE -> "Installable"; DownloadState.FAILED -> "Failed"; DownloadState.RETRYING -> "Retrying"; DownloadState.CANCELLED -> "Cancelled" }
+private fun downloadStatusColor(state: DownloadState): Color = when (state) {
+    DownloadState.COMPLETED, DownloadState.INSTALLABLE -> MaterialTheme.colorScheme.primary
+    DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.error
+    DownloadState.PAUSED -> MaterialTheme.colorScheme.tertiary
+    DownloadState.QUEUED -> MaterialTheme.colorScheme.secondary
+    DownloadState.DOWNLOADING, DownloadState.RETRYING, DownloadState.VERIFYING -> MaterialTheme.colorScheme.primary
+}
+
+private fun downloadStatusLabel(state: DownloadState): String = when (state) {
+    DownloadState.QUEUED -> "Queued"
+    DownloadState.DOWNLOADING -> "Downloading"
+    DownloadState.PAUSED -> "Paused"
+    DownloadState.VERIFYING -> "Verifying"
+    DownloadState.COMPLETED -> "Completed"
+    DownloadState.INSTALLABLE -> "Installable"
+    DownloadState.FAILED -> "Failed"
+    DownloadState.RETRYING -> "Retrying"
+    DownloadState.CANCELLED -> "Cancelled"
+}
+
 internal fun primaryActionLabel(item: DownloadEntity, apkState: InstalledApkState? = null): String = when (item.state) {
     DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.RETRYING -> "Pause"
     DownloadState.PAUSED -> "Resume"
@@ -919,6 +1535,7 @@ internal fun primaryActionLabel(item: DownloadEntity, apkState: InstalledApkStat
     }
     DownloadState.VERIFYING -> "Verifying"
 }
+
 private fun primaryActionIcon(item: DownloadEntity, apkState: InstalledApkState? = null): ImageVector = when (item.state) {
     DownloadState.DOWNLOADING, DownloadState.QUEUED, DownloadState.RETRYING -> Icons.Default.Pause
     DownloadState.PAUSED -> Icons.Default.PlayArrow
@@ -932,10 +1549,25 @@ private fun primaryActionIcon(item: DownloadEntity, apkState: InstalledApkState?
     }
     DownloadState.VERIFYING -> Icons.Default.Security
 }
-private fun downloadProgressPercent(item: DownloadEntity): Int = when { item.state == DownloadState.COMPLETED || item.state == DownloadState.INSTALLABLE -> 100; item.totalBytes <= 0L -> 0; else -> ((item.downloadedBytes.coerceAtLeast(0L) * 100L) / item.totalBytes.coerceAtLeast(1L)).coerceIn(0L, 100L).toInt() }
-private fun downloadTypeLabel(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) { "apk", "aab" -> "Application"; "png", "jpg", "jpeg", "webp", "gif", "svg" -> "Image"; "zip", "tar", "gz", "7z", "rar" -> "Archive"; "pdf", "doc", "docx", "txt", "md" -> "Document"; else -> "File" }
+
+private fun downloadProgressPercent(item: DownloadEntity): Int = when {
+    item.state == DownloadState.COMPLETED || item.state == DownloadState.INSTALLABLE -> 100
+    item.totalBytes <= 0L -> 0
+    else -> ((item.downloadedBytes.coerceAtLeast(0L) * 100L) / item.totalBytes.coerceAtLeast(1L)).coerceIn(0L, 100L).toInt()
+}
+
+private fun downloadTypeLabel(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+    "apk", "aab" -> "Application"
+    "png", "jpg", "jpeg", "webp", "gif", "svg" -> "Image"
+    "zip", "tar", "gz", "7z", "rar" -> "Archive"
+    "pdf", "doc", "docx", "txt", "md" -> "Document"
+    else -> "File"
+}
+
 private fun DownloadEntity.isApkDownload(): Boolean = fileName.endsWith(".apk", ignoreCase = true)
-private fun formatDownloadBytes(bytes: Long): String { val safe = bytes.coerceAtLeast(0L).toDouble(); return when { safe >= 1024 * 1024 * 1024 -> String.format(Locale.US, "%.1f GB", safe / (1024 * 1024 * 1024)); safe >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", safe / (1024 * 1024)); safe >= 1024 -> String.format(Locale.US, "%.1f KB", safe / 1024); else -> "${safe.toLong()} B" } }
+
+private fun formatDownloadBytes(bytes: Long): String = formatBentoBytes(bytes)
+
 internal fun formatEta(seconds: Long): String = when {
     seconds < 60 -> "$seconds sec"
     seconds < 3600 -> "${seconds / 60} min ${seconds % 60} sec"
@@ -958,15 +1590,39 @@ internal fun formatDownloadTimestamp(value: Long): String = runCatching {
         .withZone(ZoneId.of("Asia/Kolkata"))
         .format(Instant.ofEpochMilli(value))
 }.getOrDefault("Recently")
-private fun openInstalledApplication(context: Context, item: DownloadEntity): Result<Unit> = runCatching { require(item.isApkDownload()) { "This download is not an APK application." }; val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded APK file is no longer available. Download it again."); val state = InstalledApkStateResolver.resolve(context, file) ?: error("Unable to read the installed application identity."); require(state.installed) { "This application is not installed yet. Use Install first." }; require(InstalledApkStateResolver.launchInstalledApp(context, state)) { "The installed application cannot be opened on this device." } }
-private fun uninstallInstalledApplication(context: Context, packageName: String): Result<Unit> = runCatching {
-    require(packageName != context.packageName) { "GitHub Rock cannot uninstall itself." }
+
+private fun openInstalledApplication(context: Context, item: DownloadEntity): Result<Unit> = runCatching {
+    require(item.isApkDownload()) { "This download is not an APK application." }
+    val file = item.localPath?.let(::File)?.takeIf(File::isFile)
+        ?: error("The downloaded APK file is no longer available. Download it again.")
+    val state = InstalledApkStateResolver.resolve(context, file)
+        ?: error("Unable to read the installed application identity.")
+    require(state.installed) { "This application is not installed yet. Use Install first." }
+    require(InstalledApkStateResolver.launchInstalledApp(context, state)) {
+        "The installed application cannot be opened on this device."
+    }
+}
+
+private fun uninstallInstalledApplication(context: Context, packageName: String): Result<Unit> =
+    requestPackageUninstall(context, packageName)
+
+private fun shareDownloadedFile(context: Context, item: DownloadEntity): Result<Unit> = runCatching {
+    val file = item.localPath?.let(::File)?.takeIf(File::isFile)
+        ?: error("The downloaded file is no longer available. Download it again.")
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val mime = if (item.isApkDownload()) "application/vnd.android.package-archive" else "application/octet-stream"
     context.startActivity(
-        Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        Intent.createChooser(
+            Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            },
+            "Share ${item.fileName}"
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
 }
-private fun shareDownloadedFile(context: Context, item: DownloadEntity): Result<Unit> = runCatching { val file = item.localPath?.let(::File)?.takeIf(File::isFile) ?: error("The downloaded file is no longer available. Download it again."); val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file); val mime = if (item.isApkDownload()) "application/vnd.android.package-archive" else "application/octet-stream"; context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Share ${item.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
 private fun viewRelease(context: Context, item: DownloadEntity): Result<Unit> = runCatching {
     val storedUrl = item.releaseUrl?.trim().orEmpty()
     val url = when {
