@@ -2,7 +2,9 @@ package com.sayanthrock.githubrock.data.repository
 
 import android.util.Base64
 import com.sayanthrock.githubrock.core.model.*
+import com.sayanthrock.githubrock.core.network.GitHubGraphQlApi
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.core.network.GraphQlRequest
 import com.sayanthrock.githubrock.core.util.BuildRunTracker
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.core.util.SourceFileDecoder
@@ -24,6 +26,7 @@ import javax.inject.Singleton
 @Singleton
 class GitHubRepository @Inject constructor(
     private val api: GitHubRestApi,
+    private val graphQlApi: GitHubGraphQlApi,
     private val recentDao: RepositoryDao,
     private val artworkResolver: RepositoryArtworkResolver,
     private val profileDetailsResolver: GitHubProfileDetailsResolver
@@ -873,6 +876,80 @@ class GitHubRepository @Inject constructor(
         }
 
         return api.mergePullRequest(owner, repo, pullNumber, mapOf("merge_method" to normalizedMethod))
+    }
+
+    /**
+     * Real draft <-> ready-for-review toggle through GitHub GraphQL
+     * (`convertPullRequestToDraft` / `markPullRequestReadyForReview`).
+     * Returns the freshly loaded detail only after GitHub confirms the change;
+     * permission or state problems surface as honest errors, never a fake toggle.
+     */
+    suspend fun setPullRequestDraft(
+        owner: String,
+        repo: String,
+        pullNumber: Int,
+        draft: Boolean
+    ): PullRequestDetail {
+        val detail = api.pullRequest(owner, repo, pullNumber)
+        check(detail.state == "open") { "Pull request #$pullNumber is not open" }
+        check(detail.draft != draft) {
+            if (draft) "Pull request #$pullNumber is already a draft"
+            else "Pull request #$pullNumber is already ready for review"
+        }
+        val response = graphQlApi.query(GraphQlRequest(PullRequestGraphQl.draftMutation(detail.nodeId, draft)))
+        check(response.errors.isEmpty()) {
+            PullRequestGraphQl.friendlyMutationError(
+                response.errors.firstOrNull()?.message,
+                if (draft) "convert this pull request to draft" else "mark this pull request ready for review"
+            )
+        }
+        check(PullRequestGraphQl.draftFromResponse(response.data, draft) == draft) {
+            "GitHub did not confirm the draft change for #$pullNumber. Refresh and try again."
+        }
+        return api.pullRequest(owner, repo, pullNumber)
+    }
+
+    /**
+     * Real auto-merge on/off through GitHub GraphQL
+     * (`enablePullRequestAutoMerge` / `disablePullRequestAutoMerge`).
+     * Needs "Allow auto-merge" in the repository settings plus write access;
+     * when GitHub refuses, its reason is shown instead of pretending it worked.
+     * Enabling can merge immediately when every requirement already passes.
+     */
+    suspend fun setPullRequestAutoMerge(
+        owner: String,
+        repo: String,
+        pullNumber: Int,
+        enabled: Boolean,
+        method: String
+    ): PullRequestDetail {
+        val normalizedMethod = method.trim().lowercase(Locale.ROOT)
+        check(normalizedMethod in MERGE_METHODS) { "Use merge, squash, or rebase" }
+        val detail = api.pullRequest(owner, repo, pullNumber)
+        check(detail.state == "open") { "Pull request #$pullNumber is not open" }
+        check(!detail.merged) { "Pull request #$pullNumber is already merged" }
+        if (enabled) {
+            check(!detail.draft) {
+                "Draft pull requests cannot use auto-merge. Mark it ready for review first."
+            }
+        }
+        check((detail.autoMerge != null) != enabled) {
+            if (enabled) "Auto-merge is already on for #$pullNumber"
+            else "Auto-merge is already off for #$pullNumber"
+        }
+        val response = graphQlApi.query(
+            GraphQlRequest(PullRequestGraphQl.autoMergeMutation(detail.nodeId, enabled, normalizedMethod))
+        )
+        check(response.errors.isEmpty()) {
+            PullRequestGraphQl.friendlyMutationError(
+                response.errors.firstOrNull()?.message,
+                if (enabled) "turn on auto-merge" else "turn off auto-merge"
+            )
+        }
+        check(PullRequestGraphQl.autoMergeEnabledFromResponse(response.data, enabled) == enabled) {
+            "GitHub did not confirm the auto-merge change for #$pullNumber. Refresh and try again."
+        }
+        return api.pullRequest(owner, repo, pullNumber)
     }
 
     suspend fun workflowJobs(owner: String, repo: String, runId: Long) =
