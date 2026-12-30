@@ -813,7 +813,7 @@ private fun NavSearchRow(
                     }
                 }
             },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = tr("Search repositories") },
             shape = RoundedCornerShape(percent = 50),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -843,7 +843,7 @@ private fun NavSearchRow(
         }
         Surface(
             onClick = { showSheet = true },
-            modifier = Modifier.fillMaxHeight(),
+            modifier = Modifier.fillMaxHeight().semantics { contentDescription = tr("Choose platform") },
             shape = RoundedCornerShape(percent = 50),
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
