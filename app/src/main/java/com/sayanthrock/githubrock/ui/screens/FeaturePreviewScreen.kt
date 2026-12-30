@@ -133,6 +133,14 @@ fun FeaturePreviewScreen(
         )
         return
     }
+    var showPackages by rememberSaveable { mutableStateOf(false) }
+    if (showPackages) {
+        PackagesScreen(
+            onOpenGitHubUrl = onOpenGitHubUrl,
+            onBack = { showPackages = false }
+        )
+        return
+    }
     var filterName by rememberSaveable { mutableStateOf(FeatureFilter.All.name) }
     val filter = FeatureFilter.entries.firstOrNull { it.name == filterName } ?: FeatureFilter.All
     var webQuery by rememberSaveable { mutableStateOf("") }
@@ -177,6 +185,7 @@ fun FeaturePreviewScreen(
             }
             item { CopilotFusionEntryCard(onClick = { showCopilotFusion = true }) }
             item { GistsEntryCard(onClick = { showGists = true }) }
+            item { PackagesEntryCard(onClick = { showPackages = true }) }
             item { GitHubWebAccessNote() }
             item {
                 GitHubWebSearch(
@@ -781,7 +790,7 @@ private val featureCategories: List<FeatureCategory> = listOf(
             GitHubFeature("Notifications and inbox", "Real GitHub notifications in the app: unread badge, mark read, and mark all read. Background checks run about every 15 minutes, so alerts are not instant push. A GitHub App sign-in cannot read notifications (GitHub offers no such app permission); sign in with a personal access token or classic OAuth for the inbox.", FeatureAvailability.Connected),
             GitHubFeature("Security advisories and policy", "Published repository security advisories and the SECURITY.md policy in the repository Security section.", FeatureAvailability.Connected),
             GitHubFeature("Dependabot, code and secret scanning alerts", "No native alert list yet. Open the repository Security tab on GitHub web for Dependabot, code-scanning, and secret-scanning alerts.", FeatureAvailability.NotSupported),
-            GitHubFeature("Packages", "No native Packages browser. Use the Packages link in the GitHub web tools above.", FeatureAvailability.NotSupported),
+            GitHubFeature("Packages", "Native Packages browser: your and your organizations' packages, package detail, version list and version detail from the GitHub Packages API. Download counts show only when the API returns one; the REST API normally does not, so none is invented. Needs a signed-in account with read:packages / packages:read permission. The Packages web link above still opens on GitHub.", FeatureAvailability.Connected),
             GitHubFeature("Gists", "Native Gists browser: list, search, read files, create public or secret gists, and delete your own gists. Needs a signed-in account with gist permission.", FeatureAvailability.Connected),
             GitHubFeature("Codespaces", "Web only and plan/quota controlled by GitHub; Codespaces usage may need a paid plan. Use the Codespaces link in the GitHub web tools above.", FeatureAvailability.NotSupported),
             GitHubFeature("Billing and plans", "Web only. Manage plan, usage, payment, and spending limits on GitHub; GitHub Rock never sees payment details.", FeatureAvailability.NotSupported),
