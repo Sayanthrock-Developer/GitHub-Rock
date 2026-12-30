@@ -44,7 +44,7 @@ data class RepositorySearchOptions(
     val perPage: Int = 30
 ) {
     fun githubQuery(): String = buildList {
-        query.trim().takeIf(String::isNotBlank)?.let(::add)
+        parseRepositoryFullName(query)?.let { add("repo:$it") } ?: query.trim().takeIf(String::isNotBlank)?.let(::add)
         language?.trim()?.takeIf(String::isNotBlank)?.let { add("language:${it.asQualifierValue()}") }
         platform.topic?.let { add("topic:${it.asQualifierValue()}") }
         if (hideArchived) add("archived:false")
@@ -145,4 +145,51 @@ object RepositoryPaging {
         fresh: List<GitHubRepositoryModel>,
         existing: List<GitHubRepositoryModel>
     ): List<GitHubRepositoryModel> = (fresh + existing).distinctBy { it.id }
+}
+
+
+/**
+ * Returns "owner/repo" when [raw] is a pasted GitHub repository link
+ * (https://github.com/owner/repo, with or without scheme/www/.git or a
+ * deeper path such as /releases), an SSH clone address
+ * (git@github.com:owner/repo.git), or a bare owner/repo. Null otherwise,
+ * so ordinary search words keep working as a normal search.
+ */
+fun parseRepositoryFullName(raw: String): String? {
+    val text = raw.trim().trim('<', '>', '"', '\'')
+    if (text.isBlank() || text.any(Char::isWhitespace)) return null
+    val path = when {
+        text.startsWith("git@github.com:", ignoreCase = true) ->
+            text.substringAfter(':')
+        text.contains("github.com/", ignoreCase = true) -> {
+            val before = text.substringBefore("github.com/", "")
+            val host = before.substringAfterLast('@').lowercase()
+            if (host.isNotEmpty() && host != "https://" && host != "http://" &&
+                host != "https://www." && host != "http://www." && host != "www."
+            ) return null
+            text.substringAfter("github.com/", "")
+        }
+        else -> text
+    }
+    val segments = path.substringBefore('?').substringBefore('#')
+        .split('/').filter(String::isNotBlank)
+    if (segments.size < 2) return null
+    // A bare owner/repo must be exactly two segments; deeper paths are
+    // only accepted when they came from a github.com link.
+    if (!text.contains("github.com", ignoreCase = true) && segments.size != 2) return null
+    val owner = segments[0].removePrefix("@")
+    val repo = segments[1].removeSuffix(".git")
+    val ownerOk = owner.length in 1..39 &&
+        owner.all { it.isLetterOrDigit() || it == '-' } &&
+        !owner.startsWith('-') && !owner.endsWith('-')
+    val repoOk = repo.isNotBlank() && repo != "." && repo != ".." &&
+        repo.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }
+    val reserved = setOf(
+        "about", "apps", "collections", "enterprise", "explore", "features",
+        "issues", "login", "marketplace", "new", "notifications", "orgs",
+        "pricing", "pulls", "search", "settings", "signup", "sponsors",
+        "topics", "trending", "users"
+    )
+    if (!ownerOk || !repoOk || owner.lowercase() in reserved) return null
+    return "$owner/$repo"
 }

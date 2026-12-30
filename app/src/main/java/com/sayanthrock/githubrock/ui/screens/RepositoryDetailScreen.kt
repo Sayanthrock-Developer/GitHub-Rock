@@ -460,6 +460,9 @@ fun RepositoryDetailScreen(
                     if (state.issueComments.isEmpty()) Text(tr("No comments yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.issueComments.takeLast(4).forEach { comment ->
                         Text("${comment.user.login}: ${comment.body}", style = MaterialTheme.typography.bodySmall)
+                        if (comment.body.isNotBlank()) {
+                            ContentTranslateText(comment.body, showOriginal = false)
+                        }
                     }
                     OutlinedTextField(
                         value = issueCommentDraft,

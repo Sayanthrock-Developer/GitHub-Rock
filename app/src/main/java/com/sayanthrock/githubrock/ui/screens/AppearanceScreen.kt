@@ -118,6 +118,8 @@ import com.sayanthrock.githubrock.data.settings.LoadingStyle
 import com.sayanthrock.githubrock.data.settings.loadingStyleFor
 import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.data.settings.NavigationItems
+import com.sayanthrock.githubrock.data.settings.RemoteImageQuality
+import com.sayanthrock.githubrock.data.settings.RemoteImageSize
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 import com.sayanthrock.githubrock.data.settings.RockShapePreset
 import com.sayanthrock.githubrock.data.settings.ThemeMode
@@ -195,6 +197,8 @@ fun AppearanceScreen(
         onAnimationSpeed = viewModel::setAnimationSpeed,
         onReduceMotion = viewModel::setReduceMotion,
         onShowImages = viewModel::setShowImages,
+        onRemoteImageQuality = viewModel::setRemoteImageQuality,
+        onRemoteImageSize = viewModel::setRemoteImageSize,
         onNavigationBarStyle = viewModel::setNavigationBarStyle,
         onNavigationItems = viewModel::setNavigationItems,
         onStartTab = viewModel::setStartTab,
@@ -259,6 +263,8 @@ fun AppearanceContent(
     onAnimationSpeed: (Float) -> Unit = {},
     onReduceMotion: (Boolean) -> Unit = {},
     onShowImages: (Boolean) -> Unit = {},
+    onRemoteImageQuality: (RemoteImageQuality) -> Unit = {},
+    onRemoteImageSize: (RemoteImageSize) -> Unit = {},
     onNavigationBarStyle: (NavigationBarStyle) -> Unit = {},
     onNavigationItems: (List<String>) -> Unit = {},
     onStartTab: (String) -> Unit = {},
@@ -343,7 +349,7 @@ fun AppearanceContent(
             item { ThemePreview(state) }
             item { ChoiceCard(tr("Design style"), tr("Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass"), Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
-            item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages) }
+            item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages, onRemoteImageQuality, onRemoteImageSize) }
             item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
             item { AppearanceSectionHeader(tr("Liquid Glass (Beta)")) }
             item { ChoiceCard(tr("Blur"), tr("Glass translucency and sheen intensity"), Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
@@ -1150,7 +1156,7 @@ private fun selectedHex(hue: Float, saturation: Float, brightness: Float): Strin
     )
 }
 
-@Composable private fun ThemeControls(state: AppearancePreferences, onThemeMode: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onTrueBlack: (Boolean) -> Unit, onShowImages: (Boolean) -> Unit) = StandardSettingsGroup {
+@Composable private fun ThemeControls(state: AppearancePreferences, onThemeMode: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onTrueBlack: (Boolean) -> Unit, onShowImages: (Boolean) -> Unit, onRemoteImageQuality: (RemoteImageQuality) -> Unit, onRemoteImageSize: (RemoteImageSize) -> Unit) = StandardSettingsGroup {
     Column(Modifier.fillMaxWidth().padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Icon(Icons.Default.DarkMode, null, tint = MaterialTheme.colorScheme.primary)
@@ -1173,6 +1179,40 @@ private fun selectedHex(hue: Float, saturation: Float, brightness: Float): Strin
     }
     StandardSettingsDivider()
     ToggleRow(Icons.Default.Image, tr("Show remote images"), tr("Avatars and repository artwork"), state.showImages, onShowImages)
+    Column(Modifier.fillMaxWidth().padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm), verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+        Text(tr("Image quality"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Avatar sharpness and data use"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            listOf(
+                RemoteImageQuality.Low to tr("Low"),
+                RemoteImageQuality.Balanced to tr("Balanced"),
+                RemoteImageQuality.High to tr("High"),
+            ).forEach { (quality, label) ->
+                FilterChip(
+                    selected = state.remoteImages.quality == quality,
+                    onClick = { onRemoteImageQuality(quality) },
+                    label = { Text(label) },
+                    leadingIcon = if (state.remoteImages.quality == quality) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
+                )
+            }
+        }
+        Text(tr("Avatar image size"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Size requested for GitHub avatars"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+            listOf(
+                RemoteImageSize.Small to tr("Small"),
+                RemoteImageSize.Medium to tr("Medium"),
+                RemoteImageSize.Large to tr("Large"),
+            ).forEach { (size, label) ->
+                FilterChip(
+                    selected = state.remoteImages.size == size,
+                    onClick = { onRemoteImageSize(size) },
+                    label = { Text(label) },
+                    leadingIcon = if (state.remoteImages.size == size) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
+                )
+            }
+        }
+    }
     StandardSettingsDivider()
     ToggleRow(Icons.Default.ColorLens, tr("System dynamic color"), tr("Use the Android wallpaper palette"), state.dynamicColor, onDynamicColor)
     StandardSettingsDivider()
