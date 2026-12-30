@@ -49,6 +49,8 @@ import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubIssue
 import com.sayanthrock.githubrock.core.model.PullRequestSummary
 import com.sayanthrock.githubrock.core.model.Release
+import com.sayanthrock.githubrock.core.model.RepositoryInsights
+import com.sayanthrock.githubrock.core.model.TrafficDay
 import com.sayanthrock.githubrock.core.model.WorkflowJob
 import com.sayanthrock.githubrock.core.model.WorkflowRun
 import com.sayanthrock.githubrock.core.model.Workflow
@@ -334,6 +336,16 @@ fun RepositoryDetailScreen(
                             }) { Text(tr("Download artifact")) }
                         }
                     }
+                }
+                RepoSection.Insights -> item {
+                    RepositoryInsightsSection(
+                        insights = state.insights,
+                        loading = state.loading,
+                        onRetry = { viewModel.select(RepoSection.Insights) },
+                        onOpenUrl = { url ->
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        }
+                    )
                 }
                 RepoSection.Security -> item {
                     RepositorySecuritySection(
@@ -827,6 +839,190 @@ internal fun RepositoryDetailSelectableText(repository: GitHubRepositoryModel?) 
             },
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+
+@Composable
+private fun RepositoryInsightsSection(
+    insights: RepositoryInsights?,
+    loading: Boolean,
+    onRetry: () -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(tr("Insights"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            tr("Views, clones, popular pages and referrers cover the last 14 days on GitHub. Contributors are public."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        if (insights == null) {
+            if (loading) {
+                AppLoadingIndicator(Modifier.fillMaxWidth(), compact = true)
+            } else {
+                Text(tr("Insights have not loaded yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onRetry) { Text(tr("Try again")) }
+            }
+        } else {
+        insights.trafficError?.let { error ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Traffic not available"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                    Text(error, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = onRetry) { Text(tr("Try again")) }
+                }
+            }
+        }
+        insights.views?.let { views ->
+            TrafficCard(
+                title = tr("Views (14 days)"),
+                total = views.count,
+                uniques = views.uniques,
+                days = views.views,
+                uniqueLabel = tr("unique visitors")
+            )
+        }
+        insights.clones?.let { clones ->
+            TrafficCard(
+                title = tr("Clones (14 days)"),
+                total = clones.count,
+                uniques = clones.uniques,
+                days = clones.clones,
+                uniqueLabel = tr("unique cloners")
+            )
+        }
+        if (insights.trafficError == null || insights.popularPaths.isNotEmpty()) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Popular pages"), fontWeight = FontWeight.Bold)
+                    if (insights.popularPaths.isEmpty()) {
+                        Text(tr("No popular pages in the last 14 days."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        insights.popularPaths.forEach { page ->
+                            Column {
+                                Text(page.title.ifBlank { page.path }, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                Text(
+                                    "${page.path} • ${page.count} views • ${page.uniques} unique",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (insights.trafficError == null || insights.popularReferrers.isNotEmpty()) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Popular referrers"), fontWeight = FontWeight.Bold)
+                    if (insights.popularReferrers.isEmpty()) {
+                        Text(tr("No referrers in the last 14 days."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        insights.popularReferrers.forEach { referrer ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(referrer.referrer, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text(
+                                    "${referrer.count} views • ${referrer.uniques} unique",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Contributors"), fontWeight = FontWeight.Bold)
+                when {
+                    insights.contributorsError != null && insights.contributors.isEmpty() -> {
+                        Text(insights.contributorsError, color = MaterialTheme.colorScheme.error)
+                        OutlinedButton(onClick = onRetry) { Text(tr("Try again")) }
+                    }
+                    insights.contributors.isEmpty() ->
+                        Text(tr("No contributors yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> insights.contributors.forEach { contributor ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (contributor.avatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = contributor.avatarUrl,
+                                    contentDescription = "${contributor.login} avatar",
+                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(50)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(contributor.login, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${contributor.contributions} contributions",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = {
+                                onOpenUrl(contributor.htmlUrl.ifBlank { "https://github.com/${contributor.login}" })
+                            }) { Text(tr("Open")) }
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun TrafficCard(
+    title: String,
+    total: Int,
+    uniques: Int,
+    days: List<TrafficDay>,
+    uniqueLabel: String
+) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.Bold)
+            Text(
+                "$total total • $uniques $uniqueLabel",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (days.isEmpty()) {
+                Text(tr("No daily traffic in the last 14 days."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val maxCount = days.maxOf { it.count }.coerceAtLeast(1)
+                days.forEach { day ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(day.timestamp.substringBefore('T'), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "${day.count} • ${day.uniques} unique",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth(day.count.toFloat() / maxCount).height(6.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

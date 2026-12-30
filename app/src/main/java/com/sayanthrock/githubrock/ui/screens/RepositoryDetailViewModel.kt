@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class RepoSection(val title: String) { Overview("Overview"), Code("Code"), Issues("Issues"), Pulls("Pull Requests"), Actions("Actions"), Releases("Releases"), Security("Security") }
+enum class RepoSection(val title: String) { Overview("Overview"), Code("Code"), Issues("Issues"), Pulls("Pull Requests"), Actions("Actions"), Releases("Releases"), Security("Security"), Insights("Insights") }
 
 data class RepositoryDetailState(
     val section: RepoSection = RepoSection.Overview,
@@ -51,7 +51,8 @@ data class RepositoryDetailState(
     val createdFork: GitHubRepositoryModel? = null,
     val jobLog: String? = null,
     val hashAlgorithm: RepositoryHashAlgorithm? = null,
-    val hashAlgorithmLoaded: Boolean = false
+    val hashAlgorithmLoaded: Boolean = false,
+    val insights: RepositoryInsights? = null
 )
 
 data class FileEditorState(
@@ -765,6 +766,9 @@ class RepositoryDetailViewModel @Inject constructor(
                         // failure only leaves the default branch selectable.
                         branches = runCatching { repository.branches(owner, repo) }.getOrDefault(it.branches)
                     )
+                }
+                RepoSection.Insights -> _state.update {
+                    it.copy(insights = repository.repositoryInsights(owner, repo))
                 }
                 RepoSection.Security -> {
                     val advisories = repository.securityAdvisories(owner, repo)
