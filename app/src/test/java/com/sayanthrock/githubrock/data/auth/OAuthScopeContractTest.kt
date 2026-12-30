@@ -16,13 +16,14 @@ class OAuthScopeContractTest {
         assertTrue("user" in scopes)
         assertTrue("read:org" in scopes)
         assertTrue("notifications" in scopes)
-        // Discussions/projects/packages are list/open only in-app.
+        // Discussions/packages are list/open only in-app; Projects board
+        // editing (status moves, add item, draft item) needs project write.
         assertTrue("read:discussion" in scopes)
-        assertTrue("read:project" in scopes)
+        assertTrue("project" in scopes)
         assertTrue("read:packages" in scopes)
         // Broader write/admin/delete scopes are never requested.
         assertTrue(scopes.none {
-            it in setOf("write:org", "write:discussion", "project", "write:packages", "delete_repo", "delete:packages") ||
+            it in setOf("write:org", "write:discussion", "write:packages", "delete_repo", "delete:packages") ||
                 it.startsWith("admin:")
         })
     }

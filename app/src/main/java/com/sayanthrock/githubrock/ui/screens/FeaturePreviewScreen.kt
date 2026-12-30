@@ -741,7 +741,7 @@ private val featureCategories: List<FeatureCategory> = listOf(
             GitHubFeature("Reviews and merge controls", "Read reviews, comment, manage drafts, and merge eligible pull requests.", FeatureAvailability.Connected),
             GitHubFeature("Review-first code changes", "Protected branches automatically use a new branch and pull request.", FeatureAvailability.Ready),
             GitHubFeature("Discussions", "Read a repository's Discussions list in the app (newest activity first) when Discussions are enabled for that repository. Opening a discussion goes to GitHub web; posting natively is not supported.", FeatureAvailability.Connected),
-            GitHubFeature("Projects", "Add an issue to an existing Projects (v2) project from the issue organiser. There is no native project board, table, or roadmap view; use GitHub web for boards.", FeatureAvailability.Connected)
+            GitHubFeature("Projects", "Open a repository Projects (v2) board in the app: move cards between Status columns, add an existing issue or pull request, and create draft items. Adding an issue from the issue organiser still works. Table/roadmap views and other fields stay on GitHub web. Board editing needs Projects write permission.", FeatureAvailability.Connected)
         )
     ),
     FeatureCategory(

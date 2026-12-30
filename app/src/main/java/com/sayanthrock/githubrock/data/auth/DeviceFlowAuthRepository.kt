@@ -24,9 +24,11 @@ class DeviceFlowException(message: String) : IllegalStateException(message)
  * alerts), workflow (Actions dispatch/files), gist, notifications,
  * user (profile read/edit, email, follow; includes read:user,
  * user:email and user:follow), read:org (organization context),
- * read:discussion, read:project and read:packages. GitHub Rock only
- * lists/opens discussions, projects and packages in-app, so it must not
- * ask for write access to them. Dangerous scopes such as
+ * read:discussion, project and read:packages. The project scope (which
+ * includes read:project) is required because the Projects board can move
+ * cards, add issues/pull requests and create draft items; discussions and
+ * packages stay list/open only, so they keep read scopes. Dangerous
+ * scopes such as
  * delete_repo and admin:* are never requested, so repository deletion
  * and admin-only controls stay on GitHub itself. The Sayanth Rock
  * Mobile GitHub App path requests no OAuth scopes except
@@ -35,7 +37,7 @@ class DeviceFlowException(message: String) : IllegalStateException(message)
  * installs it.
  */
 internal const val GITHUB_OAUTH_SCOPES =
-    "repo workflow gist user read:org notifications read:discussion read:project read:packages"
+    "repo workflow gist user read:org notifications read:discussion project read:packages"
 private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton

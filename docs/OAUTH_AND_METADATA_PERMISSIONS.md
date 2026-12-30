@@ -20,9 +20,13 @@ POST bodies (fixed in the user-to-server audit).
   callbacks expire after 10 minutes, duplicates are ignored.
 - Classic OAuth fallback requests every scope GitHub Rock can
   genuinely use (`repo`, `workflow`, `gist`, `user`, `read:org`,
-  `notifications`, `read:discussion`, `read:project`, `read:packages`);
-  `user` includes `read:user`/`user:email`/`user:follow` and
-  Discussions/projects/packages are list/open only, so read scopes are enough. `delete_repo`/`admin:*` are never
+  `notifications`, `read:discussion`, `project`, `read:packages`);
+  `user` includes `read:user`/`user:email`/`user:follow`. Discussions and
+  packages are list/open only, so read scopes are enough for them; the
+  `project` scope (which includes `read:project`) is required for Projects
+  board editing (Status moves, adding issues/pull requests, draft items).
+  Existing sign-ins with only `read:project` can read boards but GitHub
+  will reject board edits until the user signs in again. `delete_repo`/`admin:*` are never
   requested, so repository deletion and admin-only controls stay on
   GitHub itself. A saved account whose session expires or is revoked
   is kept for sign-in again; only explicit logout/remove deletes it.
@@ -64,7 +68,7 @@ POST bodies (fixed in the user-to-server audit).
 Required for GitHub-Rock features: metadata read (mandatory);
 contents, issues, pull requests, Actions, workflows, checks, commit
 statuses, deployments and Pages write; discussions, packages and
-repository/organization projects read; members
+repository/organization projects write (board editing); members
 read; profile, email addresses, followers, starring, watching, gists,
 blocking write. Everything else on the current registration
 (enterprise, SCIM, billing, Codespaces admin, etc.) is optional for

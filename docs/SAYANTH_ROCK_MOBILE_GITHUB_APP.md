@@ -57,8 +57,10 @@ alerts, Watching, and Workflows.
 Required for GitHub-Rock features and already granted on the public
 registration (verified): metadata read; contents, issues, pull requests,
 Actions, workflows, checks, commit statuses, deployments and
-Pages write; discussions, packages and repository/organization
-projects read; members read; profile, email addresses,
+Pages write; discussions and packages read; repository/organization
+projects write (Projects board editing; the app registration must be
+changed from read to write and users must approve again); members read;
+profile, email addresses,
 followers, starring, watching, gists, and blocking write. In code these are
 listed as `GitHubAppConfig.requiredPermissions` for in-app guidance. The
 Android app cannot grant GitHub-side permissions itself; only the app owner
