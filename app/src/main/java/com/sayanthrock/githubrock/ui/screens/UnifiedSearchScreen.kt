@@ -249,10 +249,14 @@ fun UnifiedSearchScreen(
     onOpenOwner: (String) -> Unit,
     onOpenRepoSection: (String, String, String) -> Unit = { _, _, _ -> },
     currentLogin: String? = null,
+    initialQuery: String = "",
     viewModel: UnifiedSearchViewModel = hiltViewModel(),
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotBlank()) viewModel.submit(initialQuery)
+    }
     val history by viewModel.history.collectAsState()
     val hiddenRepositories by visibilityViewModel.hiddenRepositories.collectAsState()
     var hiddenRepositoryName by rememberSaveable { mutableStateOf<String?>(null) }

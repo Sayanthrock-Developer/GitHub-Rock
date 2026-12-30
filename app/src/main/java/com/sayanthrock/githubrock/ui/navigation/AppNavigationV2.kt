@@ -92,7 +92,7 @@ private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
 private const val CUSTOM_PROPERTIES_ROUTE = "custom-properties"
 private const val TRANSLATOR_ROUTE = "translator-settings"
 private const val MARKET_ROUTE = "market/{packageId}"
-private const val UNIFIED_SEARCH_ROUTE = "search"
+private const val UNIFIED_SEARCH_ROUTE = "search?query={query}"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -279,8 +279,13 @@ fun MainNavigationV2(
                 onOpenCollections = { navController.safeNavigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
                 onOpenCompare = { navController.safeNavigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } },
                 onOpenUnifiedSearch = { navController.safeNavigate(UNIFIED_SEARCH_ROUTE) { launchSingleTop = true } }) }
-            composable(UNIFIED_SEARCH_ROUTE, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://search" })) {
+            composable(
+                UNIFIED_SEARCH_ROUTE,
+                arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
+                deepLinks = listOf(navDeepLink { uriPattern = "githubrock://search" })
+            ) { entry ->
                 UnifiedSearchScreen(
+                    initialQuery = entry.arguments?.getString("query").orEmpty(),
                     onBack = navController::safeNavigateUp,
                     onOpenRepository = openRepo,
                     onOpenOwner = { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
