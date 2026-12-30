@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
@@ -114,10 +116,10 @@ internal fun CreateRepositoryFormContent(
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
             Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
                             Text(tr("NEW REPOSITORY"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -170,7 +172,7 @@ internal fun CreateRepositoryFormContent(
             singleLine = true,
             label = { Text(tr("Repository name")) },
             supportingText = { Text(tr("Letters, numbers, dots, hyphens, and underscores")) },
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(RockRadius.lg)
         )
 
         OutlinedTextField(
@@ -182,7 +184,7 @@ internal fun CreateRepositoryFormContent(
             maxLines = 4,
             label = { Text(tr("Description")) },
             supportingText = { Text("${form.description.length} / 350") },
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(RockRadius.lg)
         )
 
         SettingSwitchRow(
@@ -423,9 +425,9 @@ private fun SettingSwitchRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.lg), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

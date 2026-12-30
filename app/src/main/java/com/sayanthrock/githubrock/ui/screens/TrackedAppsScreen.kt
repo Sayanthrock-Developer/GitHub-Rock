@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
@@ -398,7 +400,7 @@ fun TrackedAppsScreen(
         // soft translucent capsule, as in HyperOS app lists.
         Surface(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(RockRadius.xl),
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .82f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .35f))
         ) {
@@ -422,7 +424,7 @@ fun TrackedAppsScreen(
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .14f)) {
                         Text(
                             "RELEASES",
-                            Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -505,7 +507,7 @@ fun TrackedAppsScreen(
         RockExpressiveHeroCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(RockSpacing.md)) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primaryContainer) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                     }
                     Text("Link app to repository", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -591,7 +593,7 @@ fun TrackedAppsScreen(
         if (apps.isNotEmpty()) {
             Surface(
                 Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(RockRadius.xl),
                 color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
             ) {
@@ -640,7 +642,7 @@ fun TrackedAppsScreen(
             if (row.totalBytes > 0) ((row.downloadedBytes * 100) / row.totalBytes).toInt().coerceIn(0, 100) else null
         }
         Surface(
-            Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+            Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .35f))
         ) {
@@ -691,7 +693,7 @@ fun TrackedAppsScreen(
         }
         item(key = "app-updates-scope") {
         Surface(
-            Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+            Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl),
             color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
         ) {
@@ -737,7 +739,7 @@ fun TrackedAppsScreen(
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .15f)) {
                             Text(
                                 "${updateApps.size}",
-                                Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -801,7 +803,7 @@ fun TrackedAppsScreen(
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .7f)) {
                             Text(
                                 "${otherApps.size}",
-                                Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -884,7 +886,7 @@ fun TrackedAppsScreen(
                                     installedSearch = ""
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(RockRadius.xl),
                                 color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .82f),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .35f))
                             ) {
@@ -945,7 +947,7 @@ private fun InstalledAppIcon(packageName: String) {
             }.getOrNull()
         }
     }
-    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)) {
+    Surface(Modifier.size(48.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)) {
         Box(contentAlignment = Alignment.Center) {
             val loaded = icon
             if (loaded != null) {
@@ -1046,10 +1048,10 @@ private fun TrackedAppCard(
     // rounded-square icon, bold name over muted package / version / signature
     // lines, and small plain action icons stacked on the right. Every action
     // below the header row is unchanged.
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .82f), border = BorderStroke(1.dp, if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .35f))) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .82f), border = BorderStroke(1.dp, if (hasUpdate) MaterialTheme.colorScheme.primary.copy(alpha = .45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .35f))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Surface(Modifier.size(56.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)) {
+                Surface(Modifier.size(56.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)) {
                     Box(contentAlignment = Alignment.Center) {
                         val loadedIcon = appIcon
                         if (loadedIcon != null) {
@@ -1175,10 +1177,10 @@ private fun TrackedAppCard(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(RockRadius.lg),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f)
                     ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("INSTALLED", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             Text(
                                 app.installedVersionName?.takeIf(String::isNotBlank) ?: "Not linked",
@@ -1191,10 +1193,10 @@ private fun TrackedAppCard(
                     }
                     Surface(
                         Modifier.weight(1f),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(RockRadius.lg),
                         color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
                     ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("LATEST", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                             Text(
                                 app.latestVersionName + (releaseDateLabel(app.latestReleasePublishedAt)?.let { " · $it" } ?: ""),

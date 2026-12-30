@@ -81,6 +81,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         // apply to every screen, not only the ones that check locally.
         // Own coroutine so it does not wait behind the startup work below.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { appPreferences.migrateDesignLanguageIfNeeded() }
             runCatching { appPreferences.appearance.collect { remoteImageSettings = it.remoteImages } }
         }
         // Periodic new-notification checks; the worker no-ops for guests and

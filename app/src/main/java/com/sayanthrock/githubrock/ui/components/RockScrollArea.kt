@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -129,7 +131,7 @@ fun RockScrollArea(
     modifier: Modifier = Modifier,
     state: ScrollState = rememberScrollState(),
     maxHeight: Dp? = null,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(RockRadius.md),
     scrollbarColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
@@ -186,7 +188,7 @@ fun RockLazyScrollArea(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     maxHeight: Dp? = null,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(RockRadius.md),
     scrollbarColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,

@@ -57,10 +57,10 @@ object CommentDraftKey {
 
 enum class ThemeMode { System, Light, Dark; companion object { fun fromStored(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: System } }
 enum class RockSurfaceStyle { Solid, Soft, Glass, Frosted, Adaptive; companion object { fun fromStored(value: String?): RockSurfaceStyle = entries.firstOrNull { it.name == value } ?: Adaptive } }
-enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: ExtraRounded } }
-enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: LiquidGlass } }
-enum class GlassBlur { Off, Low, Medium, High; companion object { fun fromStored(value: String?): GlassBlur = entries.firstOrNull { it.name == value } ?: Medium } }
-enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: GlassCanvas } }
+enum class RockShapePreset(val scale: Float) { Sharp(0.08f), Compact(0.28f), Rounded(0.50f), Soft(0.68f), ExtraRounded(0.82f), Pill(1f); companion object { fun fromStored(value: String?): RockShapePreset = entries.firstOrNull { it.name == value } ?: Rounded } }
+enum class ThemeStyle { Clean, RockSignature, LiquidGlass, LiquidGlassBeta, Studio, Midnight, Aurora, HighContrast, Obsidian, Nebula, SolarFlare, OceanDepth, Sakura, RoyalGold, EmeraldForest, CrimsonNoir, ArcticIce, SunsetDune, ElectricLime, Monochrome; companion object { fun fromStored(value: String?): ThemeStyle = entries.firstOrNull { it.name == value } ?: Clean } }
+enum class GlassBlur { Off, Low, Medium, High; companion object { fun fromStored(value: String?): GlassBlur = entries.firstOrNull { it.name == value } ?: Off } }
+enum class DisplayBackgroundStyle { Auto, Glow, Gradient, Plain, GlassCanvas; companion object { fun fromStored(value: String?): DisplayBackgroundStyle = entries.firstOrNull { it.name == value } ?: Plain } }
 enum class AccentColor { DefaultGitHubRock, Red, Orange, Yellow, Green, Teal, Cyan, Blue, Indigo, Purple, Pink, Custom, Violet, Emerald, Rose, Coral, Amber; companion object { fun fromStored(value: String?): AccentColor = entries.firstOrNull { it.name == value } ?: DefaultGitHubRock } }
 enum class DisplaySize { Small, Standard, Large; companion object { fun fromStored(value: String?): DisplaySize = entries.firstOrNull { it.name == value } ?: Standard } }
 /**
@@ -204,18 +204,18 @@ object NavigationItems {
 data class AppearancePreferences(
     val themeMode: ThemeMode = ThemeMode.System,
     val surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive,
-    val shapePreset: RockShapePreset = RockShapePreset.ExtraRounded,
-    val shapeScale: Float = RockShapePreset.ExtraRounded.scale,
+    val shapePreset: RockShapePreset = RockShapePreset.Rounded,
+    val shapeScale: Float = RockShapePreset.Rounded.scale,
     val surfaceOpacity: Float = 1f,
-    val surfaceBorder: Float = 0.38f,
-    val surfaceElevation: Float = 2f,
+    val surfaceBorder: Float = 1f,
+    val surfaceElevation: Float = 0f,
     val surfaceBlur: Float = 0f,
     val surfaceContrast: Float = 1f,
     val backgroundDepth: Float = 0.08f,
-    val themeStyle: ThemeStyle = ThemeStyle.LiquidGlass,
-    val glassBlur: GlassBlur = GlassBlur.Medium,
-    val displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.GlassCanvas,
-    val glowAnimated: Boolean = true,
+    val themeStyle: ThemeStyle = ThemeStyle.Clean,
+    val glassBlur: GlassBlur = GlassBlur.Off,
+    val displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Plain,
+    val glowAnimated: Boolean = false,
     val accentColor: AccentColor = AccentColor.DefaultGitHubRock,
     val customAccentHex: String = "",
     val recentAccentColors: List<String> = emptyList(),
@@ -231,11 +231,11 @@ data class AppearancePreferences(
     val animationSpeed: Float = 1f,
     val codeColorStyle: CodeColorStyle = CodeColorStyle.Classic,
     val logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal,
-    // Liquid Aurora default navigation dock; all 10 navigation styles remain selectable.
+    // Transparent iOS-style navigation dock; all 10 navigation styles remain selectable.
     val navigationBarStyle: NavigationBarStyle = NavigationBarStyle.GlassDock,
     val navigationItems: List<String> = NavigationItems.default,
     val startTab: String = "home",
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val trueBlack: Boolean = false,
     val showImages: Boolean = true,
     val remoteImages: RemoteImageSettings = RemoteImageSettings(),
@@ -296,7 +296,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             themeMode = ThemeMode.fromStored(preferences.safe(THEME_MODE)),
             surfaceStyle = RockSurfaceStyle.fromStored(preferences.safe(SURFACE_STYLE)),
             shapePreset = RockShapePreset.fromStored(preferences.safe(SHAPE_PRESET)),
-            shapeScale = (preferences.safe(SHAPE_SCALE) ?: RockShapePreset.ExtraRounded.scale).coerceFiniteIn(RockShapePreset.ExtraRounded.scale, 0.08f, 1f),
+            shapeScale = (preferences.safe(SHAPE_SCALE) ?: RockShapePreset.Rounded.scale).coerceFiniteIn(RockShapePreset.Rounded.scale, 0.08f, 1f),
             surfaceOpacity = (preferences.safe(SURFACE_OPACITY) ?: 1f).coerceFiniteIn(1f, 0.55f, 1f),
             surfaceBorder = (preferences.safe(SURFACE_BORDER) ?: 0.38f).coerceFiniteIn(0.38f, 0f, 1f),
             surfaceElevation = (preferences.safe(SURFACE_ELEVATION) ?: 2f).coerceFiniteIn(2f, 0f, 12f),
@@ -306,7 +306,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             themeStyle = ThemeStyle.fromStored(preferences.safe(THEME_STYLE)),
             glassBlur = GlassBlur.fromStored(preferences.safe(GLASS_BLUR)),
             displayBackgroundStyle = DisplayBackgroundStyle.fromStored(preferences.safe(DISPLAY_BACKGROUND_STYLE)),
-            glowAnimated = preferences.safe(GLOW_ANIMATED) ?: true,
+            glowAnimated = preferences.safe(GLOW_ANIMATED) ?: false,
             accentColor = AccentColor.fromStored(preferences.safe(ACCENT_COLOR)),
             customAccentHex = preferences.safe(CUSTOM_ACCENT_HEX).orEmpty(),
             recentAccentColors = parseRecentAccentColors(preferences.safe(RECENT_ACCENT_COLORS)),
@@ -325,7 +325,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
             navigationBarStyle = NavigationBarStyle.fromStored(preferences.safe(NAVIGATION_BAR_STYLE)),
             navigationItems = NavigationItems.decode(preferences.safe(NAVIGATION_ITEMS)),
             startTab = NavigationItems.startTabFromStored(preferences.safe(START_TAB)),
-            dynamicColor = preferences.safe(DYNAMIC_COLOR) ?: true,
+            dynamicColor = preferences.safe(DYNAMIC_COLOR) ?: false,
             trueBlack = preferences.safe(TRUE_BLACK) ?: false,
             showImages = preferences.safe(SHOW_IMAGES) ?: true,
             remoteImages = RemoteImageSettings(
@@ -417,6 +417,28 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     /** Preferred Copilot Fusion effort/model-picker choice. */
     val copilotModelChoice: Flow<CopilotModelChoice> = safeData.map {
         CopilotModelChoice.fromStored(it.safe(COPILOT_MODEL_CHOICE))
+    }
+
+    /**
+     * One-time move to the Primer Material design language. Older builds
+     * defaulted to liquid glass, animated glow, extra-rounded shapes and
+     * wallpaper dynamic colour, often stored without the user choosing
+     * them. Reset only those appearance keys once; every style, accent
+     * and shape stays selectable afterwards in Appearance.
+     */
+    suspend fun migrateDesignLanguageIfNeeded() = safeEdit { preferences ->
+        if ((preferences.safe(DESIGN_LANGUAGE_VERSION) ?: 0) < 2) {
+            preferences[THEME_STYLE] = ThemeStyle.Clean.name
+            preferences[DISPLAY_BACKGROUND_STYLE] = DisplayBackgroundStyle.Plain.name
+            preferences[GLASS_BLUR] = GlassBlur.Off.name
+            preferences[GLOW_ANIMATED] = false
+            preferences[SHAPE_PRESET] = RockShapePreset.Rounded.name
+            preferences[SHAPE_SCALE] = RockShapePreset.Rounded.scale
+            preferences[SURFACE_BORDER] = 1f
+            preferences[SURFACE_ELEVATION] = 0f
+            preferences[DYNAMIC_COLOR] = false
+            preferences[DESIGN_LANGUAGE_VERSION] = 2
+        }
     }
 
     suspend fun applyDesignPreset(preset: DesignPreset) = safeEdit { preferences ->
@@ -713,7 +735,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         const val MAX_SEARCH_HISTORY = 8
         const val MAX_COMMENT_DRAFT_LENGTH = 20_000
         const val MAX_ACCENT_HISTORY = 8
-        val APP_LANGUAGE_TAG = stringPreferencesKey("app_language_tag"); val THEME_MODE = stringPreferencesKey("theme_mode"); val SURFACE_STYLE = stringPreferencesKey("surface_style"); val SHAPE_PRESET = stringPreferencesKey("shape_preset"); val SHAPE_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("shape_scale"); val SURFACE_OPACITY = androidx.datastore.preferences.core.floatPreferencesKey("surface_opacity"); val SURFACE_BORDER = androidx.datastore.preferences.core.floatPreferencesKey("surface_border"); val SURFACE_ELEVATION = androidx.datastore.preferences.core.floatPreferencesKey("surface_elevation"); val SURFACE_BLUR = androidx.datastore.preferences.core.floatPreferencesKey("surface_blur"); val SURFACE_CONTRAST = androidx.datastore.preferences.core.floatPreferencesKey("surface_contrast"); val BACKGROUND_DEPTH = androidx.datastore.preferences.core.floatPreferencesKey("background_depth"); val THEME_STYLE = stringPreferencesKey("theme_style"); val GLASS_BLUR = stringPreferencesKey("glass_blur"); val DISPLAY_BACKGROUND_STYLE = stringPreferencesKey("display_background_style"); val GLOW_ANIMATED = booleanPreferencesKey("glow_animated"); val ACCENT_COLOR = stringPreferencesKey("accent_color"); val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex"); val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors"); val DISPLAY_SIZE = stringPreferencesKey("display_size"); val DISPLAY_REFRESH_RATE = stringPreferencesKey("display_refresh_rate"); val FONT_SIZE = stringPreferencesKey("font_size"); val FONT_WEIGHT = stringPreferencesKey("font_weight"); val FONT_FAMILY = stringPreferencesKey("font_family"); val LOADING_STYLE = stringPreferencesKey("loading_style"); val LOADING_STYLE_BY_LOCATION = stringPreferencesKey("loading_style_by_location"); val ANIMATION_STYLE = stringPreferencesKey("animation_style"); val ANIMATION_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("animation_speed"); val CODE_COLOR_STYLE = stringPreferencesKey("code_color_style"); val LOG_DISPLAY_STYLE = stringPreferencesKey("log_display_style"); val NAVIGATION_BAR_STYLE = stringPreferencesKey("navigation_bar_style"); val NAVIGATION_ITEMS = stringPreferencesKey("navigation_items"); val START_TAB = stringPreferencesKey("start_tab"); val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val TRUE_BLACK = booleanPreferencesKey("true_black"); val SHOW_IMAGES = booleanPreferencesKey("show_images")
+        val APP_LANGUAGE_TAG = stringPreferencesKey("app_language_tag"); val THEME_MODE = stringPreferencesKey("theme_mode"); val SURFACE_STYLE = stringPreferencesKey("surface_style"); val SHAPE_PRESET = stringPreferencesKey("shape_preset"); val SHAPE_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("shape_scale"); val SURFACE_OPACITY = androidx.datastore.preferences.core.floatPreferencesKey("surface_opacity"); val SURFACE_BORDER = androidx.datastore.preferences.core.floatPreferencesKey("surface_border"); val SURFACE_ELEVATION = androidx.datastore.preferences.core.floatPreferencesKey("surface_elevation"); val SURFACE_BLUR = androidx.datastore.preferences.core.floatPreferencesKey("surface_blur"); val SURFACE_CONTRAST = androidx.datastore.preferences.core.floatPreferencesKey("surface_contrast"); val BACKGROUND_DEPTH = androidx.datastore.preferences.core.floatPreferencesKey("background_depth"); val THEME_STYLE = stringPreferencesKey("theme_style"); val DESIGN_LANGUAGE_VERSION = intPreferencesKey("design_language_version"); val GLASS_BLUR = stringPreferencesKey("glass_blur"); val DISPLAY_BACKGROUND_STYLE = stringPreferencesKey("display_background_style"); val GLOW_ANIMATED = booleanPreferencesKey("glow_animated"); val ACCENT_COLOR = stringPreferencesKey("accent_color"); val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex"); val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors"); val DISPLAY_SIZE = stringPreferencesKey("display_size"); val DISPLAY_REFRESH_RATE = stringPreferencesKey("display_refresh_rate"); val FONT_SIZE = stringPreferencesKey("font_size"); val FONT_WEIGHT = stringPreferencesKey("font_weight"); val FONT_FAMILY = stringPreferencesKey("font_family"); val LOADING_STYLE = stringPreferencesKey("loading_style"); val LOADING_STYLE_BY_LOCATION = stringPreferencesKey("loading_style_by_location"); val ANIMATION_STYLE = stringPreferencesKey("animation_style"); val ANIMATION_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("animation_speed"); val CODE_COLOR_STYLE = stringPreferencesKey("code_color_style"); val LOG_DISPLAY_STYLE = stringPreferencesKey("log_display_style"); val NAVIGATION_BAR_STYLE = stringPreferencesKey("navigation_bar_style"); val NAVIGATION_ITEMS = stringPreferencesKey("navigation_items"); val START_TAB = stringPreferencesKey("start_tab"); val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val TRUE_BLACK = booleanPreferencesKey("true_black"); val SHOW_IMAGES = booleanPreferencesKey("show_images")
         val HIDDEN_REPOSITORIES = stringSetPreferencesKey("hidden_repositories"); val REMOTE_IMAGES_ALL = booleanPreferencesKey("remote_images_all"); val REMOTE_IMAGES_AVATARS = stringPreferencesKey("remote_images_avatars"); val REMOTE_IMAGES_REPOSITORY_ARTWORK = stringPreferencesKey("remote_images_repository_artwork"); val REMOTE_IMAGES_PROFILE_REPOSITORY = stringPreferencesKey("remote_images_profile_repository"); val REMOTE_IMAGES_NETWORK = stringPreferencesKey("remote_images_network"); val REMOTE_IMAGES_QUALITY = stringPreferencesKey("remote_images_quality"); val REMOTE_IMAGES_CACHE = booleanPreferencesKey("remote_images_cache"); val REMOTE_IMAGES_SHAPE = stringPreferencesKey("remote_images_shape"); val REMOTE_IMAGES_SIZE = stringPreferencesKey("remote_images_size"); val REMOTE_IMAGES_PLACEHOLDER = stringPreferencesKey("remote_images_placeholder"); val REMOTE_IMAGES_ANIMATION = stringPreferencesKey("remote_images_animation")
         val WHATS_NEW_TRANSLATION_LANGUAGE = stringPreferencesKey("whats_new_translation_language")
         val FORGE_HOSTS = stringSetPreferencesKey("forge_hosts")

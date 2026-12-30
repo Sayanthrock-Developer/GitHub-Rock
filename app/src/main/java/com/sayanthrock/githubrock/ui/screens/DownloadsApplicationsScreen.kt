@@ -297,7 +297,7 @@ private fun ApplicationDownloadCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(state?.icon)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = state?.label ?: item.fileName.substringBeforeLast('.'),
                         modifier = Modifier.then(if (repository != null) Modifier.clickable { onOpenRepository(repository.first, repository.second) } else Modifier),
@@ -402,7 +402,7 @@ private fun AppIcon(icon: Drawable?) {
     Surface(Modifier.size(64.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         val resolved = bitmap
         if (resolved == null) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Android, contentDescription = tr("Application"), modifier = Modifier.size(32.dp)) }
-        else Image(bitmap = resolved, contentDescription = tr("Application icon"), modifier = Modifier.padding(7.dp).fillMaxSize())
+        else Image(bitmap = resolved, contentDescription = tr("Application icon"), modifier = Modifier.padding(8.dp).fillMaxSize())
     }
 }
 

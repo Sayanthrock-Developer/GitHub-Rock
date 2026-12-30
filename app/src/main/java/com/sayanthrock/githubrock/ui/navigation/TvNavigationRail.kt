@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
@@ -57,7 +59,7 @@ internal fun TvNavigationRail(
     ) {
         Surface(
             modifier = Modifier.width(184.dp).fillMaxHeight().padding(vertical = 12.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(RockRadius.xl),
             color = rockSurfaceColor(RockSurfaceRole.Navigation),
             contentColor = rockContentColor(RockSurfaceRole.Navigation),
             border = rockSurfaceBorder(),
@@ -100,7 +102,7 @@ internal fun TvNavigationRail(
                                 role = Role.Tab
                                 this.selected = selected
                             },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(RockRadius.lg),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.01f),
                         border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, androidx.compose.ui.graphics.Color.Transparent),
                         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface

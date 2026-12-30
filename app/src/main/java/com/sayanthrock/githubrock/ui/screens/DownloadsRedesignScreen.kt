@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -458,7 +460,7 @@ private fun DownloadsHeader(downloads: List<DownloadEntity>, visibleCount: Int, 
                 }
                 Surface(
                     Modifier.size(48.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
@@ -600,14 +602,14 @@ private fun DownloadListCard(
     GlassCard(contentPadding = PaddingValues(RockSpacing.md)) {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
+                Surface(Modifier.size(48.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
                     Box(contentAlignment = Alignment.Center) {
                         val iconBitmap = appIconBitmap
                         if (iconBitmap != null && !isTransferActive) {
                             Image(
                                 bitmap = iconBitmap,
                                 contentDescription = preferredApplicationName(item.fileName, apkState?.label),
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(RockRadius.md)),
                                 contentScale = ContentScale.Crop
                             )
                         } else {

@@ -4,11 +4,11 @@ import androidx.compose.ui.graphics.Color
 
 // GitHub Rock dark foundation: layered near-black surfaces for readable dark mode.
 // Pure black remains available only through the explicit True black appearance option.
-val RockDarkBackground = Color(0xFF0B0D10)
-val RockDarkSurface = Color(0xFF111418)
-val RockDarkSurfaceHigh = Color(0xFF191D22)
-val RockDarkText = Color(0xFFFFFFFF)
-val RockDarkMuted = Color(0xFFE6EDF3)
+val RockDarkBackground = Color(0xFF0D1117)
+val RockDarkSurface = Color(0xFF161B22)
+val RockDarkSurfaceHigh = Color(0xFF21262D)
+val RockDarkText = Color(0xFFE6EDF3)
+val RockDarkMuted = Color(0xFF9198A1)
 val RockDarkBorder = Color(0xFF30363D)
 
 // GitHub Rock light foundation: layered neutral surfaces; pure white is reserved for explicit high-contrast/content use.

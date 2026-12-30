@@ -86,7 +86,7 @@ fun BuildArtifactDetailsScreen(
 
 @Composable
 private fun ArtifactSummaryRow(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge)
     }

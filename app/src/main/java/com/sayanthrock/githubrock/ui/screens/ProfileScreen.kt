@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -249,7 +251,7 @@ private fun ProfileHeader(onOpenSettings: () -> Unit) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                 Text(
                     tr("GITHUB ROCK"),
-                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 4.dp),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -316,7 +318,7 @@ private fun ProfileHeroCard(
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
                 Text(
                     mode.name.uppercase(Locale.ROOT),
-                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 4.dp),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary
@@ -478,7 +480,7 @@ private fun ProfileMenuRow(item: ProfileMenuItem, accentIndex: Int) {
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(Modifier.size(48.dp), shape = RoundedCornerShape(16.dp), color = iconBackground) {
+        Surface(Modifier.size(48.dp), shape = RoundedCornerShape(RockRadius.md), color = iconBackground) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(item.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(23.dp))
             }

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.Intent
@@ -436,7 +438,7 @@ fun AppInformationContent(
                 FilledTonalButton(
                     onClick = onOpenCapabilities,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(RockRadius.lg)
                 ) {
                     Icon(RockIcon.Security.vector(), contentDescription = null)
                     Spacer(Modifier.width(10.dp))
@@ -447,7 +449,7 @@ fun AppInformationContent(
                 OutlinedButton(
                     onClick = onOpenSystemSettings,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(RockRadius.lg)
                 ) {
                     Icon(RockIcon.OpenInNew.vector(), contentDescription = null)
                     Spacer(Modifier.width(10.dp))
@@ -462,7 +464,7 @@ fun AppInformationContent(
 private fun AppHero(information: AppInformation, onFollowDeveloper: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(RockRadius.xl),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
     ) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -473,9 +475,9 @@ private fun AppHero(information: AppInformation, onFollowDeveloper: () -> Unit) 
                 Image(
                     painter = painterResource(R.drawable.ic_rock_logo),
                     contentDescription = tr("GitHub Rock application logo"),
-                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(22.dp))
+                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(RockRadius.lg))
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         information.appName,
                         style = MaterialTheme.typography.headlineMedium,
@@ -497,7 +499,7 @@ private fun AppHero(information: AppInformation, onFollowDeveloper: () -> Unit) 
                 onClick = onFollowDeveloper,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .semantics { contentDescription = "Follow @SayanthRock on GitHub" },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(RockRadius.lg),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface)
             ) {
                 Icon(
@@ -539,7 +541,7 @@ private fun InformationCard(rows: List<Pair<String, String>>) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                        Modifier.size(38.dp).clip(RoundedCornerShape(RockRadius.md))
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {

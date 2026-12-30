@@ -22,12 +22,12 @@ object RockShapes {
         return (max * scale).dp
     }
 
-    val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(22f)
-    val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(26f)
-    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(36f)
-    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(42f)
-    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(46f)
-    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(44f)
+    val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(20f)
+    val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(28f)
+    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(28f)
+    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
+    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(56f)
+    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
     val Pill: androidx.compose.ui.unit.Dp @Composable get() = radius(999f)
 
     @Composable fun controlShape(): Shape = RoundedCornerShape(Control)
@@ -80,13 +80,15 @@ fun rockSurfaceBorder(role: RockSurfaceRole = RockSurfaceRole.Card): BorderStrok
     val tokens = rockSurfaceTokens(role)
     val liquid = LocalLiquidGlass.current
     return BorderStroke(
-        width = if (liquid) 1.4.dp else 1.2.dp,
+        width = if (liquid) 1.4.dp else RockBorderWidth,
         color = if (liquid) {
             // Bright refractive edge so glass surfaces read clearly over the glow background.
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f * tokens.borderAlpha)
         } else {
-            // Rock 2.0: accent-tinted card edge in every theme style.
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.34f * tokens.borderAlpha + 0.06f)
+            // Primer Material: one neutral 1 dp border role everywhere.
+            // Accent colour is reserved for interactive/selected states,
+            // never sprayed on every card edge.
+            MaterialTheme.colorScheme.outlineVariant
         }
     )
 }

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -283,7 +285,7 @@ fun SelfUpdateCard(
                 },
                 enabled = state !is SelfUpdateState.Checking && !downloading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(RockRadius.md)
             ) {
                 Text(
                     tr(

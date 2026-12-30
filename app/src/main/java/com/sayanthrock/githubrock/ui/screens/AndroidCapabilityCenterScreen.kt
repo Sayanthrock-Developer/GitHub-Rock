@@ -228,11 +228,11 @@ private fun AndroidCapabilityCenterContent(
                             Icon(
                                 RockIcon.Security.vector(),
                                 contentDescription = null,
-                                modifier = Modifier.padding(15.dp),
+                                modifier = Modifier.padding(16.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 "${state.readyCount} of 7 ready",
                                 style = MaterialTheme.typography.titleLarge,

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -787,7 +789,7 @@ fun RepositoryProjectsSection(
                                     Modifier.width(248.dp)
                                         .background(
                                             MaterialTheme.colorScheme.surfaceContainerLow,
-                                            RoundedCornerShape(16.dp)
+                                            RoundedCornerShape(RockRadius.md)
                                         )
                                         .padding(RockSpacing.sm),
                                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
@@ -809,7 +811,7 @@ fun RepositoryProjectsSection(
                                             Modifier.fillMaxWidth()
                                                 .background(
                                                     MaterialTheme.colorScheme.surface,
-                                                    RoundedCornerShape(12.dp)
+                                                    RoundedCornerShape(RockRadius.md)
                                                 )
                                                 .then(
                                                     if (item.url != null) {

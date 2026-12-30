@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
@@ -800,7 +802,7 @@ private fun RepositoryChartCard(
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 GitHubAvatar(
@@ -808,13 +810,13 @@ private fun RepositoryChartCard(
                     fallbackText = repository.name,
                     contentDescription = "${repository.owner.login} repository owner",
                     modifier = Modifier.size(60.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(RockRadius.lg)
                 )
 
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -852,13 +854,13 @@ private fun RepositoryChartCard(
 
                 badge?.let {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(RockRadius.md),
                         color = MaterialTheme.colorScheme.primary.copy(alpha = .12f),
                         contentColor = MaterialTheme.colorScheme.primary
                     ) {
                         Text(
                             text = it,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -942,7 +944,7 @@ private fun RepositoryChartPlatformChip(icon: ImageVector, label: String) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -955,7 +957,7 @@ private fun RepositoryChartPlatformChip(icon: ImageVector, label: String) {
 @Composable
 private fun RepositoryChartMetric(icon: ImageVector, value: String) {
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
-        Row(Modifier.padding(horizontal = 9.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.tabular, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
@@ -1080,10 +1082,10 @@ private fun RepositoryFilterMainPanel(
             .padding(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.xl), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))) {
             Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .68f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .48f))))) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(width = 28.dp, height = 6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
                             Text(tr("FILTER"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -1129,7 +1131,7 @@ private fun RepositoryFilterMainPanel(
                     Text(if (source == RepositorySourceFilter.Organization) "Organization login" else "GitHub username")
                 },
                 supportingText = { Text(tr("Limit results to this public account.")) },
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(RockRadius.md)
             )
         }
 
@@ -1188,7 +1190,7 @@ private fun RepositoryFilterMainPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp),
-            shape = RoundedCornerShape(28.dp)
+            shape = RoundedCornerShape(RockRadius.xl)
         ) {
             Text(tr("Done"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
@@ -1215,7 +1217,7 @@ private fun RepositoryFilterNavigationRow(
         modifier = Modifier
             .fillMaxWidth()
             .semantics { this.contentDescription = contentDescription },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
     ) {
@@ -1224,7 +1226,7 @@ private fun RepositoryFilterNavigationRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
+            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
                 Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
             }
             Text(text = label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -1299,7 +1301,7 @@ private fun RepositorySortPanel(
             Surface(
                 onClick = { onSelect(item) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = if (item == selected) {
                     MaterialTheme.colorScheme.primary.copy(alpha = .12f)
                 } else {
@@ -1392,7 +1394,7 @@ private fun RepositoryChoiceTile(
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(RockRadius.md),
         color = if (selected) {
             MaterialTheme.colorScheme.primary.copy(alpha = .14f)
         } else {

@@ -47,7 +47,7 @@ class AppearancePreferencesTest {
         )
     }
 
-    @Test fun storedStyleValuesFallBackToLiquidGlass() {
+    @Test fun storedStyleValuesFallBackToPrimer() {
         assertEquals(ThemeStyle.RockSignature, ThemeStyle.fromStored("RockSignature"))
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
         assertEquals(ThemeStyle.LiquidGlassBeta, ThemeStyle.fromStored("LiquidGlassBeta"))
@@ -65,8 +65,8 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
         assertEquals(ThemeStyle.Monochrome, ThemeStyle.fromStored("Monochrome"))
         assertEquals(20, ThemeStyle.entries.size)
-        assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("unknown"))
-        assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored(null))
+        assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
+        assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }
 
     @Test fun liquidGlassSurfacesAreVisiblyTranslucentButReadable() {
@@ -83,16 +83,16 @@ class AppearancePreferencesTest {
     }
 
     @Test fun glassBlurBackgroundAndGlowOptionsPersistSafely() {
-        assertEquals(GlassBlur.Medium, AppearancePreferences().glassBlur)
-        assertEquals(DisplayBackgroundStyle.GlassCanvas, AppearancePreferences().displayBackgroundStyle)
-        assertTrue(AppearancePreferences().glowAnimated)
+        assertEquals(GlassBlur.Off, AppearancePreferences().glassBlur)
+        assertEquals(DisplayBackgroundStyle.Plain, AppearancePreferences().displayBackgroundStyle)
+        assertFalse(AppearancePreferences().glowAnimated)
         assertEquals(GlassBlur.Off, GlassBlur.fromStored("Off"))
         assertEquals(GlassBlur.High, GlassBlur.fromStored("High"))
-        assertEquals(GlassBlur.Medium, GlassBlur.fromStored("unknown"))
+        assertEquals(GlassBlur.Off, GlassBlur.fromStored("unknown"))
         assertEquals(4, GlassBlur.entries.size)
         assertEquals(DisplayBackgroundStyle.Glow, DisplayBackgroundStyle.fromStored("Glow"))
         assertEquals(DisplayBackgroundStyle.GlassCanvas, DisplayBackgroundStyle.fromStored("GlassCanvas"))
-        assertEquals(DisplayBackgroundStyle.GlassCanvas, DisplayBackgroundStyle.fromStored(null))
+        assertEquals(DisplayBackgroundStyle.Plain, DisplayBackgroundStyle.fromStored(null))
         assertEquals(5, DisplayBackgroundStyle.entries.size)
         assertTrue(glassBlurOpacityDelta(GlassBlur.Off) > glassBlurOpacityDelta(GlassBlur.High))
         assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = true))
@@ -128,7 +128,7 @@ class AppearancePreferencesTest {
         assertEquals(AccentColor.DefaultGitHubRock, preferences.accentColor)
         assertEquals("", preferences.customAccentHex)
         assertTrue(preferences.recentAccentColors.isEmpty())
-        assertTrue(preferences.dynamicColor)
+        assertFalse(preferences.dynamicColor)
     }
 
     @Test fun navigationStylesPersistAndUnknownValuesFallBackSafely() {
@@ -221,7 +221,7 @@ class AppearancePreferencesTest {
 
     @Test fun nativeToolsAreAlwaysAvailableWithoutFeatureControls() {
         val preferences = AppearancePreferences()
-        assertEquals(ThemeStyle.LiquidGlass, preferences.themeStyle)
+        assertEquals(ThemeStyle.Clean, preferences.themeStyle)
         assertEquals(DisplaySize.Standard, preferences.displaySize)
         assertEquals(DisplayRefreshRate.Automatic, preferences.refreshRate)
         assertEquals(DisplayRefreshRate.Fixed(144), DisplayRefreshRate.fromStored("Hz144"))
@@ -232,7 +232,7 @@ class AppearancePreferencesTest {
         assertEquals(LoadingStyle.Spinner, preferences.loadingStyle)
         assertEquals(CodeColorStyle.Classic, preferences.codeColorStyle)
         assertEquals(LogDisplayStyle.Terminal, preferences.logDisplayStyle)
-        assertTrue(preferences.dynamicColor)
+        assertFalse(preferences.dynamicColor)
         assertTrue(preferences.showImages)
         assertTrue(preferences.workflowPreview)
         assertTrue(preferences.workflowStepDetails)

@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.navigation
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.animation.AnimatedVisibility
@@ -103,7 +105,7 @@ internal fun ModernNavigationBottomBar(
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 12.dp)
             .widthIn(max = 620.dp),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(RockRadius.xl),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
@@ -114,7 +116,7 @@ internal fun ModernNavigationBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(72.dp)
-                .padding(horizontal = 7.dp, vertical = 7.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -163,7 +165,7 @@ private fun ModernBottomItem(
                 role = Role.Tab
                 this.selected = selected
             },
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(RockRadius.xl),
         color = indicatorColor
     ) {
         Row(
@@ -206,7 +208,7 @@ private fun ModernNavigationRail(
             .padding(start = 14.dp)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .width(78.dp),
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(RockRadius.xl),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
@@ -214,13 +216,13 @@ private fun ModernNavigationRail(
         shadowElevation = 14.dp
     ) {
         Column(
-            Modifier.padding(horizontal = 7.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Surface(
                 Modifier.size(42.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
@@ -261,7 +263,7 @@ private fun ModernRailItem(
                 role = Role.Tab
                 this.selected = selected
             },
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(RockRadius.xl),
         color = indicatorColor
     ) {
         Column(

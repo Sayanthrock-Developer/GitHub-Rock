@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 
@@ -154,19 +156,19 @@ internal fun ProfileDashboardHeader(
                         Box(
                             modifier = Modifier
                                 .size(avatarSize + 6.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = .55f), RoundedCornerShape(26.dp))
-                                .padding(3.dp)
+                                .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = .55f), RoundedCornerShape(RockRadius.xl))
+                                .padding(4.dp)
                         ) {
                             if (!profile?.avatarUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = profile?.avatarUrl,
                                     contentDescription = "${profile?.login} profile picture",
-                                    modifier = Modifier.size(avatarSize).clip(RoundedCornerShape(22.dp))
+                                    modifier = Modifier.size(avatarSize).clip(RoundedCornerShape(RockRadius.lg))
                                 )
                             } else {
                                 Surface(
                                     modifier = Modifier.size(avatarSize),
-                                    shape = RoundedCornerShape(22.dp),
+                                    shape = RoundedCornerShape(RockRadius.lg),
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -181,7 +183,7 @@ internal fun ProfileDashboardHeader(
                             }
                         }
                         Spacer(Modifier.width(if (compact) 12.dp else 16.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 profile?.name ?: profile?.login ?: "GitHub profile",
                                 style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
@@ -205,7 +207,7 @@ internal fun ProfileDashboardHeader(
                                 ) {
                                     Text(
                                         tr("Your profile"),
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -345,7 +347,7 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
                 ) {
                     Text(
                         "$total this year",
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -367,7 +369,7 @@ internal fun ContributionActivityCard(details: GitHubProfileDetails?) {
                     repeat(5) { index ->
                         Surface(
                             modifier = Modifier.size(13.dp),
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(RockRadius.xs),
                             color = contributionColor(index)
                         ) {}
                         Spacer(Modifier.width(4.dp))
@@ -486,8 +488,8 @@ private fun IdentityChip(item: IdentityItem) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(item.icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -506,8 +508,8 @@ private fun ProfileLinkRow(label: String, onClick: () -> Unit) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .28f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
@@ -540,14 +542,14 @@ internal fun ProfileRepositoryToolbar(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Icon(
                     Icons.Default.Code,
                     contentDescription = null,
-                    modifier = Modifier.padding(9.dp).size(20.dp)
+                    modifier = Modifier.padding(8.dp).size(20.dp)
                 )
             }
             Column(Modifier.weight(1f)) {
@@ -593,7 +595,7 @@ internal fun ProfileRepositoryToolbar(
             },
             placeholder = { Text(tr("Search repositories…")) },
             singleLine = true,
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(RockRadius.lg)
         )
         // FlowRow wraps every filter onto the screen instead of cutting the
         // last chip off at the edge, at any font scale.
@@ -628,7 +630,7 @@ internal fun ProfileRepositoryToolbar(
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -676,12 +678,12 @@ internal fun ProfileRepositoryCard(repository: GitHubRepositoryModel, onClick: (
                     AsyncImage(
                         model = repository.owner.avatarUrl,
                         contentDescription = "${repository.owner.login} profile picture",
-                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(RockRadius.md))
                     )
                 } else {
                     Surface(
                         modifier = Modifier.size(46.dp),
-                        shape = RoundedCornerShape(15.dp),
+                        shape = RoundedCornerShape(RockRadius.md),
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ) {
@@ -739,7 +741,7 @@ internal fun ProfileRepositoryCard(repository: GitHubRepositoryModel, onClick: (
                         ) {
                             Text(
                                 badge,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -829,7 +831,7 @@ internal fun ProfilePersonCard(person: GitHubUser, onClick: () -> Unit) {
             AsyncImage(
                 model = person.avatarUrl,
                 contentDescription = "${person.login} profile picture",
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(18.dp))
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(RockRadius.lg))
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

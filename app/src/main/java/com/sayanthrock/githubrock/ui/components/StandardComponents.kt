@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.components
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -101,7 +103,7 @@ fun StandardScreenHeader(
 ) {
     // Curved floating top bar: one Liquid Aurora glass header card on every
     // screen that uses the standard header, with room for large text and curved edges.
-    val headerShape = RoundedCornerShape(24.dp)
+    val headerShape = RoundedCornerShape(RockRadius.xl)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -270,7 +272,7 @@ fun StandardSettingsRow(
             .rockPressScale(
                 enabled = onClick != null && enabled,
                 pressedScale = 0.985f,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 highlightColor = accent,
             )
             .then(
@@ -297,7 +299,7 @@ fun StandardSettingsRow(
                 scaleX = iconScale
                 scaleY = iconScale
             },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(RockRadius.md),
             color = containerColor,
             border = BorderStroke(1.dp, accent.copy(alpha = if (selected) 0.55f else 0.28f))
         ) {
@@ -403,9 +405,9 @@ fun RockScreenHeroHeader(
                 onClick = onBack,
                 modifier = Modifier.size(48.dp).rockPressScale(
                     pressedScale = 0.92f,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RockRadius.md),
                 ),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             ) {
@@ -421,7 +423,7 @@ fun RockScreenHeroHeader(
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             eyebrow?.let { RockEyebrowLabel(it) }
             Text(
@@ -533,7 +535,7 @@ fun RockSearchBar(
     )
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = containerColor,
         border = BorderStroke(if (focused) 2.dp else 1.2.dp, borderColor),
         shadowElevation = if (focused) 4.dp else 0.dp
@@ -662,7 +664,7 @@ fun <T> RockSegmentedBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(RockRadius.lg),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     ) {
@@ -706,7 +708,7 @@ fun <T> RockSegmentedBar(
                                 scaleX = segmentScale
                                 scaleY = segmentScale
                             }
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(RockRadius.md))
                             .selectable(
                                 selected = isSelected,
                                 role = Role.Tab,
@@ -714,14 +716,14 @@ fun <T> RockSegmentedBar(
                             )
                             .rockPressScale(
                                 pressedScale = 0.94f,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(RockRadius.md),
                                 highlightColor = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                             ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(RockRadius.md),
                         color = containerColor,
                         contentColor = contentColor,
                         shadowElevation = if (isSelected) 3.dp else 0.dp
@@ -807,7 +809,7 @@ fun RockEmptyStateCard(
         ) {
             Surface(
                 modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
             ) {
                 Box(contentAlignment = Alignment.Center) {

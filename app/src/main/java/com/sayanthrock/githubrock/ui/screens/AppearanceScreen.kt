@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import com.sayanthrock.githubrock.ui.theme.RockRadius
+
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.Intent
@@ -343,7 +345,7 @@ fun AppearanceContent(
                         Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                             listOf(state.themeStyle.displayName, state.themeMode.name + " mode", state.fontFamily.name).forEach { label ->
                                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = .76f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))) {
-                                    Text(label, Modifier.padding(horizontal = RockSpacing.sm, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(label, Modifier.padding(horizontal = RockSpacing.sm, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
@@ -673,15 +675,15 @@ private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
     Surface(
         Modifier.width(76.dp).height(if (style == NavigationBarStyle.Compact) 34.dp else 42.dp),
         shape = when (style) {
-            NavigationBarStyle.Signature -> RoundedCornerShape(18.dp)
+            NavigationBarStyle.Signature -> RoundedCornerShape(RockRadius.lg)
             NavigationBarStyle.Classic -> MaterialTheme.shapes.medium
-            NavigationBarStyle.Compact -> RoundedCornerShape(12.dp)
+            NavigationBarStyle.Compact -> RoundedCornerShape(RockRadius.md)
             NavigationBarStyle.IconOnly -> CircleShape
-            NavigationBarStyle.Premium -> RoundedCornerShape(18.dp)
-            NavigationBarStyle.GlassDock -> RoundedCornerShape(20.dp)
-            NavigationBarStyle.NeonGlow -> RoundedCornerShape(16.dp)
+            NavigationBarStyle.Premium -> RoundedCornerShape(RockRadius.lg)
+            NavigationBarStyle.GlassDock -> RoundedCornerShape(RockRadius.lg)
+            NavigationBarStyle.NeonGlow -> RoundedCornerShape(RockRadius.md)
             NavigationBarStyle.PillLabel -> CircleShape
-            NavigationBarStyle.DotIndicator -> RoundedCornerShape(24.dp)
+            NavigationBarStyle.DotIndicator -> RoundedCornerShape(RockRadius.xl)
             NavigationBarStyle.GradientBar -> MaterialTheme.shapes.medium
         },
         // Translucent capsule like the real bar: only the bar itself, no
@@ -702,7 +704,7 @@ private fun NavigationStyleMiniPreview(style: NavigationBarStyle) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             if (selected) destination.selectedIcon else destination.icon,
@@ -917,7 +919,7 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
 
 @Composable private fun ThemePreview(state: AppearancePreferences) = GlassCard { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Surface(Modifier.size(52.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) } }; Column(Modifier.weight(1f)) { Text(state.themeStyle.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${state.themeMode.name} mode · ${state.displaySize.name} display · ${state.fontSize.name} text", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }; Surface(Modifier.size(38.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, "Selected theme", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) } } } }
 
-@Composable private fun <T> ChoiceCard(title: String, subtitle: String, icon: ImageVector, choices: List<Pair<T, String>>, selected: T, onSelected: (T) -> Unit) = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Surface(Modifier.size(44.dp), shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp)) } }; Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }; Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(RockSpacing.xs), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { choices.forEach { (v, label) -> FilterChip(selected == v, { onSelected(v) }, label = { Text(label) }, leadingIcon = if (selected == v) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null) } } } } }
+@Composable private fun <T> ChoiceCard(title: String, subtitle: String, icon: ImageVector, choices: List<Pair<T, String>>, selected: T, onSelected: (T) -> Unit) = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) { Surface(Modifier.size(44.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) { Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp)) } }; Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) } }; Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.lg), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))) { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(RockSpacing.xs), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) { choices.forEach { (v, label) -> FilterChip(selected == v, { onSelected(v) }, label = { Text(label) }, leadingIcon = if (selected == v) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null) } } } } }
 
 @Composable
 private fun AccentPicker(
@@ -1347,9 +1349,9 @@ private fun ModeMiniPreview(mode: ThemeMode, selected: Boolean) {
             shape = MaterialTheme.shapes.small,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
-            Row(Modifier.fillMaxSize().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxSize().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Surface(Modifier.width(4.dp).fillMaxSize(), color = MaterialTheme.colorScheme.primary, shape = CircleShape) {}
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Surface(Modifier.fillMaxWidth().height(4.dp), color = previewInk.copy(alpha = .45f), shape = CircleShape) {}
                     Surface(Modifier.width(22.dp).height(3.dp), color = previewInk.copy(alpha = .45f), shape = CircleShape) {}
                 }
@@ -1468,7 +1470,7 @@ private fun LoadingLocationCard(
             }
             Surface(
                 Modifier.width(96.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RockRadius.md),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
             ) {
@@ -1514,7 +1516,7 @@ private val LoadingLocation.displayName: String get() = when (this) {
 
 private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.Spinner -> "Spinner"; LoadingStyle.Linear -> "Linear"; LoadingStyle.Pulse -> "Pulse"; LoadingStyle.Skeleton -> "Skeleton"; LoadingStyle.Liquid -> "Liquid"; LoadingStyle.Orbit -> "Orbit"; LoadingStyle.Shimmer -> "Shimmer"; LoadingStyle.Morph -> "Morph"; LoadingStyle.RockRing -> "Rock Ring"; LoadingStyle.AuroraWave -> "Aurora wave"; LoadingStyle.CometTrail -> "Comet trail"; LoadingStyle.Ripple -> "Ripple"; LoadingStyle.Helix -> "Helix"; LoadingStyle.Prism -> "Prism"; LoadingStyle.SignatureDots -> "Signature dots"; LoadingStyle.WaveRing -> "Wave ring"; LoadingStyle.FinishRing -> "Finish ring"; LoadingStyle.LeapfrogDots -> "Leapfrog dots"; LoadingStyle.InchwormBar -> "Inchworm bar"; LoadingStyle.SkeletonReveal -> "Skeleton reveal" }
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
-private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Clean"; ThemeStyle.RockSignature -> "iPhone style"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime"; ThemeStyle.Monochrome -> "Monochrome" }
+private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Primer"; ThemeStyle.RockSignature -> "iPhone style"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime"; ThemeStyle.Monochrome -> "Monochrome" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace"; AppFontFamily.Inter -> "Inter"; AppFontFamily.Poppins -> "Poppins"; AppFontFamily.SpaceGrotesk -> "Space Grotesk"; AppFontFamily.PlayfairDisplay -> "Playfair Display"; AppFontFamily.JetBrainsMono -> "JetBrains Mono" }
 private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Signature -> "Signature"; NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
