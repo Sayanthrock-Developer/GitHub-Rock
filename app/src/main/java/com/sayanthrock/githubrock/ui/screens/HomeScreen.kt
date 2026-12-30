@@ -183,8 +183,8 @@ fun HomeScreen(
     val selectedSort = HomeSort.entries.firstOrNull { it.name == selectedSortName }
         ?: HomeSort.Updated
 
-    val publicRepositoryCount = remember(repositories) {
-        repositories.count { !it.private }
+    val publicRepositoryCount = remember(repositories, currentLogin) {
+        repositories.count { isHomePublicRepository(it, currentLogin) }
     }
     val visibleRepositories = remember(
         repositories,
@@ -201,10 +201,13 @@ fun HomeScreen(
             category = selectedCategory,
             sort = selectedSort,
         ).filter { repository ->
+            // Home only: My = signed-in user's repositories only;
+            // Public = other people's public repositories only, never
+            // the signed-in user's own. Search is not filtered here.
             if (showMyRepositories) {
-                currentLogin != null && repository.owner.login.equals(currentLogin, ignoreCase = true)
+                isHomeMyRepository(repository, currentLogin)
             } else {
-                !repository.private
+                isHomePublicRepository(repository, currentLogin)
             }
         }.filterNot { repository ->
             hiddenRepositories.any { it.equals(repository.fullName, ignoreCase = true) }
@@ -934,7 +937,26 @@ private fun SelfOwnedBadge() {
     )
 }
 
-/** One segmented toggle: My repositories on one side, Public (everyone) on the other. */
+/**
+ * Home "My repositories": only repositories owned by the signed-in user.
+ * Home "Public repositories": only other people's public repositories;
+ * the signed-in user's own repositories never appear there. Search does
+ * not use these filters, so search still finds everything, including
+ * the user's own repositories.
+ */
+internal fun isHomeMyRepository(
+    repository: GitHubRepositoryModel,
+    currentLogin: String?,
+): Boolean =
+    currentLogin != null && repository.owner.login.equals(currentLogin, ignoreCase = true)
+
+internal fun isHomePublicRepository(
+    repository: GitHubRepositoryModel,
+    currentLogin: String?,
+): Boolean =
+    !repository.private && !isHomeMyRepository(repository, currentLogin)
+
+/** One segmented toggle: My repositories on one side, Public (others) on the other. */
 @Composable
 private fun HomeMyPublicToggle(showMy: Boolean, onShowMy: (Boolean) -> Unit) {
     Row(

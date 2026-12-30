@@ -19,23 +19,26 @@ import kotlinx.coroutines.sync.withLock
 
 class DeviceFlowException(message: String) : IllegalStateException(message)
 /**
- * Classic OAuth App scopes for every feature GitHub Rock can genuinely
- * use: repo (private repositories, issues, PRs, releases, security
- * alerts), workflow (Actions dispatch/files), gist, notifications,
- * user (profile read/edit, email, follow; includes read:user,
- * user:email and user:follow), read:org (organization context),
- * read:discussion, read:project and read:packages. GitHub Rock only
- * lists/opens discussions, projects and packages in-app, so it must not
- * ask for write access to them. Dangerous scopes such as
- * delete_repo and admin:* are never requested, so repository deletion
- * and admin-only controls stay on GitHub itself. The Sayanth Rock
- * Mobile GitHub App path requests no OAuth scopes except
- * offline_access; its access comes from the app's fine-grained
- * permissions plus the repositories/organizations where the user
- * installs it.
+ * Classic OAuth App scopes requested at sign-in. At the owner's explicit
+ * request (2026-12-30) this is the full classic scope list shown on
+ * GitHub's permission screen: repo, workflow, notifications, user,
+ * admin:org, gist, project, write:packages, delete:packages,
+ * delete_repo, admin:org_hook, admin:public_key,
+ * admin:ssh_signing_key, admin:gpg_key, admin:repo_hook, codespace,
+ * read:audit_log and copilot, plus the narrower read:org,
+ * read:discussion, read:project and read:packages scopes existing
+ * features already used. This includes dangerous scopes
+ * (delete_repo, delete:packages and admin:*): a token granted these
+ * can delete repositories/packages and administer organizations,
+ * keys and hooks, so the user must approve them on GitHub's own
+ * permission screen and can revoke them there at any time. The
+ * Sayanth Rock Mobile GitHub App path cannot request classic OAuth
+ * scopes (GitHub supports only offline_access for GitHub Apps); its
+ * access comes from the app's fine-grained permissions plus the
+ * repositories/organizations where the user installs it.
  */
 internal const val GITHUB_OAUTH_SCOPES =
-    "repo workflow gist user read:org notifications read:discussion read:project read:packages"
+    "repo workflow notifications user admin:org gist project write:packages delete:packages delete_repo admin:org_hook admin:public_key admin:ssh_signing_key admin:gpg_key admin:repo_hook codespace read:audit_log copilot read:org read:discussion read:project read:packages"
 private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton
