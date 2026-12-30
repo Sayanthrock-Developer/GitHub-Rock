@@ -591,91 +591,6 @@ class GitHubRepository @Inject constructor(
     suspend fun contributors(owner: String, repo: String) = api.contributors(owner, repo, perPage = 100)
 
     /**
-     * Real collaborators and pending invitations. Listing needs push
-     * access; invitations need admin, so an invitations failure is kept
-     * separate and never hides the collaborators GitHub did return.
-     */
-    suspend fun collaborators(owner: String, repo: String): CollaboratorsSnapshot =
-        withContext(Dispatchers.IO) {
-            val collaborators = mutableListOf<RepositoryCollaborator>()
-            var page = 1
-            while (page <= 10) {
-                val response = api.collaborators(owner, repo, page = page)
-                check(response.isSuccessful) {
-                    CollaboratorPolicy.listErrorMessage(response.code())
-                }
-                val items = response.body().orEmpty()
-                collaborators += items
-                if (items.size < 100) break
-                page++
-            }
-            var invitationsError: String? = null
-            val invitations = runCatching {
-                val all = mutableListOf<RepositoryInvitation>()
-                var invitationPage = 1
-                while (invitationPage <= 10) {
-                    val response = api.repositoryInvitations(owner, repo, page = invitationPage)
-                    check(response.isSuccessful) {
-                        "Pending invitations could not be loaded (HTTP ${response.code()}). " +
-                            "GitHub only shows them to a repository admin."
-                    }
-                    val items = response.body().orEmpty()
-                    all += items
-                    if (items.size < 100) break
-                    invitationPage++
-                }
-                all
-            }.onFailure { invitationsError = it.message }.getOrDefault(emptyList())
-            val repositoryInfo = runCatching { api.repository(owner, repo) }.getOrNull()
-            CollaboratorsSnapshot(
-                collaborators = collaborators.sortedBy { it.login.lowercase() },
-                invitations = invitations,
-                invitationsError = invitationsError,
-                viewerIsAdmin = repositoryInfo?.permissions?.admin,
-                ownerType = repositoryInfo?.owner?.type?.takeIf(String::isNotBlank)
-            )
-        }
-
-    /**
-     * Add a collaborator or change their permission (same GitHub endpoint).
-     * Returns what GitHub actually did: invitation sent, or added/updated.
-     * Admin access required; a refusal throws with a plain explanation.
-     */
-    suspend fun addOrUpdateCollaborator(
-        owner: String,
-        repo: String,
-        username: String,
-        permission: CollaboratorPermission
-    ): CollaboratorAddOutcome = withContext(Dispatchers.IO) {
-        val login = username.trim()
-        check(CollaboratorPolicy.isValidUsername(login)) { "Enter a valid GitHub username." }
-        val response = api.addCollaborator(
-            owner, repo, login, CollaboratorPermissionRequest(permission.apiValue)
-        )
-        when (response.code()) {
-            201 -> CollaboratorAddOutcome.InvitationSent
-            204 -> CollaboratorAddOutcome.AddedOrUpdated
-            else -> error(
-                CollaboratorPolicy.errorMessage(
-                    "add @$login as a collaborator with ${permission.label} access",
-                    response.code()
-                )
-            )
-        }
-    }
-
-    /** Remove a collaborator. Admin access required; UI confirms first. */
-    suspend fun removeCollaborator(owner: String, repo: String, username: String) =
-        withContext(Dispatchers.IO) {
-            val response = api.removeCollaborator(owner, repo, username.trim())
-            check(response.isSuccessful) {
-                CollaboratorPolicy.errorMessage(
-                    "remove @${username.trim()} as a collaborator", response.code()
-                )
-            }
-        }
-
-    /**
      * Real Insights: 14-day views/clones, popular pages/referrers and
      * contributors. Traffic needs push (admin/write) access on GitHub; when
      * GitHub refuses, the traffic fields stay null and [RepositoryInsights.trafficError]
@@ -718,15 +633,6 @@ class GitHubRepository @Inject constructor(
                         it.message ?: "Contributors could not be loaded."
                     }
                 )
-            }
-        }
-
-    /** Cancel a pending invitation. Admin access required; UI confirms first. */
-    suspend fun cancelRepositoryInvitation(owner: String, repo: String, invitationId: Long) =
-        withContext(Dispatchers.IO) {
-            val response = api.deleteRepositoryInvitation(owner, repo, invitationId)
-            check(response.isSuccessful) {
-                CollaboratorPolicy.errorMessage("cancel that invitation", response.code())
             }
         }
 
