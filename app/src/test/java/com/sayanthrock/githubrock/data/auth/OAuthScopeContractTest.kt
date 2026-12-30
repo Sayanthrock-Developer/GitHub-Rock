@@ -22,7 +22,7 @@ class OAuthScopeContractTest {
         // Full classic permission list requested at the owner's explicit
         // instruction, including dangerous delete/admin scopes.
         assertEquals(
-            listOf("repo", "workflow", "notifications", "user", "admin:org", "gist", "project", "write:packages", "delete:packages", "delete_repo", "admin:org_hook", "admin:public_key", "admin:ssh_signing_key", "admin:gpg_key", "admin:repo_hook", "codespace", "read:audit_log", "copilot", "read:org", "read:discussion", "read:project", "read:packages"),
+            listOf("repo", "workflow", "notifications", "user", "admin:org", "gist", "project", "write:packages", "delete:packages", "delete_repo", "admin:org_hook", "admin:public_key", "admin:ssh_signing_key", "admin:gpg_key", "admin:repo_hook", "codespace", "read:audit_log", "copilot", "read:org", "read:discussion", "read:project", "read:packages", "write:discussion"),
             scopes
         )
     }

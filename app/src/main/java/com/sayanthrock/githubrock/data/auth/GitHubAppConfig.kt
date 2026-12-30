@@ -29,7 +29,7 @@ object GitHubAppConfig {
     val requiredPermissions: List<String> = listOf(
         "metadata:read", "contents:write", "issues:write", "pull_requests:write",
         "actions:write", "workflows:write", "checks:write", "statuses:write",
-        "deployments:write", "discussions:read", "packages:read", "pages:write",
+        "deployments:write", "discussions:write", "packages:read", "pages:write",
         "repository_projects:write", "organization_projects:write",
         "members:read", "profile:write", "emails:write", "followers:write",
         "starring:write", "watching:write", "gists:write", "blocking:write"
