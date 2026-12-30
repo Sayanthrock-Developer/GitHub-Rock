@@ -16,6 +16,18 @@ data class WhatsNewEntry(
 
 val whatsNewEntries: List<WhatsNewEntry> = listOf(
     WhatsNewEntry(
+        version = "v0.3.8",
+        date = "30 Dec 2026",
+        title = "Gists, installed apps and download progress",
+        highlights = listOf(
+            "Safer login: sign-in now asks for smaller, safer permissions.",
+            "Native Gists: list, search, create and delete your Gists inside the app.",
+            "Screens use smaller, neater layers, so pages look cleaner and easier to read.",
+            "Downloads now show percent, speed and estimated time left while they run.",
+            "Installed apps can be scanned on your phone, with a linked update list for apps that have a newer release."
+        )
+    ),
+    WhatsNewEntry(
         version = "v0.3.7",
         date = "29 Dec 2026",
         title = "Stable navigation",

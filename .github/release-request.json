@@ -1,6 +1,6 @@
 {
-  "version": "0.3.7",
+  "version": "0.3.8",
   "prerelease": false,
   "public": true,
-  "note": "Stable navigation revert APK above v0.3.6: one standard NavController, no NavHost recreation after login, multitask/side-swipe overlays and screen animations removed, Room/DataStore failures degrade safely (PR #608, 2026-12-29). Phone test still needed."
+  "note": "GitHub Rock v0.3.8 above v0.3.7. Included merged PRs: #610 safer login scopes, #611 native Gists, #613 smaller and neater layers, #615 download progress details, and #616 installed-app scan with linked update list. Not included: draft PR #612 setup redesign and draft PR #614 repository link search, which are still awaiting a merge decision. Phone test is still needed after publish: the earlier crash is not proven fixed on the phone yet."
 }
