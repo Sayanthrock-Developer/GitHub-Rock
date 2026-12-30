@@ -72,6 +72,7 @@ The metadata is evidence about a specific build; it must not be used to mark fun
 - Pull-to-refresh dashboard, progressive connected-account loading, concurrent account/API/repository requests, and honest loading/empty/error feedback
 - Working own-profile repository, follower, and following destinations through the allow-listed GitHub browser launcher
 - Native own-profile REST/GraphQL details with yearly contributions, highlights, organizations, pronouns, social links, and ORCID detection; arbitrary profile search and follow permission are intentionally absent
+- Profile status (emoji, message, busy, clear) through the GraphQL `changeUserStatus` mutation and pinned repositories through `pinnedItems`/`pinnableItems` on the native profile, with an in-app pin/unpin/reorder editor (max 6) that saves the exact ordered set to GitHub and surfaces GitHub's refusal honestly with a profile-page fallback when the API or token does not allow the change; phone verification pending
 - Repository search filters for language, source/fork or visibility type, sort order, and repository creation
 - Full scrollable workflow logs in popup or lazy syntax-highlighted terminal presentation, selectable in Appearance
 - Native App & SDK information for package, Android APIs, device, install dates, ABIs, and requested permissions

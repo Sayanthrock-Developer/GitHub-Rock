@@ -49,7 +49,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sayanthrock.githubrock.core.model.GitHubPinnedRepository
 import com.sayanthrock.githubrock.core.model.GitHubProfileDetails
+import com.sayanthrock.githubrock.core.model.Owner
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.GitHubUser
 import com.sayanthrock.githubrock.core.navigation.NativeProfileSection
@@ -57,6 +59,7 @@ import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
 import com.sayanthrock.githubrock.data.repository.GitHubProfileDetailsResolver
 import com.sayanthrock.githubrock.data.repository.NativeProfileRepository
+import com.sayanthrock.githubrock.data.repository.ProfilePinsStatusRepository
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
@@ -87,14 +90,21 @@ data class NativeProfileUiState(
     val followStateLoaded: Boolean = false,
     val isFollowing: Boolean = false,
     val followUpdating: Boolean = false,
-    val followError: String? = null
+    val followError: String? = null,
+    val pinnableRepositories: List<GitHubPinnedRepository> = emptyList(),
+    val pinnableLoading: Boolean = false,
+    val pinsSaving: Boolean = false,
+    val statusSaving: Boolean = false,
+    val pinsStatusError: String? = null,
+    val pinsStatusMessage: String? = null
 )
 
 @HiltViewModel
 class NativeProfileViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: NativeProfileRepository,
-    private val detailsResolver: GitHubProfileDetailsResolver
+    private val detailsResolver: GitHubProfileDetailsResolver,
+    private val pinsStatusRepository: ProfilePinsStatusRepository
 ) : ViewModel() {
     private val login: String = checkNotNull(savedStateHandle["login"])
     private val initialSection = NativeProfileSection.fromRoute(savedStateHandle["section"])
@@ -169,6 +179,94 @@ class NativeProfileViewModel @Inject constructor(
                 .onFailure { problem ->
                     _state.update {
                         it.copy(followUpdating = false, followError = problem.profileMessage(followAction = true))
+                    }
+                }
+        }
+    }
+
+    fun clearPinsStatusAction() {
+        _state.update { it.copy(pinsStatusError = null, pinsStatusMessage = null) }
+    }
+
+    fun loadPinnableRepositories() {
+        if (_state.value.pinnableLoading || _state.value.pinnableRepositories.isNotEmpty()) return
+        viewModelScope.launch {
+            _state.update { it.copy(pinnableLoading = true, pinsStatusError = null) }
+            runCatchingPreservingCancellation { pinsStatusRepository.pinnableRepositories(login) }
+                .onSuccess { repositories ->
+                    _state.update {
+                        it.copy(pinnableRepositories = repositories, pinnableLoading = false)
+                    }
+                }
+                .onFailure { problem ->
+                    _state.update {
+                        it.copy(pinnableLoading = false, pinsStatusError = problem.pinsStatusMessage())
+                    }
+                }
+        }
+    }
+
+    fun savePinnedRepositories(orderedNodeIds: List<String>) {
+        if (_state.value.pinsSaving) return
+        viewModelScope.launch {
+            _state.update { it.copy(pinsSaving = true, pinsStatusError = null, pinsStatusMessage = null) }
+            runCatchingPreservingCancellation {
+                pinsStatusRepository.updatePinnedRepositories(orderedNodeIds)
+            }.onSuccess { pinned ->
+                _state.update { state ->
+                    state.copy(
+                        pinsSaving = false,
+                        details = state.details?.copy(pinnedRepositories = pinned),
+                        pinsStatusMessage = "Pinned repositories saved on GitHub."
+                    )
+                }
+            }.onFailure { problem ->
+                _state.update {
+                    it.copy(pinsSaving = false, pinsStatusError = problem.pinsStatusMessage())
+                }
+            }
+        }
+    }
+
+    fun saveStatus(emoji: String?, message: String?, limitedAvailability: Boolean) {
+        if (_state.value.statusSaving) return
+        viewModelScope.launch {
+            _state.update { it.copy(statusSaving = true, pinsStatusError = null, pinsStatusMessage = null) }
+            runCatchingPreservingCancellation {
+                pinsStatusRepository.changeStatus(emoji, message, limitedAvailability)
+            }.onSuccess { status ->
+                _state.update { state ->
+                    state.copy(
+                        statusSaving = false,
+                        details = state.details?.copy(status = status),
+                        pinsStatusMessage = "Status saved on GitHub."
+                    )
+                }
+            }.onFailure { problem ->
+                _state.update {
+                    it.copy(statusSaving = false, pinsStatusError = problem.pinsStatusMessage())
+                }
+            }
+        }
+    }
+
+    fun clearStatus() {
+        if (_state.value.statusSaving) return
+        viewModelScope.launch {
+            _state.update { it.copy(statusSaving = true, pinsStatusError = null, pinsStatusMessage = null) }
+            runCatchingPreservingCancellation { pinsStatusRepository.clearStatus() }
+                .onSuccess { status ->
+                    _state.update { state ->
+                        state.copy(
+                            statusSaving = false,
+                            details = state.details?.copy(status = status),
+                            pinsStatusMessage = "Status cleared on GitHub."
+                        )
+                    }
+                }
+                .onFailure { problem ->
+                    _state.update {
+                        it.copy(statusSaving = false, pinsStatusError = problem.pinsStatusMessage())
                     }
                 }
         }
@@ -352,6 +450,51 @@ fun NativeProfileScreen(
 
             item { RockReveal(1) { ContributionActivityCard(state.details) } }
             item { RockReveal(2) { ProfileIdentitySummary(state.profile, state.details, openExternal) } }
+            item {
+                RockReveal(3) {
+                    ProfilePinsStatusSection(
+                        details = state.details,
+                        isOwnProfile = state.isOwnProfile,
+                        connected = mode == AppMode.Connected,
+                        pinnable = state.pinnableRepositories,
+                        pinnableLoading = state.pinnableLoading,
+                        pinsSaving = state.pinsSaving,
+                        statusSaving = state.statusSaving,
+                        actionError = state.pinsStatusError,
+                        actionMessage = state.pinsStatusMessage,
+                        onLoadPinnable = viewModel::loadPinnableRepositories,
+                        onSavePins = viewModel::savePinnedRepositories,
+                        onSaveStatus = viewModel::saveStatus,
+                        onClearStatus = viewModel::clearStatus,
+                        onOpenPinned = { pinned ->
+                            val owner = pinned.nameWithOwner.substringBefore('/', "")
+                            if (owner.isNotBlank()) {
+                                onOpenRepository(
+                                    GitHubRepositoryModel(
+                                        id = pinned.nameWithOwner.hashCode().toLong(),
+                                        name = pinned.name,
+                                        fullName = pinned.nameWithOwner,
+                                        owner = Owner(owner),
+                                        description = pinned.description,
+                                        private = pinned.isPrivate,
+                                        htmlUrl = pinned.url,
+                                        language = pinned.language,
+                                        stars = pinned.stars
+                                    )
+                                )
+                            } else if (pinned.url.isNotBlank()) {
+                                openExternal(pinned.url)
+                            }
+                        },
+                        onOpenGitHubProfile = {
+                            state.profile?.login?.let { login ->
+                                openExternal("https://github.com/$login")
+                            }
+                        },
+                        onClearAction = viewModel::clearPinsStatusAction
+                    )
+                }
+            }
 
             state.followError?.let { message ->
                 item { RockReveal(3) { GlassCard { Text(message, color = MaterialTheme.colorScheme.error) } } }
@@ -474,4 +617,15 @@ private fun Throwable.profileMessage(followAction: Boolean = false): String = wh
     }
     is java.io.IOException -> "Network unavailable. Check your connection and retry."
     else -> message ?: "Unable to load this GitHub profile."
+}
+
+private fun Throwable.pinsStatusMessage(): String = when (this) {
+    is HttpException -> when (code()) {
+        401 -> "Your GitHub session expired. Sign in again, then retry."
+        403 -> "GitHub denied this change or the API limit was reached. " +
+            "Sign in again and approve profile access, then retry."
+        else -> "GitHub request failed (HTTP ${code()}). Nothing was changed."
+    }
+    is java.io.IOException -> "Network unavailable. Check your connection and retry. Nothing was changed."
+    else -> message ?: "GitHub could not complete this change. Nothing was changed."
 }

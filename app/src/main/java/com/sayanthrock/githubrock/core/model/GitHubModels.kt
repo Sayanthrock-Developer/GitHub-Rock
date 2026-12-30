@@ -29,11 +29,35 @@ data class GitHubUser(
 data class GitHubContributionDay(val date: String, val count: Int, val level: String)
 data class GitHubOrganization(val login: String, val name: String? = null, val avatarUrl: String = "", val url: String = "")
 data class GitHubSocialAccount(val displayName: String, val provider: String, val url: String)
+data class GitHubUserStatus(
+    val emoji: String? = null,
+    val message: String? = null,
+    val limitedAvailability: Boolean = false,
+    val expiresAt: String? = null
+) {
+    val isSet: Boolean get() = !emoji.isNullOrBlank() || !message.isNullOrBlank() || limitedAvailability
+}
+
+data class GitHubPinnedRepository(
+    val nodeId: String,
+    val name: String,
+    val nameWithOwner: String,
+    val description: String? = null,
+    val url: String = "",
+    val isPrivate: Boolean = false,
+    val stars: Int = 0,
+    val language: String? = null
+)
+
 data class GitHubProfileDetails(
     val pronouns: String? = null, val contributionsLastYear: Int? = null,
     val contributionDays: List<GitHubContributionDay> = emptyList(),
     val organizations: List<GitHubOrganization> = emptyList(), val organizationCount: Int = 0,
-    val socialAccounts: List<GitHubSocialAccount> = emptyList(), val highlights: List<String> = emptyList()
+    val socialAccounts: List<GitHubSocialAccount> = emptyList(), val highlights: List<String> = emptyList(),
+    val status: GitHubUserStatus? = null,
+    val pinnedRepositories: List<GitHubPinnedRepository> = emptyList(),
+    val viewerCanChangePinnedItems: Boolean = false,
+    val pinnedItemsRemaining: Int = 0
 ) { val orcid: GitHubSocialAccount? get() = socialAccounts.firstOrNull { it.url.contains("orcid.org/", ignoreCase = true) } }
 data class GitHubProfileSnapshot(val profile: GitHubUser, val details: GitHubProfileDetails? = null)
 data class DashboardPayload(
