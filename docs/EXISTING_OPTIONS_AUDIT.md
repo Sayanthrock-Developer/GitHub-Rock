@@ -29,6 +29,15 @@ code was copied.
    checked, and the editor says so honestly. Changes still always use a new
    branch and pull request either way.
 
+## Fixed in follow-up (2026-12-30)
+
+- Pull-request description, pull-request comments and review bodies, and
+  comments in the repository issue dialog now have a real translate action
+  wired to the saved translator settings (auto-translate included). The
+  original stays visible as before — the pull-request description keeps its
+  rendered Markdown formatting and images — and the translated text appears
+  below it without duplicating the original as plain text.
+
 ## Still open (not changed here)
 
 - `UnifiedSearchScreen` exists but is not reachable from navigation; the
@@ -37,10 +46,6 @@ code was copied.
 - Remote-image quality, shape, size and placeholder choices are stored but
   still not applied by the image components (only enable/category/network/
   animation/cache are enforced now).
-- Pull-request description Markdown has no translate action yet (issue text
-  does; README/release notes have manual translation).
-- Comments in the repository issue dialog (RepositoryDetailScreen) are still
-  plain text with no translate action; only the issue body there is translated.
 - Projects/Packages/Codespaces/Security deeper screens remain the known
   #508/#509 placeholder gaps; paid billing/Codespaces/Copilot cannot be
   made free-real.
@@ -52,5 +57,9 @@ code was copied.
   turn it back ON and images return.
 - Translator settings: pick a target language, open an issue — Translate
   button works; turn auto-translate ON and reopen — it translates by itself.
+- Open a pull request: Description tab keeps its Markdown/images and the
+  Translate button below shows the translation; comments and review bodies
+  on the Overview tab, and comments in a repository issue dialog, translate
+  the same way, and Show original / Show translated and Copy still work.
 - Open a file for editing in a repository you cannot administer: the editor
   must not claim the branch is unprotected when the check fails.

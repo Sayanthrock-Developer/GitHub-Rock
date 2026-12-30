@@ -62,6 +62,7 @@ import com.sayanthrock.githubrock.data.settings.AppPreferences
 import com.sayanthrock.githubrock.data.settings.CommentDraftKey
 import kotlinx.coroutines.flow.first
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
+import com.sayanthrock.githubrock.ui.components.ContentTranslateText
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -367,7 +368,14 @@ fun PullRequestsParityScreen(
                         if (selectedTab == "Description") {
                             val body = detail.body?.takeIf(String::isNotBlank)
                             if (body == null) Text(tr("No description provided."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else MarkdownPreview(body)
+                            else {
+                                // Keep the rendered Markdown (formatting and
+                                // images); translate adds its action and the
+                                // translated text below without repeating
+                                // the original as plain text.
+                                MarkdownPreview(body)
+                                ContentTranslateText(body, showOriginal = false)
+                            }
                         }
                         if (selectedTab == "Commits") {
                             Text("Commits (${workspace.commits.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -453,6 +461,9 @@ fun PullRequestsParityScreen(
                                 Text(comment.user.login, fontWeight = FontWeight.SemiBold)
                                 Text(formatIst(comment.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(comment.body)
+                                if (comment.body.isNotBlank()) {
+                                    ContentTranslateText(comment.body, showOriginal = false)
+                                }
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf("+1" to "👍", "heart" to "❤️", "rocket" to "🚀", "eyes" to "👀").forEach { (content, label) ->
                                         AssistChip(
@@ -487,7 +498,10 @@ fun PullRequestsParityScreen(
                         GlassCard {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("${review.user.login} • ${review.state}")
-                                review.body?.takeIf(String::isNotBlank)?.let { body -> Text(body) }
+                                review.body?.takeIf(String::isNotBlank)?.let { body ->
+                                    Text(body)
+                                    ContentTranslateText(body, showOriginal = false)
+                                }
                             }
                         }
                     }
