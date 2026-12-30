@@ -26,11 +26,11 @@ object RockSpacing {
     /** 20 dp — breathing room inside generous cards. */
     val lg = 20.dp
 
-    /** 20 dp — separation between content groups. */
-    val xl = 20.dp
+    /** 24 dp — separation between content groups. */
+    val xl = 24.dp
 
-    /** 24 dp — page-level section breaks and bottom breathing room. */
-    val xxl = 24.dp
+    /** 32 dp — page-level section breaks and bottom breathing room. */
+    val xxl = 32.dp
 
     /** The 16 dp gutter used by every top-level screen. */
     val screen = 16.dp

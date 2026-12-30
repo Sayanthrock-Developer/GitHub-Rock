@@ -24,7 +24,7 @@ Defined in `ui/theme/RockSpacing.kt`, `ui/theme/RockSurface.kt` and
 
 | Token | Values |
 | --- | --- |
-| Spacing (`RockSpacing`) | 4 / 8 / 12 / 16 / 20 / 24 dp, screen gutter 16 |
+| Spacing (`RockSpacing`) | 4 / 8 / 12 / 16 / 20 / 24 / 32 dp, screen gutter 16 |
 | Radius (`RockRadius`) | xs 6 · sm 10 · md 14 (cards) · lg 20 · xl 28 · pill |
 | Border (`RockBorderWidth`) | 1 dp, `outlineVariant` |
 | Elevation (`RockElevation`) | flat 0 · raised 2 · overlay 6 |
