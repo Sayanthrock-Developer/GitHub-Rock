@@ -5,6 +5,7 @@ import com.sayanthrock.githubrock.core.network.isGitHubHost
 import com.sayanthrock.githubrock.data.local.DownloadEntity
 import com.sayanthrock.githubrock.ui.screens.primaryActionLabel
 import com.sayanthrock.githubrock.ui.screens.queueDownloadControls
+import com.sayanthrock.githubrock.ui.screens.downloadProgressText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,5 +65,24 @@ class DownloadControlsTest {
     fun completedAndUnknownStatesHaveNoQueueControls() {
         assertTrue(queueDownloadControls("completed").isEmpty())
         assertTrue(queueDownloadControls("unknown").isEmpty())
+    }
+
+    @Test
+    fun progressTextShowsPercentDownloadedRemainingSpeedAndEta() {
+        val item = DownloadEntity(
+            fileName = "app.apk", sourceUrl = "https://example.com/app.apk", status = "downloading",
+            downloadedBytes = 5L * 1024 * 1024, totalBytes = 10L * 1024 * 1024,
+            speedBytesPerSecond = 1024L * 1024, etaSeconds = 5L
+        )
+        assertEquals("50% \u00b7 5.0 MB of 10.0 MB \u00b7 5.0 MB left \u00b7 1.0 MB/s \u00b7 5 sec left", downloadProgressText(item))
+    }
+
+    @Test
+    fun progressTextWithoutTotalShowsDownloadedOnly() {
+        val item = DownloadEntity(
+            fileName = "app.apk", sourceUrl = "https://example.com/app.apk", status = "downloading",
+            downloadedBytes = 2L * 1024 * 1024
+        )
+        assertEquals("2.0 MB downloaded", downloadProgressText(item))
     }
 }

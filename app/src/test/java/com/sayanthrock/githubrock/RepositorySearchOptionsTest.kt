@@ -6,8 +6,10 @@ import com.sayanthrock.githubrock.core.model.RepositorySearchOptions
 import com.sayanthrock.githubrock.core.model.RepositoryPaging
 import com.sayanthrock.githubrock.core.model.RepositorySort
 import com.sayanthrock.githubrock.core.model.RepositoryTypeFilter
+import com.sayanthrock.githubrock.core.model.parseRepositoryFullName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,6 +73,21 @@ class RepositorySearchOptionsTest {
         assertEquals(listOf(1L), options.applyLocally(repositories).map { it.id })
         // Without the clean-results option nothing is hidden.
         assertEquals(3, RepositorySearchOptions().applyLocally(repositories).size)
+    }
+
+    @Test fun pastedGitHubLinkSearchesExactRepository() {
+        assertEquals("SayanthRock/rockchat", parseRepositoryFullName("https://github.com/SayanthRock/rockchat"))
+        assertEquals("SayanthRock/rockchat", parseRepositoryFullName("github.com/SayanthRock/rockchat.git"))
+        assertEquals("SayanthRock/rockchat", parseRepositoryFullName("git@github.com:SayanthRock/rockchat.git"))
+        assertEquals("SayanthRock/rockchat", parseRepositoryFullName("https://github.com/SayanthRock/rockchat/releases"))
+        assertEquals("SayanthRock/rockchat", parseRepositoryFullName("SayanthRock/rockchat"))
+        assertNull(parseRepositoryFullName("rockchat"))
+        assertNull(parseRepositoryFullName("mobile app"))
+        assertNull(parseRepositoryFullName("https://example.com/SayanthRock/rockchat"))
+        assertEquals(
+            "repo:SayanthRock/rockchat",
+            RepositorySearchOptions(query = "https://github.com/SayanthRock/rockchat").githubQuery()
+        )
     }
 
     private fun repository(id: Long, language: String, stars: Int, fork: Boolean) = GitHubRepositoryModel(

@@ -39,6 +39,34 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
 
 /**
+ * Text this block itself should render, or null when it should render no
+ * body text. When [showOriginal] is false the caller already shows the
+ * original (for example as Markdown, keeping its formatting and images),
+ * so only a shown translation is rendered here and the original is never
+ * duplicated as plain text.
+ */
+internal fun translateShownText(
+    original: String,
+    translated: String?,
+    showingTranslated: Boolean,
+    showOriginal: Boolean,
+): String? = when {
+    showingTranslated && translated != null -> translated
+    showOriginal -> original
+    else -> null
+}
+
+/**
+ * Text Copy should put on the clipboard: the shown translation when one is
+ * shown, otherwise the original (which the caller may be the one showing).
+ */
+internal fun translateCopyText(
+    original: String,
+    translated: String?,
+    showingTranslated: Boolean,
+): String = if (showingTranslated && translated != null) translated else original
+
+/**
  * Reusable translated-text block for content such as release notes or
  * descriptions.
  *
@@ -48,6 +76,13 @@ import kotlinx.coroutines.CancellationException
  * can toggle between Original and Translated and copy the shown text.
  * Loading, error and retry states are handled here; on error the original
  * text stays visible. UI labels are English only.
+ *
+ * With [showOriginal] false the caller already shows the original itself
+ * (for example rendered Markdown), so this block does not repeat it: it
+ * shows only the Translate action, loading/error states, and the translated
+ * text while that is selected. "Show original" then hides the translation
+ * and leaves the caller's original in view; Copy copies the shown
+ * translation, or the original when no translation is shown.
  */
 @Composable
 fun TranslateText(
@@ -57,6 +92,7 @@ fun TranslateText(
     modifier: Modifier = Modifier,
     sourceLanguage: String? = null,
     autoTranslateOverride: Boolean? = null,
+    showOriginal: Boolean = true,
 ) {
     val autoTranslate = autoTranslateOverride ?: settings.autoTranslate
     val clipboard = LocalClipboardManager.current
@@ -95,13 +131,14 @@ fun TranslateText(
         }
     }
 
-    val shownText = if (showingTranslated) translated ?: text else text
+    val shownText = translateShownText(text, translated, showingTranslated, showOriginal)
+    val copyText = translateCopyText(text, translated, showingTranslated)
     val targetLabel = TranslatorSettings.targetLanguages
         .firstOrNull { it.code == settings.normalizedTargetLanguage }?.label
         ?: settings.normalizedTargetLanguage
 
     Column(modifier = modifier) {
-        Text(text = shownText, style = MaterialTheme.typography.bodyMedium)
+        shownText?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
 
         if (loading) {
             Row(
@@ -147,7 +184,7 @@ fun TranslateText(
                     Text(if (showingTranslated) "Show original" else "Show translated")
                 }
             }
-            TextButton(onClick = { clipboard.setText(AnnotatedString(shownText)) }) {
+            TextButton(onClick = { clipboard.setText(AnnotatedString(copyText)) }) {
                 Text("Copy")
             }
         }
@@ -184,6 +221,7 @@ class ContentTranslateViewModel @Inject constructor(
 fun ContentTranslateText(
     text: String,
     modifier: Modifier = Modifier,
+    showOriginal: Boolean = true,
     viewModel: ContentTranslateViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -192,5 +230,6 @@ fun ContentTranslateText(
         settings = settings,
         service = viewModel.translatorService,
         modifier = modifier,
+        showOriginal = showOriginal,
     )
 }

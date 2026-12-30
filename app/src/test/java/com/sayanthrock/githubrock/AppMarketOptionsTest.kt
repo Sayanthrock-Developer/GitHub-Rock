@@ -5,6 +5,8 @@ import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.local.UpdateHistoryEntity
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import com.sayanthrock.githubrock.ui.screens.InstalledDeviceApp
+import com.sayanthrock.githubrock.ui.screens.InstalledAppFilter
+import com.sayanthrock.githubrock.ui.screens.InstalledAppUpdateInfo
 import com.sayanthrock.githubrock.ui.screens.filterInstalledApps
 import com.sayanthrock.githubrock.ui.screens.formatUpdateVersionTransition
 import com.sayanthrock.githubrock.ui.screens.groupUpdateHistoryByDate
@@ -51,6 +53,35 @@ class AppMarketOptionsTest {
         assertEquals(listOf("F-Droid"), filterInstalledApps(apps, "fdroid", showSystem = false).map { it.label })
         assertEquals(listOf("System Settings"), filterInstalledApps(apps, "settings", showSystem = true).map { it.label })
         assertEquals(emptyList<InstalledDeviceApp>(), filterInstalledApps(apps, "settings", showSystem = false))
+    }
+
+    @Test
+    fun installedAppsUpdateFilterShowsOnlyRealPendingUpdates() {
+        val apps = listOf(
+            InstalledDeviceApp("GitHub Rock", "com.sayanthrock.githubrock", "1.0", 1L, isSystemApp = false),
+            InstalledDeviceApp("F-Droid", "org.fdroid.fdroid", "1.20", 20L, isSystemApp = false),
+            InstalledDeviceApp("Unlinked", "com.example.unlinked", "2.0", 2L, isSystemApp = false)
+        )
+        val updates = mapOf(
+            "com.sayanthrock.githubrock" to InstalledAppUpdateInfo(
+                repository = "Sayanthrock-Developer/GitHub-Rock",
+                latestVersionName = "1.1",
+                updateAvailable = true
+            ),
+            "org.fdroid.fdroid" to InstalledAppUpdateInfo(
+                repository = "fdroid/fdroidclient",
+                latestVersionName = "1.20",
+                updateAvailable = false
+            )
+        )
+        assertEquals(
+            listOf("GitHub Rock"),
+            filterInstalledApps(apps, "", showSystem = false, InstalledAppFilter.UPDATES, updates).map { it.label }
+        )
+        assertEquals(
+            listOf("GitHub Rock", "F-Droid"),
+            filterInstalledApps(apps, "", showSystem = false, InstalledAppFilter.LINKED, updates).map { it.label }
+        )
     }
 
     @Test
