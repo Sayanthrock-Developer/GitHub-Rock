@@ -4,6 +4,7 @@ import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.Owner
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -108,6 +109,34 @@ class HomeDiscoveryFilterTest {
     }
 
     @Test
+    fun homeMyIsOnlyMineAndHomePublicIsOnlyOthersPublic() {
+        val mine = repository(id = 7, name = "Mine")
+        val minePrivate = repository(id = 8, name = "Mine-Private", private = true)
+        val otherPublic = repository(id = 9, name = "Other", repositoryOwner = Owner(login = "octocat"))
+        val otherPrivate = repository(
+            id = 10,
+            name = "Other-Private",
+            private = true,
+            repositoryOwner = Owner(login = "octocat"),
+        )
+
+        // My: signed-in user's repositories only (case-insensitive login).
+        assertTrue(isHomeMyRepository(mine, "sayanthrock"))
+        assertTrue(isHomeMyRepository(minePrivate, "SayanthRock"))
+        assertFalse(isHomeMyRepository(otherPublic, "SayanthRock"))
+        assertFalse(isHomeMyRepository(mine, null))
+
+        // Public: other people's public repositories only; the signed-in
+        // user's own repositories never appear in front there.
+        assertFalse(isHomePublicRepository(mine, "SayanthRock"))
+        assertFalse(isHomePublicRepository(minePrivate, "SayanthRock"))
+        assertTrue(isHomePublicRepository(otherPublic, "SayanthRock"))
+        assertFalse(isHomePublicRepository(otherPrivate, "SayanthRock"))
+        // Guest (no signed-in user): public repositories still show.
+        assertTrue(isHomePublicRepository(mine, null))
+    }
+
+    @Test
     fun relativeUpdateTimeUsesCompactStoreStyleLabels() {
         assertEquals(
             "2 w ago",
@@ -127,11 +156,12 @@ class HomeDiscoveryFilterTest {
         stars: Int = 0,
         updatedAt: String = "2026-07-23T12:00:00Z",
         private: Boolean = false,
+        repositoryOwner: Owner = owner,
     ) = GitHubRepositoryModel(
         id = id,
         name = name,
-        fullName = "${owner.login}/$name",
-        owner = owner,
+        fullName = "${repositoryOwner.login}/$name",
+        owner = repositoryOwner,
         description = description,
         language = language,
         topics = topics,
