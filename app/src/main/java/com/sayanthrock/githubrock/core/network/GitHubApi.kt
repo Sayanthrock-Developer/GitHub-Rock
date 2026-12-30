@@ -227,4 +227,11 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/releases/assets/{assetId}") suspend fun releaseAsset(@Path("owner") owner: String, @Path("repo") repo: String, @Path("assetId") assetId: Long): ReleaseAsset
     @POST("repos/{owner}/{repo}/releases/generate-notes") suspend fun generateReleaseNotes(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
     @GET("repos/{owner}/{repo}/releases/{releaseId}/assets") suspend fun releaseAssets(@Path("owner") owner: String, @Path("repo") repo: String, @Path("releaseId") releaseId: Long, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("gists/{gistId}/comments") suspend fun gistComments(@Path("gistId") gistId: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @POST("gists/{gistId}/comments") suspend fun createGistComment(@Path("gistId") gistId: String, @Body body: JsonObject): JsonObject
+    @DELETE("gists/{gistId}/comments/{commentId}") suspend fun deleteGistComment(@Path("gistId") gistId: String, @Path("commentId") commentId: Long): Response<Unit>
+    @GET("gists/{gistId}/star") suspend fun isGistStarred(@Path("gistId") gistId: String): Response<Unit>
+    @PUT("gists/{gistId}/star") suspend fun starGist(@Path("gistId") gistId: String): Response<Unit>
+    @DELETE("gists/{gistId}/star") suspend fun unstarGist(@Path("gistId") gistId: String): Response<Unit>
+    @POST("gists/{gistId}/forks") suspend fun forkGist(@Path("gistId") gistId: String): JsonObject
 }
