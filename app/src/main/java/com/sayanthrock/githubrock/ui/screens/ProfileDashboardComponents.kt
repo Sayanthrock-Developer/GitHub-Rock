@@ -1,6 +1,7 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.icons.RockIcon
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
