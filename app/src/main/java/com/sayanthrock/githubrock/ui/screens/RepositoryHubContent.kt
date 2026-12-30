@@ -833,6 +833,11 @@ private fun RepositoryReleasePanel(
                         platform = selectedPlatform,
                         assetInfo = selectedAssetInfo
                     )
+                    ReleasePermissionsCard(
+                        platform = selectedPlatform,
+                        assetInfo = selectedAssetInfo,
+                        installedStatus = installedStatus
+                    )
                 }
             }
         }
@@ -1115,6 +1120,65 @@ private fun ReleaseAssetOption(
                     MiniPill(formatBytes(asset.size))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReleasePermissionsCard(
+    platform: ReleasePlatform,
+    assetInfo: ReleaseAssetInfo?,
+    installedStatus: InstalledRepoAppStatus?
+) {
+    val isAndroidApk = platform == ReleasePlatform.Android && assetInfo?.format == "APK"
+    val installed = installedStatus?.installed == true
+    val permissions = if (installed) installedStatus?.requestedPermissions else null
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .36f))
+    ) {
+        Column(
+            modifier = Modifier.padding(RockSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+        ) {
+            Text(
+                if (isAndroidApk && permissions != null) {
+                    tr("App permissions") + " (${permissions.size})"
+                } else {
+                    tr("App permissions")
+                },
+                fontWeight = FontWeight.Bold
+            )
+            if (isAndroidApk && permissions != null) {
+                if (permissions.isEmpty()) {
+                    Text(
+                        tr("The installed version requests no permissions."),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    permissions.forEach { permission ->
+                        Text(
+                            permission.removePrefix("android.permission."),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+            Text(
+                tr(
+                    releasePermissionsNote(
+                        isAndroidApk = isAndroidApk,
+                        installedOnPhone = installed,
+                        installedPermissionCount = permissions?.size
+                    )
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
