@@ -29,8 +29,11 @@ reauthorize the app.
   only the selected account; other saved accounts stay.
 - Revoke/review access and organization Grant links open GitHub's own
   connection page; only the user can grant or revoke there.
-- No `admin:*`, `delete_repo`, or "Enterprise organization installations"
-  permission is requested by the app code.
+- Classic OAuth sign-in requests the full permission list at the
+  owner's explicit request (2026-12-30), including `admin:*` and
+  `delete_repo`: `repo`, `workflow`, `notifications`, `user`, `admin:org`, `gist`, `project`, `write:packages`, `delete:packages`, `delete_repo`, `admin:org_hook`, `admin:public_key`, `admin:ssh_signing_key`, `admin:gpg_key`, `admin:repo_hook`, `codespace`, `read:audit_log`, `copilot`, plus narrower `read:org`, `read:discussion`, `read:project`, `read:packages`.
+  The GitHub App path still requests only `offline_access`, and
+  "Enterprise organization installations" is never requested.
 
 ## Fixed in this audit
 

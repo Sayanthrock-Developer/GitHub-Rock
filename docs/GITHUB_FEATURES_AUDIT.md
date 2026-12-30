@@ -15,7 +15,7 @@ service boundary.
 | Copilot | Link-only | Opens official Copilot; no public API for in-app Copilot/Fusion, never faked |
 | Codespaces | Added (list/open) | `GET /user/codespaces`; editor is GitHub's, needs codespace scope |
 | Discussions | Added (list/open) | GraphQL discussions in repo hub; posting on GitHub |
-| Projects | Added (list/open) | GraphQL projectsV2; board editing on GitHub |
+| Projects | Added (board edit) | GraphQL projectsV2 in repository hub: list/open board by Status, move cards, add issue/PR, create draft item; table/roadmap and other fields on GitHub; write needs `project` scope / Projects write permission |
 | Packages | Added (list/open) | REST user/org packages by type |
 | Pages | Separate PR | Queued separately, not duplicated here |
 | Security: Dependabot / code scanning / secret scanning | Added (summary) | Open-alert counts, honest 403/404; full triage on GitHub |

@@ -16,14 +16,14 @@ class OAuthScopeContractTest {
         assertTrue("user" in scopes)
         assertTrue("read:org" in scopes)
         assertTrue("notifications" in scopes)
-        // Discussions/projects/packages are list/open only in-app.
         assertTrue("read:discussion" in scopes)
         assertTrue("read:project" in scopes)
         assertTrue("read:packages" in scopes)
-        // Broader write/admin/delete scopes are never requested.
-        assertTrue(scopes.none {
-            it in setOf("write:org", "write:discussion", "project", "write:packages", "delete_repo", "delete:packages") ||
-                it.startsWith("admin:")
-        })
+        // Full classic permission list requested at the owner's explicit
+        // instruction, including dangerous delete/admin scopes.
+        assertEquals(
+            listOf("repo", "workflow", "notifications", "user", "admin:org", "gist", "project", "write:packages", "delete:packages", "delete_repo", "admin:org_hook", "admin:public_key", "admin:ssh_signing_key", "admin:gpg_key", "admin:repo_hook", "codespace", "read:audit_log", "copilot", "read:org", "read:discussion", "read:project", "read:packages", "write:discussion"),
+            scopes
+        )
     }
 }

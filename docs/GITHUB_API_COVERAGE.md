@@ -46,6 +46,10 @@ creation helpers (gitignore templates, licenses list).
   and `DELETE /repos/{owner}/{repo}/invitations/{invitation_id}` (cancel,
   after confirmation). A GitHub refusal is shown plainly; nothing is
   reported as done unless GitHub confirmed it.
+- Repository Insights: traffic views/clones (14 days), popular paths and
+  popular referrers (`GET /repos/{owner}/{repo}/traffic/...`, push access
+  required — refusal is shown honestly, never as invented zeroes), plus
+  contributors.
 
 These use the Sayanth Rock Mobile GitHub App permissions already granted on
 the public registration where applicable. Responses are exposed as JSON at
