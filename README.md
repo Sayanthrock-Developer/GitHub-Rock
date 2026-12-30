@@ -9,8 +9,9 @@ GitHub Rock is a native Android app for GitHub: browse repositories, manage issu
 **Kotlin · Jetpack Compose · Material 3 · Open source**
 
 <p>
-  <a href="https://sayanthrock-developer.github.io/GitHub-Rock/">Website</a> ·
-  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/releases">Get releases</a> ·
+  <a href="https://github-rock-website.vercel.app/">Website</a> ·
+  <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/releases/latest">Download latest APK</a> ·
+  <a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Sayanthrock-Developer/GitHub-Rock">Add to Obtainium</a> ·
   <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/issues">Report a problem</a> ·
   <a href="https://github.com/Sayanthrock-Developer/GitHub-Rock/actions">Build status</a> ·
   <a href="LICENSE">License</a>
@@ -20,6 +21,9 @@ GitHub Rock is a native Android app for GitHub: browse repositories, manage issu
   <img src="https://img.shields.io/github/v/release/Sayanthrock-Developer/GitHub-Rock?style=for-the-badge&label=Latest%20release" alt="Latest release" />
   <img src="https://img.shields.io/github/actions/workflow/status/Sayanthrock-Developer/GitHub-Rock/cross-platform-build.yml?style=for-the-badge&label=CI" alt="Continuous integration status" />
   <img src="https://img.shields.io/github/license/Sayanthrock-Developer/GitHub-Rock?style=for-the-badge" alt="License" />
+  <img src="https://img.shields.io/github/downloads/Sayanthrock-Developer/GitHub-Rock/total?style=for-the-badge&label=Downloads" alt="Total downloads" />
+  <img src="https://img.shields.io/github/stars/Sayanthrock-Developer/GitHub-Rock?style=for-the-badge" alt="GitHub stars" />
+  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 10 or newer" />
 </p>
 
 **Made by Sayanth Rock**
@@ -240,6 +244,10 @@ The repository may also contain companion, web, or desktop-oriented components. 
 ## Download and distribution
 
 Download the signed Android APK from the repository's [Releases](https://github.com/Sayanthrock-Developer/GitHub-Rock/releases) page — open the latest release and tap the `GitHub-Rock-<version>.apk` asset. The same release is what app stores that index GitHub releases (such as Komi Store) discover and install from, so no separate store submission is needed. Each release also includes a `.sha256` checksum file; verify it before installing if you downloaded the APK from anywhere else.
+
+**Automatic updates with Obtainium:** tap [Add GitHub Rock to Obtainium](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Sayanthrock-Developer/GitHub-Rock), or paste this repository URL into Obtainium's Add App screen. Obtainium then checks the same signed GitHub Releases for new versions. If Obtainium is not installed yet, the link explains how to get it first.
+
+**Website:** [github-rock-website.vercel.app](https://github-rock-website.vercel.app/) always shows the live latest release and APK download.
 
 GitHub Rock follows one distribution rule:
 
