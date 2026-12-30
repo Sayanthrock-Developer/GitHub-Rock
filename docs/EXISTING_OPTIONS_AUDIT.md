@@ -53,10 +53,9 @@ code was copied.
 - `UnifiedSearchScreen` exists but is not reachable from navigation; the
   reachable search screens are separate. Wiring or removing it needs a
   product decision.
-- Remote-image shape and placeholder choices are stored but still not
-  applied by the image components, so they are not shown as selectable
-  options. Quality and size are now applied to GitHub avatars only (see
-  above); enable/category/network/animation/cache remain enforced.
+- Remote-image quality, shape, size and placeholder choices are stored but
+  still not applied by the image components (only enable/category/network/
+  animation/cache are enforced now).
 - Projects/Packages/Codespaces/Security deeper screens remain the known
   #508/#509 placeholder gaps; paid billing/Codespaces/Copilot cannot be
   made free-real.
@@ -77,3 +76,8 @@ code was copied.
   the same way, and Show original / Show translated and Copy still work.
 - Open a file for editing in a repository you cannot administer: the editor
   must not claim the branch is unprotected when the check fails.
+
+Update (2026-12-30): the remote-image bullet above is superseded for
+quality and size — both are now selectable and applied to GitHub avatars
+(see item 3 above). Shape and placeholder remain not applied and are not
+shown as selectable options.
