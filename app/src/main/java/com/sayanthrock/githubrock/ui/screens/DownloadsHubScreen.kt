@@ -208,7 +208,7 @@ fun DownloadsHubScreen(
                                 }
                             }
                         }
-                        if (true) {
+                        run {
                             val currentApp = trackedApps.firstOrNull { it.id == updateSession.currentAppId }
                             val currentRow = currentApp?.let { app ->
                                 trackedDownloadRows.firstOrNull { TrackedAppsViewModel.matchesApp(it, app) }

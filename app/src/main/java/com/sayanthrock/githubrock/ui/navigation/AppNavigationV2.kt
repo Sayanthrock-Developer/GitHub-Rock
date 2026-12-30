@@ -278,7 +278,7 @@ fun MainNavigationV2(
                 onOpenInstallableApps = { navController.safeNavigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
                 onOpenCollections = { navController.safeNavigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
                 onOpenCompare = { navController.safeNavigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } },
-                onOpenUnifiedSearch = { navController.safeNavigate(UNIFIED_SEARCH_ROUTE) { launchSingleTop = true } }) }
+                onOpenUnifiedSearch = { navController.safeNavigate("search") { launchSingleTop = true } }) }
             composable(
                 UNIFIED_SEARCH_ROUTE,
                 arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
