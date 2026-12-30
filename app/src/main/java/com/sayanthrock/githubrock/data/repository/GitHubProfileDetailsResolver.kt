@@ -2,6 +2,8 @@ package com.sayanthrock.githubrock.data.repository
 
 import com.sayanthrock.githubrock.core.model.GitHubContributionDay
 import com.sayanthrock.githubrock.core.model.GitHubOrganization
+import com.sayanthrock.githubrock.core.model.GitHubPinnedRepository
+import com.sayanthrock.githubrock.core.model.GitHubUserStatus
 import com.sayanthrock.githubrock.core.model.GitHubProfileDetails
 import com.sayanthrock.githubrock.core.model.GitHubSocialAccount
 import com.sayanthrock.githubrock.core.network.GitHubGraphQlApi
@@ -52,6 +54,17 @@ class GitHubProfileDetailsResolver @Inject constructor(
             socialAccounts(first: 12) {
               nodes { displayName provider url }
             }
+            status { emoji message indicatesLimitedAvailability expiresAt }
+            viewerCanChangePinnedItems
+            pinnedItemsRemaining
+            pinnedItems(first: 6, types: REPOSITORY) {
+              nodes {
+                ... on Repository {
+                  id name nameWithOwner description url isPrivate stargazerCount
+                  primaryLanguage { name }
+                }
+              }
+            }
           }
         }
     """.trimIndent()
@@ -98,6 +111,17 @@ internal object GitHubProfileDetailsParser {
                     url = item.stringValue("url") ?: return@mapNotNull null
                 )
             },
+            status = user.objectValue("status")?.let { status ->
+                GitHubUserStatus(
+                    emoji = status.stringValue("emoji")?.takeIf(String::isNotBlank),
+                    message = status.stringValue("message")?.takeIf(String::isNotBlank),
+                    limitedAvailability = status.booleanValue("indicatesLimitedAvailability") == true,
+                    expiresAt = status.stringValue("expiresAt")?.takeIf(String::isNotBlank)
+                )
+            },
+            pinnedRepositories = parsePinnedRepositories(user.objectValue("pinnedItems")),
+            viewerCanChangePinnedItems = user.booleanValue("viewerCanChangePinnedItems") == true,
+            pinnedItemsRemaining = user.intValue("pinnedItemsRemaining") ?: 0,
             highlights = buildList {
                 if (user.booleanValue("isGitHubStar") == true) add("GitHub Star")
                 if (user.booleanValue("isDeveloperProgramMember") == true) add("Developer Program")
@@ -108,6 +132,21 @@ internal object GitHubProfileDetailsParser {
             }
         )
     }
+
+    internal fun parsePinnedRepositories(connection: JsonObject?): List<GitHubPinnedRepository> =
+        connection?.arrayValue("nodes").orEmpty().mapNotNull { node ->
+            val item = node as? JsonObject ?: return@mapNotNull null
+            GitHubPinnedRepository(
+                nodeId = item.stringValue("id") ?: return@mapNotNull null,
+                name = item.stringValue("name") ?: return@mapNotNull null,
+                nameWithOwner = item.stringValue("nameWithOwner") ?: return@mapNotNull null,
+                description = item.stringValue("description")?.takeIf(String::isNotBlank),
+                url = item.stringValue("url").orEmpty(),
+                isPrivate = item.booleanValue("isPrivate") == true,
+                stars = item.intValue("stargazerCount") ?: 0,
+                language = item.objectValue("primaryLanguage")?.stringValue("name")
+            )
+        }
 
     private fun JsonObject.objectValue(key: String): JsonObject? = this[key] as? JsonObject
     private fun JsonObject.arrayValue(key: String): JsonArray? = this[key] as? JsonArray
