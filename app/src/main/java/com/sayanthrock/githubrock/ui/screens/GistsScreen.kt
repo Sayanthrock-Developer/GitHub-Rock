@@ -16,7 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -78,8 +82,32 @@ data class GistSummary(
     val public: Boolean,
     val htmlUrl: String,
     val updatedAt: String,
-    val files: List<GistFileSummary>
+    val files: List<GistFileSummary>,
+    val ownerLogin: String = ""
 )
+
+data class GistComment(
+    val id: Long,
+    val authorLogin: String,
+    val body: String,
+    val createdAt: String
+)
+
+internal fun parseGistComment(json: JsonObject): GistComment? {
+    val id = json["id"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return null
+    val body = json["body"]?.jsonPrimitive?.contentOrNull ?: return null
+    val author = (json["user"] as? JsonObject)?.get("login")?.jsonPrimitive?.contentOrNull.orEmpty()
+    return GistComment(
+        id = id,
+        authorLogin = author,
+        body = body,
+        createdAt = json["created_at"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    )
+}
+
+internal fun buildGistCommentBody(body: String): JsonObject = buildJsonObject {
+    put("body", body.trim())
+}
 
 internal fun parseGistSummary(json: JsonObject): GistSummary? {
     val id = json["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
@@ -99,7 +127,8 @@ internal fun parseGistSummary(json: JsonObject): GistSummary? {
         public = json["public"]?.jsonPrimitive?.booleanOrNull == true,
         htmlUrl = json["html_url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         updatedAt = json["updated_at"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-        files = files
+        files = files,
+        ownerLogin = (json["owner"] as? JsonObject)?.get("login")?.jsonPrimitive?.contentOrNull.orEmpty()
     )
 }
 
@@ -125,7 +154,15 @@ data class GistsUiState(
     val detailLoading: Boolean = false,
     val creating: Boolean = false,
     val message: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    val comments: List<GistComment> = emptyList(),
+    val commentsLoading: Boolean = false,
+    val commentsError: String? = null,
+    val postingComment: Boolean = false,
+    val starred: Boolean? = null,
+    val starBusy: Boolean = false,
+    val forkBusy: Boolean = false,
+    val currentLogin: String? = null
 )
 
 @HiltViewModel
@@ -142,7 +179,7 @@ class GistsViewModel @Inject constructor(
             401 -> "Sign in to GitHub to see your gists."
             403 -> "GitHub refused this (403). The signed-in account may not have gist permission; sign in again and allow gist access."
             404 -> "Not found (404)."
-            422 -> "GitHub rejected the gist (422). Check the filename and content."
+            422 -> "GitHub rejected this (422). You may not be able to fork your own gist, or the content was not accepted."
             else -> "GitHub error ${e.code()}: ${e.message()}"
         }
         else -> e.message ?: "Something went wrong."
@@ -158,19 +195,162 @@ class GistsViewModel @Inject constructor(
     }
 
     fun openDetail(gist: GistSummary) {
-        _state.update { it.copy(detail = gist, detailLoading = true, error = null) }
+        _state.update {
+            it.copy(
+                detail = gist, detailLoading = true, error = null,
+                comments = emptyList(), commentsError = null, starred = null
+            )
+        }
         viewModelScope.launch {
             runCatching { parseGistSummary(api.gist(gist.id)) }
                 .onSuccess { detail ->
-                    _state.update { it.copy(detailLoading = false, detail = detail ?: gist) }
+                    _state.update {
+                        if (it.detail?.id != gist.id) it
+                        else it.copy(detailLoading = false, detail = detail ?: gist)
+                    }
                 }
                 .onFailure { e ->
-                    _state.update { it.copy(detailLoading = false, error = friendly(e)) }
+                    _state.update {
+                        if (it.detail?.id != gist.id) it
+                        else it.copy(detailLoading = false, error = friendly(e))
+                    }
+                }
+        }
+        loadComments(gist.id)
+        loadStarState(gist.id)
+        if (_state.value.currentLogin == null) {
+            viewModelScope.launch {
+                runCatching { api.me().login }
+                    .onSuccess { login -> _state.update { it.copy(currentLogin = login) } }
+            }
+        }
+    }
+
+    fun closeDetail() = _state.update {
+        it.copy(detail = null, comments = emptyList(), commentsError = null, starred = null)
+    }
+
+    fun loadComments(gistId: String) {
+        _state.update { it.copy(commentsLoading = true, commentsError = null) }
+        viewModelScope.launch {
+            runCatching { api.gistComments(gistId).mapNotNull(::parseGistComment) }
+                .onSuccess { comments ->
+                    _state.update {
+                        if (it.detail?.id != gistId) it
+                        else it.copy(commentsLoading = false, comments = comments)
+                    }
+                }
+                .onFailure { e ->
+                    _state.update {
+                        if (it.detail?.id != gistId) it
+                        else it.copy(commentsLoading = false, commentsError = friendly(e))
+                    }
                 }
         }
     }
 
-    fun closeDetail() = _state.update { it.copy(detail = null) }
+    private fun loadStarState(gistId: String) {
+        viewModelScope.launch {
+            runCatching { api.isGistStarred(gistId) }
+                .onSuccess { response ->
+                    _state.update {
+                        if (it.detail?.id != gistId) it
+                        else when {
+                            response.isSuccessful -> it.copy(starred = true)
+                            response.code() == 404 -> it.copy(starred = false)
+                            else -> it.copy(starred = null, error = friendly(HttpException(response)))
+                        }
+                    }
+                }
+                .onFailure { e ->
+                    _state.update {
+                        if (it.detail?.id != gistId) it
+                        else it.copy(starred = null, error = friendly(e))
+                    }
+                }
+        }
+    }
+
+    fun toggleStar(gist: GistSummary) {
+        if (_state.value.starBusy) return
+        val wasStarred = _state.value.starred == true
+        _state.update { it.copy(starBusy = true, error = null, message = null) }
+        viewModelScope.launch {
+            runCatching {
+                val response = if (wasStarred) api.unstarGist(gist.id) else api.starGist(gist.id)
+                if (!response.isSuccessful) throw HttpException(response)
+            }.onSuccess {
+                _state.update {
+                    it.copy(
+                        starBusy = false,
+                        starred = !wasStarred,
+                        message = if (wasStarred) "Gist unstarred." else "Gist starred."
+                    )
+                }
+            }.onFailure { e ->
+                _state.update { it.copy(starBusy = false, error = friendly(e)) }
+            }
+        }
+    }
+
+    fun fork(gist: GistSummary) {
+        if (_state.value.forkBusy) return
+        _state.update { it.copy(forkBusy = true, error = null, message = null) }
+        viewModelScope.launch {
+            runCatching { parseGistSummary(api.forkGist(gist.id)) }
+                .onSuccess { forked ->
+                    _state.update {
+                        it.copy(
+                            forkBusy = false,
+                            message = "Gist forked to your account. It is now in your gists list.",
+                            gists = if (forked == null || it.gists.any { g -> g.id == forked.id }) it.gists
+                            else listOf(forked) + it.gists
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(forkBusy = false, error = friendly(e)) }
+                }
+        }
+    }
+
+    fun addComment(gist: GistSummary, body: String, onDone: () -> Unit) {
+        if (body.isBlank() || _state.value.postingComment) return
+        _state.update { it.copy(postingComment = true, error = null, message = null) }
+        viewModelScope.launch {
+            runCatching { parseGistComment(api.createGistComment(gist.id, buildGistCommentBody(body))) }
+                .onSuccess { comment ->
+                    _state.update {
+                        it.copy(
+                            postingComment = false,
+                            message = "Comment posted.",
+                            comments = if (comment == null) it.comments else it.comments + comment
+                        )
+                    }
+                    onDone()
+                    if (comment == null) loadComments(gist.id)
+                }
+                .onFailure { e ->
+                    _state.update { it.copy(postingComment = false, error = friendly(e)) }
+                }
+        }
+    }
+
+    fun deleteComment(gist: GistSummary, comment: GistComment) {
+        viewModelScope.launch {
+            runCatching {
+                val response = api.deleteGistComment(gist.id, comment.id)
+                if (!response.isSuccessful) throw HttpException(response)
+            }.onSuccess {
+                _state.update {
+                    it.copy(
+                        message = "Comment deleted.",
+                        comments = it.comments.filterNot { c -> c.id == comment.id }
+                    )
+                }
+            }.onFailure { e -> _state.update { it.copy(error = friendly(e)) } }
+        }
+    }
 
     fun create(description: String, filename: String, content: String, public: Boolean, onDone: () -> Unit) {
         if (filename.isBlank() || content.isBlank()) {
@@ -205,6 +385,8 @@ class GistsViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         detail = null,
+                        comments = emptyList(),
+                        starred = null,
                         message = "Gist deleted.",
                         gists = it.gists.filterNot { g -> g.id == gist.id }
                     )
@@ -247,6 +429,9 @@ fun GistsScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<GistSummary?>(null) }
+    var forkTarget by remember { mutableStateOf<GistSummary?>(null) }
+    var deleteCommentTarget by remember { mutableStateOf<GistComment?>(null) }
+    var commentDraft by rememberSaveable(state.detail?.id) { mutableStateOf("") }
     val visible = remember(state.gists, query) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) state.gists else state.gists.filter { gist ->
@@ -302,8 +487,11 @@ fun GistsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            (if (detail.public) "Public" else "Secret") +
-                                if (detail.updatedAt.isNotBlank()) " · Updated ${detail.updatedAt.take(10)}" else "",
+                            listOfNotNull(
+                                if (detail.public) "Public" else "Secret",
+                                detail.ownerLogin.takeIf { it.isNotBlank() }?.let { "@$it" },
+                                detail.updatedAt.takeIf { it.isNotBlank() }?.let { "Updated ${it.take(10)}" }
+                            ).joinToString(" · "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (state.detailLoading) CircularProgressIndicator()
@@ -316,6 +504,36 @@ fun GistsScreen(
                             }
                             OutlinedButton(onClick = { deleteTarget = detail }) {
                                 Text(tr("Delete gist"), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { viewModel.toggleStar(detail) },
+                                enabled = !state.starBusy
+                            ) {
+                                Icon(
+                                    if (state.starred == true) Icons.Default.Star else Icons.Default.StarBorder,
+                                    contentDescription = null,
+                                    tint = if (state.starred == true) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    tr(
+                                        when {
+                                            state.starBusy -> "Working…"
+                                            state.starred == true -> "Starred · Unstar"
+                                            state.starred == false -> "Star"
+                                            else -> "Star (state unknown)"
+                                        }
+                                    )
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { forkTarget = detail },
+                                enabled = !state.forkBusy
+                            ) {
+                                Icon(Icons.Default.CallSplit, contentDescription = null)
+                                Text(tr(if (state.forkBusy) "Forking…" else "Fork"))
                             }
                         }
                     }
@@ -347,6 +565,65 @@ fun GistsScreen(
                                     tr("Content could not be loaded here. Open on GitHub to read it."),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        }
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            tr("Comments") + " (${state.comments.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (state.commentsLoading) CircularProgressIndicator()
+                        state.commentsError?.let { commentsError ->
+                            Text(tr(commentsError), color = MaterialTheme.colorScheme.error)
+                            OutlinedButton(onClick = { viewModel.loadComments(detail.id) }) {
+                                Text(tr("Retry comments"))
+                            }
+                        }
+                        if (!state.commentsLoading && state.comments.isEmpty() && state.commentsError == null) {
+                            Text(
+                                tr("No comments yet."),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedTextField(
+                            value = commentDraft,
+                            onValueChange = { commentDraft = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            label = { Text(tr("Add a comment")) }
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.addComment(detail, commentDraft) { commentDraft = "" }
+                            },
+                            enabled = commentDraft.isNotBlank() && !state.postingComment,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(tr(if (state.postingComment) "Posting…" else "Post comment"))
+                        }
+                    }
+                }
+                items(state.comments, key = { it.id }) { comment ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "@${comment.authorLogin}" +
+                                    if (comment.createdAt.isNotBlank()) " · ${comment.createdAt.take(10)}" else "",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(comment.body)
+                            if (state.currentLogin != null &&
+                                comment.authorLogin.equals(state.currentLogin, ignoreCase = true)
+                            ) {
+                                OutlinedButton(onClick = { deleteCommentTarget = comment }) {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                    Text(tr("Delete my comment"), color = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                     }
@@ -428,6 +705,39 @@ fun GistsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+    forkTarget?.let { gist ->
+        AlertDialog(
+            onDismissRequest = { forkTarget = null },
+            title = { Text(tr("Fork this gist?")) },
+            text = { Text(tr("A copy of this gist will be created in your GitHub account.")) },
+            confirmButton = {
+                TextButton(onClick = { forkTarget = null; viewModel.fork(gist) }) {
+                    Text(tr("Fork"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { forkTarget = null }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+    deleteCommentTarget?.let { comment ->
+        AlertDialog(
+            onDismissRequest = { deleteCommentTarget = null },
+            title = { Text(tr("Delete this comment?")) },
+            text = { Text(tr("This deletes your comment on GitHub. It cannot be undone.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteCommentTarget = null
+                    state.detail?.let { viewModel.deleteComment(it, comment) }
+                }) {
+                    Text(tr("Delete"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCommentTarget = null }) { Text(tr("Cancel")) }
             }
         )
     }
