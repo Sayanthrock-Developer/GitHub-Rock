@@ -403,6 +403,10 @@ class TrackedAppsViewModel @Inject constructor(
                     DownloadEnqueueResult.InvalidUrl -> {
                         _message.value = "This release has no valid APK download URL."
                     }
+                    is DownloadEnqueueResult.NotEnoughStorage -> {
+                        _message.value = "Not enough storage for ${app.repository}. " +
+                            "Free up space and tap Update again."
+                    }
                 }
             }
                 .onFailure { _message.value = it.message ?: "Could not queue this APK." }
@@ -484,6 +488,7 @@ class TrackedAppsViewModel @Inject constructor(
                         }
                         is DownloadEnqueueResult.AlreadyDownloaded -> alreadyReady++
                         DownloadEnqueueResult.InvalidUrl -> queueFailures++
+                        is DownloadEnqueueResult.NotEnoughStorage -> queueFailures++
                         null -> Unit
                     }
                 }
