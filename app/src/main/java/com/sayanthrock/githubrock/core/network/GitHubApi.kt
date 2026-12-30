@@ -156,6 +156,20 @@ interface GitHubRestApi {
     @GET("gists/{gistId}") suspend fun gist(@Path("gistId") gistId: String): JsonObject
     @POST("gists") suspend fun createGist(@Body body: JsonObject): JsonObject
     @DELETE("gists/{gistId}") suspend fun deleteGist(@Path("gistId") gistId: String): Response<Unit>
+    // GitHub Packages (read-only). package_type is required by the API and
+    // must be one of: npm, maven, rubygems, docker, nuget, container.
+    // Classic OAuth/PAT tokens need the read:packages scope; GitHub App and
+    // fine-grained tokens need the packages:read permission. Package names
+    // can contain "/" (scoped npm, container paths), so the name path
+    // segment stays URL-encoded (Retrofit encodes it by default).
+    @GET("user/packages") suspend fun userPackages(@Query("package_type") packageType: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("orgs/{org}/packages") suspend fun organizationPackages(@Path("org") org: String, @Query("package_type") packageType: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("user/packages/{packageType}/{packageName}") suspend fun userPackage(@Path("packageType") packageType: String, @Path("packageName") packageName: String): JsonObject
+    @GET("orgs/{org}/packages/{packageType}/{packageName}") suspend fun organizationPackage(@Path("org") org: String, @Path("packageType") packageType: String, @Path("packageName") packageName: String): JsonObject
+    @GET("user/packages/{packageType}/{packageName}/versions") suspend fun userPackageVersions(@Path("packageType") packageType: String, @Path("packageName") packageName: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("orgs/{org}/packages/{packageType}/{packageName}/versions") suspend fun organizationPackageVersions(@Path("org") org: String, @Path("packageType") packageType: String, @Path("packageName") packageName: String, @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): List<JsonObject>
+    @GET("user/packages/{packageType}/{packageName}/versions/{versionId}") suspend fun userPackageVersion(@Path("packageType") packageType: String, @Path("packageName") packageName: String, @Path("versionId") versionId: Long): JsonObject
+    @GET("orgs/{org}/packages/{packageType}/{packageName}/versions/{versionId}") suspend fun organizationPackageVersion(@Path("org") org: String, @Path("packageType") packageType: String, @Path("packageName") packageName: String, @Path("versionId") versionId: Long): JsonObject
     @GET("meta") suspend fun meta(): JsonObject
     @GET("emojis") suspend fun emojis(): JsonObject
     @GET("licenses/{key}") suspend fun license(@Path("key") key: String): JsonObject
