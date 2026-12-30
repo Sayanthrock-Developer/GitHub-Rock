@@ -1,6 +1,6 @@
 # GitHub API coverage in GitHub-Rock
 
-Checked 2026-12-10. GitHub only.
+Checked 2026-12-10, collaborators updated 2026-12-30. GitHub only.
 
 ## Already covered before this change
 
@@ -35,6 +35,21 @@ creation helpers (gitignore templates, licenses list).
 - Actions: artifacts list/delete, caches, secrets list (names only),
   variables list, rerun failed jobs.
 - Releases: release assets list.
+- Collaborators (repository screen, Collaborators section):
+  `GET /repos/{owner}/{repo}/collaborators` (list, push access needed),
+  `PUT /repos/{owner}/{repo}/collaborators/{username}` with
+  `permission` pull/triage/push/maintain/admin (add, invite or change;
+  201 = invitation sent, 204 = added/updated; admin access needed;
+  personal-account repositories accept only pull/push/admin),
+  `DELETE /repos/{owner}/{repo}/collaborators/{username}` (remove, after
+  confirmation), `GET /repos/{owner}/{repo}/invitations` (pending list)
+  and `DELETE /repos/{owner}/{repo}/invitations/{invitation_id}` (cancel,
+  after confirmation). A GitHub refusal is shown plainly; nothing is
+  reported as done unless GitHub confirmed it.
+- Repository Insights: traffic views/clones (14 days), popular paths and
+  popular referrers (`GET /repos/{owner}/{repo}/traffic/...`, push access
+  required — refusal is shown honestly, never as invented zeroes), plus
+  contributors.
 
 These use the Sayanth Rock Mobile GitHub App permissions already granted on
 the public registration where applicable. Responses are exposed as JSON at

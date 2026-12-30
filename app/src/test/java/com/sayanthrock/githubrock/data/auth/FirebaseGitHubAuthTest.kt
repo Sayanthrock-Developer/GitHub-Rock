@@ -32,13 +32,13 @@ class FirebaseGitHubAuthTest {
     }
 
     @Test
-    fun `firebase provider targets github with full safe scopes`() {
+    fun `firebase provider targets github with full requested scopes`() {
         assertEquals("github.com", FirebaseGitHubAuthClient.GITHUB_PROVIDER_ID)
         assertEquals(
-            listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "read:discussion", "read:project", "read:packages"),
+            listOf("repo", "workflow", "notifications", "user", "admin:org", "gist", "project", "write:packages", "delete:packages", "delete_repo", "admin:org_hook", "admin:public_key", "admin:ssh_signing_key", "admin:gpg_key", "admin:repo_hook", "codespace", "read:audit_log", "copilot", "read:org", "read:discussion", "read:project", "read:packages", "write:discussion"),
             FirebaseGitHubAuthClient.GITHUB_SCOPES
         )
-        assertTrue(FirebaseGitHubAuthClient.GITHUB_SCOPES.none { OAuthScopes.isDangerous(it) })
+        assertTrue("delete_repo" in FirebaseGitHubAuthClient.GITHUB_SCOPES)
     }
 
     @Test

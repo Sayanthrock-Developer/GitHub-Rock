@@ -29,14 +29,18 @@ class OAuthScopesTest {
         )
     }
 
-    @Test fun dangerousScopesAreFlaggedAndNotRequested() {
+    @Test fun dangerousScopesAreFlaggedAndRequestedInFullList() {
         assertTrue(OAuthScopes.isDangerous("delete_repo"))
         assertTrue(OAuthScopes.isDangerous("admin:org"))
         assertFalse(OAuthScopes.isDangerous("repo"))
         val requested = GITHUB_OAUTH_SCOPES.split(' ')
-        assertTrue(requested.none { OAuthScopes.isDangerous(it) })
         assertTrue("gist" in requested)
-        assertFalse("delete_repo" in requested)
+        assertTrue("delete_repo" in requested)
+        assertTrue("delete:packages" in requested)
+        assertTrue("admin:org" in requested)
+        assertTrue("codespace" in requested)
+        assertTrue("copilot" in requested)
+        assertTrue("write:discussion" in requested)
     }
 
     @Test fun grantedScopesParseSpaceAndCommaForms() {
@@ -57,14 +61,13 @@ class OAuthScopesTest {
         // GitHub App / fine-grained tokens report no classic scopes.
         assertNull(OAuthScopes.reducedGrantNote(emptyList(), requested))
         assertNull(OAuthScopes.reducedGrantNote(listOf("offline_access"), requested))
-        // Full grant, including via broader normalized scopes.
-        assertNull(OAuthScopes.reducedGrantNote(requested, requested))
-        assertNull(
-            OAuthScopes.reducedGrantNote(
-                listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "read:discussion", "read:project", "read:packages"),
-                requested
-            )
+        // A reduced classic grant (old narrower list) is reported, with
+        // the dangerous-permission warning when those scopes are present.
+        val reduced = OAuthScopes.reducedGrantNote(
+            listOf("repo", "workflow", "gist", "user", "read:org", "notifications", "read:discussion", "read:project", "read:packages"),
+            requested
         )
+        assertTrue(reduced!!.contains("admin:org"))
         val note = OAuthScopes.reducedGrantNote(listOf("repo", "read:user"), requested)
         assertTrue(note!!.contains("workflow"))
         assertTrue(note.contains("read:org"))

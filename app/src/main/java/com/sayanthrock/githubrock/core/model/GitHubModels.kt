@@ -29,11 +29,35 @@ data class GitHubUser(
 data class GitHubContributionDay(val date: String, val count: Int, val level: String)
 data class GitHubOrganization(val login: String, val name: String? = null, val avatarUrl: String = "", val url: String = "")
 data class GitHubSocialAccount(val displayName: String, val provider: String, val url: String)
+data class GitHubUserStatus(
+    val emoji: String? = null,
+    val message: String? = null,
+    val limitedAvailability: Boolean = false,
+    val expiresAt: String? = null
+) {
+    val isSet: Boolean get() = !emoji.isNullOrBlank() || !message.isNullOrBlank() || limitedAvailability
+}
+
+data class GitHubPinnedRepository(
+    val nodeId: String,
+    val name: String,
+    val nameWithOwner: String,
+    val description: String? = null,
+    val url: String = "",
+    val isPrivate: Boolean = false,
+    val stars: Int = 0,
+    val language: String? = null
+)
+
 data class GitHubProfileDetails(
     val pronouns: String? = null, val contributionsLastYear: Int? = null,
     val contributionDays: List<GitHubContributionDay> = emptyList(),
     val organizations: List<GitHubOrganization> = emptyList(), val organizationCount: Int = 0,
-    val socialAccounts: List<GitHubSocialAccount> = emptyList(), val highlights: List<String> = emptyList()
+    val socialAccounts: List<GitHubSocialAccount> = emptyList(), val highlights: List<String> = emptyList(),
+    val status: GitHubUserStatus? = null,
+    val pinnedRepositories: List<GitHubPinnedRepository> = emptyList(),
+    val viewerCanChangePinnedItems: Boolean = false,
+    val pinnedItemsRemaining: Int = 0
 ) { val orcid: GitHubSocialAccount? get() = socialAccounts.firstOrNull { it.url.contains("orcid.org/", ignoreCase = true) } }
 data class GitHubProfileSnapshot(val profile: GitHubUser, val details: GitHubProfileDetails? = null)
 data class DashboardPayload(
@@ -41,7 +65,7 @@ data class DashboardPayload(
     val rateLimit: RateLimit?,
     val repositories: List<GitHubRepositoryModel>
 )
-@Serializable data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String = "")
+@Serializable data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String = "", val type: String = "")
 @Serializable data class GitHubRepositoryModel(
     val id: Long, val name: String, @SerialName("full_name") val fullName: String, val owner: Owner,
     val description: String? = null, val private: Boolean = false, val fork: Boolean = false,
@@ -60,7 +84,9 @@ data class DashboardPayload(
     val license: RepositoryLicense? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("pushed_at") val pushedAt: String? = null,
-    @Transient val previewImageUrl: String? = null
+    @Transient val previewImageUrl: String? = null,
+    /** Viewer permission when GitHub reports it; null = not reported. */
+    val permissions: RepositoryPermissions? = null
 ) {
     /** Real watchers; GitHub's watchers_count mirrors stars on old payloads. */
     val watchers: Int get() = if (subscribersCount > 0) subscribersCount else watchersCount
@@ -84,11 +110,14 @@ data class DashboardPayload(
 @Serializable data class Milestone(val number: Int, val title: String, val state: String = "open")
 @Serializable data class IssueReactionSummary(@SerialName("+1") val plusOne: Int = 0, @SerialName("-1") val minusOne: Int = 0, val laugh: Int = 0, val hooray: Int = 0, val confused: Int = 0, val heart: Int = 0, val rocket: Int = 0, val eyes: Int = 0)
 @Serializable data class IssueReaction(val id: Long = 0, val content: String = "")
-@Serializable data class PullRequestSummary(val id: Long, val number: Int, val title: String, val state: String, val draft: Boolean = false, val user: Owner, val merged: Boolean? = null, val updatedAt: String = "")
+@Serializable data class PullRequestSummary(val id: Long, @SerialName("node_id") val nodeId: String = "", val number: Int, val title: String, val state: String, val draft: Boolean = false, val user: Owner, val merged: Boolean? = null, val updatedAt: String = "", @SerialName("auto_merge") val autoMerge: PullRequestAutoMerge? = null)
+
+/** Real auto-merge state from GitHub REST (`auto_merge`); null means auto-merge is off. */
+@Serializable data class PullRequestAutoMerge(@SerialName("merge_method") val mergeMethod: String = "")
 
 @Serializable
 data class PullRequestDetail(
-    val id: Long, val number: Int, val title: String, val state: String, val body: String? = null,
+    val id: Long, @SerialName("node_id") val nodeId: String = "", val number: Int, val title: String, val state: String, val body: String? = null,
     val draft: Boolean = false, val merged: Boolean = false, @SerialName("mergeable") val mergeable: Boolean? = null,
     @SerialName("mergeable_state") val mergeableState: String? = null, @SerialName("html_url") val htmlUrl: String = "",
     @SerialName("created_at") val createdAt: String = "", @SerialName("updated_at") val updatedAt: String = "",
@@ -96,7 +125,8 @@ data class PullRequestDetail(
     val requestedReviewers: List<Owner> = emptyList(), val labels: List<GitHubLabel> = emptyList(),
     val head: PullRequestBranch, val base: PullRequestBranch, @SerialName("commits") val commitCount: Int = 0,
     @SerialName("changed_files") val changedFiles: Int = 0, @SerialName("additions") val additions: Int = 0,
-    @SerialName("deletions") val deletions: Int = 0
+    @SerialName("deletions") val deletions: Int = 0,
+    @SerialName("auto_merge") val autoMerge: PullRequestAutoMerge? = null
 )
 @Serializable data class PullRequestBranch(val label: String = "", val ref: String = "", val sha: String = "", val repo: GitHubRepositoryModel? = null)
 @Serializable data class Workflow(val id: Long, val name: String, val path: String, val state: String)

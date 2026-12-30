@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class RepoSection(val title: String) { Overview("Overview"), Code("Code"), Issues("Issues"), Pulls("Pull Requests"), Actions("Actions"), Releases("Releases"), Security("Security") }
+enum class RepoSection(val title: String) { Overview("Overview"), Code("Code"), Issues("Issues"), Pulls("Pull Requests"), Actions("Actions"), Releases("Releases"), Collaborators("Collaborators"), Security("Security"), Insights("Insights") }
 
 data class RepositoryDetailState(
     val section: RepoSection = RepoSection.Overview,
@@ -51,7 +51,15 @@ data class RepositoryDetailState(
     val createdFork: GitHubRepositoryModel? = null,
     val jobLog: String? = null,
     val hashAlgorithm: RepositoryHashAlgorithm? = null,
-    val hashAlgorithmLoaded: Boolean = false
+    val hashAlgorithmLoaded: Boolean = false,
+    val collaborators: List<RepositoryCollaborator> = emptyList(),
+    val collaboratorInvitations: List<RepositoryInvitation> = emptyList(),
+    val collaboratorInvitationsError: String? = null,
+    val collaboratorsBusy: Boolean = false,
+    /** True/false when GitHub reported it; null = unknown, GitHub decides. */
+    val viewerIsAdmin: Boolean? = null,
+    val repositoryOwnerType: String? = null,
+    val insights: RepositoryInsights? = null
 )
 
 data class FileEditorState(
@@ -337,7 +345,7 @@ class RepositoryDetailViewModel @Inject constructor(
 
     private fun requireSignedIn(): Boolean {
         val signedIn = !tokenStore.guestMode() && tokenStore.read() != null
-        if (!signedIn) _state.update { it.copy(error = "Guest mode is read-only. Sign in with GitHub to edit or delete files.") }
+        if (!signedIn) _state.update { it.copy(error = "Guest mode is read-only. Sign in with GitHub to make changes.") }
         return signedIn
     }
 
@@ -352,6 +360,43 @@ class RepositoryDetailViewModel @Inject constructor(
                 if (result.merged) load(RepoSection.Pulls)
             }
             .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to merge pull request") } }
+        _state.update { it.copy(loading = false) }
+    }
+
+    fun setPullDraft(number: Int, draft: Boolean) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching { repository.setPullRequestDraft(owner, repo, number, draft) }
+            .onSuccess {
+                _state.update {
+                    it.copy(
+                        message = if (draft) "Pull request #$number converted to draft"
+                        else "Pull request #$number marked ready for review"
+                    )
+                }
+                load(RepoSection.Pulls)
+            }
+            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to change the draft state") } }
+        _state.update { it.copy(loading = false) }
+    }
+
+    fun setPullAutoMerge(number: Int, enabled: Boolean, method: String = "merge") = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        _state.update { it.copy(loading = true, error = null, message = null) }
+        runCatching { repository.setPullRequestAutoMerge(owner, repo, number, enabled, method) }
+            .onSuccess { updated ->
+                _state.update {
+                    it.copy(
+                        message = when {
+                            updated.merged -> "Auto-merge merged pull request #$number"
+                            enabled -> "Auto-merge is on for #$number. GitHub merges when every requirement passes."
+                            else -> "Auto-merge is off for #$number"
+                        }
+                    )
+                }
+                load(RepoSection.Pulls)
+            }
+            .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to change auto-merge") } }
         _state.update { it.copy(loading = false) }
     }
 
@@ -657,6 +702,116 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = false) }
     }
 
+    private fun applyCollaborators(snapshot: CollaboratorsSnapshot) {
+        _state.update {
+            it.copy(
+                collaborators = snapshot.collaborators,
+                collaboratorInvitations = snapshot.invitations,
+                collaboratorInvitationsError = snapshot.invitationsError,
+                viewerIsAdmin = snapshot.viewerIsAdmin,
+                repositoryOwnerType = snapshot.ownerType
+            )
+        }
+    }
+
+    /** Reload after a change so the list shows what GitHub actually stored. */
+    private suspend fun refreshCollaborators() {
+        runCatching { repository.collaborators(owner, repo) }
+            .onSuccess { applyCollaborators(it) }
+    }
+
+    /**
+     * Invite/add a collaborator, or change an existing one's permission.
+     * Explicit user action only. The message says honestly whether GitHub
+     * sent an invitation or added/updated them immediately.
+     */
+    fun addOrUpdateCollaborator(
+        username: String,
+        permission: CollaboratorPermission,
+        onResult: (Boolean) -> Unit = {}
+    ) = viewModelScope.launch {
+        if (!requireSignedIn()) {
+            onResult(false)
+            return@launch
+        }
+        val login = username.trim()
+        if (!CollaboratorPolicy.isValidUsername(login)) {
+            _state.update { it.copy(error = "Enter a valid GitHub username.") }
+            onResult(false)
+            return@launch
+        }
+        if (_state.value.collaboratorsBusy) {
+            onResult(false)
+            return@launch
+        }
+        _state.update { it.copy(collaboratorsBusy = true, error = null, message = null) }
+        try {
+            val outcome = repository.addOrUpdateCollaborator(owner, repo, login, permission)
+            refreshCollaborators()
+            _state.update {
+                it.copy(
+                    message = when (outcome) {
+                        CollaboratorAddOutcome.InvitationSent ->
+                            "Invitation sent to @$login with ${permission.label} access. " +
+                                "They become a collaborator after accepting it."
+                        CollaboratorAddOutcome.AddedOrUpdated ->
+                            "@$login now has ${permission.label} access to this repository."
+                    }
+                )
+            }
+            onResult(true)
+        } catch (error: Throwable) {
+            _state.update {
+                it.copy(error = error.message ?: "GitHub could not add @$login. Nothing was changed.")
+            }
+            onResult(false)
+        }
+        _state.update { it.copy(collaboratorsBusy = false) }
+    }
+
+    /** Remove a collaborator; the UI asks for confirmation first. */
+    fun removeCollaborator(username: String) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        if (_state.value.collaboratorsBusy) return@launch
+        _state.update { it.copy(collaboratorsBusy = true, error = null, message = null) }
+        try {
+            repository.removeCollaborator(owner, repo, username)
+            refreshCollaborators()
+            _state.update { it.copy(message = "@${username.trim()} was removed as a collaborator.") }
+        } catch (error: Throwable) {
+            _state.update {
+                it.copy(error = error.message ?: "GitHub could not remove @${username.trim()}. Nothing was changed.")
+            }
+        }
+        _state.update { it.copy(collaboratorsBusy = false) }
+    }
+
+    /** Cancel a pending invitation; the UI asks for confirmation first. */
+    fun cancelCollaboratorInvitation(invitation: RepositoryInvitation) = viewModelScope.launch {
+        if (!requireSignedIn()) return@launch
+        if (_state.value.collaboratorsBusy) return@launch
+        _state.update { it.copy(collaboratorsBusy = true, error = null, message = null) }
+        try {
+            repository.cancelRepositoryInvitation(owner, repo, invitation.id)
+            refreshCollaborators()
+            val login = invitation.invitee?.login?.takeIf(String::isNotBlank)
+            _state.update {
+                it.copy(
+                    message = if (login != null) {
+                        "Invitation to @$login was cancelled."
+                    } else {
+                        "Invitation was cancelled."
+                    }
+                )
+            }
+        } catch (error: Throwable) {
+            _state.update {
+                it.copy(error = error.message ?: "GitHub could not cancel that invitation. Nothing was changed.")
+            }
+        }
+        _state.update { it.copy(collaboratorsBusy = false) }
+    }
+
     fun loadPullReviews(pullNumber: Int) = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null, pullReviews = emptyList()) }
         runCatching { repository.pullReviews(owner, repo, pullNumber) }
@@ -765,6 +920,10 @@ class RepositoryDetailViewModel @Inject constructor(
                         // failure only leaves the default branch selectable.
                         branches = runCatching { repository.branches(owner, repo) }.getOrDefault(it.branches)
                     )
+                }
+                RepoSection.Collaborators -> applyCollaborators(repository.collaborators(owner, repo))
+                RepoSection.Insights -> _state.update {
+                    it.copy(insights = repository.repositoryInsights(owner, repo))
                 }
                 RepoSection.Security -> {
                     val advisories = repository.securityAdvisories(owner, repo)
