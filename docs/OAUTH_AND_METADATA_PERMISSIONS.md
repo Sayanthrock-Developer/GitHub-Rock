@@ -18,17 +18,11 @@ POST bodies (fixed in the user-to-server audit).
   `scope=offline_access`, PKCE challenge, `prompt=select_account`);
   callback parsing is strict, state is constant-time checked, pending
   callbacks expire after 10 minutes, duplicates are ignored.
-- Classic OAuth fallback requests every scope GitHub Rock can
-  genuinely use (`repo`, `workflow`, `gist`, `user`, `read:org`,
-  `notifications`, `read:discussion`, `project`, `read:packages`);
-  `user` includes `read:user`/`user:email`/`user:follow`. Discussions and
-  packages are list/open only, so read scopes are enough for them; the
-  `project` scope (which includes `read:project`) is required for Projects
-  board editing (Status moves, adding issues/pull requests, draft items).
-  Existing sign-ins with only `read:project` can read boards but GitHub
-  will reject board edits until the user signs in again. `delete_repo`/`admin:*` are never
-  requested, so repository deletion and admin-only controls stay on
-  GitHub itself. A saved account whose session expires or is revoked
+- Classic OAuth fallback requests the full classic permission list at
+  the owner's explicit request (2026-12-30): `repo`, `workflow`, `notifications`, `user`, `admin:org`, `gist`, `project`, `write:packages`, `delete:packages`, `delete_repo`, `admin:org_hook`, `admin:public_key`, `admin:ssh_signing_key`, `admin:gpg_key`, `admin:repo_hook`, `codespace`, `read:audit_log`, `copilot`, plus narrower `read:org`, `read:discussion`, `read:project`, `read:packages`.
+  This includes dangerous `delete_repo`/`delete:packages`/`admin:*`
+  scopes (including `project`, required for Projects board editing); the user approves or reduces them on GitHub's permission
+  screen and can revoke them there. A saved account whose session expires or is revoked
   is kept for sign-in again; only explicit logout/remove deletes it.
 - Expiring tokens refresh single-flight with rotation; a refresh is
   never retried on a second path, so there is no refresh loop.
@@ -68,7 +62,7 @@ POST bodies (fixed in the user-to-server audit).
 Required for GitHub-Rock features: metadata read (mandatory);
 contents, issues, pull requests, Actions, workflows, checks, commit
 statuses, deployments and Pages write; discussions, packages and
-repository/organization projects write (board editing); members
+repository/organization projects write (Projects board editing; registration must change from read to write and users approve again); members
 read; profile, email addresses, followers, starring, watching, gists,
 blocking write. Everything else on the current registration
 (enterprise, SCIM, billing, Codespaces admin, etc.) is optional for
@@ -89,8 +83,10 @@ organization installations", `admin:*`, or `delete_repo`.
 
 ## Third-party authorization screens
 
-GitHub Rock / Sayanth Rock Mobile must never ask for `delete_repo`,
-`delete:packages`, or `admin:*`. If an authorization screen for another
+The Sayanth Rock Mobile GitHub App registration must never add
+"Enterprise organization installations". Classic OAuth sign-in now
+requests the full list above at the owner's explicit request. If an
+authorization screen for another
 app (for example a third-party GitHub client) asks for full control,
 repository deletion, organization/keys/hooks/Codespaces/Copilot admin, or
 similar broad access, tap **Cancel** unless that exact app and access are
