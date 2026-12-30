@@ -92,6 +92,7 @@ private const val ADVANCED_INSTALLER_ROUTE = "advanced-installer"
 private const val CUSTOM_PROPERTIES_ROUTE = "custom-properties"
 private const val TRANSLATOR_ROUTE = "translator-settings"
 private const val MARKET_ROUTE = "market/{packageId}"
+private const val UNIFIED_SEARCH_ROUTE = "search?query={query}"
 
 /**
  * Bottom-bar destinations. Switching between them is a lateral move, so a quick
@@ -276,7 +277,24 @@ fun MainNavigationV2(
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::safeNavigateUp,
                 onOpenInstallableApps = { navController.safeNavigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
                 onOpenCollections = { navController.safeNavigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
-                onOpenCompare = { navController.safeNavigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } }) }
+                onOpenCompare = { navController.safeNavigate(REPOSITORY_COMPARE_ROUTE) { launchSingleTop = true } },
+                onOpenUnifiedSearch = { navController.safeNavigate("search") { launchSingleTop = true } }) }
+            composable(
+                UNIFIED_SEARCH_ROUTE,
+                arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
+                deepLinks = listOf(navDeepLink { uriPattern = "githubrock://search" })
+            ) { entry ->
+                UnifiedSearchScreen(
+                    initialQuery = entry.arguments?.getString("query").orEmpty(),
+                    onBack = navController::safeNavigateUp,
+                    onOpenRepository = openRepo,
+                    onOpenOwner = { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
+                    onOpenRepoSection = { owner, repo, section ->
+                        navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}") { launchSingleTop = true }
+                    },
+                    currentLogin = state.profile?.login
+                )
+            }
             composable(REPOSITORY_COMPARE_ROUTE) {
                 RepositoryCompareScreen(
                     onBack = navController::safeNavigateUp,
@@ -416,6 +434,13 @@ fun MainNavigationV2(
             composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::safeNavigateUp) }
             composable("repo/{owner}/{repo}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}" }, navDeepLink { uriPattern = "https://github.com/{owner}/{repo}" })) { e ->
                 RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::safeNavigateUp)
+            }
+            composable("repo/{owner}/{repo}/{section}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}/{section}" })) { e ->
+                RepositoryHubScreen(
+                    buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") },
+                    navController::safeNavigateUp,
+                    initialSectionName = e.arguments?.getString("section")
+                )
             }
             composable("build/{owner}/{repo}/{runId}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://build/{owner}/{repo}/{runId}" })) { e ->
                 BuildsScreen(mode, buildRepositories, state.workflowRuns, selectBuildRepository, onOpenRepository = openRepo,

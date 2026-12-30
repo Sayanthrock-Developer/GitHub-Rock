@@ -121,25 +121,17 @@ private data class SetupPalette(
     val accent: Color
 )
 
-private fun setupPalette(dark: Boolean, amoled: Boolean): SetupPalette = if (dark) {
-    SetupPalette(
-        background = if (amoled) Color.Black else Color(0xFF0B0D10),
-        secondary = Color(0xFF111418),
-        surface = Color(0xFF191D22),
-        border = Color(0xFF30363D),
-        primaryText = Color.White,
-        secondaryText = Color(0xFF9AA4B2),
-        accent = Color(0xFF2F81F7)
-    )
-} else {
-    SetupPalette(
-        background = Color(0xFFF6F8FA),
-        secondary = Color.White,
-        surface = Color.White,
-        border = Color(0xFFD0D7DE),
-        primaryText = Color(0xFF1F2328),
-        secondaryText = Color(0xFF59636E),
-        accent = Color(0xFF0969DA)
+@Composable
+private fun setupPalette(dark: Boolean, amoled: Boolean): SetupPalette {
+    val scheme = MaterialTheme.colorScheme
+    return SetupPalette(
+        background = if (amoled && dark) Color.Black else scheme.background,
+        secondary = scheme.surfaceContainerLow,
+        surface = scheme.surfaceContainer,
+        border = scheme.outlineVariant,
+        primaryText = scheme.onBackground,
+        secondaryText = scheme.onSurfaceVariant,
+        accent = scheme.primary
     )
 }
 

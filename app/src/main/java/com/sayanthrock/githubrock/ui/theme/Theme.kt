@@ -31,6 +31,8 @@ import com.sayanthrock.githubrock.ui.layout.adaptiveFontScale
 import kotlin.math.pow
 
 val LocalRemoteImagesEnabled = staticCompositionLocalOf { true }
+val LocalRemoteImageShape = staticCompositionLocalOf { RemoteImageShape.Rounded }
+val LocalRemoteImagePlaceholder = staticCompositionLocalOf { RemoteImagePlaceholder.Initials }
 val LocalLoadingStyle = staticCompositionLocalOf { LoadingStyle.Spinner }
 val LocalLoadingStyleByLocation = staticCompositionLocalOf<Map<LoadingLocation, LoadingStyle>> { emptyMap() }
 
@@ -313,7 +315,7 @@ internal fun Float.safeFinite(default: Float, min: Float, max: Float): Float = i
 private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.14f }
 
 @Composable
-fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.ExtraRounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.GlassCanvas, glowAnimated: Boolean = true, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.LiquidGlass, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, content: @Composable () -> Unit) {
+fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.ExtraRounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Medium, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.GlassCanvas, glowAnimated: Boolean = true, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.LiquidGlass, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -396,6 +398,8 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         // inherits the correct foreground for the active theme.
         LocalContentColor provides colors.onBackground,
         LocalRemoteImagesEnabled provides showImages,
+        LocalRemoteImageShape provides remoteImageShape,
+        LocalRemoteImagePlaceholder provides remoteImagePlaceholder,
         LocalLoadingStyle provides loadingStyle,
         LocalLoadingStyleByLocation provides loadingStyleByLocation,
         LocalReduceMotion provides reduceMotion,

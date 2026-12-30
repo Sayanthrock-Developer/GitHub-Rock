@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.onFocusChanged
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -167,6 +171,7 @@ fun HomeScreen(
     var selectedPlatformName by rememberSaveable { mutableStateOf(HomePlatform.All.name) }
     var selectedCategoryName by rememberSaveable { mutableStateOf(HomeCategory.All.name) }
     var selectedSortName by rememberSaveable { mutableStateOf(HomeSort.Updated.name) }
+    var showMyRepositories by rememberSaveable { mutableStateOf(false) }
     var showPlatformSheet by rememberSaveable { mutableStateOf(false) }
     var hiddenRepositoryName by rememberSaveable { mutableStateOf<String?>(null) }
     val hiddenRepositories by visibilityViewModel.hiddenRepositories.collectAsState()
@@ -187,15 +192,26 @@ fun HomeScreen(
         selectedCategory,
         selectedSort,
         hiddenRepositories,
+        showMyRepositories,
+        currentLogin,
     ) {
         homeRepositoryFeed(
             repositories = repositories,
             platform = selectedPlatform,
             category = selectedCategory,
             sort = selectedSort,
-        ).filterNot { repository ->
+        ).filter { repository ->
+            if (showMyRepositories) {
+                currentLogin != null && repository.owner.login.equals(currentLogin, ignoreCase = true)
+            } else {
+                !repository.private
+            }
+        }.filterNot { repository ->
             hiddenRepositories.any { it.equals(repository.fullName, ignoreCase = true) }
         }
+    }
+    val featuredRepositories = remember(visibleRepositories) {
+        visibleRepositories.sortedByDescending { it.stars }.take(5)
     }
 
     PullToRefreshBox(
@@ -257,6 +273,27 @@ fun HomeScreen(
                         selected = selectedCategory,
                         onSelected = { selectedCategoryName = it.name },
                     )
+                }
+            }
+
+            item {
+                RockReveal(2) {
+                    HomeMyPublicToggle(
+                        showMy = showMyRepositories,
+                        onShowMy = { showMyRepositories = it },
+                    )
+                }
+            }
+
+            if (featuredRepositories.size > 1) {
+                item {
+                    RockReveal(3) {
+                        HomeFeaturedCarousel(
+                            repositories = featuredRepositories,
+                            currentLogin = currentLogin,
+                            onOpenRepo = onOpenRepo,
+                        )
+                    }
                 }
             }
 
@@ -895,4 +932,105 @@ private fun SelfOwnedBadge() {
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(18.dp),
     )
+}
+
+/** One segmented toggle: My repositories on one side, Public (everyone) on the other. */
+@Composable
+private fun HomeMyPublicToggle(showMy: Boolean, onShowMy: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(percent = 50))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(percent = 50))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for ((isMy, label) in listOf(true to "My repositories", false to "Public repositories")) {
+            val selected = showMy == isMy
+            Surface(
+                onClick = { onShowMy(isMy) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(percent = 50),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Text(
+                    tr(label),
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Featured repositories side-slide automatically like a cinema carousel.
+ * Touch/swipe pauses it; system reduced-motion (animator scale 0) disables
+ * auto-advance. Manual swipe always works.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeFeaturedCarousel(
+    repositories: List<GitHubRepositoryModel>,
+    currentLogin: String?,
+    onOpenRepo: (GitHubRepositoryModel) -> Unit,
+) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+    val pagerState = rememberPagerState(pageCount = { repositories.size })
+    LaunchedEffect(pagerState, repositories.size, reducedMotion) {
+        if (reducedMotion || repositories.size < 2) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(4000)
+            if (!pagerState.isScrollInProgress) {
+                val next = (pagerState.currentPage + 1) % repositories.size
+                pagerState.animateScrollToPage(next)
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr("Featured"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth(),
+            pageSpacing = 12.dp,
+        ) { page ->
+            DiscoveryRepositoryCard(
+                repository = repositories[page],
+                currentLogin = currentLogin,
+                rank = page + 1,
+                onClick = { onOpenRepo(repositories[page]) },
+                onLongClick = {},
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            for (index in repositories.indices) {
+                Box(
+                    Modifier.padding(horizontal = 3.dp)
+                        .size(width = if (index == pagerState.currentPage) 18.dp else 7.dp, height = 7.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(
+                            if (index == pagerState.currentPage) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant
+                        )
+                )
+            }
+        }
+    }
 }

@@ -284,6 +284,29 @@ fun GitHubSettingsScreen(
                     SettingsRow(RockIcon.Notifications, "Notification preferences", "Manage app notifications, alerts, and announcements in-app") {
                         onOpenNotifications()
                     }
+                    StandardSettingsDivider()
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(tr("Background checks"), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            tr("GitHub Rock checks about every 15 minutes in the background (Android minimum). It is not instant push: Android battery saving can delay it. GitHub notification checks use your signed-in account and its API limits."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (NotificationPermission.isIgnoringBatteryOptimizations(context)) {
+                            Text(
+                                tr("Battery optimisation is off for GitHub Rock, so background checks can run on time."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            TextButton(onClick = { NotificationPermission.openBatterySettings(context) }) {
+                                Text(tr("Open battery settings"))
+                            }
+                        }
+                    }
                 }
             }
 

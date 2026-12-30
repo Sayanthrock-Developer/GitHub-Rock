@@ -39,9 +39,10 @@ internal fun adaptiveDensityScale(requestedScale: Float, screenWidthDp: Int): Fl
 internal fun adaptiveFontScale(requestedScale: Float, screenWidthDp: Int): Float {
     val safeRequested = if (requestedScale.isFinite()) requestedScale.coerceAtLeast(0.70f) else 1f
     val cap = when {
-        screenWidthDp in 1..320 -> 1.20f
-        screenWidthDp in 321..360 -> 1.30f
-        screenWidthDp in 361..430 -> 1.40f
+        screenWidthDp in 1..320 -> 1.15f
+        screenWidthDp in 321..360 -> 1.25f
+        screenWidthDp in 361..430 -> 1.35f
+        screenWidthDp in 431..600 -> 1.45f
         else -> 1.55f
     }
     return minOf(safeRequested, cap)
@@ -51,5 +52,6 @@ internal fun adaptiveFontScale(requestedScale: Float, screenWidthDp: Int): Float
 internal fun contentMaxWidthDp(screenWidthDp: Int, isTv: Boolean): Int = when {
     isTv -> 10000
     screenWidthDp > 840 -> 840
+    screenWidthDp > 600 -> 720
     else -> 10000
 }

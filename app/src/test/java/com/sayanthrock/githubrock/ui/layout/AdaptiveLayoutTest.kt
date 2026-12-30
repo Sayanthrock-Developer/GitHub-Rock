@@ -22,14 +22,15 @@ class AdaptiveLayoutTest {
     }
 
     @Test fun fontScaleIsCappedForFitButSmallTextIsPreserved() {
-        assertEquals(1.20f, adaptiveFontScale(1.51f, 320), 0.001f)
-        assertEquals(1.30f, adaptiveFontScale(1.51f, 360), 0.001f)
-        assertEquals(1.40f, adaptiveFontScale(1.51f, 412), 0.001f)
+        assertEquals(1.15f, adaptiveFontScale(1.51f, 320), 0.001f)
+        assertEquals(1.25f, adaptiveFontScale(1.51f, 360), 0.001f)
+        assertEquals(1.35f, adaptiveFontScale(1.51f, 412), 0.001f)
         assertEquals(0.90f, adaptiveFontScale(0.90f, 360), 0.001f)
     }
 
     @Test fun wideScreensCentreContent() {
         assertEquals(840, contentMaxWidthDp(1280, isTv = false))
+        assertEquals(720, contentMaxWidthDp(700, isTv = false))
         assertEquals(10000, contentMaxWidthDp(412, isTv = false))
         assertEquals(10000, contentMaxWidthDp(1920, isTv = true))
     }

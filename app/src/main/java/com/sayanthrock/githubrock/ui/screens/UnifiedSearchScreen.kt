@@ -144,8 +144,14 @@ class UnifiedSearchViewModel @Inject constructor(
     }
 
     private suspend fun search(targetPage: Int, append: Boolean, requestGeneration: Long) {
-        val query = _state.value.query.trim()
-        val kind = SearchKind.entries.firstOrNull { it.name == _state.value.kind } ?: SearchKind.All
+        val rawQuery = _state.value.query.trim()
+        // A pasted GitHub link / owner/repo searches that exact repository
+        // (same parser as Repositories search, #614) instead of sending the
+        // URL text to every search API, which returned nothing.
+        val exactRepo = parseRepositoryFullName(rawQuery)
+        val query = exactRepo?.let { "repo:$it" } ?: rawQuery
+        val kind = if (exactRepo != null) SearchKind.Repositories
+            else SearchKind.entries.firstOrNull { it.name == _state.value.kind } ?: SearchKind.All
         if (query.length < 2 || requestGeneration != generation) return
         page = targetPage
         _state.value = _state.value.copy(loading = !append, loadingMore = append, error = null, loadMoreError = null)
@@ -241,11 +247,16 @@ fun UnifiedSearchScreen(
     onBack: () -> Unit,
     onOpenRepository: (GitHubRepositoryModel) -> Unit,
     onOpenOwner: (String) -> Unit,
+    onOpenRepoSection: (String, String, String) -> Unit = { _, _, _ -> },
     currentLogin: String? = null,
+    initialQuery: String = "",
     viewModel: UnifiedSearchViewModel = hiltViewModel(),
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotBlank()) viewModel.submit(initialQuery)
+    }
     val history by viewModel.history.collectAsState()
     val hiddenRepositories by visibilityViewModel.hiddenRepositories.collectAsState()
     var hiddenRepositoryName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -318,6 +329,7 @@ fun UnifiedSearchScreen(
         state.error?.let {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(it, color = MaterialTheme.colorScheme.error)
+                Text(tr("Check your connection, or try a repository link like github.com/owner/repo."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = viewModel::retry) { Text(tr("Retry")) }
             }
             return@Column
@@ -363,7 +375,7 @@ fun UnifiedSearchScreen(
             if (state.code.isNotEmpty()) {
                 item { SectionTitle("Code") }
                 items(state.code, key = { "code-" + it.sha + "-" + it.path }) { item ->
-                    ResultCard({ item.htmlUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri) }) {
+                    ResultCard({ openNative(item.htmlUrl, "code", onOpenRepoSection, uriHandler) }) {
                         Text(item.name, fontWeight = FontWeight.Bold)
                         Text(item.path, style = MaterialTheme.typography.labelMedium)
                         item.repository?.fullName?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
@@ -372,11 +384,11 @@ fun UnifiedSearchScreen(
             }
             if (state.issues.isNotEmpty()) {
                 item { SectionTitle("Issues") }
-                items(state.issues, key = { "issue-" + it.id }) { item -> SearchIssueCard(item, "Issue", uriHandler) }
+                items(state.issues, key = { "issue-" + it.id }) { item -> SearchIssueCard(item, "Issue") { openNative(item.htmlUrl, "issues", onOpenRepoSection, uriHandler) } }
             }
             if (state.pullRequests.isNotEmpty()) {
                 item { SectionTitle("Pull requests") }
-                items(state.pullRequests, key = { "pr-" + it.id }) { item -> SearchIssueCard(item, "Pull request", uriHandler) }
+                items(state.pullRequests, key = { "pr-" + it.id }) { item -> SearchIssueCard(item, "Pull request") { openNative(item.htmlUrl, "pulls", onOpenRepoSection, uriHandler) } }
             }
             if (state.owners.isNotEmpty()) {
                 item { SectionTitle("Users") }
@@ -390,7 +402,7 @@ fun UnifiedSearchScreen(
             if (state.commits.isNotEmpty()) {
                 item { SectionTitle("Commits") }
                 items(state.commits, key = { "commit-" + it.sha }) { item ->
-                    ResultCard({ item.htmlUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri) }) {
+                    ResultCard({ openNative(item.htmlUrl, "code", onOpenRepoSection, uriHandler) }) {
                         Text(item.commit.message.lineSequence().firstOrNull().orEmpty(), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(item.sha.take(7) + (item.repository?.fullName?.let { " · " + it } ?: ""), style = MaterialTheme.typography.labelMedium)
                     }
@@ -454,8 +466,8 @@ private fun SearchRepositoryCard(
     }
 }
 
-@Composable private fun SearchIssueCard(item: IssueSearchItem, type: String, uriHandler: androidx.compose.ui.platform.UriHandler) {
-    ResultCard({ item.htmlUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri) }) {
+@Composable private fun SearchIssueCard(item: IssueSearchItem, type: String, onClick: () -> Unit) {
+    ResultCard(onClick) {
         Text("#" + item.number + " · " + item.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(type + " · " + item.user.login + " · " + item.state, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -470,4 +482,21 @@ private fun SelfOwnedBadge() {
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(18.dp),
     )
+}
+
+/** Opens a search result inside the app; browser only if the link has no owner/repo. */
+private fun openNative(
+    htmlUrl: String?,
+    section: String,
+    onOpenRepoSection: (String, String, String) -> Unit,
+    uriHandler: androidx.compose.ui.platform.UriHandler
+) {
+    val fullName = htmlUrl?.let { parseRepositoryFullName(it) }
+    val owner = fullName?.substringBefore('/')
+    val repo = fullName?.substringAfter('/')
+    if (!owner.isNullOrBlank() && !repo.isNullOrBlank()) {
+        onOpenRepoSection(owner, repo, section)
+    } else {
+        htmlUrl?.takeIf(String::isNotBlank)?.let(uriHandler::openUri)
+    }
 }

@@ -1,7 +1,9 @@
 package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.ui.icons.RockIcon
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -818,7 +820,12 @@ private fun RepositoryTag(label: String) {
 @Composable
 internal fun ProfilePersonCard(person: GitHubUser, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+                .clickable { onClick() }
+                .semantics { contentDescription = "Open ${person.login} profile" }
+        ) {
             AsyncImage(
                 model = person.avatarUrl,
                 contentDescription = "${person.login} profile picture",
@@ -832,6 +839,12 @@ internal fun ProfilePersonCard(person: GitHubUser, onClick: () -> Unit) {
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+            Icon(
+                RockIcon.ChevronRight.vector(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

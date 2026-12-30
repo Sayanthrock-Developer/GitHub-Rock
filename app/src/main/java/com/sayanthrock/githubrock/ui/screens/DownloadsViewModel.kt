@@ -216,6 +216,7 @@ class DownloadsViewModel @Inject constructor(
                             is com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.AlreadyDownloaded -> alreadyReady++
                             com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.AlreadyActive -> alreadyActive++
                             com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.InvalidUrl -> Unit
+                            is com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult.NotEnoughStorage -> Unit
                         }
                     }
                 }

@@ -183,7 +183,9 @@ class MainActivity : ComponentActivity() {
                 codeColorStyle = appearance.codeColorStyle,
                 logDisplayStyle = appearance.logDisplayStyle,
                 reduceMotion = appearance.reduceMotion || motionCapabilities.animationsDisabled,
-                showImages = appearance.showImages
+                showImages = appearance.showImages,
+                remoteImageShape = appearance.remoteImages.shape,
+                remoteImagePlaceholder = appearance.remoteImages.placeholder
             ) {
                 SideEffect {
                     // enableEdgeToEdge() owns transparent system bars. Only the icon appearance is

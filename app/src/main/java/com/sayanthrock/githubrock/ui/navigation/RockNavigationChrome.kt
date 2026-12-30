@@ -52,6 +52,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,7 +125,8 @@ fun RockNavigationChrome(
     modifier: Modifier = Modifier,
     profileBadgeCount: Int = 0,
     downloadsBadgeCount: Int = 0,
-    activeDownloadCount: Int = 0
+    activeDownloadCount: Int = 0,
+    compactOnScroll: Boolean = false
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val context = LocalContext.current
@@ -157,6 +160,34 @@ fun RockNavigationChrome(
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 }
         ) {
+        Column(
+            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.94f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(32.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            NavSearchRow(
+                compact = compactOnScroll,
+                reduceMotion = reduceMotion,
+                onSearch = {
+                    runCatching { navController.navigate("search") { launchSingleTop = true } }
+                },
+                onPlatform = { platform ->
+                    val query = when (platform) {
+                        "Android" -> "topic:android"
+                        "macOS" -> "topic:macos"
+                        "Windows" -> "topic:windows"
+                        "Linux" -> "topic:linux"
+                        else -> ""
+                    }
+                    val route = if (query.isBlank()) "search" else "search?query=" + android.net.Uri.encode(query)
+                    runCatching { navController.navigate(route) { launchSingleTop = true } }
+                }
+            )
         PremiumBottomBar(
             selectedRoute = selectedRoute,
             destinations = visibleDestinations,
@@ -171,6 +202,7 @@ fun RockNavigationChrome(
             onDestinationSelected = { navigateToTopLevel(navController, it, context) },
             modifier = Modifier.zIndex(10f)
         )
+        }
         }
     }
 }
@@ -710,3 +742,121 @@ private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: In
     else -> spring(stiffness = 480f, dampingRatio = 0.82f)
 }
 
+
+/**
+ * Search pill + platform dropdown above the nav icons, inside the same
+ * rounded bottom container (own implementation). Scrolling shrinks it;
+ * tapping search expands it with animation before opening search.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun NavSearchRow(
+    compact: Boolean,
+    reduceMotion: Boolean,
+    onSearch: () -> Unit,
+    onPlatform: (String) -> Unit
+) {
+    var platform by remember { mutableStateOf("All") }
+    var expanded by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
+    val rowHeight by animateDpAsState(
+        targetValue = when {
+            expanded -> 60.dp
+            compact -> 42.dp
+            else -> 52.dp
+        },
+        animationSpec = tween(if (reduceMotion) 0 else 260),
+        label = "nav-search-height"
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().height(rowHeight),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            onClick = { expanded = true; onSearch() },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            shape = RoundedCornerShape(percent = 50),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    com.sayanthrock.githubrock.ui.icons.RockIcon.Search.vector(),
+                    contentDescription = tr("Search repositories"),
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    tr("Search repo, developer..."),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Surface(
+            onClick = { showSheet = true },
+            modifier = Modifier.fillMaxHeight(),
+            shape = RoundedCornerShape(percent = 50),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(platform, fontWeight = FontWeight.Bold, maxLines = 1)
+                Icon(
+                    com.sayanthrock.githubrock.ui.icons.RockIcon.ArrowDropDown.vector(),
+                    contentDescription = tr("Choose platform"),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+    if (showSheet) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showSheet = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(tr("Choose your OS"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                for (option in listOf("All", "Android", "macOS", "Windows", "Linux")) {
+                    val label = if (option == "All") "All platforms" else option
+                    Surface(
+                        onClick = {
+                            platform = option
+                            showSheet = false
+                            onPlatform(option)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (platform == option) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (platform == option) {
+                                Icon(
+                                    com.sayanthrock.githubrock.ui.icons.RockIcon.Check.vector(),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Text(tr(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}

@@ -50,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -83,7 +82,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val RockBlue = Color(0xFF297CF6)
 private const val DEVELOPER_GITHUB_URL = "https://github.com/SayanthRock"
 
 @HiltViewModel
@@ -500,13 +498,13 @@ private fun AppHero(information: AppInformation, onFollowDeveloper: () -> Unit) 
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .semantics { contentDescription = "Follow @SayanthRock on GitHub" },
                 shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D1117), contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_github_mark),
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
-                    tint = Color.White
+                    tint = MaterialTheme.colorScheme.inverseOnSurface
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(horizontalAlignment = Alignment.Start) {
@@ -514,7 +512,7 @@ private fun AppHero(information: AppInformation, onFollowDeveloper: () -> Unit) 
                     Text(
                         tr("Opens the developer profile on GitHub"),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.75f)
+                        color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.75f)
                     )
                 }
             }
@@ -525,7 +523,7 @@ private fun AppHero(information: AppInformation, onFollowDeveloper: () -> Unit) 
 @Composable
 private fun SectionTitle(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(width = 5.dp, height = 22.dp).clip(CircleShape).background(RockBlue))
+        Box(Modifier.size(width = 5.dp, height = 22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
     }
 }
@@ -542,10 +540,10 @@ private fun InformationCard(rows: List<Pair<String, String>>) {
                 ) {
                     Box(
                         Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                            .background(RockBlue.copy(alpha = 0.14f)),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(RockIcon.Info.vector(), contentDescription = null, tint = RockBlue, modifier = Modifier.size(20.dp))
+                        Icon(RockIcon.Info.vector(), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f)) {
                         Text(tr(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

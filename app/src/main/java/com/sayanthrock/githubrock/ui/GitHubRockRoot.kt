@@ -7,6 +7,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -212,7 +216,17 @@ fun GitHubRockRoot(
             }
         } else {
             CompositionLocalProvider(LocalOpenGitHubProfile provides openNativeProfile) {
-                Box(Modifier.fillMaxSize()) {
+                val navCompactState = remember { mutableStateOf(false) }
+                val navScrollConnection = remember {
+                    object : NestedScrollConnection {
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (available.y < -6f) navCompactState.value = true
+                            else if (available.y > 6f) navCompactState.value = false
+                            return Offset.Zero
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxSize().nestedScroll(navScrollConnection)) {
                     ProvideRockMotion(motionConfig) {
                         CompositionLocalProvider(LocalNavigationBottomInset provides navigationContentBottomPadding) {
                             if (!appearanceLoaded) {
@@ -228,7 +242,7 @@ fun GitHubRockRoot(
                                 // graph under the user.
                                 MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
                             }
-                            if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount)
+                            if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount, compactOnScroll = navCompactState.value)
                         }
                     }
                 }

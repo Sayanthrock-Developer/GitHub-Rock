@@ -50,6 +50,7 @@ sealed interface DownloadEnqueueResult {
     data object AlreadyActive : DownloadEnqueueResult
     data class AlreadyDownloaded(val download: DownloadEntity) : DownloadEnqueueResult
     data object InvalidUrl : DownloadEnqueueResult
+    data class NotEnoughStorage(val neededBytes: Long, val freeBytes: Long) : DownloadEnqueueResult
 }
 
 @Singleton
@@ -103,6 +104,17 @@ class DownloadRepository @Inject constructor(
         val releaseContext = resolveReleaseContext(requestedUrl, fileName, repositoryName, assetId)
         val resolvedAsset = releaseContext?.asset
         val resolvedAssetId = assetId ?: resolvedAsset?.id
+        // Play-Store-style storage precheck: never start a download that
+        // cannot fit. Unknown size (0) is not guessed; the worker still
+        // fails honestly if storage fills mid-download.
+        val assetSize = resolvedAsset?.size ?: 0L
+        if (assetSize > 0) {
+            downloadsDirectory.mkdirs()
+            val freeBytes = downloadsDirectory.usableSpace
+            if (freeBytes in 1 until assetSize) {
+                return@withLock DownloadEnqueueResult.NotEnoughStorage(assetSize, freeBytes)
+            }
+        }
         val browserAssetUrl = resolvedAsset?.browserDownloadUrl?.trim()?.takeIf(String::isNotBlank)
         val releaseAssetUrl = resolvedAsset?.downloadUrl?.trim()?.takeIf(String::isNotBlank)
         val resolvedUrl = browserAssetUrl ?: releaseAssetUrl ?: requestedUrl

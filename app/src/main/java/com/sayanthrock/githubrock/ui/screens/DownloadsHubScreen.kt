@@ -208,7 +208,7 @@ fun DownloadsHubScreen(
                                 }
                             }
                         }
-                        if (pendingUpdates > 0 || updateSession.running || updateSession.checking) {
+                        run {
                             val currentApp = trackedApps.firstOrNull { it.id == updateSession.currentAppId }
                             val currentRow = currentApp?.let { app ->
                                 trackedDownloadRows.firstOrNull { TrackedAppsViewModel.matchesApp(it, app) }
@@ -221,6 +221,7 @@ fun DownloadsHubScreen(
                                     Text(
                                         when {
                                             updateSession.checking -> tr("Checking for updates…")
+                                            pendingUpdates == 0 && !updateSession.running -> tr("All linked apps are up to date")
                                             updateSession.running -> "Updating ${updateSession.currentIndex} of ${updateSession.total}" +
                                                 (updateSession.currentName?.let { " · Currently: $it" } ?: "") +
                                                 (percent?.let { " · $it%" } ?: "")
@@ -240,6 +241,15 @@ fun DownloadsHubScreen(
                                         }
                                         OutlinedButton(onClick = trackedAppsViewModel::cancelUpdateAll,
                                             modifier = Modifier.fillMaxWidth()) { Text(tr("Cancel")) }
+                                    } else if (!updateSession.checking && pendingUpdates == 0) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                            Button(onClick = trackedAppsViewModel::checkAll,
+                                                modifier = Modifier.weight(1f)) {
+                                                Text(tr("Check now"))
+                                            }
+                                            OutlinedButton(onClick = { subPageName = DownloadsSubPage.AppUpdates.name },
+                                                modifier = Modifier.weight(1f)) { Text(tr("App updates")) }
+                                        }
                                     } else if (!updateSession.checking) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                                             Button(onClick = trackedAppsViewModel::updateAll,

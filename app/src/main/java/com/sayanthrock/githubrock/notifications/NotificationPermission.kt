@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -124,6 +125,38 @@ object NotificationPermission {
                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
+            )
+        }.isSuccess
+        if (opened) return true
+        return runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+    }
+
+    /**
+     * True when Android battery optimisation will not delay this app's
+     * background WorkManager checks. WorkManager periodic work is inexact
+     * by design (15-minute minimum, Doze may delay it); there is no exact
+     * alarm here, so exemption is guidance, never a promise of instant
+     * delivery.
+     */
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return power?.isIgnoringBatteryOptimizations(context.packageName) == true
+    }
+
+    /** Opens the system battery-optimisation list so the user can exempt GitHub Rock. */
+    fun openBatterySettings(context: Context): Boolean {
+        val opened = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.isSuccess
         if (opened) return true
