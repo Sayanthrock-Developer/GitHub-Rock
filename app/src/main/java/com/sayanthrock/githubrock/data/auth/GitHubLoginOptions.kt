@@ -142,7 +142,7 @@ class GitHubPersonalAccessTokenValidator @Inject constructor(
  * `repo` includes `public_repo` and `security_events`).
  */
 object OAuthScopes {
-    /** Scopes GitHub Rock must never request. */
+    /** Scopes that can delete or administer account resources. */
     fun isDangerous(scope: String): Boolean =
         scope == "delete_repo" || scope == "delete:packages" ||
             scope.startsWith("admin:")
@@ -164,7 +164,8 @@ object OAuthScopes {
         "write:public_key" to setOf("read:public_key"),
         "admin:repo_hook" to setOf("write:repo_hook", "read:repo_hook"),
         "write:repo_hook" to setOf("read:repo_hook"),
-        "admin:org_hook" to setOf("read:org_hook")
+        "admin:org_hook" to setOf("write:org_hook", "read:org_hook"),
+        "write:org_hook" to setOf("read:org_hook")
     )
 
     fun expand(granted: Collection<String>): Set<String> {
@@ -213,9 +214,11 @@ object OAuthScopes {
         val dangerous = dangerousScopes(classic)
         if (dangerous.isNotEmpty()) {
             return "Warning: this sign-in has dangerous permissions " +
-                "(${dangerous.joinToString(", ")}). GitHub Rock never needs " +
-                "them. Revoke that app/token on GitHub and sign in again " +
-                "with GitHub Rock / Sayanth Rock Mobile only."
+                "(${dangerous.joinToString(", ")}), which can delete " +
+                "repositories/packages and administer organizations, keys " +
+                "and hooks. Only keep them if you approved the full " +
+                "permission list on GitHub; otherwise revoke that " +
+                "app/token on GitHub and sign in again."
         }
         val missing = missingScopes(classic, requested)
         if (missing.isEmpty()) return null
