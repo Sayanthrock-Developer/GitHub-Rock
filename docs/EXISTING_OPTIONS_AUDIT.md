@@ -23,7 +23,17 @@ code was copied.
    now use `ContentTranslateText`, wired to the saved settings: auto-translate
    runs only when the user turned it on, otherwise a Translate button is shown.
    README and release notes already had their own manual translation.
-3. **Unknown branch protection was shown as "not protected".** Any failure
+3. **Remote-image quality and size were stored but never applied or
+   selectable.** Appearance now shows Image quality (Low/Balanced/High) and
+   Avatar image size (Small/Medium/Large) under "Show remote images", wired
+   to the saved settings. `RemoteImagePolicy` combines them (size base
+   64/128/256 px, Low halves it, High doubles it, capped 32–512) and sets
+   that as the `s=` parameter on GitHub avatar URLs
+   (`avatars.githubusercontent.com` / `avatars.*` hosts) in the image
+   interceptor. Limit, stated plainly: other hosts have no standard size
+   parameter, so quality/size do not change repository artwork or Markdown
+   images; no parameter is invented for them.
+4. **Unknown branch protection was shown as "not protected".** Any failure
    (no access, rate limit, network) fell back to `false`. Protection is now
    tri-state: protected / confirmed not protected (404) / could not be
    checked, and the editor says so honestly. Changes still always use a new
@@ -55,6 +65,9 @@ code was copied.
 - Settings → Customize → Show remote images OFF: open profile, account
   switcher, a repository README with images — no remote image should load;
   turn it back ON and images return.
+- Settings → Customize → Image quality / Avatar image size: pick Low +
+  Small, then High + Large, reopening a profile or list with avatars each
+  time — avatar sharpness/data use should change; other images unchanged.
 - Translator settings: pick a target language, open an issue — Translate
   button works; turn auto-translate ON and reopen — it translates by itself.
 - Open a pull request: Description tab keeps its Markdown/images and the
@@ -63,3 +76,8 @@ code was copied.
   the same way, and Show original / Show translated and Copy still work.
 - Open a file for editing in a repository you cannot administer: the editor
   must not claim the branch is unprotected when the check fails.
+
+Update (2026-12-30): the remote-image bullet above is superseded for
+quality and size — both are now selectable and applied to GitHub avatars
+(see item 3 above). Shape and placeholder remain not applied and are not
+shown as selectable options.

@@ -3,7 +3,9 @@ package com.sayanthrock.githubrock.core.network
 import com.sayanthrock.githubrock.data.settings.RemoteImageAnimation
 import com.sayanthrock.githubrock.data.settings.RemoteImageCategory
 import com.sayanthrock.githubrock.data.settings.RemoteImageNetworkPolicy
+import com.sayanthrock.githubrock.data.settings.RemoteImageQuality
 import com.sayanthrock.githubrock.data.settings.RemoteImageSettings
+import com.sayanthrock.githubrock.data.settings.RemoteImageSize
 import java.io.IOException
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -55,6 +57,43 @@ object RemoteImagePolicy {
         ) return true
         return false
     }
+
+    /**
+     * Avatar pixel size the saved size + quality choices ask GitHub for:
+     * size sets the base (Small 64, Medium 128, Large 256) and quality
+     * scales it (Low half, Balanced unchanged, High double), capped to
+     * 32..512 so a choice can neither blur to nothing nor fetch huge files.
+     */
+    fun effectiveAvatarSizePx(settings: RemoteImageSettings): Int {
+        val base = when (settings.size) {
+            RemoteImageSize.Small -> 64
+            RemoteImageSize.Medium -> 128
+            RemoteImageSize.Large -> 256
+        }
+        val scaled = when (settings.quality) {
+            RemoteImageQuality.Low -> base / 2
+            RemoteImageQuality.Balanced -> base
+            RemoteImageQuality.High -> base * 2
+        }
+        return scaled.coerceIn(32, 512)
+    }
+
+    /**
+     * Applies [effectiveAvatarSizePx] to GitHub avatar URLs through their
+     * documented `s=` size parameter, replacing any existing value and
+     * keeping other parameters (such as `v=`). Non-avatar hosts are
+     * returned unchanged: no size parameter is invented for them, so
+     * quality/size honestly affect GitHub avatars only.
+     */
+    fun rewriteAvatarUrl(settings: RemoteImageSettings, url: HttpUrl): HttpUrl {
+        val host = url.host.lowercase()
+        if (host != "avatars.githubusercontent.com" && !host.startsWith("avatars.")) {
+            return url
+        }
+        return url.newBuilder()
+            .setQueryParameter("s", effectiveAvatarSizePx(settings).toString())
+            .build()
+    }
 }
 
 /**
@@ -72,10 +111,16 @@ class RemoteImageInterceptor(
         if (RemoteImagePolicy.shouldBlock(current, request.url, onUnmeteredNetwork())) {
             throw IOException("Remote image blocked by your GitHub Rock image settings")
         }
-        val effective = if (current.cacheImages) {
+        val rewritten = RemoteImagePolicy.rewriteAvatarUrl(current, request.url)
+        val sized = if (rewritten == request.url) {
             request
         } else {
-            request.newBuilder().header("Cache-Control", "no-cache").build()
+            request.newBuilder().url(rewritten).build()
+        }
+        val effective = if (current.cacheImages) {
+            sized
+        } else {
+            sized.newBuilder().header("Cache-Control", "no-cache").build()
         }
         val response = chain.proceed(effective)
         return if (current.cacheImages) {
