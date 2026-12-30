@@ -304,10 +304,31 @@ fun RepositoryDetailScreen(
                     }
                     item { OutlinedButton(onClick = { showCreatePull = true }, Modifier.fillMaxWidth()) { Text(tr("New pull request")) } }
                     items(state.pulls, key = { it.id }) { pull ->
-                        SummaryCard("#${pull.number} ${pull.title}", if (pull.draft) "Draft • ${pull.user.login}" else "${pull.state} • ${pull.user.login}")
-                        TextButton(onClick = { selectedPull = pull; reviewDraft = ""; viewModel.loadPullReviews(pull.number) }) { Text(tr("Open reviews")) }
-                        if (pull.state == "open" && pull.draft != true) {
-                            TextButton(onClick = { mergePull = pull }) { Text(tr("Merge…")) }
+                        SummaryCard(
+                            "#${pull.number} ${pull.title}",
+                            buildString {
+                                if (pull.draft) append("Draft • ") else append("${pull.state} • ")
+                                if (pull.autoMerge != null) append("Auto-merge on • ")
+                                append(pull.user.login)
+                            }
+                        )
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { selectedPull = pull; reviewDraft = ""; viewModel.loadPullReviews(pull.number) }) { Text(tr("Open reviews")) }
+                            if (pull.state == "open" && pull.draft != true) {
+                                TextButton(onClick = { mergePull = pull }) { Text(tr("Merge…")) }
+                            }
+                            if (pull.state == "open") {
+                                TextButton(
+                                    onClick = { viewModel.setPullDraft(pull.number, !pull.draft) },
+                                    enabled = !state.loading
+                                ) { Text(tr(if (pull.draft) "Ready for review" else "Convert to draft")) }
+                                if (!pull.draft) {
+                                    TextButton(
+                                        onClick = { viewModel.setPullAutoMerge(pull.number, pull.autoMerge == null) },
+                                        enabled = !state.loading
+                                    ) { Text(tr(if (pull.autoMerge == null) "Turn on auto-merge" else "Turn off auto-merge")) }
+                                }
+                            }
                         }
                     }
                 }
