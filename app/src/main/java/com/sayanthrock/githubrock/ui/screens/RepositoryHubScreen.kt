@@ -100,6 +100,7 @@ fun RepositoryHubScreen(
             "releases", "release" -> RepoSection.Releases
             "actions" -> RepoSection.Actions
             "code", "commits", "commit", "discussions", "discussion" -> RepoSection.Code
+            "collaborators", "collaborator" -> RepoSection.Collaborators
             else -> null
         }
         if (section != null) {

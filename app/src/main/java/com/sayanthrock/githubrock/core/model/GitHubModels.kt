@@ -41,7 +41,7 @@ data class DashboardPayload(
     val rateLimit: RateLimit?,
     val repositories: List<GitHubRepositoryModel>
 )
-@Serializable data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String = "")
+@Serializable data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String = "", val type: String = "")
 @Serializable data class GitHubRepositoryModel(
     val id: Long, val name: String, @SerialName("full_name") val fullName: String, val owner: Owner,
     val description: String? = null, val private: Boolean = false, val fork: Boolean = false,
@@ -60,7 +60,9 @@ data class DashboardPayload(
     val license: RepositoryLicense? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("pushed_at") val pushedAt: String? = null,
-    @Transient val previewImageUrl: String? = null
+    @Transient val previewImageUrl: String? = null,
+    /** Viewer permission when GitHub reports it; null = not reported. */
+    val permissions: RepositoryPermissions? = null
 ) {
     /** Real watchers; GitHub's watchers_count mirrors stars on old payloads. */
     val watchers: Int get() = if (subscribersCount > 0) subscribersCount else watchersCount
