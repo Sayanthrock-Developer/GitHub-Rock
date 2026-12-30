@@ -40,7 +40,6 @@ class OAuthScopesTest {
         assertTrue("admin:org" in requested)
         assertTrue("codespace" in requested)
         assertTrue("copilot" in requested)
-        assertTrue("write:discussion" in requested)
     }
 
     @Test fun grantedScopesParseSpaceAndCommaForms() {

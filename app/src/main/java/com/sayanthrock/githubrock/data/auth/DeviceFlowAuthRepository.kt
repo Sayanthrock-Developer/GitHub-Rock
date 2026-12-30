@@ -27,9 +27,7 @@ class DeviceFlowException(message: String) : IllegalStateException(message)
  * admin:ssh_signing_key, admin:gpg_key, admin:repo_hook, codespace,
  * read:audit_log and copilot, plus the narrower read:org,
  * read:discussion, read:project and read:packages scopes existing
- * features already used, plus write:discussion for Discussion poll
- * votes and accepted answers (includes read:discussion). This
- * includes dangerous scopes
+ * features already used. This includes dangerous scopes
  * (delete_repo, delete:packages and admin:*): a token granted these
  * can delete repositories/packages and administer organizations,
  * keys and hooks, so the user must approve them on GitHub's own
@@ -40,7 +38,7 @@ class DeviceFlowException(message: String) : IllegalStateException(message)
  * repositories/organizations where the user installs it.
  */
 internal const val GITHUB_OAUTH_SCOPES =
-    "repo workflow notifications user admin:org gist project write:packages delete:packages delete_repo admin:org_hook admin:public_key admin:ssh_signing_key admin:gpg_key admin:repo_hook codespace read:audit_log copilot read:org read:discussion read:project read:packages write:discussion"
+    "repo workflow notifications user admin:org gist project write:packages delete:packages delete_repo admin:org_hook admin:public_key admin:ssh_signing_key admin:gpg_key admin:repo_hook codespace read:audit_log copilot read:org read:discussion read:project read:packages"
 private enum class DeviceFlowTransport { Backend, DirectGitHub }
 
 @Singleton

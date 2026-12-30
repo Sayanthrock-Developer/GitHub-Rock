@@ -156,7 +156,6 @@ object OAuthScopes {
         "repo" to setOf("public_repo", "repo:status", "repo_deployment", "repo:invite", "security_events"),
         "public_repo" to setOf("repo:status", "repo_deployment"),
         "write:org" to setOf("read:org"),
-        "write:discussion" to setOf("read:discussion"),
         "admin:org" to setOf("write:org", "read:org"),
         "project" to setOf("read:project"),
         "write:packages" to setOf("read:packages"),
