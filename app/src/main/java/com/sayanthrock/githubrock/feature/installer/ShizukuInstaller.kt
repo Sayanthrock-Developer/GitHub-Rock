@@ -102,6 +102,17 @@ class ShizukuInstaller(private val context: Context) {
     }
 
     fun install(request: InstallRequest, preferred: InstallerMode): InstallOutcome {
+        if (!request.expectedPackage.isNullOrBlank()) {
+            val archivePackage = runCatching {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageArchiveInfo(request.apkFile.absolutePath, 0)?.packageName
+            }.getOrNull()
+            if (archivePackage != null && archivePackage != request.expectedPackage) {
+                return InstallOutcome.Failed(
+                    "This APK is $archivePackage, not the expected ${request.expectedPackage}."
+                )
+            }
+        }
         if (!request.userConfirmed)
             return InstallOutcome.Failed("Install cancelled: no user confirmation.")
         val status = status(preferred)
@@ -164,11 +175,18 @@ class ShizukuInstaller(private val context: Context) {
 
         val createSession = packageInstaller.javaClass.methods.first {
             it.name == "createSession" && it.parameterTypes.size >= 2 }
+        // IPackageInstaller.createSession grew parameters across Android
+        // versions: (params, pkg), (params, pkg, userId), and on newer
+        // Android (params, pkg, attributionTag, userId). Invoking the
+        // 4-parameter method with 2 arguments always failed on Android
+        // 15, silently falling back to the standard installer.
         val sessionId = when (createSession.parameterTypes.size) {
+            4 -> createSession.invoke(packageInstaller, params, context.packageName, null, 0)
             3 -> createSession.invoke(packageInstaller, params, context.packageName, 0)
             else -> createSession.invoke(packageInstaller, params, context.packageName)
         } as Int
 
+        try {
         val openSession = packageInstaller.javaClass.methods.first {
             it.name == "openSession" && it.parameterTypes.size == 1 }
         // openSession() likewise returns an IPackageInstallerSession proxy.
@@ -206,6 +224,16 @@ class ShizukuInstaller(private val context: Context) {
             else -> commit.invoke(session, pending.intentSender, false)
         }
         return InstallOutcome.Started(preferred, sessionId)
+        } catch (error: Exception) {
+            // Abandon the staged session so repeated failures do not leak
+            // sessions/APKs until Android refuses new installs.
+            runCatching {
+                packageInstaller.javaClass.methods
+                    .first { it.name == "abandonSession" && it.parameterTypes.size == 1 }
+                    .invoke(packageInstaller, sessionId)
+            }
+            throw error
+        }
     }
 
     private fun isPackageInstalled(pkg: String): Boolean = runCatching {

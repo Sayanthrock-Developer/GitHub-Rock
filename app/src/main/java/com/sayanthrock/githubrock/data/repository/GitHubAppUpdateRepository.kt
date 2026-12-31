@@ -256,7 +256,8 @@ class GitHubAppUpdateRepository @Inject constructor(
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
         val apkAsset = selectApkAsset(release.assets, app.assetPattern, pinnedVariant = app.pinnedAssetVariant)
-        val apk = apkAsset?.browserDownloadUrl
+        val apk = apkAsset?.browserDownloadUrl?.takeIf(String::isNotBlank)
+            ?: apkAsset?.downloadUrl?.takeIf(String::isNotBlank)
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         require(version.isNotBlank()) { "The source did not provide a release version." }
         val releaseUrl = release.htmlUrl
@@ -275,6 +276,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 assetSize = app.latestAssetSize, assetUpdatedAt = app.latestAssetUpdatedAt,
                 assetDigest = app.latestAssetDigest, rebuilt = app.rebuiltUpdateAvailable
             )
+            pendingEtags.remove(app.id)?.let { (kind, etag) -> saveEtag(app, kind, etag) }
             val preserved = app.copy(lastCheckedAt = checkedAt)
             return AppReleaseCheck(
                 preserved, release, preserved.latestApkUrl,
@@ -282,13 +284,19 @@ class GitHubAppUpdateRepository @Inject constructor(
                     preserved.rebuiltUpdateAvailable
             )
         }
-        val rebuilt = isRebuiltRelease(app, version, apkAsset)
+        // 304 path rebuilds the release from the stored row, so the asset
+        // identity always matches and isRebuiltRelease would clear a real
+        // rebuilt-update flag on every unchanged check. Preserve it.
+        val rebuilt = isRebuiltRelease(app, version, apkAsset) ||
+            (app.rebuiltUpdateAvailable && sameVersion(app.latestVersionName, version) &&
+                assetIdentity(apkAsset) == assetIdentity(app))
         trackedApps.updateRelease(
             app.id, version, releaseUrl, release.publishedAt, apk, release.body, checkedAt,
             assetId = apkAsset?.id?.takeIf { it != 0L }, assetName = apkAsset?.name,
             assetSize = apkAsset?.size?.takeIf { it > 0 }, assetUpdatedAt = apkAsset?.updatedAt,
             assetDigest = apkAsset?.digest, rebuilt = rebuilt, prerelease = release.prerelease
         )
+        pendingEtags.remove(app.id)?.let { (kind, etag) -> saveEtag(app, kind, etag) }
         val refreshed = app.copy(
             latestVersionName = version,
             latestReleaseUrl = releaseUrl,
@@ -316,6 +324,11 @@ class GitHubAppUpdateRepository @Inject constructor(
     // Without a token a 304 still counts, so the token must ride along.
     // The token itself is never stored or logged here; only ETags are kept.
     private val etagPrefs get() = context.getSharedPreferences("release-etags", Context.MODE_PRIVATE)
+    // ETags are only persisted after finishCheck succeeds. Saving them at
+    // fetch time poisoned the next check: a null body / draft / blank
+    // version threw in finishCheck, then every later check sent the ETag,
+    // got 304 and rebuilt the stale row forever.
+    private val pendingEtags = mutableMapOf<Long, Pair<String, String>>()
     private fun etagKey(app: TrackedAppEntity, kind: String) =
         "$kind:${app.owner.lowercase()}/${app.repository.lowercase()}:${app.includePrereleases}:${app.assetPattern.orEmpty()}:${app.pinnedAssetVariant.orEmpty()}"
     private fun storedEtag(app: TrackedAppEntity, kind: String): String? =
@@ -341,14 +354,16 @@ class GitHubAppUpdateRepository @Inject constructor(
         val response = api.latestReleaseConditional(app.owner, app.repository, storedEtag(app, "latest"))
         if (response.code() == 304) return unchangedRelease(app)
         if (!response.isSuccessful) throw HttpException(response)
-        saveEtag(app, "latest", response.headers()["ETag"])
+        response.headers()["ETag"]?.takeIf(String::isNotBlank)
+            ?.let { pendingEtags[app.id] = "latest" to it }
         return response.body() ?: throw IllegalStateException("Empty latest-release response.")
     }
     private suspend fun releasesConditional(app: TrackedAppEntity): List<Release>? {
         val response = api.releasesConditional(app.owner, app.repository, 30, storedEtag(app, "list"))
         if (response.code() == 304) return null // unchanged; caller uses stored row
         if (!response.isSuccessful) throw HttpException(response)
-        saveEtag(app, "list", response.headers()["ETag"])
+        response.headers()["ETag"]?.takeIf(String::isNotBlank)
+            ?.let { pendingEtags[app.id] = "list" to it }
         return response.body() ?: emptyList()
     }
 

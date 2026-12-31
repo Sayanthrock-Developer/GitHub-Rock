@@ -42,6 +42,9 @@ import kotlin.math.max
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import okhttp3.OkHttpClient
 import okhttp3.Response
 
@@ -97,14 +100,26 @@ class DownloadWorker @AssistedInject constructor(
             runCatching { setForeground(downloadForegroundInfo(id, name, existing, 0L, waitingForServer = true)) }
             var resolvedResponse: Response? = null
             var restarted = false
+            var alreadyComplete = false
 
             while (true) {
                 resolvedResponse?.close()
                 val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing, isPackageAsset(name))
                 resolvedResponse = attempt
                 when {
-                    attempt.code == 416 && existing > 0L && !restarted -> {
-                        attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L; restarted = true
+                    attempt.code == 416 && existing > 0L -> {
+                        // 416 with Content-Range: bytes */total where total
+                        // equals the partial length means the partial is
+                        // already complete: verify/finalize it instead of
+                        // deleting and re-downloading the whole file.
+                        val total = attempt.header("Content-Range")
+                            ?.substringAfter("*/")?.trim()?.toLongOrNull()
+                        attempt.close(); resolvedResponse = null
+                        if (total != null && total == existing) {
+                            alreadyComplete = true; knownTotal = total; break
+                        }
+                        if (restarted) error("Download server rejected resume range")
+                        partial.delete(); existing = 0L; restarted = true
                     }
                     attempt.code == 206 && existing > 0L -> {
                         val range = attempt.header("Content-Range")?.let(::parseContentRange)
@@ -115,11 +130,12 @@ class DownloadWorker @AssistedInject constructor(
                         } else break
                     }
                     attempt.code == 200 -> {
-                        if (existing > 0L) {
-                            attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
-                            if (restarted) error("Download server ignored resume request")
-                            restarted = true; continue
-                        }
+                        // Mirror/CDN ignored Range and sent the whole file.
+                        // Use this body from byte zero (copy truncates the
+                        // partial) instead of closing a good response,
+                        // deleting the partial and re-requesting, which
+                        // restarted large downloads and could then fail.
+                        existing = 0L
                         break
                     }
                     attempt.isSuccessful -> {
@@ -134,8 +150,9 @@ class DownloadWorker @AssistedInject constructor(
                 }
             }
 
-            val finalResponse = resolvedResponse ?: error("Download response unavailable")
-            finalResponse.use { result ->
+            val finalResponse = if (alreadyComplete) null
+                else resolvedResponse ?: error("Download response unavailable")
+            finalResponse?.use { result ->
                 if (!result.isSuccessful) {
                     val message = "Download failed: HTTP ${result.code}"
                     if (isRetryableHttpStatus(result.code)) error(message)
@@ -377,7 +394,7 @@ class DownloadWorker @AssistedInject constructor(
 
     private fun isPackageAsset(name: String): Boolean = name.endsWith(".apk", true) || name.endsWith(".aab", true)
 
-    private fun executeDownloadWithFallback(
+    private suspend fun executeDownloadWithFallback(
         primaryUrl: String,
         fallbackUrl: String?,
         apiFallbackUrl: String?,
@@ -424,7 +441,7 @@ class DownloadWorker @AssistedInject constructor(
         return type.contains("text/html") || type.contains("application/json")
     }
 
-    private fun executeDownload(url: String, existing: Long): Response {
+    private suspend fun executeDownload(url: String, existing: Long): Response {
         // Private Forgejo/Gitea/Codeberg assets need the saved per-host PAT
         // on the download itself, not only on API calls (Komi #1275). The
         // header is attached only on an exact-host HTTPS match and tagged
@@ -450,7 +467,23 @@ class DownloadWorker @AssistedInject constructor(
                 }
             }
             .build()
-        return client.newCall(request).execute()
+        // Cancellable call: Pause/Cancel must stop the transfer now, not
+        // after the next socket read (up to the 120s read timeout on a
+        // stalled connection). A blocking execute() ignored WorkManager
+        // cancellation, kept writing the partial file, and a quick Resume
+        // then had two workers appending to the same .part file.
+        val call = client.newCall(request)
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+                override fun onResponse(call: okhttp3.Call, response: Response) {
+                    if (continuation.isActive) continuation.resume(response) else response.close()
+                }
+            })
+        }
     }
 
     private suspend fun copyResponseWithProgress(
@@ -481,7 +514,12 @@ class DownloadWorker @AssistedInject constructor(
                         val elapsedSeconds = (now - lastSampleAt) / 1_000_000_000.0
                         val speed = if (elapsedSeconds > 0.0) ((downloaded - lastSampleBytes) / elapsedSeconds).toLong() else 0L
                         val eta = if (speed > 0L && totalBytes > downloaded) (totalBytes - downloaded + speed - 1L) / speed else null
-                        repository.updateProgress(id, DownloadState.DOWNLOADING, downloaded, totalBytes, target.absolutePath, expectedSha, speed, eta, null)
+                        val rows = repository.updateProgress(id, DownloadState.DOWNLOADING, downloaded, totalBytes, target.absolutePath, expectedSha, speed, eta, null)
+                        // 0 rows = user paused/cancelled (guarded DAO update).
+                        // Stop writing immediately; the partial file stays
+                        // for Resume. Continuing downloaded the whole file
+                        // and then deleted it at the terminal update.
+                        if (rows == 0 || isStopped) throw CancellationException("Download paused or cancelled")
                         runCatching { setForeground(downloadForegroundInfo(id, fileName, downloaded, totalBytes, speed, eta)) }
                         lastPublished = downloaded
                         lastSampleBytes = downloaded

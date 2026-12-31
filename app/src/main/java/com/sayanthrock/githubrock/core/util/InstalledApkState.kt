@@ -116,6 +116,15 @@ object InstalledApkStateResolver {
         }
     }.getOrDefault(emptySet())
 
+    /** All certificates in the APK signing lineage (rotation history). */
+    internal fun signingCertificateHistory(info: PackageInfo): Set<String> = runCatching {
+        if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.signingCertificateHistory
+                ?.map { android.util.Base64.encodeToString(it.toByteArray(), android.util.Base64.NO_WRAP) }
+                ?.toSet().orEmpty()
+        } else emptySet()
+    }.getOrDefault(emptySet())
+
     fun launchInstalledApp(context: Context, state: InstalledApkState): Boolean {
         val intent = state.launchIntent ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -130,7 +139,7 @@ object InstalledApkStateResolver {
      * missing, non-APK, or replaced file from being presented as installable.
      */
     @Suppress("DEPRECATION")
-    fun prepareInstaller(context: Context, apkFile: File): Result<PreparedApkInstall> = runCatching {
+    fun prepareInstaller(context: Context, apkFile: File, expectedPackage: String? = null): Result<PreparedApkInstall> = runCatching {
         require(apkFile.isFile && apkFile.length() > 0L) {
             "The downloaded APK file is no longer available. Download it again."
         }
@@ -142,6 +151,10 @@ object InstalledApkStateResolver {
         val archive = resolveArchive(packageManager, apkFile)
             ?: error("Android could not parse the downloaded APK. Download it again.")
         require(archive.packageName.isNotBlank()) { "Downloaded APK has no package name." }
+        require(expectedPackage.isNullOrBlank() || archive.packageName == expectedPackage) {
+            "This APK is ${archive.packageName}, not the expected $expectedPackage. " +
+                "Download the correct update again."
+        }
 
         // Clear pre-checks so downgrade / signature problems are explained
         // instead of failing silently inside the system installer.
@@ -165,7 +178,16 @@ object InstalledApkStateResolver {
             }
             val archiveCerts = signingCertificates(archive)
             val installedCerts = signingCertificates(installed)
-            require(archiveCerts.isEmpty() || installedCerts.isEmpty() || archiveCerts == installedCerts) {
+            // Key rotation: a rotated APK's current signer differs from the
+            // installed signer, but its signing-certificate history contains
+            // the old key and Android accepts the update. Exact-set equality
+            // blocked every such update as a signature mismatch.
+            val archiveLineage = signingCertificateHistory(archive)
+            require(
+                archiveCerts.isEmpty() || installedCerts.isEmpty() ||
+                    archiveCerts.intersect(installedCerts).isNotEmpty() ||
+                    archiveLineage.intersect(installedCerts).isNotEmpty()
+            ) {
                 "This APK is signed with a different key than the installed app, so Android " +
                     "cannot update it. Uninstall the existing app first, then install this APK."
             }
@@ -227,7 +249,9 @@ object InstalledApkStateResolver {
     fun launchPrepared(context: Context, prepared: PreparedApkInstall): Result<Unit> = runCatching {
         prepared.settingsIntent?.let { settings ->
             context.startActivity(settings)
-            error("Enable Install unknown apps for GitHub Rock, then tap Install again.")
+            throw UnknownSourcesException(
+                "Enable Install unknown apps for GitHub Rock, then tap Install again."
+            )
         }
         val uri = requireNotNull(prepared.uri) { "APK file is missing or invalid. Download it again." }
         var lastLaunchError: Throwable? = null
@@ -265,3 +289,6 @@ object InstalledApkStateResolver {
         )
 
 }
+
+/** Install blocked only by the unknown-sources grant; Settings was opened. */
+class UnknownSourcesException(message: String) : Exception(message)
