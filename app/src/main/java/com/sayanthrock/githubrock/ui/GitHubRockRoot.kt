@@ -138,6 +138,27 @@ fun GitHubRockRoot(
             runCatching { viewModel.dismissMessage() }
         }
     }
+    val startBrowserSignIn: () -> Unit = remember(viewModel, context) {
+        {
+            if (viewModel.backendWebOAuthConfigured) {
+                viewModel.startBrowserLogin()
+            } else if (viewModel.firebaseGitHubConfigured) {
+                val activity = context.findActivity()
+                if (activity == null) {
+                    viewModel.failFirebaseGitHubSignIn("Unable to open GitHub browser sign-in from this screen.")
+                } else {
+                    viewModel.startFirebaseGitHubSignIn()
+                    FirebaseGitHubAuthClient.startSignIn(
+                        activity = activity,
+                        onSuccess = viewModel::completeFirebaseGitHubSignIn,
+                        onError = viewModel::failFirebaseGitHubSignIn
+                    )
+                }
+            } else {
+                viewModel.startDeviceCodeLogin()
+            }
+        }
+    }
     // Every hook above runs unconditionally, before this early return:
     // setup and main are separate keyed subtrees, so finishing setup or
     // signing in never changes hook order in this composition.
@@ -164,9 +185,17 @@ fun GitHubRockRoot(
             onConnectGitHub = viewModel::startDeviceCodeLogin,
             onCancelConnect = viewModel::cancelBrowserLogin,
             onCheckAuthorization = viewModel::checkLoginStatus,
-            onOpenGitHubUrl = { url -> GitHubExternalLinkLauncher.openAuthenticationUrl(context, url) },
+            onOpenGitHubUrl = openGitHubUrl,
             onSurfaceStyle = appearanceViewModel::setSurfaceStyle,
-            onNavigationStyle = appearanceViewModel::setNavigationBarStyle
+            onNavigationStyle = appearanceViewModel::setNavigationBarStyle,
+            onApplyDesignPreset = appearanceViewModel::applyDesignPreset,
+            onStartTab = appearanceViewModel::setStartTab,
+            onBrowserLogin = startBrowserSignIn,
+            browserLoginConfigured = viewModel.browserLoginConfigured,
+            onGuestContinue = {
+                viewModel.continueAsGuest()
+                setupViewModel.completeSetup()
+            }
         )
         }
         }
@@ -192,25 +221,7 @@ fun GitHubRockRoot(
                 onOpenGitHubUrl = openGitHubUrl,
                 onCheckAuthorization = viewModel::checkLoginStatus,
                 onGuest = viewModel::continueAsGuest,
-                onBrowserLogin = {
-                    if (viewModel.backendWebOAuthConfigured) {
-                        viewModel.startBrowserLogin()
-                    } else if (viewModel.firebaseGitHubConfigured) {
-                        val activity = context.findActivity()
-                        if (activity == null) {
-                            viewModel.failFirebaseGitHubSignIn("Unable to open GitHub browser sign-in from this screen.")
-                        } else {
-                            viewModel.startFirebaseGitHubSignIn()
-                            FirebaseGitHubAuthClient.startSignIn(
-                                activity = activity,
-                                onSuccess = viewModel::completeFirebaseGitHubSignIn,
-                                onError = viewModel::failFirebaseGitHubSignIn
-                            )
-                        }
-                    } else {
-                        viewModel.startDeviceCodeLogin()
-                    }
-                },
+                onBrowserLogin = startBrowserSignIn,
                 browserLoginConfigured = viewModel.browserLoginConfigured,
                 onCancelBrowserLogin = viewModel::cancelBrowserLogin,
                 onTokenLogin = viewModel::loginWithPersonalAccessToken
