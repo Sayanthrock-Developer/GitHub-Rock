@@ -325,7 +325,7 @@ val StandardScreenPadding: PaddingValues
         end = RockSpacing.screen,
         // The root already reserves the full navigation footprint below
         // every screen, so screens only add their own breathing room.
-        bottom = RockSpacing.xxl
+        bottom = RockSpacing.md
     )
 
 /** Expressive eyebrow accent strip paired with an uppercase section tag. */
