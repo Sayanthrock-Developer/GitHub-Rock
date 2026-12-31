@@ -21,12 +21,12 @@ object RockShapes {
         return (max * scale).dp
     }
 
-    val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(20f)
-    val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(28f)
-    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(28f)
-    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
-    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(56f)
-    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
+    val Control: androidx.compose.ui.unit.Dp @Composable get() = radius(28f)
+    val SmallCard: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
+    val Card: androidx.compose.ui.unit.Dp @Composable get() = radius(40f)
+    val LargeCard: androidx.compose.ui.unit.Dp @Composable get() = radius(56f)
+    val Sheet: androidx.compose.ui.unit.Dp @Composable get() = radius(72f)
+    val Navigation: androidx.compose.ui.unit.Dp @Composable get() = radius(56f)
     val Pill: androidx.compose.ui.unit.Dp @Composable get() = radius(999f)
 
     @Composable fun controlShape(): Shape = RoundedCornerShape(Control)
