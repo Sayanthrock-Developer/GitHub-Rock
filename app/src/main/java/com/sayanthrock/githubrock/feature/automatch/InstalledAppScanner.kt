@@ -32,13 +32,16 @@ class InstalledAppScanner(private val context: Context) {
                 @Suppress("DEPRECATION")
                 if (Build.VERSION.SDK_INT >= 33)
                     pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(
-                        (PackageManager.GET_SIGNING_CERTIFICATES).toLong()))
-                else pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+                        (PackageManager.GET_SIGNING_CERTIFICATES or
+                            PackageManager.GET_META_DATA).toLong()))
+                else pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES or
+                    PackageManager.GET_META_DATA)
             }.getOrNull() ?: return@mapNotNull null
             val appInfo = info.applicationInfo ?: return@mapNotNull null
             val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
                 (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
             if (isSystem) return@mapNotNull null
+            val hint = ManifestHint.extract(metaDataStrings(appInfo.metaData))
             InstalledAppInfo(
                 label = pm.getApplicationLabel(appInfo).toString()
                     .takeIf { it.isNotBlank() } ?: pkg,
@@ -51,11 +54,21 @@ class InstalledAppScanner(private val context: Context) {
                 installerPackage = runCatching {
                     if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(pkg).installingPackageName
                     else @Suppress("DEPRECATION") pm.getInstallerPackageName(pkg)
-                }.getOrNull()
+                }.getOrNull(),
+                manifestRepoUrl = hint?.second,
+                manifestHintKey = hint?.first
             )
         }.distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }
     }
+
+    /** String meta-data only; other types cannot be a repository hint. */
+    private fun metaDataStrings(bundle: android.os.Bundle?): Map<String, String> =
+        runCatching {
+            bundle?.keySet()?.mapNotNull { key ->
+                (bundle.get(key) as? String)?.let { key to it }
+            }?.toMap().orEmpty()
+        }.getOrDefault(emptyMap())
 
     private fun signerSha256(info: android.content.pm.PackageInfo): String? = runCatching {
         val cert = if (Build.VERSION.SDK_INT >= 28)

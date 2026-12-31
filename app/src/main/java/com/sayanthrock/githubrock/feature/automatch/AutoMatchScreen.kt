@@ -58,9 +58,12 @@ fun AutoMatchScreen(
             fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "GitHub Rock checks launcher-visible, non-system apps against the " +
-            "F-Droid / IzzyOnDroid indexes and suggests upstream repositories. " +
-            "Nothing is trusted or added until you confirm each match.",
+            "GitHub Rock scans installed non-system apps, reads each app's " +
+            "signing certificate and any source repository it declares in " +
+            "its manifest, and matches them against the F-Droid / " +
+            "IzzyOnDroid indexes. A match is linked automatically only when " +
+            "package, signer and repository all agree; everything else " +
+            "waits for your confirmation.",
             style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(12.dp))
         if (scanning) {
