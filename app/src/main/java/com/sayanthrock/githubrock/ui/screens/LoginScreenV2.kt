@@ -343,31 +343,6 @@ private fun WelcomeCard(
                 maxLines = if (tight) 2 else 3,
                 overflow = TextOverflow.Ellipsis
             )
-            // Primary: one-time device code with automatic polling. Never
-            // blocked by the optional browser OAuth backend configuration.
-            Button(
-                onClick = onDeviceCodeLogin,
-                enabled = configured && !loading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = "Continue with GitHub" },
-                shape = RoundedCornerShape(RockRadius.sm),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary)
-            ) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.onPrimary)
-                } else {
-                    Icon(RockIcon.Security.vector(), contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(RockSpacing.xs))
-                Text(
-                    if (loading) "Preparing sign-in…" else "Continue with GitHub",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
             if (loading && !status.isNullOrBlank()) {
                 Text(
                     status,

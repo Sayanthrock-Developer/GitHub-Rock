@@ -39,7 +39,7 @@ class LoginScreenTest {
 
         compose.onNodeWithText("Application Login").assertIsDisplayed()
         compose.onNodeWithText("Secure application login").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Continue with GitHub").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Continue with GitHub").assertDoesNotExist()
         compose.onNodeWithContentDescription("Sign in with a one-time code").assertIsDisplayed()
         compose.onNodeWithContentDescription("Continue with public repositories")
             .performScrollTo()
@@ -47,7 +47,7 @@ class LoginScreenTest {
         compose.onNodeWithText("GitHub Rock · secure developer access").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun primaryButtonStartsGitHubDeviceFlow() {
+    @Test fun removedPrimaryButtonDoesNotStartGitHubDeviceFlow() {
         var deviceLoginStarted = false
         var loginStarted = false
         compose.setContent {
@@ -65,9 +65,9 @@ class LoginScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Continue with GitHub").performClick()
+        compose.onNodeWithContentDescription("Continue with GitHub").assertDoesNotExist()
         compose.runOnIdle {
-            assertTrue(deviceLoginStarted)
+            assertFalse(deviceLoginStarted)
             assertFalse(loginStarted)
         }
     }
@@ -112,7 +112,7 @@ class LoginScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Continue with GitHub").assertIsEnabled()
+        compose.onNodeWithContentDescription("Sign in with a one-time code").assertIsEnabled()
         compose.onNodeWithContentDescription("Sign in in browser").assertDoesNotExist()
     }
 
@@ -154,7 +154,7 @@ class LoginScreenTest {
             }
         }
 
-        compose.onNodeWithContentDescription("Continue with GitHub").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Continue with GitHub").assertDoesNotExist()
         compose.onNodeWithContentDescription("Sign in with a one-time code").assertIsNotEnabled()
         compose.onNodeWithText(
             "GitHub authorization is not configured in this build. Public repository access remains available."

@@ -34,9 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -54,7 +51,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,7 +65,6 @@ import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.ui.DeviceAuthState
-import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
 import com.sayanthrock.githubrock.ui.theme.RockBorderWidth
@@ -116,11 +111,11 @@ private enum class SetupThemeChoice(val label: String) {
 }
 
 /**
- * One-screen setup. There are no steps and no scrolling: connect, appearance,
+ * One-screen setup. There are no steps and no scrolling: appearance,
  * navigation and the two real permissions all live on this single screen as
  * compact 48 dp rows, and every choice writes through the existing
- * DataStore-backed preferences. Nothing is required — finishing without
- * connecting simply continues to the login/guest screen.
+ * DataStore-backed preferences. Nothing is required — finishing simply
+ * continues to the login/guest screen.
  */
 @Composable
 fun PremiumSetupScreen(
@@ -142,7 +137,6 @@ fun PremiumSetupScreen(
     onNavigationStyle: (NavigationBarStyle) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val colors = MaterialTheme.colorScheme
     // Touch the palette inputs so theme changes recompose this screen.
     val dark = setupUsesDarkPalette(appearance.themeMode, isSystemInDarkTheme())
@@ -176,14 +170,6 @@ fun PremiumSetupScreen(
         showRationale = NotificationPermission.showRationale(context)
     )
 
-    var copiedCode by rememberSaveable { mutableStateOf<String?>(null) }
-    val userCode = auth.code?.userCode
-    LaunchedEffect(userCode) {
-        if (userCode != null && copiedCode != userCode) {
-            clipboard.setText(AnnotatedString(userCode))
-            copiedCode = userCode
-        }
-    }
 
     val themeChoice = when {
         appearance.themeMode == ThemeMode.System -> SetupThemeChoice.System
@@ -209,7 +195,7 @@ fun PremiumSetupScreen(
         // Tight height or large font: drop only the preview/note. Rows stay
         // 48 dp and text stays readable, so the screen never scrolls.
         val tight = maxHeight < 620.dp || fontScale > 1.15f
-        val showPreview = !tight && auth.code == null && auth.error == null
+        val showPreview = !tight
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -256,29 +242,6 @@ fun PremiumSetupScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-
-            // Connect
-            SetupCard {
-                ConnectSection(
-                    auth = auth,
-                    connected = connected,
-                    profileLogin = profileLogin,
-                    loginConfigured = loginConfigured,
-                    authLoading = authLoading,
-                    codeCopied = userCode != null && copiedCode == userCode,
-                    reduceMotion = appearance.reduceMotion,
-                    onConnectGitHub = onConnectGitHub,
-                    onCancelConnect = onCancelConnect,
-                    onCheckAuthorization = onCheckAuthorization,
-                    onOpenGitHubUrl = onOpenGitHubUrl,
-                    onCopyCode = {
-                        userCode?.let {
-                            clipboard.setText(AnnotatedString(it))
-                            copiedCode = it
-                        }
-                    }
-                )
             }
 
             // Appearance + permissions, one flat list
@@ -593,187 +556,6 @@ private fun PermissionRow(
                 border = BorderStroke(RockBorderWidth, colors.outlineVariant)
             ) {
                 Text(actionLabel, color = colors.onSurface, maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConnectSection(
-    auth: DeviceAuthState,
-    connected: Boolean,
-    profileLogin: String?,
-    loginConfigured: Boolean,
-    authLoading: Boolean,
-    codeCopied: Boolean,
-    reduceMotion: Boolean,
-    onConnectGitHub: () -> Unit,
-    onCancelConnect: () -> Unit,
-    onCheckAuthorization: () -> Unit,
-    onOpenGitHubUrl: (String) -> Unit,
-    onCopyCode: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val deviceCode = auth.code
-    Column(
-        modifier = Modifier.padding(vertical = RockSpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-        ) {
-            RowIcon(RockIcon.Security.vector())
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    tr("Connect GitHub"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    when {
-                        connected && profileLogin != null -> "Connected as @$profileLogin"
-                        connected -> tr("GitHub account connected")
-                        !loginConfigured -> tr("Not configured in this build")
-                        else -> tr("Optional — sign in later or continue as guest")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            when {
-                connected -> Icon(
-                    RockIcon.Check.vector(),
-                    contentDescription = tr("Connected"),
-                    tint = colors.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                deviceCode == null -> Button(
-                    onClick = onConnectGitHub,
-                    enabled = loginConfigured && !authLoading,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Connect GitHub Account" },
-                    shape = RoundedCornerShape(RockRadius.sm),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary
-                    )
-                ) {
-                    Text(
-                        if (auth.error != null) tr("Try again") else tr("Connect"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-        if (deviceCode != null && !connected) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-            ) {
-                Text(
-                    deviceCode.userCode,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    modifier = Modifier.semantics {
-                        contentDescription = "One-time code ${deviceCode.userCode}"
-                    }
-                )
-                Text(
-                    if (codeCopied) tr("Code copied. Paste it on GitHub.")
-                    else tr("Copy the code, then open GitHub."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
-                Button(
-                    onClick = { onOpenGitHubUrl(deviceCode.verificationUri) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Open GitHub authorization" },
-                    shape = RoundedCornerShape(RockRadius.sm),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = colors.onPrimary
-                    )
-                ) {
-                    Text(tr("Open GitHub"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onCopyCode,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(RockRadius.sm),
-                    border = BorderStroke(RockBorderWidth, colors.outlineVariant)
-                ) {
-                    Text(tr("Copy code"), color = colors.onSurface, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onCheckAuthorization,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(RockRadius.sm),
-                    border = BorderStroke(RockBorderWidth, colors.outlineVariant)
-                ) {
-                    Text(tr("Check status"), color = colors.onSurface, maxLines = 1)
-                }
-            }
-            TextButton(
-                onClick = onCancelConnect,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text(tr("Cancel"), color = colors.onSurfaceVariant)
-            }
-        } else {
-            auth.error?.let { error ->
-                Text(
-                    error,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.error,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (authLoading || auth.status != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-                ) {
-                    AppLoadingIndicator(
-                        compact = true,
-                        style = LoadingStyle.RockRing,
-                        reduceMotion = reduceMotion
-                    )
-                    Text(
-                        auth.status ?: tr("Connecting…"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (authLoading) {
-                        TextButton(onClick = onCancelConnect, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(tr("Cancel"), color = colors.onSurfaceVariant)
-                        }
-                    }
-                }
             }
         }
     }
