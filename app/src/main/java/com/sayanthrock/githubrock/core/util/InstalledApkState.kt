@@ -116,6 +116,15 @@ object InstalledApkStateResolver {
         }
     }.getOrDefault(emptySet())
 
+    /** All certificates in the APK signing lineage (rotation history). */
+    internal fun signingCertificateHistory(info: PackageInfo): Set<String> = runCatching {
+        if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.signingCertificateHistory
+                ?.map { android.util.Base64.encodeToString(it.toByteArray(), android.util.Base64.NO_WRAP) }
+                ?.toSet().orEmpty()
+        } else emptySet()
+    }.getOrDefault(emptySet())
+
     fun launchInstalledApp(context: Context, state: InstalledApkState): Boolean {
         val intent = state.launchIntent ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -165,7 +174,16 @@ object InstalledApkStateResolver {
             }
             val archiveCerts = signingCertificates(archive)
             val installedCerts = signingCertificates(installed)
-            require(archiveCerts.isEmpty() || installedCerts.isEmpty() || archiveCerts == installedCerts) {
+            // Key rotation: a rotated APK's current signer differs from the
+            // installed signer, but its signing-certificate history contains
+            // the old key and Android accepts the update. Exact-set equality
+            // blocked every such update as a signature mismatch.
+            val archiveLineage = signingCertificateHistory(archive)
+            require(
+                archiveCerts.isEmpty() || installedCerts.isEmpty() ||
+                    archiveCerts.intersect(installedCerts).isNotEmpty() ||
+                    archiveLineage.intersect(installedCerts).isNotEmpty()
+            ) {
                 "This APK is signed with a different key than the installed app, so Android " +
                     "cannot update it. Uninstall the existing app first, then install this APK."
             }

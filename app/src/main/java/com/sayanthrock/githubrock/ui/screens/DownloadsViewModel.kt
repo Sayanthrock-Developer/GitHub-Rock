@@ -49,6 +49,9 @@ class DownloadsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            runCatching { repository.reconcileStuckDownloads() }
+        }
+        viewModelScope.launch {
             // Recovery is best-effort: a database/file error here must not
             // close the app the moment Downloads is opened.
             repository.observeAll()

@@ -164,7 +164,13 @@ class ShizukuInstaller(private val context: Context) {
 
         val createSession = packageInstaller.javaClass.methods.first {
             it.name == "createSession" && it.parameterTypes.size >= 2 }
+        // IPackageInstaller.createSession grew parameters across Android
+        // versions: (params, pkg), (params, pkg, userId), and on newer
+        // Android (params, pkg, attributionTag, userId). Invoking the
+        // 4-parameter method with 2 arguments always failed on Android
+        // 15, silently falling back to the standard installer.
         val sessionId = when (createSession.parameterTypes.size) {
+            4 -> createSession.invoke(packageInstaller, params, context.packageName, null, 0)
             3 -> createSession.invoke(packageInstaller, params, context.packageName, 0)
             else -> createSession.invoke(packageInstaller, params, context.packageName)
         } as Int

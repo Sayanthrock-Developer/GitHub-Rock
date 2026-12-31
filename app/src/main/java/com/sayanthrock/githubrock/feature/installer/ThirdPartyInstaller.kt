@@ -55,8 +55,13 @@ class ThirdPartyInstaller(private val context: Context) {
                 if (!chosenPackage.isNullOrBlank()) setPackage(chosenPackage)
             }
             val target = if (chosenPackage.isNullOrBlank())
+                // Chooser itself needs the read grant + ClipData, or the
+                // chosen installer receives a URI it cannot open on
+                // Android 15 and the install fails silently there.
                 Intent.createChooser(intent, "Install with")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .apply { clipData = android.content.ClipData.newRawUri("APK", uri) }
             else intent
             if (context.packageManager.resolveActivity(
                     target, PackageManager.MATCH_DEFAULT_ONLY) == null &&

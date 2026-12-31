@@ -285,6 +285,31 @@ class DownloadRepository @Inject constructor(
         schedule(queued)
     }
 
+    /**
+     * Active rows whose WorkManager job is gone (force-stop, app update,
+     * OEM battery kill, scheduling failure) otherwise stay DOWNLOADING
+     * forever and Resume rejects active states. Mark them PAUSED so the
+     * user can resume from the partial file. Checked twice with a short
+     * delay so a just-enqueued download is never mistaken for stuck.
+     */
+    suspend fun reconcileStuckDownloads() {
+        val items = runCatching { dao.observeAll().first() }.getOrDefault(emptyList())
+        items.filter { it.status in ACTIVE_STATES }.forEach { download ->
+            if (hasLiveDownloadWork(download.id)) return@forEach
+            kotlinx.coroutines.delay(1_500)
+            if (hasLiveDownloadWork(download.id)) return@forEach
+            val partial = partialFile(download)
+            val downloaded = partial.takeIf(File::isFile)?.length() ?: download.downloadedBytes
+            dao.updateProgress(
+                download.id, DownloadState.PAUSED.wireValue, downloaded,
+                download.totalBytes,
+                partial.takeIf(File::isFile)?.absolutePath ?: download.localPath,
+                download.sha256, 0, null,
+                "Download was interrupted. Tap Resume to continue."
+            )
+        }
+    }
+
     suspend fun pause(download: DownloadEntity) {
         if (download.status !in ACTIVE_STATES) return
         // Persist PAUSED first: guarded worker updates can then no longer overwrite
@@ -505,16 +530,9 @@ class DownloadRepository @Inject constructor(
         // from the persisted asset id + repository so retries keep it too.
         // Only for github.com fallbacks, never for forge (Codeberg/Gitea)
         // assets whose ids belong to another host.
-        val apiFallbackUrl = download.assetId?.takeIf { it > 0L }?.let { assetId ->
-            val repo = download.repositoryFullName?.trim()
-                ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
-            val fallbackHost = download.fallbackUrl?.let {
-                runCatching { java.net.URI(it).host }.getOrNull()
-            }
-            if (repo != null && (fallbackHost == "github.com" || fallbackHost == "api.github.com")) {
-                "https://api.github.com/repos/$repo/releases/assets/$assetId"
-            } else null
-        }?.takeIf { it != download.sourceUrl && it != download.fallbackUrl }
+        val apiFallbackUrl = gitHubApiAssetFallbackUrl(
+            download.assetId, download.repositoryFullName, download.sourceUrl, download.fallbackUrl
+        )
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(
                 workDataOf(
@@ -733,3 +751,28 @@ internal fun hasLiveDownloadWork(states: Collection<WorkInfo.State>): Boolean =
 /** Wi-Fi-only downloads wait for an unmetered network; otherwise any connection works. */
 internal fun downloadNetworkType(wifiOnly: Boolean): NetworkType =
     if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+
+/**
+ * Authenticated GitHub API asset URL as a download fallback candidate.
+ * Derived whenever a candidate URL is on github.com/api.github.com —
+ * including the common no-mirror case where the browser URL is primary
+ * and there is no fallback (private repositories 404 on the browser URL
+ * and need this candidate). Forge/mirror-only downloads get null: their
+ * asset ids belong to another host.
+ */
+internal fun gitHubApiAssetFallbackUrl(
+    assetId: Long?,
+    repositoryFullName: String?,
+    sourceUrl: String?,
+    fallbackUrl: String?
+): String? {
+    val id = assetId?.takeIf { it > 0L } ?: return null
+    val repo = repositoryFullName?.trim()
+        ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) } ?: return null
+    val hosts = listOfNotNull(sourceUrl, fallbackUrl).mapNotNull {
+        runCatching { java.net.URI(it).host?.lowercase() }.getOrNull()
+    }
+    if (hosts.none { it == "github.com" || it == "api.github.com" }) return null
+    return "https://api.github.com/repos/$repo/releases/assets/$id"
+        .takeIf { it != sourceUrl && it != fallbackUrl }
+}

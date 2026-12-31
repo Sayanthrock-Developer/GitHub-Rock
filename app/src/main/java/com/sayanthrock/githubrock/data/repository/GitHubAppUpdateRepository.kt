@@ -256,7 +256,8 @@ class GitHubAppUpdateRepository @Inject constructor(
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
         val apkAsset = selectApkAsset(release.assets, app.assetPattern, pinnedVariant = app.pinnedAssetVariant)
-        val apk = apkAsset?.browserDownloadUrl
+        val apk = apkAsset?.browserDownloadUrl?.takeIf(String::isNotBlank)
+            ?: apkAsset?.downloadUrl?.takeIf(String::isNotBlank)
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         require(version.isNotBlank()) { "The source did not provide a release version." }
         val releaseUrl = release.htmlUrl
