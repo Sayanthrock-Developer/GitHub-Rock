@@ -9,10 +9,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * GitHub Rock's semantic shape vocabulary.
- *
- * Components consume roles instead of inventing radii. The selected global
- * shape scale is applied consistently to controls, cards, sheets and navigation.
+ * GitHub Rock's semantic Material 3 Expressive shape vocabulary.
+ * Components consume roles instead of inventing radii; the selected global
+ * shape scale applies consistently to controls, cards, sheets and navigation.
  */
 object RockShapes {
     @Composable
@@ -62,15 +61,18 @@ sealed interface RockSurfaceRole {
 @Composable
 fun rockSurfaceColor(role: RockSurfaceRole): Color {
     val tokens = rockSurfaceTokens(role)
+    // Material 3 Expressive tonal layers: each role sits on its own
+    // surface-container step so cards, controls and sheets read as a
+    // clear hierarchy in light, dark, AMOLED and dynamic colour.
     val base = when (role) {
         RockSurfaceRole.Background -> MaterialTheme.colorScheme.background
-        RockSurfaceRole.Card -> MaterialTheme.colorScheme.surface
+        RockSurfaceRole.Card -> MaterialTheme.colorScheme.surfaceContainerLow
         RockSurfaceRole.Elevated -> MaterialTheme.colorScheme.surfaceContainerHigh
-        RockSurfaceRole.Interactive -> MaterialTheme.colorScheme.surfaceContainerHighest
+        RockSurfaceRole.Interactive -> MaterialTheme.colorScheme.surfaceContainer
         RockSurfaceRole.Selected -> MaterialTheme.colorScheme.primaryContainer
         RockSurfaceRole.Navigation -> MaterialTheme.colorScheme.surfaceContainerHigh
-        RockSurfaceRole.Sheet -> MaterialTheme.colorScheme.surfaceContainer
-        RockSurfaceRole.Code -> MaterialTheme.colorScheme.surfaceContainerLow
+        RockSurfaceRole.Sheet -> MaterialTheme.colorScheme.surfaceContainerLow
+        RockSurfaceRole.Code -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
     return base.copy(alpha = tokens.opacity)
 }
@@ -82,13 +84,11 @@ fun rockSurfaceBorder(role: RockSurfaceRole = RockSurfaceRole.Card): BorderStrok
     return BorderStroke(
         width = if (liquid) 1.4.dp else RockBorderWidth,
         color = if (liquid) {
-            // Bright refractive edge so glass surfaces read clearly over the glow background.
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f * tokens.borderAlpha)
         } else {
-            // Primer Material: one neutral 1 dp border role everywhere.
-            // Accent colour is reserved for interactive/selected states,
-            // never sprayed on every card edge.
-            MaterialTheme.colorScheme.outlineVariant
+            // Soft expressive edge: tonal step does the separation,
+            // the border only finishes the shape.
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
         }
     )
 }
