@@ -281,7 +281,7 @@ fun MainNavigationV2(
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None },
         ) {
-            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.safeNavigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
+            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, publicRepositories = state.publicRepositories.ifEmpty { state.repositories }, organizationLogins = state.organizationLogins, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.safeNavigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::safeNavigateUp,
                 onOpenInstallableApps = { navController.safeNavigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
                 onOpenCollections = { navController.safeNavigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },

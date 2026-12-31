@@ -63,7 +63,9 @@ data class GitHubProfileSnapshot(val profile: GitHubUser, val details: GitHubPro
 data class DashboardPayload(
     val profile: GitHubUser,
     val rateLimit: RateLimit?,
-    val repositories: List<GitHubRepositoryModel>
+    val repositories: List<GitHubRepositoryModel>,
+    val organizationLogins: List<String> = emptyList(),
+    val publicRepositories: List<GitHubRepositoryModel> = emptyList()
 )
 @Serializable data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String = "", val type: String = "")
 @Serializable data class GitHubRepositoryModel(

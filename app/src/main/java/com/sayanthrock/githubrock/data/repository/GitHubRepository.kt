@@ -38,10 +38,23 @@ class GitHubRepository @Inject constructor(
                 runCatchingPreservingCancellation { api.rateLimit().rate }.getOrNull()
             }
             val repositories = async { api.repositories() }
+            val organizations = async {
+                runCatchingPreservingCancellation { api.userOrganizations().map { it.login } }
+                    .getOrDefault(emptyList())
+            }
+            // Home Public tab needs real global public repositories, not
+            // only the signed-in user's collaborator/org repositories.
+            val publicRepositories = async {
+                runCatchingPreservingCancellation {
+                    publicRepositoriesPage(RepositorySearchOptions()).repositories
+                }.getOrDefault(emptyList())
+            }
             DashboardPayload(
                 profile = profile.await(),
                 rateLimit = rate.await(),
-                repositories = artworkResolver.attach(repositories.await())
+                repositories = artworkResolver.attach(repositories.await()),
+                organizationLogins = organizations.await(),
+                publicRepositories = publicRepositories.await()
             )
         }
     }

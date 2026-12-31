@@ -3,6 +3,8 @@ package com.sayanthrock.githubrock.ui.screens
 import com.sayanthrock.githubrock.ui.theme.RockRadius
 
 import com.sayanthrock.githubrock.core.translation.tr
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -169,7 +171,11 @@ fun HomeScreen(
     onOpenExplore: (() -> Unit)? = null,
     onOpenActivity: (() -> Unit)? = null,
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel(),
+    publicRepositories: List<GitHubRepositoryModel> = emptyList(),
+    organizationLogins: List<String> = emptyList(),
+    scopeViewModel: HomeRepositoryScopeViewModel = hiltViewModel(),
 ) {
+    val separateMyPublic by scopeViewModel.separateMyPublic.collectAsState()
     var selectedPlatformName by rememberSaveable { mutableStateOf(HomePlatform.All.name) }
     var selectedCategoryName by rememberSaveable { mutableStateOf(HomeCategory.All.name) }
     var selectedSortName by rememberSaveable { mutableStateOf(HomeSort.Updated.name) }
@@ -185,8 +191,9 @@ fun HomeScreen(
     val selectedSort = HomeSort.entries.firstOrNull { it.name == selectedSortName }
         ?: HomeSort.Updated
 
-    val publicRepositoryCount = remember(repositories, currentLogin) {
-        repositories.count { isHomePublicRepository(it, currentLogin) }
+    val publicRepositoryCount = remember(publicRepositories, repositories, currentLogin, organizationLogins) {
+        (publicRepositories + repositories).distinctBy { it.id }
+            .count { isHomePublicRepository(it, currentLogin, organizationLogins) }
     }
     val visibleRepositories = remember(
         repositories,
@@ -196,22 +203,28 @@ fun HomeScreen(
         hiddenRepositories,
         showMyRepositories,
         currentLogin,
+        publicRepositories,
+        organizationLogins,
+        separateMyPublic,
     ) {
+        // My source: signed-in user's repositories (own + their orgs).
+        // Public source: real global public repositories. Search is not
+        // filtered here and may show everything.
+        val scoped = when {
+            !separateMyPublic ->
+                (repositories + publicRepositories).distinctBy { it.id }
+            showMyRepositories ->
+                repositories.filter { isHomeMyRepository(it, currentLogin, organizationLogins) }
+            else ->
+                (publicRepositories + repositories).distinctBy { it.id }
+                    .filter { isHomePublicRepository(it, currentLogin, organizationLogins) }
+        }
         homeRepositoryFeed(
-            repositories = repositories,
+            repositories = scoped,
             platform = selectedPlatform,
             category = selectedCategory,
             sort = selectedSort,
-        ).filter { repository ->
-            // Home only: My = signed-in user's repositories only;
-            // Public = other people's public repositories only, never
-            // the signed-in user's own. Search is not filtered here.
-            if (showMyRepositories) {
-                isHomeMyRepository(repository, currentLogin)
-            } else {
-                isHomePublicRepository(repository, currentLogin)
-            }
-        }.filterNot { repository ->
+        ).filterNot { repository ->
             hiddenRepositories.any { it.equals(repository.fullName, ignoreCase = true) }
         }
     }
@@ -281,7 +294,7 @@ fun HomeScreen(
                 }
             }
 
-            item {
+            if (separateMyPublic) item {
                 RockReveal(2) {
                     HomeMyPublicToggle(
                         showMy = showMyRepositories,
@@ -949,14 +962,34 @@ private fun SelfOwnedBadge() {
 internal fun isHomeMyRepository(
     repository: GitHubRepositoryModel,
     currentLogin: String?,
+    organizationLogins: List<String> = emptyList(),
 ): Boolean =
-    currentLogin != null && repository.owner.login.equals(currentLogin, ignoreCase = true)
+    (currentLogin != null && repository.owner.login.equals(currentLogin, ignoreCase = true)) ||
+        organizationLogins.any { it.equals(repository.owner.login, ignoreCase = true) }
 
 internal fun isHomePublicRepository(
     repository: GitHubRepositoryModel,
     currentLogin: String?,
+    organizationLogins: List<String> = emptyList(),
 ): Boolean =
-    !repository.private && !isHomeMyRepository(repository, currentLogin)
+    !repository.private && !isHomeMyRepository(repository, currentLogin, organizationLogins)
+
+@dagger.hilt.android.lifecycle.HiltViewModel
+class HomeRepositoryScopeViewModel @javax.inject.Inject constructor(
+    private val preferences: com.sayanthrock.githubrock.data.settings.AppPreferences
+) : androidx.lifecycle.ViewModel() {
+    private val _separateMyPublic = kotlinx.coroutines.flow.MutableStateFlow(true)
+    val separateMyPublic: kotlinx.coroutines.flow.StateFlow<Boolean> = _separateMyPublic
+    init {
+        viewModelScope.launch {
+            preferences.separateMyPublicRepositories.collect { _separateMyPublic.value = it }
+        }
+    }
+    fun setSeparateMyPublic(value: Boolean) {
+        _separateMyPublic.value = value
+        viewModelScope.launch { preferences.setSeparateMyPublicRepositories(value) }
+    }
+}
 
 /** One segmented toggle: My repositories on one side, Public (others) on the other. */
 @Composable

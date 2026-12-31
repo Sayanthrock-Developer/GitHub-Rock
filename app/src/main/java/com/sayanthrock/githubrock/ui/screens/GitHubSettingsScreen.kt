@@ -89,8 +89,10 @@ fun GitHubSettingsScreen(
     onOpenTranslator: () -> Unit = {},
     onOpenNavigationBar: () -> Unit = onOpenAppearance,
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
-    notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel()
+    notificationSettingsViewModel: NotificationSettingsViewModel = hiltViewModel(),
+    homeScopeViewModel: HomeRepositoryScopeViewModel = hiltViewModel()
 ) {
+    val separateMyPublic by homeScopeViewModel.separateMyPublic.collectAsStateWithLifecycle()
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -187,6 +189,30 @@ fun GitHubSettingsScreen(
                     SettingsRow(RockIcon.Person, "Email", profile?.email ?: "Manage email addresses on GitHub") { onOpenGitHubUrl("https://github.com/settings/emails") }
                     StandardSettingsDivider()
                     SettingsRow(RockIcon.Settings, "Connected GitHub accounts", "Add, switch, and remove accounts") { onOpenAccounts() }
+                }
+            }
+
+            item { StandardSectionHeader("Home") }
+            item {
+                StandardSettingsGroup {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(tr("Separate My and Public repositories"), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                tr("On: My shows only your repositories and Public shows only other people's. Off: one combined list."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = separateMyPublic,
+                            onCheckedChange = homeScopeViewModel::setSeparateMyPublic
+                        )
+                    }
                 }
             }
 
