@@ -403,12 +403,31 @@ class IssuesViewModel @Inject constructor(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IssuesScreen(onBack: () -> Unit, initialIssueNumber: Int? = null, viewModel: IssuesViewModel = hiltViewModel()) {
+    var initialDismissed by remember(initialIssueNumber) { mutableStateOf(false) }
     LaunchedEffect(initialIssueNumber) { initialIssueNumber?.let(viewModel::openByNumber) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selected = state.selectedIssue
 
     if (selected != null) {
-        IssueDetailsScreen(selected, state, viewModel, viewModel::closeDetails) { viewModel.open(selected) }
+        IssueDetailsScreen(selected, state, viewModel, { initialDismissed = true; viewModel.closeDetails() }) { viewModel.open(selected) }
+        return
+    }
+
+    // Notification deep link: say exactly which issue is opening instead
+    // of silently showing the issue list while it loads (or if it fails).
+    if (initialIssueNumber != null && !initialDismissed) {
+        Scaffold(topBar = {
+            TopAppBar(title = { Text(tr("Issue") + " #$initialIssueNumber") }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } })
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (state.error != null) {
+                    Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    Button(onClick = { viewModel.openByNumber(initialIssueNumber) }) { Text(tr("Retry")) }
+                } else {
+                    Text(tr("Opening this issue from GitHub…"))
+                }
+            }
+        }
         return
     }
 

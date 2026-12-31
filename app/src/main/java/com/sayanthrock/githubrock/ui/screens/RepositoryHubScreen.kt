@@ -93,7 +93,7 @@ fun RepositoryHubScreen(
     var nativeSectionName by rememberSaveable { mutableStateOf<String?>(null) }
     // Notification / search deep link: open the exact native section
     // (issues, pulls, releases, actions, code) inside the app.
-    LaunchedEffect(initialSectionName) {
+    LaunchedEffect(initialSectionName, initialTargetId) {
         val section = when (initialSectionName?.lowercase()) {
             "issues" -> RepoSection.Issues
             "pulls", "pull" -> RepoSection.Pulls
@@ -104,7 +104,7 @@ fun RepositoryHubScreen(
             "collaborators", "collaborator" -> RepoSection.Collaborators
             else -> null
         }
-        if (section != null && !(section == RepoSection.Releases && initialTargetId != null)) {
+        if (section != null) {
             nativeSectionName = when (initialSectionName?.lowercase()) {
                 "discussions", "discussion" -> "Discussions"
                 "commits", "commit" -> "Commits"

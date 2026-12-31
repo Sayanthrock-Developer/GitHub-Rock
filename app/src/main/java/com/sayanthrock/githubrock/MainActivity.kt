@@ -41,10 +41,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    companion object {
+        /**
+         * Latest githubrock:// deep link (for example a tapped system
+         * notification). Navigation Compose only reads the activity intent
+         * when the graph is first created, so a tap while the app is
+         * already running (singleTop -> onNewIntent) must be handed to the
+         * NavController explicitly or nothing opens.
+         */
+        val pendingDeepLink = MutableStateFlow<String?>(null)
+    }
+
     @Inject lateinit var appPreferences: AppPreferences
     @Inject lateinit var translationService: GoogleTranslationService
     @Inject lateinit var packageInstallTracker: com.sayanthrock.githubrock.data.repository.PackageInstallTracker
@@ -96,6 +108,7 @@ class MainActivity : ComponentActivity() {
             window.navigationBarDividerColor = Color.TRANSPARENT
         }
         if (consumeOAuthCallback(intent)) setIntent(Intent())
+        captureDeepLink(intent)
         if (redirectNonRepositoryGitHubUrl(intent)) {
             finish()
             return
@@ -269,7 +282,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (consumeOAuthCallback(intent)) setIntent(Intent()) else if (!redirectNonRepositoryGitHubUrl(intent)) setIntent(intent)
+        if (consumeOAuthCallback(intent)) {
+            setIntent(Intent())
+        } else if (!redirectNonRepositoryGitHubUrl(intent)) {
+            captureDeepLink(intent)
+            setIntent(intent)
+        }
+    }
+
+    private fun captureDeepLink(incomingIntent: Intent) {
+        val uri = incomingIntent.data ?: return
+        if (uri.scheme.equals("githubrock", true) &&
+            !uri.host.equals("oauth", true)
+        ) {
+            pendingDeepLink.value = uri.toString()
+        }
     }
 
     private fun consumeOAuthCallback(incomingIntent: Intent): Boolean {

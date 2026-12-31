@@ -33,5 +33,12 @@ class NotificationDeepLinkTest {
         assertEquals(NotificationTarget("releases", "99"), notif("Release", "https://api.github.com/repos/o/r/releases/99").target())
         assertEquals(NotificationTarget("discussions", "3"), notif("Discussion", "https://api.github.com/repos/o/r/discussions/3").target())
         assertEquals(NotificationTarget("commits", "abc123"), notif("Commit", "https://api.github.com/repos/o/r/commits/abc123").target())
+        // Trailing slash / query must not lose the exact item.
+        assertEquals(NotificationTarget("issues", "42"), notif("Issue", "https://api.github.com/repos/o/r/issues/42/?x=1").target())
+        // Check suites open the exact checks reader, not only Actions.
+        assertEquals(NotificationTarget("actions", "555"), notif("CheckSuite", "https://api.github.com/repos/o/r/check-suites/555").target())
+        // A github.com page URL still resolves to the exact item.
+        assertEquals(NotificationTarget("pulls", "7"), notif("PullRequest", "https://github.com/o/r/pull/7").target())
+        assertEquals(NotificationTarget("commits", "abc123"), notif("Commit", "https://github.com/o/r/commit/abc123").target())
     }
 }
