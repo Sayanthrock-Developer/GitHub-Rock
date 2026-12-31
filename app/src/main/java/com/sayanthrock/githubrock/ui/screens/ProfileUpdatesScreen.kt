@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -38,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
@@ -388,7 +386,7 @@ private fun GitHubNotificationsScreen(
                 FilterChip(selected = manageTab == 2, onClick = { manageTab = 2; manageViewModel.load() }, label = { Text(tr("Watched repositories")) })
             }
             if (manageTab != 0) {
-                ManageNotificationsPanel(manageTab, manageViewModel, onOpenRepository)
+                ManageNotificationsPanel(manageTab, manageViewModel, onOpenRepository, onOpenNotification = { selectedNotification = it })
             } else {
             if (!notificationPermissionGranted) {
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -432,15 +430,11 @@ private fun GitHubNotificationsScreen(
                 LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.visibleItems, key = { it.id }) { notification ->
                         NotificationCard(notification, onRead = { viewModel.markRead(notification.id) }, onOpen = {
+                            // Show what this notification is, readable in
+                            // the app, first. The reader's button then
+                            // opens the exact full item natively.
                             viewModel.markRead(notification.id)
-                            val owner = notification.repository.owner.login
-                            val repoName = notification.repository.name
-                            val target = notification.target()
-                            if (owner.isNotBlank() && repoName.isNotBlank()) {
-                                onOpenNotificationTarget(owner, repoName, target.section, target.targetId)
-                            } else {
-                                selectedNotification = notification
-                            }
+                            selectedNotification = notification
                         })
                     }
                     if (state.hasMore) item { LoadMoreRow(state.loadingMore, viewModel::loadMore) }
@@ -451,69 +445,34 @@ private fun GitHubNotificationsScreen(
     }
 
     selectedNotification?.let { notification ->
-        val fullName = notification.repository.fullName
-        val owner = fullName.substringBefore('/', "").trim()
-        val repoName = fullName.substringAfter('/', "").trim()
-        val detailText = buildString {
-            appendLine(notification.subject.title)
-            appendLine("Repository: $fullName")
-            appendLine("Type: ${notification.subject.type.replace('_', ' ')}")
-            appendLine("Reason: ${notification.reason.replace('_', ' ')}")
-            appendLine("Updated: ${notification.updatedAt.take(19).replace('T', ' ')}")
-            append("Status: ${if (notification.unread) "Unread" else "Read"}")
-        }
-        AlertDialog(
-            onDismissRequest = { selectedNotification = null },
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        notification.subject.type.replace('_', ' '),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+        val owner = notification.repository.owner.login.trim()
+            .ifBlank { notification.repository.fullName.substringBefore('/', "").trim() }
+        val repoName = notification.repository.name.trim()
+            .ifBlank { notification.repository.fullName.substringAfter('/', "").trim() }
+        NotificationReaderDialog(
+            notification = notification,
+            onDismiss = { selectedNotification = null },
+            onOpenFullItem = {
+                selectedNotification = null
+                val target = notification.target()
+                if (owner.isNotBlank() && repoName.isNotBlank() &&
+                    target.section != "overview"
+                ) {
+                    onOpenNotificationTarget(
+                        owner, repoName, target.section, target.targetId
                     )
-                    Text(fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                } else if (owner.isNotBlank() && repoName.isNotBlank()) {
+                    onOpenRepository(owner, repoName)
+                } else {
+                    GitHubExternalLinkLauncher.open(context, notification.htmlUrl())
                 }
             },
-            text = {
-                SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(notification.subject.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Reason: ${notification.reason.replace('_', ' ')}\n" +
-                                "Updated: ${notification.updatedAt.take(19).replace('T', ' ')}\n" +
-                                "State: ${if (notification.unread) "Unread" else "Read"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+            onCopy = { text ->
+                clipboardManager.setText(AnnotatedString(text))
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        selectedNotification = null
-                        if (owner.isNotBlank() && repoName.isNotBlank()) {
-                            onOpenRepository(owner, repoName)
-                        } else {
-                            GitHubExternalLinkLauncher.open(context, notification.htmlUrl())
-                        }
-                    }
-                ) { Text(tr("Open repository")) }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(
-                        onClick = { clipboardManager.setText(AnnotatedString(detailText)) }
-                    ) { Text(tr("Copy")) }
-                    TextButton(
-                        onClick = {
-                            selectedNotification = null
-                            GitHubExternalLinkLauncher.open(context, notification.htmlUrl())
-                        }
-                    ) { Text(tr("Browser")) }
-                    TextButton(onClick = { selectedNotification = null }) { Text(tr("Close")) }
-                }
+            onOpenBrowser = {
+                selectedNotification = null
+                GitHubExternalLinkLauncher.open(context, notification.htmlUrl())
             }
         )
     }
@@ -530,7 +489,8 @@ private fun ManageDropdown(label: String, options: List<Pair<String?, String>>, 
 private fun ManageNotificationsPanel(
     tab: Int,
     viewModel: ManageNotificationsViewModel,
-    onOpenRepository: (String, String) -> Unit = { _, _ -> }
+    onOpenRepository: (String, String) -> Unit = { _, _ -> },
+    onOpenNotification: (GitHubNotification) -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -554,12 +514,7 @@ private fun ManageNotificationsPanel(
                     Text(item.repository.fullName + " · " + if (item.reason == "manual") "Manual" else "Watching repository", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(item.updatedAt.take(10), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(onClick = {
-                            val owner = item.repository.fullName.substringBefore('/', "").trim()
-                            val repoName = item.repository.fullName.substringAfter('/', "").trim()
-                            if (owner.isNotBlank() && repoName.isNotBlank()) onOpenRepository(owner, repoName)
-                            else GitHubExternalLinkLauncher.open(context, item.htmlUrl())
-                        }, label = { Text(tr("Open")) })
+                        AssistChip(onClick = { onOpenNotification(item) }, label = { Text(tr("Open")) })
                         AssistChip(onClick = { viewModel.unsubscribe(item) }, label = { Text(if (item.reason == "manual") tr("Unsubscribe") else tr("Unwatch repository")) })
                     }
                 } }

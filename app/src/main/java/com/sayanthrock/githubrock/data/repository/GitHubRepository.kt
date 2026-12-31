@@ -882,6 +882,9 @@ class GitHubRepository @Inject constructor(
 
     suspend fun pullDetail(owner: String, repo: String, pullNumber: Int) = api.pullRequest(owner, repo, pullNumber)
     suspend fun commit(owner: String, repo: String, sha: String) = api.commit(owner, repo, sha)
+    suspend fun releaseById(owner: String, repo: String, releaseId: Long) = api.releaseById(owner, repo, releaseId)
+    suspend fun checkSuite(owner: String, repo: String, checkSuiteId: Long) = api.checkSuite(owner, repo, checkSuiteId)
+    suspend fun checkSuiteRuns(owner: String, repo: String, checkSuiteId: Long) = api.checkSuiteRuns(owner, repo, checkSuiteId).checkRuns
     suspend fun pullFiles(owner: String, repo: String, pullNumber: Int) = api.pullFiles(owner, repo, pullNumber)
     suspend fun pullCommits(owner: String, repo: String, pullNumber: Int) = api.pullCommits(owner, repo, pullNumber)
     suspend fun runsForHead(owner: String, repo: String, headSha: String) =
