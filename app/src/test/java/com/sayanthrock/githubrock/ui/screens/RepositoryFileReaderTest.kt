@@ -15,5 +15,11 @@ class RepositoryFileReaderTest {
         assertEquals(RepositoryFileKind.Binary, repositoryFileKind("app-release.apk"))
         assertTrue(isReadableRepositoryFile("notes.txt"))
         assertFalse(isReadableRepositoryFile("archive.zip"))
+        assertEquals(RepositoryFileKind.Markdown, repositoryFileKind("docs/guide.MDX"))
+        assertEquals(RepositoryFileKind.Text, repositoryFileKind(".gitignore"))
+        assertEquals(
+            "https://raw.githubusercontent.com/o/r/main/docs/img/logo.png",
+            resolveRepositoryRawUrl("img/logo.png", "https://raw.githubusercontent.com/o/r/main/docs/README.md")
+        )
     }
 }

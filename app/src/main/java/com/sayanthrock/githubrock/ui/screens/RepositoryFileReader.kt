@@ -56,8 +56,8 @@ fun repositoryFileKind(path: String): RepositoryFileKind {
             "ts", "tsx", "css", "scss", "html", "py", "rb", "go", "rs", "c", "cpp", "h", "hpp",
             "sh", "bat", "ps1", "sql", "swift", "php", "cs", "dart", "lua", "pl", "r", "scala"
         ) -> RepositoryFileKind.Code
-        ext in setOf("txt", "properties", "cfg", "ini", "conf", "log", "csv", "tsv", "gitignore", "env") ||
-            name in setOf("license", "dockerfile", "makefile", "gradlew", "notice", "authors", "changelog") ->
+        ext in setOf("txt", "properties", "cfg", "ini", "conf", "log", "csv", "tsv", "gitignore", "gitattributes", "editorconfig", "env", "lock", "diff", "patch") ||
+            name in setOf("license", "dockerfile", "makefile", "gradlew", "notice", "authors", "changelog", ".gitignore", ".gitattributes", ".editorconfig", ".env") ->
             RepositoryFileKind.Text
         else -> RepositoryFileKind.Binary
     }
@@ -140,24 +140,7 @@ fun RepositoryFileReaderPage(
                 kind == RepositoryFileKind.Markdown -> {
                     val blocks = MarkdownRenderer.render(content)
                     itemsIndexed(blocks) { _, block ->
-                        when (block.kind) {
-                            MarkdownBlockKind.Heading -> Text(
-                                block.text,
-                                style = when (block.level) {
-                                    1 -> MaterialTheme.typography.headlineMedium
-                                    2 -> MaterialTheme.typography.headlineSmall
-                                    else -> MaterialTheme.typography.titleLarge
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
-                            MarkdownBlockKind.Code -> SelectionContainer {
-                                Text(block.text, fontFamily = FontFamily.Monospace, fontSize = 13.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
-                            }
-                            MarkdownBlockKind.Divider -> HorizontalDivider()
-                            MarkdownBlockKind.Bullet, MarkdownBlockKind.Task -> Text("•  " + block.text, style = MaterialTheme.typography.bodyLarge)
-                            MarkdownBlockKind.Quote -> Text(block.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else -> SelectionContainer { Text(block.text, style = MaterialTheme.typography.bodyLarge) }
-                        }
+                        ReadableMarkdownBlock(block, rawUrl)
                     }
                 }
                 else -> {
@@ -185,4 +168,69 @@ fun RepositoryFileReaderPage(
             }
         }
     }
+}
+
+
+@Composable
+private fun ReadableMarkdownBlock(block: com.sayanthrock.githubrock.core.util.MarkdownBlock, rawUrl: String?) {
+    val clean = MarkdownRenderer.cleanInline(block.text)
+    when (block.kind) {
+        MarkdownBlockKind.Heading -> SelectionContainer {
+            Text(clean, style = when (block.level) {
+                1 -> MaterialTheme.typography.headlineMedium
+                2 -> MaterialTheme.typography.headlineSmall
+                else -> MaterialTheme.typography.titleLarge
+            }, fontWeight = FontWeight.Bold)
+        }
+        MarkdownBlockKind.Code -> SelectionContainer {
+            Text(block.text, fontFamily = FontFamily.Monospace, fontSize = 13.sp, softWrap = false, modifier = Modifier.horizontalScroll(rememberScrollState()))
+        }
+        MarkdownBlockKind.Divider -> HorizontalDivider()
+        MarkdownBlockKind.Bullet -> SelectionContainer {
+            Text((if (block.ordered) "${block.level}.  " else "•  ") + clean, style = MaterialTheme.typography.bodyLarge)
+        }
+        MarkdownBlockKind.Task -> SelectionContainer {
+            Text((if (block.checked) "☑  " else "☐  ") + clean, style = MaterialTheme.typography.bodyLarge)
+        }
+        MarkdownBlockKind.Quote, MarkdownBlockKind.Alert -> SelectionContainer {
+            Text(clean, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        MarkdownBlockKind.Image -> {
+            val url = resolveRepositoryRawUrl(block.url, rawUrl)
+            if (url != null) AsyncImage(model = url, contentDescription = block.text, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            else if (block.text.isNotBlank()) Text(block.text, style = MaterialTheme.typography.bodyLarge)
+        }
+        MarkdownBlockKind.ImageRow -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            block.imageRow.forEach { image ->
+                val url = resolveRepositoryRawUrl(image.fallbackUrl, rawUrl)
+                if (url != null) AsyncImage(model = url, contentDescription = image.alt, modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                else if (image.alt.isNotBlank()) Text(image.alt, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        MarkdownBlockKind.Table -> block.table?.let { table ->
+            Column(Modifier.horizontalScroll(rememberScrollState())) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    table.headers.forEach { Text(MarkdownRenderer.cleanInline(it), modifier = Modifier.width(120.dp), fontWeight = FontWeight.Bold) }
+                }
+                HorizontalDivider()
+                table.rows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        row.forEach { Text(MarkdownRenderer.cleanInline(it), modifier = Modifier.width(120.dp)) }
+                    }
+                }
+            }
+        }
+        MarkdownBlockKind.Details -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(MarkdownRenderer.cleanInline(block.details?.summary ?: block.text), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            block.details?.blocks?.forEach { ReadableMarkdownBlock(it, rawUrl) }
+        }
+        else -> if (clean.isNotBlank()) SelectionContainer { Text(clean, style = MaterialTheme.typography.bodyLarge) }
+    }
+}
+
+internal fun resolveRepositoryRawUrl(url: String?, rawUrl: String?): String? {
+    val clean = url?.trim()?.takeIf(String::isNotBlank) ?: return null
+    if (clean.startsWith("http://") || clean.startsWith("https://") || clean.startsWith("data:")) return clean
+    val base = rawUrl?.substringBeforeLast('/', "")?.takeIf(String::isNotBlank) ?: return clean
+    return base + "/" + clean.removePrefix("./").removePrefix("/")
 }
