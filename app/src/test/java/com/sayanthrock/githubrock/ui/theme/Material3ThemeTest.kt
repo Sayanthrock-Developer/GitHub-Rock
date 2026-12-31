@@ -2,6 +2,7 @@ package com.sayanthrock.githubrock.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sayanthrock.githubrock.data.settings.AccentColor
 import org.junit.Assert.assertEquals
@@ -10,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Material3ThemeTest {
+
     @Test fun completeRolesDeriveContainersAndInverseFromKeyColours() {
         val dark = darkColors(AccentColor.DefaultGitHubRock, null)
             .completeMaterial3Roles(dark = true)
@@ -18,8 +20,6 @@ class Material3ThemeTest {
             .completeMaterial3Roles(dark = false)
             .ensureTextContrast()
 
-        // No baseline container/inverse/fixed role is left unrelated to the
-        // selected key colours and canvas.
         assertNotEquals(dark.primaryContainer, light.primaryContainer)
         assertEquals(dark.primary, dark.surfaceTint)
         assertEquals(Color.Black, dark.scrim)
@@ -44,14 +44,17 @@ class Material3ThemeTest {
         assertTrue(type.labelMedium.fontSize > type.labelSmall.fontSize)
     }
 
-    @Test fun defaultMaterialShapesMatchRockRadiusScale() {
-        // Rounded preset scale is 0.50; built-in Material components and
-        // custom Rock cards must land on the same radii at that default.
+    @Test fun expressiveRockRadiusIsGenerousAndOrdered() {
+        // Material 3 Expressive custom-card scale; built-in Material shapes
+        // still scale with the user's Appearance shape preset.
+        assertEquals(8.dp, RockRadius.xs)
+        assertEquals(14.dp, RockRadius.sm)
+        assertEquals(20.dp, RockRadius.md)
+        assertEquals(28.dp, RockRadius.lg)
+        assertEquals(36.dp, RockRadius.xl)
         val shapes = shapesFor(0.50f)
-        assertEquals(RoundedCornerShape(RockRadius.xs), shapes.extraSmall)
-        assertEquals(RoundedCornerShape(RockRadius.sm), shapes.small)
-        assertEquals(RoundedCornerShape(RockRadius.md), shapes.medium)
-        assertEquals(RoundedCornerShape(RockRadius.lg), shapes.large)
-        assertEquals(RoundedCornerShape(RockRadius.xl), shapes.extraLarge)
+        assertEquals(RoundedCornerShape(6.dp), shapes.extraSmall)
+        assertEquals(RoundedCornerShape(14.dp), shapes.medium)
+        assertEquals(RoundedCornerShape(28.dp), shapes.extraLarge)
     }
 }

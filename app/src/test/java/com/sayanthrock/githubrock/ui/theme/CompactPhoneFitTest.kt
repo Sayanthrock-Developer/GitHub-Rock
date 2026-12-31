@@ -7,12 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CompactPhoneFitTest {
-    @Test fun spacingScaleIsCompactAndOrdered() {
-        assertEquals(16.dp, RockSpacing.screen)
+
+    @Test fun spacingScaleIsExpressiveAndOrdered() {
+        assertEquals(18.dp, RockSpacing.screen)
         assertEquals(16.dp, RockSpacing.md)
-        assertEquals(20.dp, RockSpacing.lg)
-        assertEquals(24.dp, RockSpacing.xl)
-        assertEquals(32.dp, RockSpacing.xxl)
+        assertEquals(22.dp, RockSpacing.lg)
+        assertEquals(28.dp, RockSpacing.xl)
+        assertEquals(36.dp, RockSpacing.xxl)
         assertTrue(RockSpacing.xxs < RockSpacing.xs)
         assertTrue(RockSpacing.xs < RockSpacing.sm)
         assertTrue(RockSpacing.sm < RockSpacing.md)
