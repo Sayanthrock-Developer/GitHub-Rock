@@ -183,6 +183,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.sayanthrock.githubrock.action.DOWNLOAD_UPDATE" />
+                <action android:name="com.sayanthrock.githubrock.action.SKIP_UPDATE" />
             </intent-filter>
         </receiver>
     </application>

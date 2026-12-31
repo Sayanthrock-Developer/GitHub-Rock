@@ -15,9 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Handles the notification "Download" action: the user's explicit consent to queue
- * that one APK download. It never installs — installing stays a separate tap in
- * Downloads after SHA-256/APK inspection. Register in AndroidManifest (exported=false).
+ * Handles notification actions: "Download" queues that one APK (never installs —
+ * installing stays a separate tap in Downloads after SHA-256/APK inspection) and
+ * "Skip this version" ignores only that release; a newer release is offered again.
+ * Register in AndroidManifest (exported=false).
  */
 class UpdateDownloadReceiver : BroadcastReceiver() {
 
@@ -30,7 +31,7 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_DOWNLOAD_UPDATE) return
+        if (intent.action != ACTION_DOWNLOAD_UPDATE && intent.action != ACTION_SKIP_UPDATE) return
         val appId = intent.getLongExtra(EXTRA_TRACKED_APP_ID, -1L)
         if (appId <= 0L) return
         val entryPoint = EntryPointAccessors.fromApplication(
@@ -43,7 +44,17 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
                 val url = app?.latestApkUrl?.takeIf(String::isNotBlank)
                 // Revalidate: the notification may be stale (update ignored,
                 // paused, or already installed since it was posted).
-                if (app != null && url != null && hasPendingAppUpdate(app)) {
+                if (intent.action == ACTION_SKIP_UPDATE) {
+                    val version = intent.getStringExtra(EXTRA_SKIPPED_VERSION)
+                        ?.takeIf(String::isNotBlank)
+                    // Skip only the exact release the notification offered.
+                    if (app != null && version != null && hasPendingAppUpdate(app) &&
+                        com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+                            .sameVersion(app.latestVersionName, version)
+                    ) {
+                        entryPoint.trackedAppDao().ignoreVersion(app.id, app.latestVersionName)
+                    }
+                } else if (app != null && url != null && hasPendingAppUpdate(app)) {
                     entryPoint.downloadRepository().enqueue(
                         url = url,
                         fileName = app.latestAssetName?.takeIf { it.endsWith(".apk", ignoreCase = true) }
@@ -65,6 +76,8 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_DOWNLOAD_UPDATE = "com.sayanthrock.githubrock.action.DOWNLOAD_UPDATE"
+        const val ACTION_SKIP_UPDATE = "com.sayanthrock.githubrock.action.SKIP_UPDATE"
         const val EXTRA_TRACKED_APP_ID = "tracked_app_id"
+        const val EXTRA_SKIPPED_VERSION = "skipped_version"
     }
 }
