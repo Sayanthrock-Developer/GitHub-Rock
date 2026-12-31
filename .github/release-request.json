@@ -1,6 +1,6 @@
 {
-  "version": "0.4.5",
+  "version": "0.4.6",
   "prerelease": false,
   "public": true,
-  "note": "GitHub Rock v0.4.5 test build above v0.4.4. Included merged PR #651: notification follow-ups no longer swallowed, readable notification detail, bottom content fully visible above transparent navigation bar, follower profile opens in app, blue repository file names open readable in-app file page, Home My repositories only yours/org and Public only other people's public with Settings toggle to turn separation off. PR #654: Material 3 Expressive whole-app design, no options removed, live options audit. PR #655: download pause/resume/cancel fixed, update detection fixed, install/Shizuku/signing fixes. Universal APK runs on arm64 phones. Phone test needed: notification readable, bottom content, follower profile, blue file page, My/Public and toggle, download pause/resume/cancel, update, install, Material 3 design, all tabs, Back, scroll, login. CI green is not phone proof."
+  "note": "GitHub Rock v0.4.6 test build above v0.4.5. Included merged PR #657: .md/.markdown/.mdx files open readable in full in app (headings, clean text, bullets/tasks, quotes/alerts, code, tables, images including relative URLs, details), editor opens Markdown in preview first with Edit Markdown preserved, code/text/image files readable, followers profile to repositories preserved, no options removed. Universal APK runs on arm64 phones. Phone test needed: install/update, tap .md file and read fully, code/text/image files, followers profile opens their repositories, all tabs, Back. CI green is not phone proof."
 }
