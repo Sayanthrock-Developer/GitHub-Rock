@@ -28,12 +28,23 @@ Defined in `ui/theme/RockSpacing.kt`, `ui/theme/RockSurface.kt` and
 | Radius (`RockRadius`) | xs 6 · sm 10 · md 14 (cards) · lg 20 · xl 28 · pill |
 | Border (`RockBorderWidth`) | 1 dp, `outlineVariant` |
 | Elevation (`RockElevation`) | flat 0 · raised 2 · overlay 6 |
-| Type (`rockTypography`) | M3 scale, semibold titles, tabular numerals for counts |
+| Type (`rockTypography`) | Complete compact M3 scale (display 36/32/27 through label 11.5), semibold titles, tabular numerals for counts |
 | Colour | Primer dark `#0D1117 / #161B22 / #30363D`, light `#F6F8FA / #FFFFFF / #D0D7DE` |
 
 Material `Shapes` and `RockShapes` resolve to the same radius scale,
 so built-in components and custom cards match. The shape preset in
-Appearance scales the whole scale together; Rounded is the default.
+Appearance scales the whole scale together; Rounded is the default
+(6 / 10 / 14 / 20 / 28 dp, matching `RockRadius`).
+
+Colour is role-based Material 3, not screen-local hex: primary,
+secondary, tertiary and error each have container/on-container roles;
+fixed/fixed-dim, inverse, surface dim/bright, surface tint and scrim are
+derived tonally from the selected style's key colours so no Compose
+baseline colour leaks into a selectable theme. Dynamic wallpaper colour
+with the default Clean style preserves Android's complete tonal scheme;
+choosing another style keeps that style's canvas and derives its missing
+roles from its own key colours. Every on-role is contrast-checked after
+style, true-black and glass transforms.
 
 ## Rules for new screens
 

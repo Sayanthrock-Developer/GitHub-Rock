@@ -101,6 +101,12 @@ fun rockTypography(
     val family = familyStyle.composeFamily()
     val weights = weightStyle.weights()
     return Typography(
+        // Complete Material 3 type scale. Display sizes stay compact for a
+        // dense GitHub client and phone scaling; leaving displayLarge/Medium
+        // unset would fall back to Compose's much larger baseline sizes and
+        // break the one-screen layouts if a screen adopted them.
+        displayLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = trackingFor(36)),
+        displayMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = trackingFor(32)),
         displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = trackingFor(27)),
         headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = trackingFor(24)),
         headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 21.sp, lineHeight = 27.sp, letterSpacing = trackingFor(21)),

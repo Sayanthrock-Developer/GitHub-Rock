@@ -110,7 +110,7 @@ private fun relativeLuminance(color: Color): Float {
 }
 
 private fun accentPalette(accentColor: AccentColor, customAccentHex: String?): AccentPalette = if (accentColor == AccentColor.Custom) customAccentHex?.let(::customPalette) ?: accentColor.palette() else accentColor.palette()
-private fun darkColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
+internal fun darkColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
     darkColorScheme(
         primary = a.dark,
         onPrimary = a.onDark,
@@ -140,7 +140,7 @@ private fun darkColors(accentColor: AccentColor, customAccentHex: String?) = acc
         onSurfaceVariant = Color(0xFFB1BAC4)
     )
 }
-private fun lightColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
+internal fun lightColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
     lightColorScheme(
         primary = a.light,
         onPrimary = a.onLight,
@@ -183,13 +183,80 @@ internal fun shapesFor(scale: Float): Shapes {
     )
 }
 
+
+/** Linear tonal blend used to derive container/fixed roles from a key colour. */
+private fun blend(base: Color, overlay: Color, overlayFraction: Float): Color {
+    val f = overlayFraction.coerceIn(0f, 1f)
+    return Color(
+        red = base.red + (overlay.red - base.red) * f,
+        green = base.green + (overlay.green - base.green) * f,
+        blue = base.blue + (overlay.blue - base.blue) * f,
+        alpha = 1f
+    )
+}
+
+/**
+ * Completes every Material 3 colour role from the resolved key colours.
+ *
+ * Several selectable styles intentionally override only their canvas and key
+ * colours. Without this step, Compose's baseline container, inverse, fixed,
+ * error-container, tint and scrim roles leak into those styles (for example a
+ * baseline violet error container inside a green or monochrome theme). Deriving
+ * the remaining roles tonally from primary/secondary/tertiary/error keeps each
+ * existing Appearance option intact while making built-in Material components
+ * and custom Rock surfaces speak the same colour language.
+ *
+ * Dynamic wallpaper colour with the default Clean style bypasses this function:
+ * Android already supplies a complete tonal scheme there.
+ */
+internal fun ColorScheme.completeMaterial3Roles(dark: Boolean): ColorScheme {
+    fun container(role: Color): Color = blend(surface, role, if (dark) 0.30f else 0.16f)
+    fun onContainer(role: Color): Color =
+        if (dark) blend(role, Color.White, 0.62f) else blend(role, Color.Black, 0.58f)
+    fun fixed(role: Color): Color = blend(Color.White, role, 0.28f)
+    fun fixedDim(role: Color): Color = blend(Color.White, role, 0.44f)
+    fun onFixed(role: Color): Color = blend(Color.Black, role, 0.30f)
+    fun onFixedVariant(role: Color): Color = blend(Color.Black, role, 0.48f)
+
+    val primaryFixedRole = fixed(primary)
+    return copy(
+        primaryContainer = container(primary),
+        onPrimaryContainer = onContainer(primary),
+        secondaryContainer = container(secondary),
+        onSecondaryContainer = onContainer(secondary),
+        tertiaryContainer = container(tertiary),
+        onTertiaryContainer = onContainer(tertiary),
+        errorContainer = container(error),
+        onErrorContainer = onContainer(error),
+        primaryFixed = primaryFixedRole,
+        primaryFixedDim = fixedDim(primary),
+        onPrimaryFixed = onFixed(primary),
+        onPrimaryFixedVariant = onFixedVariant(primary),
+        secondaryFixed = fixed(secondary),
+        secondaryFixedDim = fixedDim(secondary),
+        onSecondaryFixed = onFixed(secondary),
+        onSecondaryFixedVariant = onFixedVariant(secondary),
+        tertiaryFixed = fixed(tertiary),
+        tertiaryFixedDim = fixedDim(tertiary),
+        onTertiaryFixed = onFixed(tertiary),
+        onTertiaryFixedVariant = onFixedVariant(tertiary),
+        surfaceDim = if (dark) surfaceContainerLowest else surfaceContainerHigh,
+        surfaceBright = if (dark) surfaceContainerHighest else surface,
+        surfaceTint = primary,
+        inverseSurface = onSurface,
+        inverseOnSurface = surface,
+        inversePrimary = if (dark) primaryFixedRole else primary,
+        scrim = Color.Black
+    )
+}
+
 private fun contrastRatio(foreground: Color, background: Color): Float {
     val lighter = maxOf(relativeLuminance(foreground), relativeLuminance(background))
     val darker = minOf(relativeLuminance(foreground), relativeLuminance(background))
     return (lighter + 0.05f) / (darker + 0.05f)
 }
 
-private fun ColorScheme.ensureTextContrast(): ColorScheme {
+internal fun ColorScheme.ensureTextContrast(): ColorScheme {
     val darkInk = Color(0xFF0B0D10)
     val lightInk = Color.White
 
@@ -207,8 +274,14 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
     val safeOnSurfaceVariant = readable(onSurfaceVariant, surfaceVariant, 4.5f)
     val safeOnPrimary = readable(onPrimary, primary, 4.5f)
     val safeOnPrimaryContainer = readable(onPrimaryContainer, primaryContainer, 4.5f)
+    val safeOnSecondary = readable(onSecondary, secondary, 4.5f)
     val safeOnSecondaryContainer = readable(onSecondaryContainer, secondaryContainer, 4.5f)
+    val safeOnTertiary = readable(onTertiary, tertiary, 4.5f)
     val safeOnTertiaryContainer = readable(onTertiaryContainer, tertiaryContainer, 4.5f)
+    val safeOnError = readable(onError, error, 4.5f)
+    val safeOnErrorContainer = readable(onErrorContainer, errorContainer, 4.5f)
+    val safeInverseOnSurface = readable(inverseOnSurface, inverseSurface, 4.5f)
+    val safeInversePrimary = readable(inversePrimary, inverseSurface, 3f)
 
     return copy(
         onBackground = safeOnBackground,
@@ -216,8 +289,20 @@ private fun ColorScheme.ensureTextContrast(): ColorScheme {
         onSurfaceVariant = safeOnSurfaceVariant,
         onPrimary = safeOnPrimary,
         onPrimaryContainer = safeOnPrimaryContainer,
+        onSecondary = safeOnSecondary,
         onSecondaryContainer = safeOnSecondaryContainer,
-        onTertiaryContainer = safeOnTertiaryContainer
+        onTertiary = safeOnTertiary,
+        onTertiaryContainer = safeOnTertiaryContainer,
+        onError = safeOnError,
+        onErrorContainer = safeOnErrorContainer,
+        onPrimaryFixed = readable(onPrimaryFixed, primaryFixed, 4.5f),
+        onPrimaryFixedVariant = readable(onPrimaryFixedVariant, primaryFixed, 4.5f),
+        onSecondaryFixed = readable(onSecondaryFixed, secondaryFixed, 4.5f),
+        onSecondaryFixedVariant = readable(onSecondaryFixedVariant, secondaryFixed, 4.5f),
+        onTertiaryFixed = readable(onTertiaryFixed, tertiaryFixed, 4.5f),
+        onTertiaryFixedVariant = readable(onTertiaryFixedVariant, tertiaryFixed, 4.5f),
+        inverseOnSurface = safeInverseOnSurface,
+        inversePrimary = safeInversePrimary
     )
 }
 
@@ -298,6 +383,8 @@ private fun ColorScheme.applyTrueBlack(dark: Boolean, enabled: Boolean): ColorSc
     onSurface = RockDarkText,
     onSurfaceVariant = RockDarkMuted,
     inverseSurface = Color.White,
+    surfaceDim = Color.Black,
+    surfaceBright = Color.Black,
     outline = RockDarkBorder,
     outlineVariant = RockDarkBorder
 )
@@ -334,13 +421,24 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         liquidGlassBeta,
         glassBlur,
     ) {
-        when {
+        val baseColors = when {
             systemColors && darkTheme -> dynamicDarkColorScheme(context)
             systemColors -> dynamicLightColorScheme(context)
             darkTheme -> darkColors(accentColor, customAccentHex)
             else -> lightColors(accentColor, customAccentHex)
         }
-            .applyStyle(themeStyle, darkTheme)
+        // Material You dynamic colour already contains complete tonal
+        // palettes. With the default Clean style, preserve them instead of
+        // repainting the canvas/secondary/tertiary roles Primer-neutral and
+        // losing most of the wallpaper colour. An explicitly selected style
+        // still wins its canvas, with containers/fixed/inverse roles derived
+        // from that style's key colours.
+        val styledColors = if (systemColors && themeStyle == ThemeStyle.Clean) {
+            baseColors
+        } else {
+            baseColors.applyStyle(themeStyle, darkTheme).completeMaterial3Roles(darkTheme)
+        }
+        styledColors
             .applyTrueBlack(darkTheme, trueBlack)
             .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur)
             // Glass surfaces may blend with content beneath them, so validate the final
@@ -455,6 +553,10 @@ private fun ColorScheme.withGlassTreatment(
         surfaceContainer = surfaceContainer.scaled(),
         surfaceContainerHigh = surfaceContainerHigh.scaled(),
         surfaceContainerHighest = surfaceContainerHighest.scaled(),
+        primaryContainer = primaryContainer.scaled(),
+        secondaryContainer = secondaryContainer.scaled(),
+        tertiaryContainer = tertiaryContainer.scaled(),
+        errorContainer = errorContainer.scaled(),
         outline = outline.copy(alpha = (outline.alpha * if (liquidGlassBeta) 1.15f else 1f).coerceIn(0f, 1f)),
         outlineVariant = outlineVariant.copy(alpha = (outlineVariant.alpha * if (liquidGlassBeta) 1.2f else 1f).coerceIn(0f, 1f))
     )
