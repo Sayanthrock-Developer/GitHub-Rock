@@ -33,6 +33,19 @@ class Material3ThemeTest {
         assertTrue(dark.errorContainer != light.errorContainer)
     }
 
+    @Test fun defaultBrandSchemeUsesSlatePurpleAndCyan() {
+        val dark = darkColors(AccentColor.DefaultGitHubRock, null)
+        val light = lightColors(AccentColor.DefaultGitHubRock, null)
+
+        assertEquals(Color(0xFF0F111A), dark.background)
+        assertEquals(Color(0xFF181B28), dark.surface)
+        assertEquals(Color(0xFFBB86FC), dark.primary)
+        assertEquals(Color(0xFF00E5FF), dark.secondary)
+        assertEquals(Color(0xFF7B2CBF), light.primary)
+        assertEquals(dark.onSurface, dark.inverseSurface)
+        assertEquals(RockShapeTokens.bottomSheet, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+    }
+
     @Test fun typographyDefinesCompleteCompactDisplayScale() {
         val type = rockTypography()
         assertEquals(36.sp, type.displayLarge.fontSize)

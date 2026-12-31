@@ -1,19 +1,18 @@
 package com.sayanthrock.githubrock.ui.theme
 
+import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.os.Build
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -23,8 +22,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.sayanthrock.githubrock.data.settings.*
 import com.sayanthrock.githubrock.ui.layout.adaptiveDensityScale
 import com.sayanthrock.githubrock.ui.layout.adaptiveFontScale
@@ -69,7 +70,7 @@ private data class AccentPalette(val dark: Color, val darkContainer: Color, val 
 private fun AccentPalette(dark: Color, darkContainer: Color, light: Color, lightContainer: Color) = AccentPalette(dark, darkContainer, light, lightContainer, Color(0xFF071012), dark, Color.White, Color(0xFF102A2D))
 
 private fun AccentColor.palette(): AccentPalette = when (this) {
-    AccentColor.DefaultGitHubRock -> AccentPalette(Color(0xFF2F81F7), Color(0xFF0C2D6B), Color(0xFF0969DA), Color(0xFFDDF4FF))
+    AccentColor.DefaultGitHubRock -> AccentPalette(RockBrandPurpleDark, Color(0xFF4A148C), RockBrandPurpleLight, Color(0xFFEADDFF), Color(0xFF2A0A4A), Color(0xFFEADDFF), Color.White, Color(0xFF4F378B))
     AccentColor.Cyan -> AccentPalette(Color(0xFF52D3DC), Color(0xFF143F43), Color(0xFF007A83), Color(0xFFB7EEF1))
     AccentColor.Red, AccentColor.Coral -> AccentPalette(Color(0xFFFF8B86), Color(0xFF5A2422), Color(0xFFB42318), Color(0xFFFFE2DE))
     AccentColor.Orange -> AccentPalette(Color(0xFFFFA657), Color(0xFF553018), Color(0xFFBC4C00), Color(0xFFFFE2C6))
@@ -110,78 +111,31 @@ private fun relativeLuminance(color: Color): Float {
 }
 
 private fun accentPalette(accentColor: AccentColor, customAccentHex: String?): AccentPalette = if (accentColor == AccentColor.Custom) customAccentHex?.let(::customPalette) ?: accentColor.palette() else accentColor.palette()
-internal fun darkColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
-    darkColorScheme(
-        primary = a.dark,
-        onPrimary = a.onDark,
-        primaryContainer = a.darkContainer,
-        onPrimaryContainer = a.onDarkContainer,
-        secondary = RockDarkMuted,
-        onSecondary = Color(0xFF1B242D),
-        secondaryContainer = Color(0xFF1E2630),
-        onSecondaryContainer = Color(0xFFE6EDF3),
-        tertiary = RockGreen,
-        onTertiary = Color(0xFF071A0E),
-        tertiaryContainer = Color(0xFF133322),
-        onTertiaryContainer = Color(0xFFAFEFC0),
-        background = Color(0xFF0B0D10),
-        surface = Color(0xFF111418),
-        surfaceVariant = Color(0xFF191D22),
-        surfaceContainerLowest = Color(0xFF080A0D),
-        surfaceContainerLow = Color(0xFF0F1318),
-        surfaceContainer = Color(0xFF14181E),
-        surfaceContainerHigh = Color(0xFF1B2027),
-        surfaceContainerHighest = Color(0xFF242A33),
-        outline = RockDarkBorder,
-        outlineVariant = Color(0xFF2B313A),
-        error = RockRed,
-        onBackground = RockDarkText,
-        onSurface = RockDarkText,
-        onSurfaceVariant = Color(0xFFB1BAC4)
-    )
-}
-internal fun lightColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
-    lightColorScheme(
-        primary = a.light,
-        onPrimary = a.onLight,
-        primaryContainer = a.lightContainer,
-        onPrimaryContainer = a.onLightContainer,
-        secondary = Color(0xFF59636E),
-        onSecondary = Color.White,
-        secondaryContainer = Color(0xFFE6ECF2),
-        onSecondaryContainer = Color(0xFF1F2328),
-        tertiary = RockLightGreen,
-        onTertiary = Color.White,
-        tertiaryContainer = Color(0xFFDAFBE1),
-        onTertiaryContainer = Color(0xFF0D4420),
-        background = RockLightBackground,
-        surface = RockLightSurface,
-        surfaceVariant = RockLightSurfaceHigh,
-        surfaceContainerLowest = RockLightSurface,
-        surfaceContainerLow = Color(0xFFF3F6F9),
-        surfaceContainer = Color(0xFFEDF1F5),
-        surfaceContainerHigh = Color(0xFFE5EAEF),
-        surfaceContainerHighest = Color(0xFFDCE2E8),
-        outline = RockLightBorder,
-        outlineVariant = Color(0xFFD8DEE4),
-        error = RockLightRed,
-        onBackground = RockLightText,
-        onSurface = RockLightText,
-        onSurfaceVariant = RockLightMuted
-    )
-}
+internal fun darkColors(accentColor: AccentColor, customAccentHex: String?) =
+    accentPalette(accentColor, customAccentHex).let { a ->
+        // The complete brand scheme is the default. A user-selected accent
+        // replaces only the primary roles, keeping the slate/cyan canvas.
+        RockDarkColorScheme.copy(
+            primary = a.dark,
+            onPrimary = a.onDark,
+            primaryContainer = a.darkContainer,
+            onPrimaryContainer = a.onDarkContainer,
+            surfaceTint = a.dark
+        )
+    }
 
-internal fun shapesFor(scale: Float): Shapes {
-    val safe = if (scale.isFinite()) scale.coerceIn(0f, 1f) else 0.72f
-    fun radius(max: Float): androidx.compose.ui.unit.Dp = (max * safe).dp
-    return Shapes(
-        extraSmall = RoundedCornerShape(radius(12f)),
-        small = RoundedCornerShape(radius(20f)),
-        medium = RoundedCornerShape(radius(28f)),
-        large = RoundedCornerShape(radius(40f)),
-        extraLarge = RoundedCornerShape(radius(56f))
-    )
-}
+internal fun lightColors(accentColor: AccentColor, customAccentHex: String?) =
+    accentPalette(accentColor, customAccentHex).let { a ->
+        RockLightColorScheme.copy(
+            primary = a.light,
+            onPrimary = a.onLight,
+            primaryContainer = a.lightContainer,
+            onPrimaryContainer = a.onLightContainer,
+            surfaceTint = a.light
+        )
+    }
+
+internal fun shapesFor(scale: Float): Shapes = rockShapes(scale)
 
 
 /** Linear tonal blend used to derive container/fixed roles from a key colour. */
@@ -308,25 +262,31 @@ internal fun ColorScheme.ensureTextContrast(): ColorScheme {
 
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> copy(
-        // Primer Material (the default design language): Material 3 structure
-        // with GitHub Primer colour roles. Neutral canvas, flat bordered
-        // surfaces, one blue accent. No violet wash, no glow, no gradient.
-        // Every other theme style below stays selectable in Appearance.
-        background = if (dark) Color(0xFF0D1117) else Color(0xFFF6F8FA),
-        surface = if (dark) Color(0xFF161B22) else Color.White,
-        surfaceVariant = if (dark) Color(0xFF21262D) else Color(0xFFEAEEF2),
-        surfaceContainerLowest = if (dark) Color(0xFF010409) else Color.White,
-        surfaceContainerLow = if (dark) Color(0xFF0D1117) else Color(0xFFF6F8FA),
-        surfaceContainer = if (dark) Color(0xFF161B22) else Color(0xFFEFF1F3),
-        surfaceContainerHigh = if (dark) Color(0xFF21262D) else Color(0xFFE6EAEE),
-        surfaceContainerHighest = if (dark) Color(0xFF30363D) else Color(0xFFD8DEE4),
-        outline = if (dark) Color(0xFF3D444D) else Color(0xFFB7BFC9),
-        outlineVariant = if (dark) Color(0xFF30363D) else Color(0xFFD0D7DE),
-        onBackground = if (dark) Color(0xFFE6EDF3) else Color(0xFF1F2328),
-        onSurface = if (dark) Color(0xFFE6EDF3) else Color(0xFF1F2328),
-        onSurfaceVariant = if (dark) Color(0xFF9198A1) else Color(0xFF59636E),
-        secondary = if (dark) Color(0xFF9198A1) else Color(0xFF59636E),
-        tertiary = if (dark) Color(0xFF3FB950) else Color(0xFF1A7F37)
+        // Default GitHub Rock design language: dark-mode-first deep slate
+        // surfaces, purple primary (from the selected accent), and cyan
+        // secondary/tertiary accents. Every other theme style below stays
+        // selectable in Appearance.
+        background = if (dark) RockBrandBackground else RockLightColorScheme.background,
+        surface = if (dark) RockBrandSurface else RockLightColorScheme.surface,
+        surfaceVariant = if (dark) RockDarkColorScheme.surfaceVariant else RockLightColorScheme.surfaceVariant,
+        surfaceContainerLowest = if (dark) RockDarkColorScheme.surfaceContainerLowest else RockLightColorScheme.surfaceContainerLowest,
+        surfaceContainerLow = if (dark) RockDarkColorScheme.surfaceContainerLow else RockLightColorScheme.surfaceContainerLow,
+        surfaceContainer = if (dark) RockBrandSurface else RockLightColorScheme.surfaceContainer,
+        surfaceContainerHigh = if (dark) RockDarkColorScheme.surfaceContainerHigh else RockLightColorScheme.surfaceContainerHigh,
+        surfaceContainerHighest = if (dark) RockDarkColorScheme.surfaceContainerHighest else RockLightColorScheme.surfaceContainerHighest,
+        outline = if (dark) RockDarkColorScheme.outline else RockLightColorScheme.outline,
+        outlineVariant = if (dark) RockDarkColorScheme.outlineVariant else RockLightColorScheme.outlineVariant,
+        onBackground = if (dark) RockDarkColorScheme.onBackground else RockLightColorScheme.onBackground,
+        onSurface = if (dark) RockDarkColorScheme.onSurface else RockLightColorScheme.onSurface,
+        onSurfaceVariant = if (dark) RockDarkColorScheme.onSurfaceVariant else RockLightColorScheme.onSurfaceVariant,
+        secondary = if (dark) RockBrandCyan else RockLightColorScheme.secondary,
+        onSecondary = if (dark) RockDarkColorScheme.onSecondary else RockLightColorScheme.onSecondary,
+        secondaryContainer = if (dark) RockDarkColorScheme.secondaryContainer else RockLightColorScheme.secondaryContainer,
+        onSecondaryContainer = if (dark) RockDarkColorScheme.onSecondaryContainer else RockLightColorScheme.onSecondaryContainer,
+        tertiary = if (dark) RockDarkColorScheme.tertiary else RockLightColorScheme.tertiary,
+        onTertiary = if (dark) RockDarkColorScheme.onTertiary else RockLightColorScheme.onTertiary,
+        tertiaryContainer = if (dark) RockDarkColorScheme.tertiaryContainer else RockLightColorScheme.tertiaryContainer,
+        onTertiaryContainer = if (dark) RockDarkColorScheme.onTertiaryContainer else RockLightColorScheme.onTertiaryContainer
     )
     ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
@@ -406,6 +366,16 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val view = LocalView.current
+    SideEffect {
+        // Edge-to-edge bars stay transparent (configured by the activity);
+        // keep their icon contrast in sync with the resolved theme.
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
     val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
     val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
     val colors = remember(
