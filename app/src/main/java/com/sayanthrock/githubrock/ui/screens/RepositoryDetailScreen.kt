@@ -1166,7 +1166,7 @@ private fun CodeEditorCard(
     var featureBranch by remember(editor.path) { mutableStateOf("github-rock/edit-${System.currentTimeMillis() / 1000}") }
     var commitMessage by remember(editor.path) { mutableStateOf("Update ${editor.path}") }
     var showDiff by remember(editor.path) { mutableStateOf(true) }
-    var showMarkdownPreview by remember(editor.path) { mutableStateOf(false) }
+    var showMarkdownPreview by remember(editor.path) { mutableStateOf(editor.path.endsWith(".md", true) || editor.path.endsWith(".markdown", true) || editor.path.endsWith(".mdx", true)) }
     // Direct commit is opt-in per edit; the pull-request flow stays default.
     // `== false` also keeps this correct if branch protection becomes
     // unknown (null) instead of a plain Boolean.
@@ -1175,7 +1175,7 @@ private fun CodeEditorCard(
     var showCloseConfirm by remember(editor.path) { mutableStateOf(false) }
     val canCommitDirectly = editor.branchProtected == false && editor.branch.isNotBlank()
     val changed = editor.content != editor.originalContent
-    val isMarkdown = editor.path.endsWith(".md", ignoreCase = true) || editor.path.endsWith(".markdown", ignoreCase = true)
+    val isMarkdown = editor.path.endsWith(".md", ignoreCase = true) || editor.path.endsWith(".markdown", ignoreCase = true) || editor.path.endsWith(".mdx", ignoreCase = true)
     val markdownBlocks = remember(editor.content) { MarkdownRenderer.render(editor.content) }
     val diff = remember(editor.originalContent, editor.content) {
         TextDiff.unified(editor.originalContent, editor.content)

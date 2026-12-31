@@ -70,7 +70,7 @@ class RepositoryFileManagerViewModel @Inject constructor(
         if (entry.type != "file") return@launch
         val requestId = ++browseRequestId
         startOperation("Opening ${entry.name}")
-        if (!isTextFile(entry.name) || entry.size > MAX_VIEWABLE_TEXT_BYTES) {
+        if (repositoryFileKind(entry.path) !in setOf(RepositoryFileKind.Markdown, RepositoryFileKind.Code, RepositoryFileKind.Text) || entry.size > MAX_VIEWABLE_TEXT_BYTES) {
             _state.update { it.copy(selectedFile = ViewedRepositoryFile(entry.path, null, entry.downloadUrl, entry.size), error = null) }
             finishOperation("Raw file ready")
             return@launch
