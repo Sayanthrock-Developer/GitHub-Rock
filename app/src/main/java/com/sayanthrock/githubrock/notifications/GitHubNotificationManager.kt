@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.sayanthrock.githubrock.MainActivity
 import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.core.model.GitHubNotification
+import com.sayanthrock.githubrock.core.model.target
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -98,10 +99,12 @@ class GitHubNotificationManager @Inject constructor(
     private fun notificationIntent(notification: GitHubNotification): PendingIntent {
         val owner = notification.repository.owner.login.trim()
         val repo = notification.repository.name.trim()
-        val section = NotificationDeepLink.sectionFor(notification.subject.type, notification.subject.url)
+        val target = notification.target()
         val uri = if (owner.isNotBlank() && repo.isNotBlank()) {
-            if (section != null) {
-                "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}/$section"
+            if (target.targetId != null) {
+                "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${target.section}/${Uri.encode(target.targetId)}"
+            } else if (target.section != "overview") {
+                "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${target.section}"
             } else {
                 "githubrock://repo/${Uri.encode(owner)}/${Uri.encode(repo)}"
             }
@@ -155,8 +158,8 @@ object NotificationDeepLink {
             type.equals("Issue", true) || url.contains("/issues/") -> "issues"
             type.equals("PullRequest", true) || url.contains("/pulls/") -> "pulls"
             type.equals("Release", true) || url.contains("/releases/") -> "releases"
-            type.equals("Discussion", true) || url.contains("/discussions/") -> "code"
-            type.equals("Commit", true) || url.contains("/commits/") -> "code"
+            type.equals("Discussion", true) || url.contains("/discussions/") -> "discussions"
+            type.equals("Commit", true) || url.contains("/commits/") -> "commits"
             type.equals("CheckSuite", true) || url.contains("/check-suites/") -> "actions"
             else -> null
         }

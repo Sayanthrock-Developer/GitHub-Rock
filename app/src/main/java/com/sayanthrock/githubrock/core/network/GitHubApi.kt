@@ -189,6 +189,7 @@ interface GitHubRestApi {
     @PUT("repos/{owner}/{repo}/topics") suspend fun replaceRepositoryTopics(@Path("owner") owner: String, @Path("repo") repo: String, @Body body: JsonObject): JsonObject
     @GET("repos/{owner}/{repo}/languages") suspend fun repositoryLanguages(@Path("owner") owner: String, @Path("repo") repo: String): JsonObject
     @GET("repos/{owner}/{repo}/tags") suspend fun repositoryTags(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<JsonObject>
+    @GET("repos/{owner}/{repo}/commits/{ref}") suspend fun commit(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "ref", encoded = true) ref: String): JsonObject
     @GET("repos/{owner}/{repo}/commits") suspend fun repositoryCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Query("sha") sha: String? = null, @Query("per_page") perPage: Int = 30, @Query("page") page: Int = 1): List<JsonObject>
     @GET("repos/{owner}/{repo}/compare/{basehead}") suspend fun compareCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Path(value = "basehead", encoded = true) basehead: String): JsonObject
     @GET("repos/{owner}/{repo}/collaborators") suspend fun collaborators(@Path("owner") owner: String, @Path("repo") repo: String, @Query("affiliation") affiliation: String = "all", @Query("per_page") perPage: Int = 100, @Query("page") page: Int = 1): Response<List<RepositoryCollaborator>>
