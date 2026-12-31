@@ -14,7 +14,11 @@ import com.sayanthrock.githubrock.core.security.InstallGate
 import com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
+import com.sayanthrock.githubrock.data.repository.ProfileLibraryRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
+import com.sayanthrock.githubrock.updates.ApkBadge
+import com.sayanthrock.githubrock.updates.StarredPicker
+import com.sayanthrock.githubrock.updates.StarredPickerItem
 import com.sayanthrock.githubrock.feature.installer.InstallOutcome
 import com.sayanthrock.githubrock.feature.installer.InstallRequest
 import com.sayanthrock.githubrock.feature.installer.InstallerService
@@ -38,8 +42,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import retrofit2.HttpException
 import org.json.JSONObject
 
 @HiltViewModel
@@ -50,7 +60,8 @@ class TrackedAppsViewModel @Inject constructor(
     private val downloads: DownloadRepository,
     private val installer: InstallerService,
     private val api: GitHubRestApi,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val profileLibrary: ProfileLibraryRepository
 ) : ViewModel() {
     /** Persisted update-health option: hide apps not installed on this phone. */
     val hideNonInstalledApps: StateFlow<Boolean> =
@@ -253,22 +264,275 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
-    fun addFromStarred() {
-        viewModelScope.launch {
-            runCatching {
-                val starred = withContext(Dispatchers.IO) { api.starredRepositories(perPage = 100) }
-                var added = 0
-                starred.forEach { repository ->
-                    if (repository.htmlUrl.isNotBlank()) {
-                        val app = updates.addRepository(repository.htmlUrl)
-                        runCatching { updates.checkForUpdate(app.id) }
-                        added++
-                    }
-                }
-                added
-            }.onSuccess { _message.value = "Checked $it starred repositories. Sources without releases can be removed from the library." }
-                .onFailure { _message.value = it.message ?: "Could not load starred repositories. Sign in to GitHub and try again." }
+    /**
+     * Starred picker: choose which starred repositories become tracked
+     * apps. Replaces the old blind "add the first 100 starred" action,
+     * which tracked libraries and tools the user never asked for and
+     * silently stopped at page one. The full starred list is loaded page
+     * by page through [ProfileLibraryRepository]; APK badges are proven
+     * by real latest-release lookups in bounded batches (see
+     * [StarredPicker]) so a long star list cannot burn the rate limit.
+     */
+    data class StarredPickerState(
+        val loading: Boolean = true,
+        val items: List<StarredPickerItem> = emptyList(),
+        val selectedIds: Set<Long> = emptySet(),
+        val checkingBadges: Boolean = false,
+        val adding: Boolean = false,
+        val error: String? = null,
+        val notice: String? = null
+    ) {
+        val unknownBadgeCount: Int
+            get() = items.count { it.badge == ApkBadge.UNKNOWN || it.badge == ApkBadge.FAILED }
+    }
+
+    private val _starredPicker = MutableStateFlow<StarredPickerState?>(null)
+    val starredPicker = _starredPicker.asStateFlow()
+
+    /** Badges already proven this session; reopening must not re-spend API calls. */
+    private var starredCache: List<StarredPickerItem>? = null
+
+    fun openStarredPicker() {
+        if (_starredPicker.value != null) return
+        val cached = starredCache
+        if (cached != null) {
+            _starredPicker.value = StarredPickerState(loading = false, items = cached)
+            viewModelScope.launch { refreshStarredTrackedFlags() }
+            return
         }
+        loadStarredPicker()
+    }
+
+    fun reloadStarredPicker() {
+        if (_starredPicker.value?.loading == true || _starredPicker.value?.adding == true) return
+        loadStarredPicker()
+    }
+
+    private fun loadStarredPicker() {
+        _starredPicker.value = StarredPickerState(loading = true)
+        viewModelScope.launch {
+            try {
+                val starred = profileLibrary.starredRepositories()
+                val items = StarredPicker.items(starred, trackedBadgeHints())
+                starredCache = items
+                _starredPicker.value = StarredPickerState(loading = false, items = items)
+                // Prove the first batch of badges straight away so the
+                // APK filter is useful; further batches are on demand.
+                checkStarredBadges(emptyList())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _starredPicker.value = StarredPickerState(
+                    loading = false,
+                    error = starredErrorMessage(error)
+                )
+            }
+        }
+    }
+
+    fun dismissStarredPicker() {
+        if (_starredPicker.value?.adding == true) return
+        starredCache = _starredPicker.value?.items?.takeIf { it.isNotEmpty() } ?: starredCache
+        _starredPicker.value = null
+    }
+
+    fun toggleStarredSelection(item: StarredPickerItem) {
+        val state = _starredPicker.value ?: return
+        if (state.adding) return
+        _starredPicker.value = state.copy(
+            selectedIds = StarredPicker.toggle(state.selectedIds, item)
+        )
+    }
+
+    fun selectVisibleStarred(visible: List<StarredPickerItem>) {
+        val state = _starredPicker.value ?: return
+        if (state.adding) return
+        _starredPicker.value = state.copy(
+            selectedIds = StarredPicker.selectVisible(state.selectedIds, visible)
+        )
+    }
+
+    fun clearStarredSelection() {
+        val state = _starredPicker.value ?: return
+        if (state.adding) return
+        _starredPicker.value = state.copy(selectedIds = emptySet())
+    }
+
+    /**
+     * Prove APK badges for the next bounded batch, rows the user is
+     * looking at (search/filter result) first. A 404 means the repository
+     * has no latest stable release; 403/429 stops the batch honestly
+     * instead of hammering a rate-limited account.
+     */
+    fun checkStarredBadges(visibleIds: List<Long>) {
+        val state = _starredPicker.value ?: return
+        if (state.loading || state.checkingBadges || state.adding) return
+        val batch = StarredPicker.nextBadgeChecks(state.items, visibleIds)
+        if (batch.isEmpty()) return
+        _starredPicker.value = state.copy(checkingBadges = true, notice = null)
+        viewModelScope.launch {
+            var rateLimited = false
+            try {
+                val results = coroutineScope {
+                    val permits = Semaphore(StarredPicker.BADGE_CONCURRENCY)
+                    batch.map { item ->
+                        async(Dispatchers.IO) {
+                            permits.withPermit {
+                                val owner = item.repository.owner.login
+                                val name = item.repository.name
+                                try {
+                                    val release = api.latestRelease(owner, name)
+                                    item.repository.id to item.copy(
+                                        badge = StarredPicker.badgeFor(release),
+                                        latestTag = release.tagName.ifBlank { release.name }
+                                    )
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: HttpException) {
+                                    when (error.code()) {
+                                        404 -> item.repository.id to item.copy(badge = ApkBadge.NO_RELEASE)
+                                        403, 429 -> {
+                                            rateLimited = true
+                                            item.repository.id to item.copy(badge = ApkBadge.FAILED)
+                                        }
+                                        else -> item.repository.id to item.copy(badge = ApkBadge.FAILED)
+                                    }
+                                } catch (error: Exception) {
+                                    item.repository.id to item.copy(badge = ApkBadge.FAILED)
+                                }
+                            }
+                        }
+                    }.awaitAll().toMap()
+                }
+                val current = _starredPicker.value
+                if (current == null) {
+                    // Picker was closed mid-check: keep the proven badges
+                    // in the session cache instead of re-spending API calls.
+                    starredCache = starredCache?.map { results[it.repository.id] ?: it }
+                    return@launch
+                }
+                val updated = current.items.map { results[it.repository.id] ?: it }
+                starredCache = updated
+                _starredPicker.value = current.copy(
+                    items = updated,
+                    checkingBadges = false,
+                    notice = if (rateLimited) {
+                        "GitHub rate limit reached, so some APK badges could not be checked. " +
+                            "Wait a while, then tap Check more."
+                    } else {
+                        null
+                    }
+                )
+            } catch (cancelled: CancellationException) {
+                _starredPicker.value = _starredPicker.value?.copy(checkingBadges = false)
+                throw cancelled
+            }
+        }
+    }
+
+    /** Track every selected starred repository, then check each for updates. */
+    fun addSelectedStarred() {
+        val state = _starredPicker.value ?: return
+        if (state.adding || state.selectedIds.isEmpty()) return
+        val chosen = state.items.filter {
+            it.repository.id in state.selectedIds && !it.alreadyTracked
+        }
+        if (chosen.isEmpty()) return
+        _starredPicker.value = state.copy(adding = true, error = null, notice = null)
+        viewModelScope.launch {
+            var added = 0
+            var withApk = 0
+            var withoutRelease = 0
+            var failed = 0
+            val addedIds = mutableSetOf<Long>()
+            chosen.forEach { item ->
+                try {
+                    val url = item.repository.htmlUrl.ifBlank {
+                        "https://github.com/${item.fullName}"
+                    }
+                    val app = updates.addRepository(url)
+                    added++
+                    addedIds += item.repository.id
+                    runCatching { updates.checkForUpdate(app.id) }
+                        .onSuccess { withApk++ }
+                        .onFailure { withoutRelease++ }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    failed++
+                }
+            }
+            val current = _starredPicker.value ?: return@launch
+            val updated = current.items.map { item ->
+                if (item.repository.id in addedIds) {
+                    item.copy(alreadyTracked = true)
+                } else {
+                    item
+                }
+            }
+            starredCache = updated
+            val summary = buildString {
+                append("Added $added starred app${if (added == 1) "" else "s"} to App updates")
+                if (withApk > 0) append("; $withApk checked with a release")
+                if (withoutRelease > 0) append("; $withoutRelease could not be checked yet (no release, or a network/rate-limit error)")
+                if (failed > 0) append("; $failed could not be added")
+                append(".")
+            }
+            _starredPicker.value = current.copy(
+                items = updated,
+                selectedIds = current.selectedIds - addedIds,
+                adding = false,
+                notice = summary
+            )
+            _message.value = summary
+            refreshStarredTrackedFlags()
+        }
+    }
+
+    private suspend fun trackedBadgeHints(): Map<String, StarredPicker.TrackedBadgeHint> =
+        dao.observeAll().first().associate { app ->
+            StarredPicker.key(app.owner, app.repository) to StarredPicker.TrackedBadgeHint(
+                hasApk = !app.latestApkUrl.isNullOrBlank(),
+                checked = app.lastCheckedAt != null,
+                latestTag = app.latestVersionName
+            )
+        }
+
+    /** Re-mark tracked rows (and their proven badges) from the database. */
+    private suspend fun refreshStarredTrackedFlags() {
+        val hints = runCatching { trackedBadgeHints() }.getOrNull() ?: return
+        val current = _starredPicker.value ?: return
+        val updated = current.items.map { item ->
+            val hint = hints[StarredPicker.key(item.fullName)]
+            when {
+                hint == null -> item.copy(alreadyTracked = false)
+                item.badge == ApkBadge.UNKNOWN || item.badge == ApkBadge.FAILED -> item.copy(
+                    alreadyTracked = true,
+                    badge = when {
+                        hint.hasApk -> ApkBadge.HAS_APK
+                        hint.checked -> ApkBadge.NO_APK
+                        else -> item.badge
+                    },
+                    latestTag = item.latestTag ?: hint.latestTag
+                )
+                else -> item.copy(alreadyTracked = true)
+            }
+        }
+        starredCache = updated
+        _starredPicker.value = current.copy(
+            items = updated,
+            selectedIds = current.selectedIds -
+                updated.filter { it.alreadyTracked }.map { it.repository.id }.toSet()
+        )
+    }
+
+    private fun starredErrorMessage(error: Exception): String = when {
+        error is HttpException && error.code() == 401 ->
+            "Sign in to GitHub first, then open Add from starred again."
+        error is HttpException && (error.code() == 403 || error.code() == 429) ->
+            "GitHub rate limit reached. Wait a while, then try again."
+        else -> error.message
+            ?: "Could not load starred repositories. Sign in to GitHub and try again."
     }
 
     fun scanGitHubApps() {
