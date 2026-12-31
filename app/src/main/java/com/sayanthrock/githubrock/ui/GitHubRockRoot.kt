@@ -86,9 +86,10 @@ fun GitHubRockRoot(
     // inset) below every screen at the root, so the last item/button of
     // any scrollable screen is fully visible above the bar instead of
     // hiding behind it. The bar container itself stays transparent.
+    val navigationFontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val navigationContentBottomPadding = if (isTv) 0.dp else navigationBarFootprint(
         appearanceState.navigationBarStyle,
-        androidx.compose.ui.platform.LocalDensity.current.fontScale
+        navigationFontScale
     ) + navigationBarPadding
     val navigationDestinations = remember(appearanceState.navigationItems) { navigationDestinationsFor(appearanceState.navigationItems) }
     // Browser authorization is user-initiated. Do not launch an external browser merely
