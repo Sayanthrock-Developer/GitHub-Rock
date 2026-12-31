@@ -139,7 +139,7 @@ object InstalledApkStateResolver {
      * missing, non-APK, or replaced file from being presented as installable.
      */
     @Suppress("DEPRECATION")
-    fun prepareInstaller(context: Context, apkFile: File): Result<PreparedApkInstall> = runCatching {
+    fun prepareInstaller(context: Context, apkFile: File, expectedPackage: String? = null): Result<PreparedApkInstall> = runCatching {
         require(apkFile.isFile && apkFile.length() > 0L) {
             "The downloaded APK file is no longer available. Download it again."
         }
@@ -151,6 +151,10 @@ object InstalledApkStateResolver {
         val archive = resolveArchive(packageManager, apkFile)
             ?: error("Android could not parse the downloaded APK. Download it again.")
         require(archive.packageName.isNotBlank()) { "Downloaded APK has no package name." }
+        require(expectedPackage.isNullOrBlank() || archive.packageName == expectedPackage) {
+            "This APK is ${archive.packageName}, not the expected $expectedPackage. " +
+                "Download the correct update again."
+        }
 
         // Clear pre-checks so downgrade / signature problems are explained
         // instead of failing silently inside the system installer.
@@ -245,7 +249,9 @@ object InstalledApkStateResolver {
     fun launchPrepared(context: Context, prepared: PreparedApkInstall): Result<Unit> = runCatching {
         prepared.settingsIntent?.let { settings ->
             context.startActivity(settings)
-            error("Enable Install unknown apps for GitHub Rock, then tap Install again.")
+            throw UnknownSourcesException(
+                "Enable Install unknown apps for GitHub Rock, then tap Install again."
+            )
         }
         val uri = requireNotNull(prepared.uri) { "APK file is missing or invalid. Download it again." }
         var lastLaunchError: Throwable? = null
@@ -283,3 +289,6 @@ object InstalledApkStateResolver {
         )
 
 }
+
+/** Install blocked only by the unknown-sources grant; Settings was opened. */
+class UnknownSourcesException(message: String) : Exception(message)
