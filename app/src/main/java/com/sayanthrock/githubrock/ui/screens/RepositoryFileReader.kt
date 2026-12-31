@@ -138,7 +138,7 @@ fun RepositoryFileReaderPage(
                     Text(tr("Preview is not available for this file type in GitHub Rock. Download the file to open it."))
                 }
                 kind == RepositoryFileKind.Markdown -> {
-                    val blocks = remember(content) { MarkdownRenderer.render(content) }
+                    val blocks = MarkdownRenderer.render(content)
                     itemsIndexed(blocks) { _, block ->
                         ReadableMarkdownBlock(block, rawUrl)
                     }
