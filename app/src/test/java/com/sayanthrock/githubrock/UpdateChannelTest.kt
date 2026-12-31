@@ -54,6 +54,34 @@ class UpdateChannelTest {
     }
 
     @Test
+    fun pinnedVariantKeyIgnoresVersionAndAppName() {
+        assertEquals(
+            GitHubAppUpdateRepository.assetVariantKey("app-1.2.3-arm64-v8a-foss.apk"),
+            GitHubAppUpdateRepository.assetVariantKey("app-2.0.0-arm64-v8a-foss.apk")
+        )
+        assertFalse(
+            GitHubAppUpdateRepository.assetVariantKey("app-arm64-v8a-foss.apk") ==
+                GitHubAppUpdateRepository.assetVariantKey("app-arm64-v8a-play.apk")
+        )
+    }
+
+    @Test
+    fun pinnedVariantWinsAndFallsBackWhenGone() {
+        val assets = listOf(
+            asset("app-2.0.0-arm64-v8a-play.apk"),
+            asset("app-2.0.0-arm64-v8a-foss.apk")
+        )
+        val pinned = GitHubAppUpdateRepository.assetVariantKey("app-1.0.0-arm64-v8a-foss.apk")
+        assertEquals(
+            "app-2.0.0-arm64-v8a-foss.apk",
+            GitHubAppUpdateRepository.selectApkAsset(assets, null, pinned)?.name
+        )
+        // Variant disappeared: automatic choice still returns an APK.
+        val gone = GitHubAppUpdateRepository.assetVariantKey("app-1.0.0-x86_64-foss.apk")
+        assertTrue(GitHubAppUpdateRepository.selectApkAsset(assets, null, gone) != null)
+    }
+
+    @Test
     fun fallbackSkipsReleaseWithoutMatchingApk() {
         val releases = listOf(
             release("v2.0.0", assets = listOf(asset("source.zip"))),

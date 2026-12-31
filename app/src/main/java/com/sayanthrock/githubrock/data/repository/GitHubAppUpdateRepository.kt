@@ -177,7 +177,7 @@ class GitHubAppUpdateRepository @Inject constructor(
     ): AppReleaseCheck {
         val app = trackedApps.findById(id) ?: throw IllegalArgumentException("Tracked app no longer exists.")
         val forge = ForgeUrlParser.parse(app.sourceUrl, preferences.forgeHosts.first())
-        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases + "|" + app.assetPattern.orEmpty()
+        val cacheKey = app.sourceUrl.lowercase(java.util.Locale.ROOT) + "|" + app.includePrereleases + "|" + app.assetPattern.orEmpty() + "|" + app.pinnedAssetVariant.orEmpty()
         val cached = releaseCache[cacheKey]
         if (cached != null) return finishCheck(app, forge, cached.getOrThrow())
         val fetched = try {
@@ -201,7 +201,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                 // Obtainium-style fallback: if the newest release has no APK
                 // matching this app's filter, use the newest older release
                 // that does, instead of reporting no update file.
-                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern, app.pinnedAssetVariant)
                     ?: pickRelease(releases, app.includePrereleases)
                     ?: throw IllegalStateException(
                         if (app.includePrereleases) "No release found on ${forge.host}."
@@ -255,7 +255,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         if (release.draft || (release.prerelease && !app.includePrereleases)) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
-        val apkAsset = selectApkAsset(release.assets, app.assetPattern)
+        val apkAsset = selectApkAsset(release.assets, app.assetPattern, app.pinnedAssetVariant)
         val apk = apkAsset?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         require(version.isNotBlank()) { "The source did not provide a release version." }
@@ -317,7 +317,7 @@ class GitHubAppUpdateRepository @Inject constructor(
     // The token itself is never stored or logged here; only ETags are kept.
     private val etagPrefs get() = context.getSharedPreferences("release-etags", Context.MODE_PRIVATE)
     private fun etagKey(app: TrackedAppEntity, kind: String) =
-        "$kind:${app.owner.lowercase()}/${app.repository.lowercase()}:${app.includePrereleases}:${app.assetPattern.orEmpty()}"
+        "$kind:${app.owner.lowercase()}/${app.repository.lowercase()}:${app.includePrereleases}:${app.assetPattern.orEmpty()}:${app.pinnedAssetVariant.orEmpty()}"
     private fun storedEtag(app: TrackedAppEntity, kind: String): String? =
         if (app.latestVersionName.isNullOrBlank() || app.latestApkUrl.isNullOrBlank()) null
         else etagPrefs.getString(etagKey(app, kind), null)
@@ -364,24 +364,24 @@ class GitHubAppUpdateRepository @Inject constructor(
             return if (app.includePrereleases) {
                 val releases = releasesConditional(app)
                 if (releases == null) unchangedRelease(app)
-                else pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                else pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern, app.pinnedAssetVariant)
                     ?: pickRelease(releases, true)
                     ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             } else try {
                 val latest = latestReleaseConditional(app)
-                if (selectApkAsset(latest.assets, app.assetPattern) != null) latest
+                if (selectApkAsset(latest.assets, app.assetPattern, app.pinnedAssetVariant) != null) latest
                 else {
                     // Latest release has no matching APK (e.g. source-only
                     // release): fall back to the newest older stable
                     // release that has one.
                     val releases = runCatching { api.releases(app.owner, app.repository) }
                         .getOrDefault(emptyList())
-                    pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern) ?: latest
+                    pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern, app.pinnedAssetVariant) ?: latest
                 }
             } catch (notFound: HttpException) {
                 if (notFound.code() != 404) throw notFound
                 val releases = api.releases(app.owner, app.repository)
-                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern)
+                pickReleaseWithApk(releases, app.includePrereleases, app.assetPattern, app.pinnedAssetVariant)
                     ?: pickRelease(releases, false)
                     ?: throw IllegalStateException("No stable release found for ${app.owner}/${app.repository}.")
             }
@@ -568,11 +568,36 @@ class GitHubAppUpdateRepository @Inject constructor(
         fun pickReleaseWithApk(
             releases: List<Release>,
             includePrereleases: Boolean,
-            assetPattern: String?
+            assetPattern: String?,
+            pinnedVariant: String? = null
         ): Release? = releases.firstOrNull { release ->
             !release.draft && (includePrereleases || !release.prerelease) &&
-                selectApkAsset(release.assets, assetPattern) != null
+                selectApkAsset(release.assets, assetPattern, pinnedVariant) != null
         }
+
+        /**
+         * Stable variant key for one APK file name: architecture, format and
+         * flavour words (foss/play/fdroid/lite/...). Version numbers and the
+         * app name are left out, so the same variant matches across releases.
+         */
+        fun assetVariantKey(name: String): String {
+            val info = ReleaseAssetClassifier.classify(name)
+            val lower = name.lowercase()
+            val flavours = listOf(
+                "nonfoss", "foss", "fdroid", "play", "github", "lite", "full",
+                "pro", "free", "debug", "release", "universal"
+            ).filter { flavour ->
+                lower.split(Regex("[^a-z0-9]+")).contains(flavour)
+            }
+            return (listOf(info.architecture, info.format) + flavours)
+                .joinToString("|") { it.lowercase() }
+        }
+
+        /** Short human label for a pinned variant key, e.g. "ARM64 · APK · foss". */
+        fun assetVariantLabel(key: String?): String? =
+            key?.split("|")?.filter(String::isNotBlank)
+                ?.joinToString(" · ") { it.replaceFirstChar(Char::uppercase) }
+                ?.takeIf(String::isNotBlank)
 
         /** First non-draft release; prereleases only when the app's channel allows them. */
 
@@ -596,6 +621,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         fun selectApkAsset(
             assets: List<ReleaseAsset>,
             assetPattern: String? = null,
+            pinnedVariant: String? = null,
             supportedAbis: List<String> = deviceAbis()
         ): ReleaseAsset? {
             val apks = assets.filter { asset ->
@@ -605,9 +631,16 @@ class GitHubAppUpdateRepository @Inject constructor(
                     !asset.browserDownloadUrl.isNullOrBlank() &&
                     matchesAssetPattern(asset.name, assetPattern)
             }
-            // With a user filter set, never fall back to a non-matching file.
-            return ReleaseAssetClassifier.preferredAsset(apks, ReleasePlatform.Android, supportedAbis)
-                ?: apks.maxByOrNull { it.size }
+            // A pinned variant wins over the automatic choice, so updates keep
+            // the same kind of APK the user picked. If that variant is gone
+            // from this release, fall back to the automatic choice instead of
+            // blocking the update. A user file filter above stays strict.
+            val pinned = pinnedVariant?.takeIf(String::isNotBlank)?.let { variant ->
+                apks.filter { assetVariantKey(it.name) == variant }
+            }.orEmpty()
+            val pool = pinned.ifEmpty { apks }
+            return ReleaseAssetClassifier.preferredAsset(pool, ReleasePlatform.Android, supportedAbis)
+                ?: pool.maxByOrNull { it.size }
         }
 
         /** Device ABIs in preference order; empty when unavailable (unit tests). */
