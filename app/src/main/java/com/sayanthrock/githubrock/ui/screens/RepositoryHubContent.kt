@@ -244,7 +244,7 @@ fun RepositoryHubContent(
             start = RockSpacing.sm,
             top = RockSpacing.xs,
             end = RockSpacing.sm,
-            bottom = LocalNavigationBottomInset.current + RockSpacing.md
+            bottom = RockSpacing.md
         ),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {

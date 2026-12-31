@@ -2,6 +2,10 @@ package com.sayanthrock.githubrock.ui.navigation
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import androidx.compose.ui.unit.dp
+import com.sayanthrock.githubrock.core.navigation.NativeProfileDestination
+import com.sayanthrock.githubrock.core.navigation.NativeProfileSection
+import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import org.junit.Test
 
 /** Guards bottom-bar highlighting and customised destination resolution. */
@@ -116,6 +120,30 @@ class NavigationRoutingTest {
         assertEquals(
             TopDestinationV2.Home.route,
             navigationBadgeRoute(listOf(TopDestinationV2.Home, TopDestinationV2.Downloads))
+        )
+    }
+
+    @Test
+    fun navigationFootprintCoversSearchBarAndContainerPadding() {
+        // Search 52 + gap 6 + container padding 32 + capsule. The old
+        // footprint missed 16.dp and bottom content hid behind the bar.
+        assertEquals(172.dp, navigationBarFootprint(NavigationBarStyle.GlassDock))
+        assertEquals(158.dp, navigationBarFootprint(NavigationBarStyle.Compact))
+        assertEquals(162.dp, navigationBarFootprint(NavigationBarStyle.DotIndicator))
+        // Large font grows labelled bars; footprint must grow with it.
+        assertEquals(188.dp, navigationBarFootprint(NavigationBarStyle.GlassDock, fontScale = 2f))
+        assertEquals(158.dp, navigationBarFootprint(NavigationBarStyle.IconOnly, fontScale = 2f))
+    }
+
+    @Test
+    fun followerProfileRouteIsExactUserProfile() {
+        assertEquals(
+            "native-profile/octocat/repositories",
+            NativeProfileDestination("octocat", NativeProfileSection.Repositories).route
+        )
+        assertEquals(
+            "native-profile/octocat/followers",
+            NativeProfileDestination("octocat", NativeProfileSection.Followers).route
         )
     }
 

@@ -80,10 +80,11 @@ fun ProfileUpdatesScreen(
     onBack: () -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
     onOpenNotificationTarget: (String, String, String, String?) -> Unit = { owner, repo, _, _ -> onOpenRepository(owner, repo) },
+    onReauthorizeNotifications: () -> Unit = {},
     translationViewModel: ProfileUpdatesTranslationViewModel = hiltViewModel()
 ) {
     if (section == ProfileUpdateSection.Announcements) {
-        GitHubNotificationsScreen(onBack = onBack, onOpenRepository = onOpenRepository, onOpenNotificationTarget = onOpenNotificationTarget)
+        GitHubNotificationsScreen(onBack = onBack, onOpenRepository = onOpenRepository, onOpenNotificationTarget = onOpenNotificationTarget, onReauthorizeNotifications = onReauthorizeNotifications)
         return
     }
 
@@ -330,6 +331,7 @@ private fun GitHubNotificationsScreen(
     onBack: () -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
     onOpenNotificationTarget: (String, String, String, String?) -> Unit = { owner, repo, _, _ -> onOpenRepository(owner, repo) },
+    onReauthorizeNotifications: () -> Unit = {},
     viewModel: GitHubNotificationsViewModel = hiltViewModel(),
     manageViewModel: ManageNotificationsViewModel = hiltViewModel()
 ) {
@@ -418,7 +420,27 @@ private fun GitHubNotificationsScreen(
                     }
                 }
             }
-            state.error?.let { message -> Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) } }
+            state.error?.let { message ->
+                Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
+                        // A GitHub App token (ghu_) can never read the
+                        // Notifications API. Give the one real fix as a
+                        // tappable action instead of a dead-end message:
+                        // sign in again through classic OAuth, which
+                        // requests the notifications scope. The saved
+                        // account is kept; only its token is replaced.
+                        if (message.contains("notifications", ignoreCase = true) &&
+                            (message.contains("classic OAuth", ignoreCase = true) ||
+                                message.contains("personal access token", ignoreCase = true))
+                        ) {
+                            Button(onClick = onReauthorizeNotifications) {
+                                Text(tr("Sign in again for notifications"))
+                            }
+                        }
+                    }
+                }
+            }
             state.actionError?.let { message -> Text(message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error) }
             if (state.loading) {
                 AppLoadingIndicator(Modifier.padding(32.dp))

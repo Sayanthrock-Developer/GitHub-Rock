@@ -9,11 +9,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GitHubNotificationSyncTest {
-    private fun notification(id: String, unread: Boolean = true, subjectUrl: String? = null) = GitHubNotification(
+    private fun notification(
+        id: String,
+        unread: Boolean = true,
+        subjectUrl: String? = null,
+        updatedAt: String = "2026-12-09T00:00:00Z"
+    ) = GitHubNotification(
         id = id,
         unread = unread,
         reason = "mention",
-        updatedAt = "2026-12-09T00:00:00Z",
+        updatedAt = updatedAt,
         subject = GitHubNotificationSubject(title = "Title $id", url = subjectUrl, type = "Issue"),
         repository = GitHubNotificationRepository(
             id = 1,
@@ -27,8 +32,39 @@ class GitHubNotificationSyncTest {
     @Test
     fun newNotificationsOnlyReturnsUnseenUnreadThreads() {
         val unread = listOf(notification("1"), notification("2"), notification("3", unread = false))
-        val fresh = NotificationSyncPolicy.newNotifications(setOf("1"), unread)
+        val fresh = NotificationSyncPolicy.newNotifications(
+            setOf(NotificationSyncPolicy.seenKey(notification("1"))), unread
+        )
         assertEquals(listOf("2"), fresh.map { it.id })
+    }
+
+    @Test
+    fun updatedThreadWithSameIdNotifiesAgain() {
+        // Same thread id, newer updated_at: new activity must notify again.
+        val seen = setOf(NotificationSyncPolicy.seenKey(notification("1")))
+        val updated = notification("1", updatedAt = "2026-12-10T00:00:00Z")
+        assertEquals(listOf("1"), NotificationSyncPolicy.newNotifications(seen, listOf(updated)).map { it.id })
+        // Same id and same updated_at: already notified, stay quiet.
+        assertEquals(emptyList<String>(), NotificationSyncPolicy.newNotifications(seen, listOf(notification("1"))).map { it.id })
+    }
+
+    @Test
+    fun legacyIdOnlySeenStateIsDetectedForMigration() {
+        assertEquals(true, NotificationSyncPolicy.hasLegacySeenKeys(setOf("1", "2")))
+        assertEquals(false, NotificationSyncPolicy.hasLegacySeenKeys(setOf("1@2026-12-09T00:00:00Z")))
+    }
+
+    @Test
+    fun unpostedThreadsStayEligibleForNextRun() {
+        val unread = (1..8).map { notification(it.toString()) }
+        val posted = unread.take(5).map(NotificationSyncPolicy::seenKey).toSet()
+        val next = NotificationSyncPolicy.nextSeenKeys(emptySet(), unread, posted)
+        assertEquals(posted, next)
+        // The three unposted threads are still new next run.
+        assertEquals(
+            listOf("6", "7", "8"),
+            NotificationSyncPolicy.newNotifications(next, unread).map { it.id }
+        )
     }
 
     @Test

@@ -82,10 +82,14 @@ fun GitHubRockRoot(
     val authorizationUrl = state.auth.authorizationUrl
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
-    // Content fills the whole screen and scrolls under the transparent
-    // floating bar; scrollable screens reserve this inset at their end via
-    // StandardScreenPadding so the last item can still scroll clear.
-    val navigationContentBottomPadding = if (isTv) 0.dp else navigationBarFootprint(appearanceState.navigationBarStyle) + navigationBarPadding
+    // Reserve the full floating-bar footprint (search pill + bar + system
+    // inset) below every screen at the root, so the last item/button of
+    // any scrollable screen is fully visible above the bar instead of
+    // hiding behind it. The bar container itself stays transparent.
+    val navigationContentBottomPadding = if (isTv) 0.dp else navigationBarFootprint(
+        appearanceState.navigationBarStyle,
+        androidx.compose.ui.platform.LocalDensity.current.fontScale
+    ) + navigationBarPadding
     val navigationDestinations = remember(appearanceState.navigationItems) { navigationDestinationsFor(appearanceState.navigationItems) }
     // Browser authorization is user-initiated. Do not launch an external browser merely
     // because the backend returned an authorization URL; this keeps login inside the app
@@ -126,7 +130,10 @@ fun GitHubRockRoot(
             }
         }
     } }
-    val openNativeProfile = remember(navController) { { login: String -> if (login.isNotBlank()) navController.safeNavigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { launchSingleTop = true }; Unit } }
+    // No launchSingleTop: navigating to the same destination pattern with
+    // a different login must stack the new profile, not reuse the current
+    // one (that made follower rows look dead).
+    val openNativeProfile = remember(navController) { { login: String -> if (login.isNotBlank()) navController.safeNavigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { }; Unit } }
     val currentRoute by navController.currentBackStackEntryAsState()
     // Tapped system notification / deep link: navigate to the exact item
     // even when the app was already running. Wait until signed in and the
@@ -147,7 +154,9 @@ fun GitHubRockRoot(
                     } else segment
                 }
                 if (concrete != route) {
-                    navController.safeNavigate(route) { launchSingleTop = true }
+                    // Stack the exact target even if the same destination
+                    // pattern is already open with different arguments.
+                    navController.safeNavigate(route) { }
                 }
             }
             MainActivity.pendingDeepLink.value = null
@@ -276,18 +285,49 @@ fun GitHubRockRoot(
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator()
                                 }
-                            } else NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
+                            } else NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
                                 // Freeze the start tab once appearance first
                                 // loads: changing NavHost startDestination
                                 // later (timeout -> stored value) resets the
                                 // graph under the user.
-                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab)
+                                MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab, onReauthorizeNotifications = viewModel::startDeviceCodeLogin)
                             }
                             if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount, compactOnScroll = navCompactState.value)
                         }
                     }
                 }
             }
+        }
+        // Re-authorization while already signed in (for example the
+        // notifications classic-OAuth fix): the device code must be visible
+        // here, not only on the signed-out login screen.
+        val reauthCode = state.auth.code
+        if (state.mode != null && reauthCode != null) {
+            AlertDialog(
+                onDismissRequest = viewModel::cancelBrowserLogin,
+                title = { Text("Sign in again") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Enter this one-time code on GitHub to finish signing in again. Your saved account stays; only its access is refreshed.")
+                        Text(reauthCode.userCode, style = MaterialTheme.typography.headlineMedium)
+                        state.auth.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        state.auth.error?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        GitHubExternalLinkLauncher.openAuthenticationUrl(context, reauthCode.verificationUri)
+                    }) { Text("Open GitHub") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = viewModel::checkLoginStatus) { Text("I entered the code") }
+                        TextButton(onClick = viewModel::cancelBrowserLogin) { Text("Cancel") }
+                    }
+                }
+            )
         }
         if (snackbar.currentSnackbarData != null) {
             SnackbarHost(
