@@ -596,7 +596,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         /** Short human label for a pinned variant key, e.g. "ARM64 · APK · foss". */
         fun assetVariantLabel(key: String?): String? =
             key?.split("|")?.filter(String::isNotBlank)
-                ?.joinToString(" · ") { it.replaceFirstChar(Char::uppercase) }
+                ?.joinToString(" · ") { part -> part.replaceFirstChar { ch -> ch.uppercase() } }
                 ?.takeIf(String::isNotBlank)
 
         /** First non-draft release; prereleases only when the app's channel allows them. */
