@@ -73,12 +73,21 @@ class OAuthScopesTest {
         assertTrue(note.contains("read:org"))
     }
 
-    @Test fun dangerousGrantedScopesWarnEvenWhenNothingIsMissing() {
+    @Test fun requestedDangerousScopesDoNotWarnAfterApproval() {
         val requested = GITHUB_OAUTH_SCOPES.split(' ')
-        val note = OAuthScopes.reducedGrantNote(requested + listOf("delete_repo", "admin:org"), requested)
-        assertTrue(note!!.contains("dangerous permissions"))
+        // The full permission list is requested by the app and approved on
+        // GitHub during sign-in, so it must not alarm again on Home.
+        assertNull(OAuthScopes.reducedGrantNote(requested, requested))
+        assertEquals(listOf("delete:packages"), OAuthScopes.dangerousScopes(listOf("repo", "delete:packages")))
+    }
+
+    @Test fun unexpectedDangerousScopesStillWarn() {
+        val note = OAuthScopes.reducedGrantNote(
+            listOf("repo", "read:user", "delete_repo", "admin:org"),
+            listOf("repo", "read:user")
+        )
+        assertTrue(note!!.contains("extra dangerous permissions"))
         assertTrue(note.contains("delete_repo"))
         assertTrue(note.contains("admin:org"))
-        assertEquals(listOf("delete:packages"), OAuthScopes.dangerousScopes(listOf("repo", "delete:packages")))
     }
 }

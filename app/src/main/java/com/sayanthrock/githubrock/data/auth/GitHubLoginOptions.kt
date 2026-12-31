@@ -211,14 +211,20 @@ object OAuthScopes {
     ): String? {
         val classic = granted.filter { it != "offline_access" }
         if (classic.isEmpty()) return null
-        val dangerous = dangerousScopes(classic)
-        if (dangerous.isNotEmpty()) {
-            return "Warning: this sign-in has dangerous permissions " +
-                "(${dangerous.joinToString(", ")}), which can delete " +
+        // GitHub Rock intentionally requests its full permission list and
+        // GitHub shows that list for approval during sign-in, so warning
+        // again about those same scopes only covers the home screen with a
+        // long alarm the user already accepted. Warn only about dangerous
+        // scopes beyond the requested list (for example a pasted token
+        // broader than the app asked for).
+        val unexpectedDangerous = dangerousScopes(classic)
+            .filter { it !in requested }
+        if (unexpectedDangerous.isNotEmpty()) {
+            return "Warning: this sign-in has extra dangerous permissions " +
+                "(${unexpectedDangerous.joinToString(", ")}), which can delete " +
                 "repositories/packages and administer organizations, keys " +
-                "and hooks. Only keep them if you approved the full " +
-                "permission list on GitHub; otherwise revoke that " +
-                "app/token on GitHub and sign in again."
+                "and hooks. Only keep them if you approved them on GitHub; " +
+                "otherwise revoke that app/token on GitHub and sign in again."
         }
         val missing = missingScopes(classic, requested)
         if (missing.isEmpty()) return null
