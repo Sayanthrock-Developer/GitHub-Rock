@@ -379,7 +379,6 @@ fun MainNavigationV2(
                 DownloadsHubScreen(
                     onOpenProfile = openAccountProfile,
                     onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { } },
-                    onReauthorizeNotifications = onReauthorizeNotifications,
                     openTrackedApps = openTrackedApps
                 )
             }
@@ -415,7 +414,8 @@ fun MainNavigationV2(
                 ProfileUpdatesScreen(
                     section = ProfileUpdateSection.Announcements,
                     onBack = navController::safeNavigateUp,
-                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { } },
+                    onReauthorizeNotifications = onReauthorizeNotifications,
                     onOpenNotificationTarget = { owner, repo, section, targetId ->
                         val route = if (targetId.isNullOrBlank()) {
                             "repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}"
