@@ -11,6 +11,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
@@ -130,6 +131,32 @@ fun RepositoryDetailScreen(
     var showCodeTools by remember { mutableStateOf(false) }
     LaunchedEffect(repository?.id, repository?.defaultBranch) {
         repository?.let { viewModel.setRepositoryDefaults(it.defaultBranch) }
+    }
+    state.reader?.let { reader ->
+        RepositoryFileReaderPage(
+            path = reader.path,
+            content = reader.content,
+            rawUrl = reader.rawUrl,
+            sizeBytes = reader.sizeBytes,
+            loading = state.loading,
+            error = state.error,
+            onBack = viewModel::closeReader,
+            onEdit = {
+                viewModel.closeReader()
+                viewModel.openFile(reader.path)
+            },
+            onDownload = reader.rawUrl?.let { url ->
+                {
+                    downloadsViewModel.enqueue(
+                        url = url,
+                        fileName = reader.path.substringAfterLast('/').ifBlank { "download" },
+                        repositoryFullName = repository?.fullName
+                    )
+                    Toast.makeText(context, "Added to Downloads", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+        return
     }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -261,15 +288,25 @@ fun RepositoryDetailScreen(
                         }
                         items(state.contents, key = { it.path }) { entry ->
                             ListItem(
-                                headlineContent = { Text(entry.name) },
+                                headlineContent = {
+                                    Text(
+                                        entry.name,
+                                        color = if (entry.type == "dir") MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.primary,
+                                        fontWeight = if (entry.type == "dir") FontWeight.Normal else FontWeight.SemiBold
+                                    )
+                                },
                                 supportingContent = { Text(entry.path) },
                                 leadingContent = { Icon(if (entry.type == "dir") Icons.Default.Folder else Icons.Default.Description, null) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    if (entry.type == "dir") viewModel.openDirectory(entry.path)
+                                    else viewModel.openFileForReading(entry)
+                                }
                             )
                             if (entry.type == "dir") {
                                 TextButton(onClick = { viewModel.openDirectory(entry.path) }) { Text(tr("Open folder")) }
                             } else {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("View file")) }; TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Edit file")) } }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton(onClick = { viewModel.openFileForReading(entry) }) { Text(tr("View file")) }; TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Edit file")) } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = {
                                         codeToolPath = entry.path

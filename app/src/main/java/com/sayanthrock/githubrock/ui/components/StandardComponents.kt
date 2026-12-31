@@ -323,8 +323,9 @@ val StandardScreenPadding: PaddingValues
         start = RockSpacing.screen,
         top = RockSpacing.sm,
         end = RockSpacing.screen,
-        bottom = RockSpacing.xxl +
-            com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
+        // The root already reserves the full navigation footprint below
+        // every screen, so screens only add their own breathing room.
+        bottom = RockSpacing.xxl
     )
 
 /** Expressive eyebrow accent strip paired with an uppercase section tag. */

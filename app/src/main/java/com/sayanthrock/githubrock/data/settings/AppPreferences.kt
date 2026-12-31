@@ -365,6 +365,9 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     val forgeHosts: Flow<Set<String>> = safeData.map { it.safe(FORGE_HOSTS).orEmpty() }
     /** System notifications for new GitHub threads (Settings > Notifications). */
     val notificationsEnabled: Flow<Boolean> = safeData.map { it.safe(NOTIFICATIONS_ENABLED) ?: true }
+    /** Home My/Public separation. Default ON; OFF shows one combined list. */
+    val separateMyPublicRepositories: Flow<Boolean> =
+        safeData.map { it.safe(SEPARATE_MY_PUBLIC_REPOSITORIES) ?: true }
     /** When true, downloads wait for an unmetered (Wi-Fi) network. */
     val downloadsWifiOnly: Flow<Boolean> = safeData.map { it.safe(DOWNLOADS_WIFI_ONLY) ?: false }
     /** When true, completed APK downloads are also exported to Download/GitHubRock. */
@@ -557,6 +560,8 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
     suspend fun setReduceMotion(enabled: Boolean) = safeEdit { it[REDUCE_MOTION] = enabled }
     suspend fun setBiometricLock(enabled: Boolean) = safeEdit { it[BIOMETRIC_LOCK] = enabled }
     suspend fun setNotificationsEnabled(enabled: Boolean) = safeEdit { it[NOTIFICATIONS_ENABLED] = enabled }
+    suspend fun setSeparateMyPublicRepositories(enabled: Boolean) =
+        safeEdit { it[SEPARATE_MY_PUBLIC_REPOSITORIES] = enabled }
     suspend fun setDownloadsWifiOnly(enabled: Boolean) = safeEdit { it[DOWNLOADS_WIFI_ONLY] = enabled }
     suspend fun setDownloadsSaveToPublicFolder(enabled: Boolean) = safeEdit { it[DOWNLOADS_SAVE_TO_PUBLIC_FOLDER] = enabled }
     suspend fun setDownloadsExportFolderUri(uri: String?) = safeEdit { if (uri.isNullOrBlank()) it.remove(DOWNLOADS_EXPORT_FOLDER_URI) else it[DOWNLOADS_EXPORT_FOLDER_URI] = uri }
@@ -756,6 +761,7 @@ class AppPreferences @Inject constructor(@ApplicationContext private val context
         val DOWNLOAD_MIRROR_FASTEST = stringPreferencesKey("download_mirror_fastest")
         val NOTIFIED_UPDATE_KEYS = stringSetPreferencesKey("notified_update_keys")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled"); val NOTIFICATION_SEEN_IDS = stringSetPreferencesKey("notification_seen_ids")
+        val SEPARATE_MY_PUBLIC_REPOSITORIES = booleanPreferencesKey("separate_my_public_repositories")
         val COPILOT_MODEL_CHOICE = stringPreferencesKey("copilot_model_choice")
         val TRANSLATOR_PROVIDER = stringPreferencesKey("translator_provider")
         val TRANSLATOR_TARGET_LANGUAGE = stringPreferencesKey("translator_target_language")

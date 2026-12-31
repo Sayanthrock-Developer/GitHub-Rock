@@ -15,8 +15,37 @@ import kotlinx.coroutines.flow.first
 
 /** Pure diff logic so new-thread detection is unit-testable. */
 object NotificationSyncPolicy {
-    fun newNotifications(seenIds: Set<String>, unread: List<GitHubNotification>): List<GitHubNotification> =
-        unread.filter { it.unread && it.id !in seenIds }
+    /**
+     * A GitHub notification thread keeps the same id when new activity
+     * arrives on the same issue/PR/discussion; only updated_at changes.
+     * Keying seen state by id alone therefore swallowed every follow-up
+     * notification. The seen key is id + updated_at.
+     */
+    fun seenKey(notification: GitHubNotification): String =
+        notification.id + "@" + notification.updatedAt
+
+    fun newNotifications(seenKeys: Set<String>, unread: List<GitHubNotification>): List<GitHubNotification> =
+        unread.filter { it.unread && seenKey(it) !in seenKeys && it.id !in seenKeys }
+
+    /** True when stored seen state predates id@updated_at keys. */
+    fun hasLegacySeenKeys(seenKeys: Set<String>): Boolean = seenKeys.any { "@" !in it }
+
+    /**
+     * Seen state after a run. Only threads that were really posted (or
+     * covered by a posted summary) become seen; unposted new threads stay
+     * eligible for the next run instead of being silently swallowed when
+     * more than the individual-post cap arrived at once.
+     */
+    fun nextSeenKeys(
+        previousSeenKeys: Set<String>,
+        unread: List<GitHubNotification>,
+        postedKeys: Set<String>
+    ): Set<String> {
+        val currentKeys = unread.map(::seenKey).toSet()
+        return (previousSeenKeys.filter { it in currentKeys } + postedKeys)
+            .filter { it in currentKeys }
+            .toSet()
+    }
 }
 
 /**
@@ -50,18 +79,56 @@ class NotificationSyncWorker @AssistedInject constructor(
             // posted. If permission/channel state changed mid-run and a post
             // was blocked, leave the seen set untouched so the next run can
             // still notify instead of silently swallowing the threads.
-            val posted = if (seenForAccount.isEmpty()) {
-                // First sync for this account: one summary instead of a burst
-                // of notifications for every old unread thread.
-                unread.isEmpty() || notifications.showSummary(unread.size)
-            } else {
-                NotificationSyncPolicy.newNotifications(seenForAccount, unread)
-                    .take(MAX_INDIVIDUAL)
-                    .all { notifications.show(it, unread.size) }
+            val postedKeys = mutableSetOf<String>()
+            val posted = when {
+                seenForAccount.isEmpty() -> {
+                    // First sync for this account: one summary instead of a
+                    // burst of notifications for every old unread thread.
+                    val summaryPosted = unread.isEmpty() || notifications.showSummary(unread.size)
+                    if (summaryPosted) postedKeys += unread.map(NotificationSyncPolicy::seenKey)
+                    summaryPosted
+                }
+                NotificationSyncPolicy.hasLegacySeenKeys(seenForAccount) -> {
+                    // Upgrade from id-only seen state: adopt the current
+                    // unread threads at their current updated_at without a
+                    // burst, so the next activity on any of them (new
+                    // updated_at) notifies normally.
+                    postedKeys += unread.map(NotificationSyncPolicy::seenKey)
+                    true
+                }
+                else -> {
+                    val fresh = NotificationSyncPolicy.newNotifications(seenForAccount, unread)
+                    val individual = fresh.take(MAX_INDIVIDUAL)
+                    var allPosted = true
+                    for (notification in individual) {
+                        if (notifications.show(notification, unread.size)) {
+                            postedKeys += NotificationSyncPolicy.seenKey(notification)
+                        } else {
+                            allPosted = false
+                            break
+                        }
+                    }
+                    // Anything past the individual cap gets one summary so
+                    // it is announced, not swallowed.
+                    if (allPosted && fresh.size > individual.size) {
+                        if (notifications.showSummary(fresh.size - individual.size)) {
+                            postedKeys += fresh.drop(individual.size)
+                                .map(NotificationSyncPolicy::seenKey)
+                        } else {
+                            allPosted = false
+                        }
+                    }
+                    allPosted
+                }
             }
-            if (posted) {
+            if (posted || postedKeys.isNotEmpty()) {
+                val nextForAccount = NotificationSyncPolicy.nextSeenKeys(
+                    previousSeenKeys = seenForAccount,
+                    unread = unread,
+                    postedKeys = postedKeys
+                )
                 val updated = (seen.filterNot { it.startsWith(prefix) } +
-                    unread.map { prefix + it.id }).takeLast(MAX_SEEN)
+                    nextForAccount.map { prefix + it }).takeLast(MAX_SEEN)
                 preferences.setNotificationSeenIds(updated.toSet())
             }
             Result.success()

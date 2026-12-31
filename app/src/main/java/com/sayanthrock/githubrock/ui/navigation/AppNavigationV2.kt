@@ -177,7 +177,8 @@ fun MainNavigationV2(
     onOpenGitHubUrl: (String) -> Unit,
     onRefresh: () -> Unit,
     onLogout: () -> Unit,
-    startDestination: String = TopDestinationV2.Home.route
+    startDestination: String = TopDestinationV2.Home.route,
+    onReauthorizeNotifications: () -> Unit = {}
 ) {
     val recentViewModel: RecentRepositoriesViewModel = hiltViewModel()
     // Installable Apps / Curated Collections download+track actions; outcomes
@@ -215,7 +216,9 @@ fun MainNavigationV2(
             current.arguments?.getString("repo") == repo.name
         if (!alreadyOpen && repo.owner.login.isNotBlank() && repo.name.isNotBlank()) {
             currentOnRememberRepository(repo)
-            runCatching { navController.safeNavigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}") }
+            // Stack, never singleTop: a different repository opened from
+            // a repository screen must replace the visible content.
+            runCatching { navController.safeNavigate("repo/${Uri.encode(repo.owner.login)}/${Uri.encode(repo.name)}") { } }
         }
     } }
     val selectBuildRepository: (com.sayanthrock.githubrock.core.model.GitHubRepositoryModel) -> Unit = remember(navController) { { repo -> currentOnRememberRepository(repo) } }
@@ -224,7 +227,12 @@ fun MainNavigationV2(
         val alreadyOpen = current?.destination?.route == NATIVE_PROFILE_ROUTE &&
             current.arguments?.getString("login") == login &&
             current.arguments?.getString("section") == section.routeValue
-        if (!alreadyOpen) runCatching { navController.safeNavigate(NativeProfileDestination(login, section).route) }
+        // Stack, never singleTop: tapping a follower while already on a
+        // native-profile screen must open that follower's profile; singleTop
+        // reused the current destination and the tap looked dead.
+        if (!alreadyOpen && login.isNotBlank()) runCatching {
+            navController.safeNavigate(NativeProfileDestination(login, section).route) { }
+        }
     } }
     val openAccountProfile: (String) -> Unit = remember(openNativeProfile) { { login -> openNativeProfile(login, NativeProfileSection.Repositories) } }
     // Top-level destinations swap laterally instead of stacking on top of the
@@ -273,7 +281,7 @@ fun MainNavigationV2(
             popEnterTransition = { EnterTransition.None },
             popExitTransition = { ExitTransition.None },
         ) {
-            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.safeNavigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
+            composable(TopDestinationV2.Home.route, deepLinks = listOf(navDeepLink { uriPattern = "githubrock://home" })) { HomeScreen(state.repositories, openRepo, state.profile?.login, state.isLoading, state.isRefreshing, onRefresh, publicRepositories = state.publicRepositories.ifEmpty { state.repositories }, organizationLogins = state.organizationLogins, onOpenExplore = { openTopLevel(TopDestinationV2.Explore.route) }, onOpenActivity = { navController.safeNavigate(ACTIVITY_ROUTE) { launchSingleTop = true } }) }
             composable(TopDestinationV2.Explore.route) { ExploreScreen(onOpenRepo = openRepo, onOpenProfile = { login -> openNativeProfile(login, NativeProfileSection.Repositories) }, onBack = navController::safeNavigateUp,
                 onOpenInstallableApps = { navController.safeNavigate(INSTALLABLE_APPS_ROUTE) { launchSingleTop = true } },
                 onOpenCollections = { navController.safeNavigate(CURATED_COLLECTIONS_ROUTE) { launchSingleTop = true } },
@@ -370,7 +378,7 @@ fun MainNavigationV2(
                 }
                 DownloadsHubScreen(
                     onOpenProfile = openAccountProfile,
-                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { } },
                     openTrackedApps = openTrackedApps
                 )
             }
@@ -406,14 +414,15 @@ fun MainNavigationV2(
                 ProfileUpdatesScreen(
                     section = ProfileUpdateSection.Announcements,
                     onBack = navController::safeNavigateUp,
-                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { } },
+                    onReauthorizeNotifications = onReauthorizeNotifications,
                     onOpenNotificationTarget = { owner, repo, section, targetId ->
                         val route = if (targetId.isNullOrBlank()) {
                             "repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}"
                         } else {
                             "repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}/${Uri.encode(targetId)}"
                         }
-                        navController.safeNavigate(route) { launchSingleTop = true }
+                        navController.safeNavigate(route) { }
                     }
                 )
             }

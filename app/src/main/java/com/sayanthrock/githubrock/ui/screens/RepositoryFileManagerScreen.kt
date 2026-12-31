@@ -117,6 +117,21 @@ fun RepositoryFileManagerScreen(repository: GitHubRepositoryModel?, onBack: () -
         scope.launch { runCatching { readFolderFiles(uri, context) }.onSuccess(::showUpload).onFailure { viewModel.reportError(it.message ?: "Unable to read selected folder") } }
     }
 
+    state.selectedFile?.let { file ->
+        RepositoryFileReaderPage(
+            path = file.path,
+            content = file.content,
+            rawUrl = file.rawUrl,
+            sizeBytes = file.sizeBytes,
+            loading = state.loading,
+            error = state.error,
+            onBack = viewModel::closeFile,
+            onDownload = file.rawUrl?.let { url ->
+                { downloadInApp(url, file.path.substringAfterLast('/').ifBlank { "download" }) }
+            }
+        )
+        return
+    }
     Scaffold(topBar = { TopAppBar(title = { Column { Text(tr("Repository files"), fontWeight = FontWeight.Bold); Text(repository?.fullName ?: "GitHub repository", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } }) }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { OperationStatus(state.loading, state.operationLabel, state.error != null) }
@@ -198,4 +213,4 @@ private fun sanitizePath(value: String): String = value.replace("/", "_").replac
 
 @Composable private fun OperationStatus(loading: Boolean, label: String, error: Boolean) { Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.md), color = (if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = .10f), border = BorderStroke(1.dp, (if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = .3f))) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(if (error) RockIcon.Error.vector() else RockIcon.Check.vector(), null); Spacer(Modifier.size(10.dp)); Text(label, fontWeight = FontWeight.Bold) } } }
 
-@Composable private fun FileEntryCard(entry: ContentEntry, enabled: Boolean, onClick: () -> Unit, onRaw: (() -> Unit)?) { Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(imageVector = if (entry.type == "dir") RockIcon.FolderOpen.vector() else RockIcon.Description.vector(), contentDescription = null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.size(10.dp)); Column(Modifier.weight(1f)) { Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(if (entry.type == "dir") "Folder" else OfficeFiles.infoFor(entry.name)?.let { "${it.label} · ${entry.size} bytes" } ?: "${entry.size} bytes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if (onRaw != null) IconButton(onClick = onRaw, enabled = enabled) { Icon(RockIcon.Download.vector(), "Download file") } } } }
+@Composable private fun FileEntryCard(entry: ContentEntry, enabled: Boolean, onClick: () -> Unit, onRaw: (() -> Unit)?) { Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Icon(imageVector = if (entry.type == "dir") RockIcon.FolderOpen.vector() else RockIcon.Description.vector(), contentDescription = null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.size(10.dp)); Column(Modifier.weight(1f)) { Text(entry.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (entry.type == "dir") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary); Text(if (entry.type == "dir") "Folder" else OfficeFiles.infoFor(entry.name)?.let { "${it.label} · ${entry.size} bytes" } ?: "${entry.size} bytes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; if (onRaw != null) IconButton(onClick = onRaw, enabled = enabled) { Icon(RockIcon.Download.vector(), "Download file") } } } }

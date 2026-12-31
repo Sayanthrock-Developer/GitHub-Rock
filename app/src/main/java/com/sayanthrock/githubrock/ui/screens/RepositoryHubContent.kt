@@ -126,7 +126,6 @@ import com.sayanthrock.githubrock.ui.components.RepositoryOperationLoader
 import com.sayanthrock.githubrock.ui.components.RepositoryOperationSkeleton
 import com.sayanthrock.githubrock.ui.components.RepositoryArtwork
 import com.sayanthrock.githubrock.ui.icons.RockIcon
-import com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset
 import com.sayanthrock.githubrock.ui.theme.RockBorderWidth
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.tabular
@@ -244,7 +243,7 @@ fun RepositoryHubContent(
             start = RockSpacing.sm,
             top = RockSpacing.xs,
             end = RockSpacing.sm,
-            bottom = LocalNavigationBottomInset.current + RockSpacing.md
+            bottom = RockSpacing.md
         ),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {

@@ -107,11 +107,20 @@ val LocalNavigationBottomInset = staticCompositionLocalOf { 0.dp }
  * + gap + container padding + bar capsule. Content reserves this much
  * bottom space so the last item can scroll clear of the whole container,
  * search pill included. */
-internal fun navigationBarFootprint(style: NavigationBarStyle): Dp = when (style) {
-    NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
-    NavigationBarStyle.DotIndicator -> 72.dp
-    else -> 82.dp
-} + 74.dp
+internal fun navigationBarFootprint(style: NavigationBarStyle, fontScale: Float = 1f): Dp {
+    // Bar capsule (incl. its vertical padding) + search row 52 + gap 6 +
+    // outer vertical padding 16 + inner padding 16. The old +74 missed
+    // 16.dp of container padding, so the last content hid behind the bar.
+    val capsule = when (style) {
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
+        NavigationBarStyle.DotIndicator -> 72.dp
+        else -> 82.dp
+    }
+    // Labelled styles grow the bar with font scale (see PremiumBottomBar).
+    val fontExtra = if (style == NavigationBarStyle.IconOnly) 0.dp
+        else ((fontScale - 1f).coerceIn(0f, 1f) * 16f).dp
+    return capsule + 90.dp + fontExtra
+}
 
 internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Home,
@@ -171,12 +180,13 @@ fun RockNavigationChrome(
             exit = fadeOut() + slideOutVertically { it / 2 }
         ) {
         Column(
+            // Transparent container: only the search pill and the bar
+            // capsule themselves are visible, no background band behind
+            // them. navigationBarsPadding lives here only; the bar must
+            // not add it again or the footprint math breaks.
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(RockRadius.xl))
-                .background(rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.94f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(RockRadius.xl))
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -420,7 +430,9 @@ private fun PremiumBottomBar(
         modifier = modifier
             .widthIn(max = 640.dp)
             .fillMaxWidth()
-            .navigationBarsPadding()
+            // No navigationBarsPadding here: the chrome container already
+            // applies it once. Applying it twice pushed the bar up by the
+            // system inset and hid bottom content behind it.
             .padding(horizontal = horizontalInset, vertical = verticalInset)
             .zIndex(100f)
     ) {

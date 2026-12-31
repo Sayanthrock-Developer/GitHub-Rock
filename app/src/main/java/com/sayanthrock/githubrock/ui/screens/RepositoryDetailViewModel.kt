@@ -42,6 +42,7 @@ data class RepositoryDetailState(
     val pullReviews: List<PullRequestReview> = emptyList(),
     val currentPath: String = "",
     val editor: FileEditorState? = null,
+    val reader: RepositoryFileReaderState? = null,
     val error: String? = null,
     val message: String? = null,
     val forkOwners: List<String> = emptyList(),
@@ -60,6 +61,13 @@ data class RepositoryDetailState(
     val viewerIsAdmin: Boolean? = null,
     val repositoryOwnerType: String? = null,
     val insights: RepositoryInsights? = null
+)
+
+data class RepositoryFileReaderState(
+    val path: String,
+    val content: String?,
+    val rawUrl: String?,
+    val sizeBytes: Long
 )
 
 data class FileEditorState(
@@ -129,6 +137,48 @@ class RepositoryDetailViewModel @Inject constructor(
     fun openDirectory(path: String) {
         _state.update { it.copy(currentPath = path, section = RepoSection.Code) }
         load(RepoSection.Code)
+    }
+
+    /** Tapping a file opens its readable page directly, in the app. */
+    fun openFileForReading(entry: ContentEntry) = viewModelScope.launch {
+        if (entry.type != "file") return@launch
+        _state.update { it.copy(loading = true, error = null, message = null, reader = null) }
+        val kind = repositoryFileKind(entry.path)
+        if (kind == RepositoryFileKind.Image || kind == RepositoryFileKind.Binary ||
+            entry.size > MAX_EDITABLE_FILE_BYTES
+        ) {
+            _state.update {
+                it.copy(
+                    loading = false,
+                    reader = RepositoryFileReaderState(entry.path, null, entry.downloadUrl, entry.size)
+                )
+            }
+            return@launch
+        }
+        try {
+            val fetched = repository.file(owner, repo, entry.path, baseBranch)
+            val content = SourceFileDecoder.decode(fetched)
+            _state.update {
+                it.copy(
+                    loading = false,
+                    reader = RepositoryFileReaderState(
+                        entry.path, content, fetched.downloadUrl ?: entry.downloadUrl, fetched.size
+                    )
+                )
+            }
+        } catch (error: Throwable) {
+            _state.update {
+                it.copy(
+                    loading = false,
+                    reader = RepositoryFileReaderState(entry.path, null, entry.downloadUrl, entry.size),
+                    error = error.message ?: "Unable to open this file"
+                )
+            }
+        }
+    }
+
+    fun closeReader() {
+        _state.update { it.copy(reader = null, error = null) }
     }
 
     fun openFile(path: String) = viewModelScope.launch {
