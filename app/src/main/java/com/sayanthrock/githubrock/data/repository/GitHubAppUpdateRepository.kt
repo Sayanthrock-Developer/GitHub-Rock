@@ -255,7 +255,7 @@ class GitHubAppUpdateRepository @Inject constructor(
         if (release.draft || (release.prerelease && !app.includePrereleases)) {
             throw IllegalStateException("The latest public release is a draft or prerelease.")
         }
-        val apkAsset = selectApkAsset(release.assets, app.assetPattern, app.pinnedAssetVariant)
+        val apkAsset = selectApkAsset(release.assets, app.assetPattern, pinnedVariant = app.pinnedAssetVariant)
         val apk = apkAsset?.browserDownloadUrl
         val version = release.tagName.ifBlank { release.name.orEmpty() }
         require(version.isNotBlank()) { "The source did not provide a release version." }
@@ -369,7 +369,7 @@ class GitHubAppUpdateRepository @Inject constructor(
                     ?: throw IllegalStateException("No release found for ${app.owner}/${app.repository}.")
             } else try {
                 val latest = latestReleaseConditional(app)
-                if (selectApkAsset(latest.assets, app.assetPattern, app.pinnedAssetVariant) != null) latest
+                if (selectApkAsset(latest.assets, app.assetPattern, pinnedVariant = app.pinnedAssetVariant) != null) latest
                 else {
                     // Latest release has no matching APK (e.g. source-only
                     // release): fall back to the newest older stable
@@ -572,7 +572,7 @@ class GitHubAppUpdateRepository @Inject constructor(
             pinnedVariant: String? = null
         ): Release? = releases.firstOrNull { release ->
             !release.draft && (includePrereleases || !release.prerelease) &&
-                selectApkAsset(release.assets, assetPattern, pinnedVariant) != null
+                selectApkAsset(release.assets, assetPattern, pinnedVariant = pinnedVariant) != null
         }
 
         /**
@@ -621,8 +621,8 @@ class GitHubAppUpdateRepository @Inject constructor(
         fun selectApkAsset(
             assets: List<ReleaseAsset>,
             assetPattern: String? = null,
-            pinnedVariant: String? = null,
-            supportedAbis: List<String> = deviceAbis()
+            supportedAbis: List<String> = deviceAbis(),
+            pinnedVariant: String? = null
         ): ReleaseAsset? {
             val apks = assets.filter { asset ->
                 asset.name.endsWith(".apk", ignoreCase = true) &&

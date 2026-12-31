@@ -74,11 +74,11 @@ class UpdateChannelTest {
         val pinned = GitHubAppUpdateRepository.assetVariantKey("app-1.0.0-arm64-v8a-foss.apk")
         assertEquals(
             "app-2.0.0-arm64-v8a-foss.apk",
-            GitHubAppUpdateRepository.selectApkAsset(assets, null, pinned)?.name
+            GitHubAppUpdateRepository.selectApkAsset(assets, null, pinnedVariant = pinned)?.name
         )
         // Variant disappeared: automatic choice still returns an APK.
         val gone = GitHubAppUpdateRepository.assetVariantKey("app-1.0.0-x86_64-foss.apk")
-        assertTrue(GitHubAppUpdateRepository.selectApkAsset(assets, null, gone) != null)
+        assertTrue(GitHubAppUpdateRepository.selectApkAsset(assets, null, pinnedVariant = gone) != null)
     }
 
     @Test
