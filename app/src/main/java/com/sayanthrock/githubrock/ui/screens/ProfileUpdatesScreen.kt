@@ -63,6 +63,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sayanthrock.githubrock.core.model.GitHubNotification
 import com.sayanthrock.githubrock.core.model.htmlUrl
+import com.sayanthrock.githubrock.core.model.target
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.translation.GoogleTranslationService
 import com.sayanthrock.githubrock.ui.components.GlassCard
@@ -80,10 +81,11 @@ fun ProfileUpdatesScreen(
     section: ProfileUpdateSection,
     onBack: () -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
+    onOpenNotificationTarget: (String, String, String, String?) -> Unit = { owner, repo, _, _ -> onOpenRepository(owner, repo) },
     translationViewModel: ProfileUpdatesTranslationViewModel = hiltViewModel()
 ) {
     if (section == ProfileUpdateSection.Announcements) {
-        GitHubNotificationsScreen(onBack = onBack, onOpenRepository = onOpenRepository)
+        GitHubNotificationsScreen(onBack = onBack, onOpenRepository = onOpenRepository, onOpenNotificationTarget = onOpenNotificationTarget)
         return
     }
 
@@ -329,6 +331,7 @@ private fun WhatsNewTranslationCard(
 private fun GitHubNotificationsScreen(
     onBack: () -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
+    onOpenNotificationTarget: (String, String, String, String?) -> Unit = { owner, repo, _, _ -> onOpenRepository(owner, repo) },
     viewModel: GitHubNotificationsViewModel = hiltViewModel(),
     manageViewModel: ManageNotificationsViewModel = hiltViewModel()
 ) {
@@ -430,7 +433,14 @@ private fun GitHubNotificationsScreen(
                     items(state.visibleItems, key = { it.id }) { notification ->
                         NotificationCard(notification, onRead = { viewModel.markRead(notification.id) }, onOpen = {
                             viewModel.markRead(notification.id)
-                            selectedNotification = notification
+                            val owner = notification.repository.owner.login
+                            val repoName = notification.repository.name
+                            val target = notification.target()
+                            if (owner.isNotBlank() && repoName.isNotBlank()) {
+                                onOpenNotificationTarget(owner, repoName, target.section, target.targetId)
+                            } else {
+                                selectedNotification = notification
+                            }
                         })
                     }
                     if (state.hasMore) item { LoadMoreRow(state.loadingMore, viewModel::loadMore) }

@@ -280,6 +280,7 @@ class PullWorkspaceViewModel @Inject constructor(
 @Composable
 fun PullRequestsParityScreen(
     onBack: () -> Unit,
+    initialPullNumber: Int? = null,
     viewModel: RepositoryDetailViewModel = hiltViewModel(),
     workspaceViewModel: PullWorkspaceViewModel = hiltViewModel()
 ) {
@@ -296,6 +297,35 @@ fun PullRequestsParityScreen(
     var fileCommitMessage by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<PullRequestFile?>(null) }
     val uriHandler = LocalUriHandler.current
+    LaunchedEffect(initialPullNumber, state.pulls) {
+        val number = initialPullNumber ?: return@LaunchedEffect
+        if (selectedPull?.number == number) return@LaunchedEffect
+        val pull = state.pulls.firstOrNull { it.number == number } ?: return@LaunchedEffect
+        selectedPull = pull
+        selectedTab = "Overview"
+        viewModel.loadPullReviews(pull.number)
+        workspaceViewModel.load(pull.number)
+    }
+    // Closed/merged pull not in the open list: load its detail directly.
+    LaunchedEffect(initialPullNumber, state.loading) {
+        val number = initialPullNumber ?: return@LaunchedEffect
+        if (state.loading || selectedPull != null) return@LaunchedEffect
+        if (state.pulls.any { it.number == number }) return@LaunchedEffect
+        workspaceViewModel.load(number)
+    }
+    LaunchedEffect(workspace.detail) {
+        val detail = workspace.detail ?: return@LaunchedEffect
+        if (initialPullNumber == detail.number && selectedPull == null) {
+            selectedPull = PullRequestSummary(
+                id = detail.id, nodeId = detail.nodeId, number = detail.number,
+                title = detail.title, state = detail.state, draft = detail.draft,
+                user = detail.user, merged = detail.merged, updatedAt = detail.updatedAt,
+                autoMerge = detail.autoMerge
+            )
+            selectedTab = "Overview"
+            viewModel.loadPullReviews(detail.number)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(

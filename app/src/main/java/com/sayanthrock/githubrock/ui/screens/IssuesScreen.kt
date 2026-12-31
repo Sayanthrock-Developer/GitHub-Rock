@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -341,6 +342,16 @@ class IssuesViewModel @Inject constructor(
         }
     }
 
+    /** Notification deep link: fetch and open the exact issue. */
+    fun openByNumber(number: Int) {
+        if (_state.value.selectedIssue?.number == number) return
+        viewModelScope.launch {
+            runCatching { repository.issue(owner, repo, number) }
+                .onSuccess { open(it) }
+                .onFailure { error -> _state.update { it.copy(error = friendlyError(error)) } }
+        }
+    }
+
     fun closeDetails() = _state.update { it.copy(selectedIssue = null, comments = emptyList(), artifacts = emptyList(), artifactsError = null, hierarchy = IssueHierarchy(), hierarchyError = null, commentDraft = "") }
     fun retry() = load(_state.value.selected)
 
@@ -391,7 +402,8 @@ class IssuesViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IssuesScreen(onBack: () -> Unit, viewModel: IssuesViewModel = hiltViewModel()) {
+fun IssuesScreen(onBack: () -> Unit, initialIssueNumber: Int? = null, viewModel: IssuesViewModel = hiltViewModel()) {
+    LaunchedEffect(initialIssueNumber) { initialIssueNumber?.let(viewModel::openByNumber) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selected = state.selectedIssue
 

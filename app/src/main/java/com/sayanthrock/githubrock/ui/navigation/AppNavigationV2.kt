@@ -406,7 +406,15 @@ fun MainNavigationV2(
                 ProfileUpdatesScreen(
                     section = ProfileUpdateSection.Announcements,
                     onBack = navController::safeNavigateUp,
-                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } }
+                    onOpenRepository = { owner, repo -> if (owner.isNotBlank() && repo.isNotBlank()) navController.safeNavigate("repo/${Uri.encode(owner)}/${Uri.encode(repo)}") { launchSingleTop = true } },
+                    onOpenNotificationTarget = { owner, repo, section, targetId ->
+                        val route = if (targetId.isNullOrBlank()) {
+                            "repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}"
+                        } else {
+                            "repo/${Uri.encode(owner)}/${Uri.encode(repo)}/${Uri.encode(section)}/${Uri.encode(targetId)}"
+                        }
+                        navController.safeNavigate(route) { launchSingleTop = true }
+                    }
                 )
             }
             composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::safeNavigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
@@ -440,6 +448,14 @@ fun MainNavigationV2(
                     buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") },
                     navController::safeNavigateUp,
                     initialSectionName = e.arguments?.getString("section")
+                )
+            }
+            composable("repo/{owner}/{repo}/{section}/{target}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }, navArgument("target") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}/{section}/{target}" })) { e ->
+                RepositoryHubScreen(
+                    buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") },
+                    navController::safeNavigateUp,
+                    initialSectionName = e.arguments?.getString("section"),
+                    initialTargetId = e.arguments?.getString("target")
                 )
             }
             composable("build/{owner}/{repo}/{runId}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }, navArgument("runId") { type = NavType.LongType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://build/{owner}/{repo}/{runId}" })) { e ->

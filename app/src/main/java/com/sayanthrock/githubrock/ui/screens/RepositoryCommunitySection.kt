@@ -73,6 +73,7 @@ data class RepositoryDiscussion(
     val categoryIsAnswerable: Boolean = false,
     val author: String?,
     val commentCount: Int,
+    val body: String = "",
     val updatedAt: String?,
     val isAnswered: Boolean = false,
     val poll: DiscussionPoll? = null,
@@ -138,7 +139,9 @@ class RepositoryDiscussionsViewModel @Inject constructor(
     val state: StateFlow<RepositoryDiscussionsState> = _state.asStateFlow()
     private var started = false
 
-    fun start() {
+    private var exactNumber: Int? = null
+    fun start(initialDiscussionNumber: Int? = null) {
+        exactNumber = initialDiscussionNumber
         if (started) return
         started = true
         load()
@@ -152,10 +155,18 @@ class RepositoryDiscussionsViewModel @Inject constructor(
             runCatchingPreservingCancellation {
                 val safeOwner = owner.replace("\"", "").replace("\\", "")
                 val safeRepo = repoName.replace("\"", "").replace("\\", "")
+                val exact = exactNumber?.let {
+                    "exact: discussion(number: $it) { number title url body updatedAt isAnswered " +
+                        "category { name isAnswerable } author { login } " +
+                        "poll { question totalVoteCount viewerCanVote viewerHasVoted " +
+                        "options(first: 10) { nodes { id option totalVoteCount viewerHasVoted } } } " +
+                        "comments(first: 20) { totalCount nodes { id body isAnswer " +
+                        "viewerCanMarkAsAnswer viewerCanUnmarkAsAnswer author { login } } } } "
+                }.orEmpty()
                 val query = "query { repository(owner: \"$safeOwner\", name: \"$safeRepo\") " +
-                    "{ hasDiscussionsEnabled discussions(first: 20, " +
+                    "{ hasDiscussionsEnabled " + exact + "discussions(first: 20, " +
                     "orderBy: {field: UPDATED_AT, direction: DESC}) " +
-                    "{ totalCount nodes { number title url updatedAt isAnswered " +
+                    "{ totalCount nodes { number title url body updatedAt isAnswered " +
                     "category { name isAnswerable } author { login } " +
                     "poll { question totalVoteCount viewerCanVote viewerHasVoted " +
                     "options(first: 10) { nodes { id option totalVoteCount viewerHasVoted } } } " +
@@ -270,6 +281,7 @@ class RepositoryDiscussionsViewModel @Inject constructor(
                 author = obj["author"]?.jsonObject?.get("login")
                     ?.jsonPrimitive?.contentOrNull,
                 commentCount = comments?.get("totalCount")?.jsonPrimitive?.intOrNull ?: 0,
+                body = obj["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 updatedAt = obj["updatedAt"]?.jsonPrimitive?.contentOrNull,
                 isAnswered = obj["isAnswered"]?.jsonPrimitive?.contentOrNull
                     ?.toBooleanStrictOrNull() ?: false,
@@ -277,7 +289,28 @@ class RepositoryDiscussionsViewModel @Inject constructor(
                 comments = parseComments(comments)
             )
         }
-        return Triple(enabled, total, parsed)
+        val exactObj = repository["exact"]?.let { runCatching { it.jsonObject }.getOrNull() }
+        val exactParsed = exactObj?.let { obj ->
+            val comments = obj["comments"]?.jsonObject
+            RepositoryDiscussion(
+                number = obj["number"]?.jsonPrimitive?.intOrNull ?: 0,
+                title = obj["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                url = obj["url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                category = obj["category"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull,
+                categoryIsAnswerable = obj["category"]?.jsonObject?.get("isAnswerable")?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+                author = obj["author"]?.jsonObject?.get("login")?.jsonPrimitive?.contentOrNull,
+                commentCount = comments?.get("totalCount")?.jsonPrimitive?.intOrNull ?: 0,
+                body = obj["body"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                updatedAt = obj["updatedAt"]?.jsonPrimitive?.contentOrNull,
+                isAnswered = obj["isAnswered"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+                poll = parsePoll(obj["poll"]?.let { runCatching { it.jsonObject }.getOrNull() }),
+                comments = parseComments(comments)
+            )
+        }
+        val merged = if (exactParsed != null && parsed.none { it.number == exactParsed.number }) {
+            listOf(exactParsed) + parsed
+        } else parsed
+        return Triple(enabled, total, merged)
     }
 
     private fun parsePoll(poll: JsonObject?): DiscussionPoll? {
@@ -333,11 +366,12 @@ class RepositoryDiscussionsViewModel @Inject constructor(
 @Composable
 fun RepositoryCommunitySection(
     onOpenUrl: (String) -> Unit,
+    initialDiscussionNumber: Int? = null,
     viewModel: RepositoryDiscussionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var expandedNumber by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit) { viewModel.start() }
+    var expandedNumber by remember(initialDiscussionNumber) { mutableStateOf(initialDiscussionNumber) }
+    LaunchedEffect(initialDiscussionNumber) { viewModel.start(initialDiscussionNumber) }
 
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
@@ -384,7 +418,7 @@ fun RepositoryCommunitySection(
                       Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
                         Column(
                             Modifier.fillMaxWidth()
-                                .clickable { onOpenUrl(discussion.url) },
+                                .clickable { expandedNumber = if (expandedNumber == discussion.number) null else discussion.number },
                             verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                         ) {
                             Text(
@@ -403,6 +437,22 @@ fun RepositoryCommunitySection(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (expandedNumber == discussion.number) {
+                            if (discussion.body.isNotBlank()) {
+                                Text(discussion.body, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            discussion.comments.forEach { comment ->
+                                Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                                    comment.author?.let {
+                                        Text("@$it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            OutlinedButton(onClick = { onOpenUrl(discussion.url) }) {
+                                Text(tr("Open on GitHub"))
+                            }
                         }
                         if (discussion.poll != null || discussion.categoryIsAnswerable) {
                             val expanded = expandedNumber == discussion.number

@@ -78,6 +78,7 @@ fun RepositoryHubScreen(
     onBack: () -> Unit,
     initialTag: String? = null,
     initialSectionName: String? = null,
+    initialTargetId: String? = null,
     viewModel: RepositoryHubViewModel = hiltViewModel(),
     downloadsViewModel: DownloadsViewModel = hiltViewModel(),
     installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel()
@@ -99,12 +100,16 @@ fun RepositoryHubScreen(
             "releases", "release" -> RepoSection.Releases
             "actions" -> RepoSection.Actions
             "insights", "traffic" -> RepoSection.Insights
-            "code", "commits", "commit", "discussions", "discussion" -> RepoSection.Code
+            "code", "discussions", "discussion", "commits", "commit" -> RepoSection.Code
             "collaborators", "collaborator" -> RepoSection.Collaborators
             else -> null
         }
-        if (section != null) {
-            nativeSectionName = section.name
+        if (section != null && !(section == RepoSection.Releases && initialTargetId != null)) {
+            nativeSectionName = when (initialSectionName?.lowercase()) {
+                "discussions", "discussion" -> "Discussions"
+                "commits", "commit" -> "Commits"
+                else -> section.name
+            }
             workspacePage = "manager"
         }
     }
@@ -138,7 +143,7 @@ fun RepositoryHubScreen(
     when (workspacePage) {
         "manager" -> {
             BackHandler { workspacePage = "overview"; nativeSectionName = null }
-            RepositoryDetailSectionScreen(repository = displayedRepository, section = nativeSection ?: RepoSection.Overview, onBack = { workspacePage = "overview"; nativeSectionName = null })
+            RepositoryDetailSectionScreen(repository = displayedRepository, section = nativeSection ?: RepoSection.Overview, initialTargetId = initialTargetId, sectionNameOverride = nativeSectionName, onBack = { workspacePage = "overview"; nativeSectionName = null })
             return
         }
         "files" -> {
@@ -210,6 +215,7 @@ fun RepositoryHubScreen(
                 releasesError = state.releasesError,
                 readmeError = state.readmeError,
                 initialTag = initialTag,
+                initialReleaseId = if (initialSectionName?.lowercase() in listOf("releases", "release")) initialTargetId?.toLongOrNull() else null,
                 translationTarget = state.translationTarget,
                 translatedBlocks = state.translatedBlocks,
                 translationLoading = state.translationLoading,

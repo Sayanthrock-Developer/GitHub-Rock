@@ -143,10 +143,12 @@ internal enum class ReleaseFilter(val label: String) {
 
 internal fun initialReleaseFilter(
     releases: List<Release>,
-    initialTag: String?
+    initialTag: String?,
+    initialReleaseId: Long? = null
 ): ReleaseFilter {
     val published = releases.filterNot(Release::draft)
-    val linkedRelease = published.firstOrNull { it.tagName == initialTag }
+    val linkedRelease = published.firstOrNull { it.id == initialReleaseId }
+        ?: published.firstOrNull { it.tagName == initialTag }
     return when {
         linkedRelease?.prerelease == true -> ReleaseFilter.PreRelease
         linkedRelease != null -> ReleaseFilter.Stable
@@ -168,6 +170,7 @@ fun RepositoryHubContent(
     releasesError: String?,
     readmeError: String?,
     initialTag: String? = null,
+    initialReleaseId: Long? = null,
     translationTarget: String? = null,
     translatedBlocks: Map<Int, String> = emptyMap(),
     translationLoading: Boolean = false,
@@ -278,6 +281,7 @@ fun RepositoryHubContent(
                     loading = releasesLoading,
                     error = releasesError,
                     initialTag = initialTag,
+                    initialReleaseId = initialReleaseId,
                     installedStatus = installedStatus,
                     downloads = downloads,
                     isTracked = isTracked,
@@ -642,6 +646,7 @@ private fun RepositoryReleasePanel(
     loading: Boolean,
     error: String?,
     initialTag: String?,
+    initialReleaseId: Long? = null,
     installedStatus: InstalledRepoAppStatus? = null,
     downloads: List<DownloadEntity> = emptyList(),
     isTracked: Boolean = false,
@@ -652,7 +657,7 @@ private fun RepositoryReleasePanel(
 ) {
     val context = LocalContext.current
     var filterName by rememberSaveable(initialTag, releases) {
-        mutableStateOf(initialReleaseFilter(releases, initialTag).name)
+        mutableStateOf(initialReleaseFilter(releases, initialTag, initialReleaseId).name)
     }
     val filter = ReleaseFilter.entries.firstOrNull { it.name == filterName } ?: ReleaseFilter.All
     val visibleReleases = releases.filterNot { it.draft }.filter { release ->
@@ -662,9 +667,10 @@ private fun RepositoryReleasePanel(
             ReleaseFilter.All -> true
         }
     }
-    var selectedTag by rememberSaveable(releases, filter, initialTag) {
+    var selectedTag by rememberSaveable(releases, filter, initialTag, initialReleaseId) {
         mutableStateOf(
-            initialTag?.takeIf { tag -> visibleReleases.any { it.tagName == tag } }
+            visibleReleases.firstOrNull { it.id == initialReleaseId }?.tagName
+                ?: initialTag?.takeIf { tag -> visibleReleases.any { it.tagName == tag } }
                 ?: visibleReleases.firstOrNull()?.tagName
         )
     }

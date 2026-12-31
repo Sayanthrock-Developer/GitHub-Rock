@@ -59,3 +59,27 @@ fun GitHubNotification.htmlUrl(): String {
     return repository.htmlUrl?.takeIf(String::isNotBlank)
         ?: "https://github.com/${repository.fullName}"
 }
+
+/** Exact in-app destination for a notification thread. */
+data class NotificationTarget(val section: String, val targetId: String? = null)
+
+fun GitHubNotification.target(): NotificationTarget {
+    val api = subject.url?.trim().orEmpty()
+    val match = Regex("""^https://api\.github\.com/repos/[^/]+/[^/]+/(issues|pulls|releases|commits|discussions)/([^/]+)$""").find(api)
+    if (match != null) {
+        val section = when (match.groupValues[1]) {
+            "pulls" -> "pulls"; "issues" -> "issues"; "releases" -> "releases"
+            "commits" -> "commits"; else -> "discussions"
+        }
+        return NotificationTarget(section, match.groupValues[2])
+    }
+    return NotificationTarget(when {
+        subject.type.equals("Issue", true) -> "issues"
+        subject.type.equals("PullRequest", true) -> "pulls"
+        subject.type.equals("Release", true) -> "releases"
+        subject.type.equals("Discussion", true) -> "discussions"
+        subject.type.equals("Commit", true) -> "commits"
+        subject.type.equals("CheckSuite", true) -> "actions"
+        else -> "overview"
+    })
+}

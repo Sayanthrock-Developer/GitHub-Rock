@@ -881,6 +881,7 @@ class GitHubRepository @Inject constructor(
         api.addIssueCommentReaction(owner, repo, commentId, IssueReactionRequest(content))
 
     suspend fun pullDetail(owner: String, repo: String, pullNumber: Int) = api.pullRequest(owner, repo, pullNumber)
+    suspend fun commit(owner: String, repo: String, sha: String) = api.commit(owner, repo, sha)
     suspend fun pullFiles(owner: String, repo: String, pullNumber: Int) = api.pullFiles(owner, repo, pullNumber)
     suspend fun pullCommits(owner: String, repo: String, pullNumber: Int) = api.pullCommits(owner, repo, pullNumber)
     suspend fun runsForHead(owner: String, repo: String, headSha: String) =
