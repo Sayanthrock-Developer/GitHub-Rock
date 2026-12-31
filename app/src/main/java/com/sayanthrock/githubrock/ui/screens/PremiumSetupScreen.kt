@@ -288,7 +288,7 @@ fun PremiumSetupScreen(
                     label = tr("Theme"),
                     value = themeChoice.label,
                     options = SetupThemeChoice.entries.map { it.label },
-                    selected = themeChoice.label,
+                    selectedOption = themeChoice.label,
                     onSelect = { label ->
                         when (SetupThemeChoice.entries.first { it.label == label }) {
                             SetupThemeChoice.System -> { onThemeMode(ThemeMode.System); onTrueBlack(false) }
@@ -304,7 +304,7 @@ fun PremiumSetupScreen(
                     label = tr("Design style"),
                     value = designLabel,
                     options = designChoices.map { it.first },
-                    selected = designLabel,
+                    selectedOption = designLabel,
                     onSelect = { label ->
                         designChoices.firstOrNull { it.first == label }?.let { onThemeStyle(it.second) }
                     }
@@ -315,7 +315,7 @@ fun PremiumSetupScreen(
                     label = tr("Surface style"),
                     value = appearance.surfaceStyle.name,
                     options = RockSurfaceStyle.entries.map { it.name },
-                    selected = appearance.surfaceStyle.name,
+                    selectedOption = appearance.surfaceStyle.name,
                     onSelect = { label ->
                         RockSurfaceStyle.entries.firstOrNull { it.name == label }?.let(onSurfaceStyle)
                     }
@@ -326,7 +326,7 @@ fun PremiumSetupScreen(
                     label = tr("Navigation style"),
                     value = navChoice.label,
                     options = SetupNavigationChoice.entries.map { it.label },
-                    selected = navChoice.label,
+                    selectedOption = navChoice.label,
                     onSelect = { label ->
                         SetupNavigationChoice.entries.firstOrNull { it.label == label }
                             ?.let { onNavigationStyle(it.style) }
@@ -463,7 +463,7 @@ private fun SelectorRow(
     label: String,
     value: String,
     options: List<String>,
-    selected: String,
+    selectedOption: String,
     onSelect: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -513,12 +513,12 @@ private fun SelectorRow(
                         Text(
                             option,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (option == selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (option == selectedOption) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1
                         )
                     },
                     leadingIcon = {
-                        if (option == selected) {
+                        if (option == selectedOption) {
                             Icon(RockIcon.Check.vector(), contentDescription = tr("Selected"), modifier = Modifier.size(18.dp))
                         } else {
                             Spacer(Modifier.size(18.dp))
@@ -532,7 +532,7 @@ private fun SelectorRow(
                         .heightIn(min = 48.dp)
                         .semantics {
                             contentDescription = option
-                            selected = option == selected
+                            selected = option == selectedOption
                         }
                 )
             }
