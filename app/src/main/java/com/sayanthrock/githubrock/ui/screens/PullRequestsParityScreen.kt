@@ -297,6 +297,9 @@ fun PullRequestsParityScreen(
     var fileCommitMessage by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<PullRequestFile?>(null) }
     val uriHandler = LocalUriHandler.current
+    // Load the pull list too: without select() this screen never fetched
+    // it, so a notification could land on an empty list.
+    LaunchedEffect(Unit) { viewModel.select(RepoSection.Pulls) }
     LaunchedEffect(initialPullNumber, state.pulls) {
         val number = initialPullNumber ?: return@LaunchedEffect
         if (selectedPull?.number == number) return@LaunchedEffect

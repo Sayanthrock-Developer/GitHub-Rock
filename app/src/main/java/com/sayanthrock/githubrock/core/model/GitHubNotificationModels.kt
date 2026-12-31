@@ -64,14 +64,33 @@ fun GitHubNotification.htmlUrl(): String {
 data class NotificationTarget(val section: String, val targetId: String? = null)
 
 fun GitHubNotification.target(): NotificationTarget {
-    val api = subject.url?.trim().orEmpty()
-    val match = Regex("""^https://api\.github\.com/repos/[^/]+/[^/]+/(issues|pulls|releases|commits|discussions)/([^/]+)$""").find(api)
-    if (match != null) {
-        val section = when (match.groupValues[1]) {
-            "pulls" -> "pulls"; "issues" -> "issues"; "releases" -> "releases"
-            "commits" -> "commits"; else -> "discussions"
+    // Subject URLs are normally api.github.com URLs, but tolerate a
+    // trailing slash, query/fragment and the matching github.com page URL
+    // so the exact item still opens instead of only the repository.
+    val candidates = listOfNotNull(subject.url, subject.latestCommentUrl)
+        .map { it.trim().substringBefore('?').substringBefore('#').trimEnd('/') }
+    for (url in candidates) {
+        val api = Regex(
+            """^https://api\.github\.com/repos/[^/]+/[^/]+/(issues|pulls|releases|commits|discussions|check-suites)/([^/]+)$"""
+        ).find(url)
+        if (api != null) {
+            val section = when (api.groupValues[1]) {
+                "check-suites" -> "actions"
+                else -> api.groupValues[1]
+            }
+            return NotificationTarget(section, api.groupValues[2])
         }
-        return NotificationTarget(section, match.groupValues[2])
+        val page = Regex(
+            """^https://github\.com/[^/]+/[^/]+/(issues|pull|commit|discussions)/([^/]+)$"""
+        ).find(url)
+        if (page != null) {
+            val section = when (page.groupValues[1]) {
+                "pull" -> "pulls"
+                "commit" -> "commits"
+                else -> page.groupValues[1]
+            }
+            return NotificationTarget(section, page.groupValues[2])
+        }
     }
     return NotificationTarget(when {
         subject.type.equals("Issue", true) -> "issues"

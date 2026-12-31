@@ -20,6 +20,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import android.net.Uri
+import com.sayanthrock.githubrock.MainActivity
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
 import com.sayanthrock.githubrock.core.navigation.GitHubUrlPolicy
 import com.sayanthrock.githubrock.core.navigation.NativeProfileDestination
@@ -126,6 +128,31 @@ fun GitHubRockRoot(
     } }
     val openNativeProfile = remember(navController) { { login: String -> if (login.isNotBlank()) navController.safeNavigate(NativeProfileDestination(login, NativeProfileSection.Repositories).route) { launchSingleTop = true }; Unit } }
     val currentRoute by navController.currentBackStackEntryAsState()
+    // Tapped system notification / deep link: navigate to the exact item
+    // even when the app was already running. Wait until signed in and the
+    // NavHost exists; the flow replays the link when those become ready.
+    LaunchedEffect(navController, state.mode, appearanceLoaded) {
+        if (state.mode == null || !appearanceLoaded) return@LaunchedEffect
+        MainActivity.pendingDeepLink.collect { link ->
+            if (link.isNullOrBlank()) return@collect
+            val route = deepLinkRoute(link)
+            if (route != null) {
+                val current = navController.currentBackStackEntry
+                val pattern = current?.destination?.route
+                val concrete = pattern?.split('/')?.joinToString("/") { segment ->
+                    if (segment.startsWith("{") && segment.endsWith("}")) {
+                        current.arguments?.getString(
+                            segment.removeSurrounding("{", "}")
+                        ).orEmpty()
+                    } else segment
+                }
+                if (concrete != route) {
+                    navController.safeNavigate(route) { launchSingleTop = true }
+                }
+            }
+            MainActivity.pendingDeepLink.value = null
+        }
+    }
     LaunchedEffect(currentRoute?.destination?.route) {
         // Returning from Notifications (mark read / mark all read) refreshes the badge.
         if (currentRoute?.destination?.route in setOf("home", "profile", "settings")) {
@@ -285,5 +312,28 @@ private fun NavigationContent(navController: androidx.navigation.NavHostControll
                 .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .then(if (isTv) Modifier.padding(start = 220.dp, end = 40.dp, top = 24.dp) else Modifier)
         ) { content() }
+    }
+}
+
+/** Maps a githubrock:// deep link to its in-app navigation route. */
+private fun deepLinkRoute(link: String): String? {
+    val uri = runCatching { Uri.parse(link) }.getOrNull() ?: return null
+    if (!uri.scheme.equals("githubrock", true)) return null
+    val segments = uri.pathSegments.filter { it.isNotBlank() }
+        .map { Uri.encode(it) }
+    return when (uri.host?.lowercase()) {
+        "repo" -> if (segments.isEmpty()) null
+            else "repo/" + segments.joinToString("/")
+        "notifications" -> "notifications"
+        "home", "explore", "repositories", "builds", "downloads",
+        "settings", "more-options" -> uri.host?.lowercase()
+        "profile" -> if (segments.size >= 2) {
+            "native-profile/" + segments.joinToString("/")
+        } else "profile"
+        "build" -> if (segments.isEmpty()) null
+            else "build/" + segments.joinToString("/")
+        "custom-properties" -> "custom-properties"
+        "translator" -> "translator-settings"
+        else -> null
     }
 }

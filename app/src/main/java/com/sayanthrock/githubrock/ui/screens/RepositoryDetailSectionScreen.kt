@@ -61,6 +61,10 @@ fun RepositoryDetailSectionScreen(
         CommitReaderScreen(sha = initialTargetId, onBack = onBack)
         return
     }
+    if (section == RepoSection.Actions && !initialTargetId.isNullOrBlank()) {
+        CheckSuiteReaderScreen(checkSuiteId = initialTargetId, onBack = onBack)
+        return
+    }
     if (section == RepoSection.Issues) {
         IssuesScreen(onBack = onBack, initialIssueNumber = initialTargetId?.toIntOrNull())
         return
@@ -71,7 +75,14 @@ fun RepositoryDetailSectionScreen(
     }
     val viewModel: RepositoryDetailViewModel = hiltViewModel()
     LaunchedEffect(section) { viewModel.select(section) }
-    RepositoryDetailScreen(repository = repository, onBack = onBack, viewModel = viewModel)
+    RepositoryDetailScreen(
+        repository = repository,
+        onBack = onBack,
+        viewModel = viewModel,
+        initialExpandedReleaseId = if (section == RepoSection.Releases) {
+            initialTargetId?.toLongOrNull()
+        } else null
+    )
 }
 
 @HiltViewModel
@@ -151,6 +162,99 @@ private fun CommitReaderScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@HiltViewModel
+class CheckSuiteReaderViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: GitHubRepository
+) : ViewModel() {
+    private val owner: String = checkNotNull(savedStateHandle["owner"])
+    private val repo: String = checkNotNull(savedStateHandle["repo"])
+    var detail by mutableStateOf<String>("")
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    private var loadedId: String? = null
+
+    fun load(checkSuiteId: String) {
+        if (loadedId == checkSuiteId) return
+        loadedId = checkSuiteId
+        loading = true
+        error = null
+        viewModelScope.launch {
+            runCatching {
+                val id = checkSuiteId.toLong()
+                val suite = repository.checkSuite(owner, repo, id)
+                val runs = runCatching {
+                    repository.checkSuiteRuns(owner, repo, id)
+                }.getOrDefault(emptyList())
+                buildString {
+                    listOf(
+                        "Status" to suite["status"]
+                            ?.jsonPrimitive?.contentOrNull,
+                        "Conclusion" to suite["conclusion"]
+                            ?.jsonPrimitive?.contentOrNull,
+                        "Branch" to suite["head_branch"]
+                            ?.jsonPrimitive?.contentOrNull,
+                        "Commit" to suite["head_sha"]
+                            ?.jsonPrimitive?.contentOrNull?.take(12)
+                    ).forEach { (label, value) ->
+                        if (!value.isNullOrBlank()) appendLine("$label: $value")
+                    }
+                    runs.forEach { run ->
+                        appendLine()
+                        appendLine(
+                            "${run.name} · ${run.status}" +
+                                (run.conclusion?.let { " · $it" } ?: "")
+                        )
+                    }
+                }.trim()
+            }.onSuccess { detail = it }
+                .onFailure {
+                    error = it.message
+                        ?: "Checks could not be loaded from GitHub."
+                }
+            loading = false
+        }
+    }
+}
+
+@Composable
+private fun CheckSuiteReaderScreen(
+    checkSuiteId: String,
+    onBack: () -> Unit,
+    viewModel: CheckSuiteReaderViewModel = hiltViewModel()
+) {
+    LaunchedEffect(checkSuiteId) { viewModel.load(checkSuiteId) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Button(onClick = onBack) { Text(tr("Back")) }
+        Text(
+            tr("Checks"),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "Check suite $checkSuiteId",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        when {
+            viewModel.loading -> Text(tr("Loading checks from GitHub…"))
+            viewModel.error != null -> Text(
+                viewModel.error.orEmpty(),
+                color = MaterialTheme.colorScheme.error
+            )
+            viewModel.detail.isNotBlank() -> SelectionContainer {
+                Text(viewModel.detail, style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

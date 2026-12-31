@@ -76,7 +76,8 @@ import com.sayanthrock.githubrock.ui.theme.RockSpacing
 fun RepositoryDetailScreen(
     repository: GitHubRepositoryModel?,
     onBack: () -> Unit,
-    viewModel: RepositoryDetailViewModel = hiltViewModel()
+    viewModel: RepositoryDetailViewModel = hiltViewModel(),
+    initialExpandedReleaseId: Long? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -84,7 +85,7 @@ fun RepositoryDetailScreen(
     var mergePull by remember { mutableStateOf<PullRequestSummary?>(null) }
     var logJob by remember { mutableStateOf<WorkflowJob?>(null) }
     var runAction by remember { mutableStateOf<WorkflowRun?>(null) }
-    var expandedRelease by remember { mutableStateOf<Long?>(null) }
+    var expandedRelease by remember(initialExpandedReleaseId) { mutableStateOf(initialExpandedReleaseId) }
     var dispatchWorkflow by remember { mutableStateOf<Workflow?>(null) }
     var selectedIssue by remember { mutableStateOf<GitHubIssue?>(null) }
     var issueCommentDraft by remember { mutableStateOf("") }
