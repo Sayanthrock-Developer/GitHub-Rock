@@ -12,7 +12,11 @@ data class InstalledAppInfo(
     val isSystemApp: Boolean,
     /** SHA-256 hex of first signing cert, when readable. */
     val signerSha256: String? = null,
-    val installerPackage: String? = null
+    val installerPackage: String? = null,
+    /** Source-repository URL the app itself declares in manifest meta-data. */
+    val manifestRepoUrl: String? = null,
+    /** Meta-data key the hint came from, shown as evidence. */
+    val manifestHintKey: String? = null
 )
 
 enum class IndexSource { VERIFIED_INDEX, FDROID, IZZYONDROID, MANUAL }
@@ -43,6 +47,27 @@ data class MatchCandidate(
     val key: String get() = "${installed.packageName}|${entry.sourceRepoUrl ?: entry.packageName}"
 }
 
+/** Reads a source-repository hint an app declares about itself in its
+ * manifest meta-data. Only values that parse as host/owner/repo on a known
+ * forge (or under a clearly source-related key) count; anything else in
+ * meta-data is ignored, never guessed at. Pure and unit-tested. */
+object ManifestHint {
+    private val forgeHosts = setOf("github.com", "codeberg.org", "gitlab.com")
+    private val hintWords = listOf("github", "source", "repository", "repo", "upstream", "vcs")
+
+    /** Returns (key, normalised repo URL) for the first usable hint. */
+    fun extract(metaData: Map<String, String>): Pair<String, String>? {
+        for ((key, value) in metaData) {
+            val parsed = AutoMatchMatcher.parseRepoUrl(value) ?: continue
+            val keyLooksLikeHint = hintWords.any { key.lowercase().contains(it) }
+            if (!keyLooksLikeHint && parsed.first !in forgeHosts) continue
+            val url = "https://${parsed.first}/${parsed.second}/${parsed.third}"
+            return key to url
+        }
+        return null
+    }
+}
+
 /** Pure matching logic (unit-tested). */
 object AutoMatchMatcher {
 
@@ -60,6 +85,13 @@ object AutoMatchMatcher {
             if (exact.isNotEmpty()) {
                 exact.forEach { entry -> out += candidate(app, entry, exactPackage = true,
                     trackedPackageNames, trackedRepoUrls) }
+            } else if (!app.manifestRepoUrl.isNullOrBlank()) {
+                // Not in any index, but the app itself declares its source
+                // repository in its manifest. Suggest that, for review.
+                out += candidate(app, VerifiedIndexEntry(
+                    packageName = app.packageName, appName = app.label,
+                    sourceRepoUrl = app.manifestRepoUrl, source = IndexSource.MANUAL
+                ), exactPackage = true, trackedPackageNames, trackedRepoUrls)
             } else {
                 // Possible matches only: same normalised app name, different package.
                 // Kept at LOW confidence and clearly labelled; never auto-trusted.
@@ -98,14 +130,32 @@ object AutoMatchMatcher {
         } else evidence += "No upstream source repository in index metadata"
         val signerMatch = app.signerSha256 != null && entry.signerSha256 != null &&
             app.signerSha256.equals(entry.signerSha256.replace(":", ""), ignoreCase = true)
+        val signerMismatch = app.signerSha256 != null && entry.signerSha256 != null && !signerMatch
         if (signerMatch) { score += 0.10f; evidence += "Signing certificate matches the index" }
-        else if (app.signerSha256 != null && entry.signerSha256 != null)
-            evidence += "Signing certificate differs from the index (different build/signing key)"
+        else if (signerMismatch) {
+            // A different signing key means a different build than the index
+            // describes. Never present that as high confidence and never
+            // auto-link it; the user reviews it explicitly.
+            score -= 0.25f
+            evidence += "Signing certificate differs from the index (different build/signing key) — review before linking"
+        }
+        val hint = app.manifestRepoUrl
+        if (!hint.isNullOrBlank()) {
+            if (entry.sourceRepoUrl != null &&
+                hint.trimEnd('/').equals(entry.sourceRepoUrl.trimEnd('/'), ignoreCase = true)) {
+                score += 0.15f
+                evidence += "App manifest declares this source repository" +
+                    (app.manifestHintKey?.let { " ($it)" } ?: "")
+            } else {
+                evidence += "App manifest declares a different source repository: $hint"
+            }
+        }
         if (entry.appName != null && normalize(entry.appName) == normalize(app.label)) {
             score += 0.05f; evidence += "App name matches (${entry.appName})"
         }
         score = score.coerceIn(0f, 1f)
         val confidence = when {
+            signerMismatch -> MatchConfidence.MEDIUM
             exactPackage && score >= 0.85f -> MatchConfidence.HIGH
             exactPackage && score >= 0.60f -> MatchConfidence.MEDIUM
             else -> MatchConfidence.LOW
@@ -114,6 +164,27 @@ object AutoMatchMatcher {
             (entry.sourceRepoUrl != null &&
                 entry.sourceRepoUrl.trimEnd('/').lowercase() in trackedRepos.map { it.trimEnd('/').lowercase() }.toSet())
         return MatchCandidate(app, entry, confidence, score, evidence, tracked)
+    }
+
+    /**
+     * Strict auto-link rule: only a match that is certain on every signal
+     * may be linked without asking — exact package, the installed signing
+     * certificate equals the index certificate, a real repository, and
+     * either the app's own manifest hint points at that same repository or
+     * the entry comes from the verified index. Signer mismatch, name-only
+     * matches and index-only guesses always stay in review.
+     */
+    fun isAutoLinkable(candidate: MatchCandidate): Boolean {
+        if (candidate.alreadyTracked) return false
+        val app = candidate.installed; val entry = candidate.entry
+        if (!app.packageName.equals(entry.packageName, ignoreCase = true)) return false
+        val repo = entry.sourceRepoUrl?.takeIf { it.isNotBlank() } ?: return false
+        val signerMatch = app.signerSha256 != null && entry.signerSha256 != null &&
+            app.signerSha256.equals(entry.signerSha256.replace(":", ""), ignoreCase = true)
+        if (!signerMatch) return false
+        val hintMatches = !app.manifestRepoUrl.isNullOrBlank() &&
+            app.manifestRepoUrl.trimEnd('/').equals(repo.trimEnd('/'), ignoreCase = true)
+        return hintMatches || entry.source == IndexSource.VERIFIED_INDEX
     }
 
     fun normalize(name: String): String =

@@ -42,10 +42,18 @@ class AutoMatchViewModel @Inject constructor(
             runCatching { repository.scanAndMatch { count, phase ->
                 _lookedAt.value = count; _phase.value = phase
             } }
-                .onSuccess { _candidates.value = it; _scanned.value = true
-                    _message.value = if (it.isEmpty())
-                        "No matches found among launcher-visible apps. Apps without a launcher icon cannot be scanned without broad package access, which GitHub Rock does not request."
-                    else "Found ${it.size} possible match(es). Nothing is added until you confirm." }
+                .onSuccess { result ->
+                    _candidates.value = result.candidates; _scanned.value = true
+                    val linked = if (result.autoLinked.isEmpty()) ""
+                        else "Auto-linked ${result.autoLinked.size} certain match(es) " +
+                            "(${result.autoLinked.joinToString(", ")}); updates are checked in App updates. "
+                    _message.value = linked + when {
+                        result.candidates.isEmpty() && result.autoLinked.isEmpty() ->
+                            "No matches found among launcher-visible apps. Apps without a launcher icon cannot be scanned without broad package access, which GitHub Rock does not request."
+                        result.candidates.isEmpty() -> "No other matches need review."
+                        else -> "Found ${result.candidates.size} possible match(es) to review. Nothing else is added until you confirm."
+                    }
+                }
                 .onFailure { _message.value = it.message ?: "Auto-Match scan failed." }
             _scanning.value = false
         }

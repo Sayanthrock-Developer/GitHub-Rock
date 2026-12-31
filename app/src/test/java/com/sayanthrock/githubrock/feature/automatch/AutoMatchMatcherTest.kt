@@ -1,13 +1,15 @@
 package com.sayanthrock.githubrock.feature.automatch
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoMatchMatcherTest {
     private fun app(pkg: String, label: String = "Foo", system: Boolean = false,
-                    signer: String? = null) =
-        InstalledAppInfo(label, pkg, "1.0", 1, system, signer)
+                    signer: String? = null, hint: String? = null) =
+        InstalledAppInfo(label, pkg, "1.0", 1, system, signer,
+            manifestRepoUrl = hint)
     private fun entry(pkg: String, name: String? = "Foo",
                       repo: String? = "https://github.com/acme/foo",
                       source: IndexSource = IndexSource.FDROID,
@@ -65,5 +67,53 @@ class AutoMatchMatcherTest {
         assertEquals(1, parsed.size)
         assertEquals("https://github.com/acme/foo", parsed[0].sourceRepoUrl)
         assertEquals("2.0", parsed[0].latestVersionName)
+    }
+
+    @Test fun manifestHintExtractsOnlyRepoHints() {
+        assertEquals("https://github.com/acme/foo",
+            ManifestHint.extract(mapOf("source_repo" to "https://github.com/acme/foo"))?.second)
+        assertEquals("https://codeberg.org/acme/foo",
+            ManifestHint.extract(mapOf("anything" to "https://codeberg.org/acme/foo"))?.second)
+        assertEquals(null,
+            ManifestHint.extract(mapOf("anything" to "https://example.com/acme/foo")))
+        assertEquals(null, ManifestHint.extract(mapOf("source" to "not a url")))
+    }
+
+    @Test fun manifestHintAloneSuggestsRepoForReview() {
+        val result = AutoMatchMatcher.match(
+            listOf(app("com.acme.foo", hint = "https://github.com/acme/foo")),
+            emptyList())
+        assertEquals(1, result.size)
+        assertEquals("https://github.com/acme/foo", result[0].entry.sourceRepoUrl)
+        assertTrue(result[0].evidence.any { it.contains("manifest declares") })
+        // No signer evidence from an index, so never auto-linked.
+        assertFalse(AutoMatchMatcher.isAutoLinkable(result[0]))
+    }
+
+    @Test fun signerMismatchCapsConfidenceAndBlocksAutoLink() {
+        val result = AutoMatchMatcher.match(
+            listOf(app("com.acme.foo", signer = "aa11",
+                hint = "https://github.com/acme/foo")),
+            listOf(entry("com.acme.foo", signer = "bb22")))[0]
+        assertEquals(MatchConfidence.MEDIUM, result.confidence)
+        assertFalse(AutoMatchMatcher.isAutoLinkable(result))
+    }
+
+    @Test fun autoLinkNeedsSignerAndHintOrVerified() {
+        val hinted = AutoMatchMatcher.match(
+            listOf(app("com.acme.foo", signer = "aa11",
+                hint = "https://github.com/acme/foo")),
+            listOf(entry("com.acme.foo", signer = "AA:11")))[0]
+        assertTrue(AutoMatchMatcher.isAutoLinkable(hinted))
+        // Signer match against a plain index entry alone is not enough.
+        val indexOnly = AutoMatchMatcher.match(
+            listOf(app("com.acme.foo", signer = "aa11")),
+            listOf(entry("com.acme.foo", signer = "aa11")))[0]
+        assertFalse(AutoMatchMatcher.isAutoLinkable(indexOnly))
+        val verified = AutoMatchMatcher.match(
+            listOf(app("com.acme.foo", signer = "aa11")),
+            listOf(entry("com.acme.foo", signer = "aa11",
+                source = IndexSource.VERIFIED_INDEX)))[0]
+        assertTrue(AutoMatchMatcher.isAutoLinkable(verified))
     }
 }

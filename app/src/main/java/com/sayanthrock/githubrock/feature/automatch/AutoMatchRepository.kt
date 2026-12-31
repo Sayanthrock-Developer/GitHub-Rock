@@ -11,10 +11,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * Orchestrates scan -> match -> user confirm/reject.
- * Confirm is the ONLY path that writes to Tracked Apps, via the existing
- * GitHubAppUpdateRepository.addRepository + setInstalledVersion (dedupe there
- * is by owner/repository; we additionally dedupe by package here).
+ * Orchestrates scan -> match -> link.
+ * A match is linked automatically only when [AutoMatchMatcher.isAutoLinkable]
+ * is certain on every signal (exact package + signer match + manifest hint
+ * or verified index, and no competing candidate for the same package).
+ * Everything else waits for explicit user confirm/reject. Both paths write
+ * through the existing GitHubAppUpdateRepository.addRepository +
+ * setInstalledVersion (dedupe there is by owner/repository; we additionally
+ * dedupe by package here).
  */
 @Singleton
 class AutoMatchRepository @Inject constructor(
@@ -27,18 +31,43 @@ class AutoMatchRepository @Inject constructor(
 
     private val prefs get() = context.getSharedPreferences("automatch", Context.MODE_PRIVATE)
 
-    suspend fun scanAndMatch(onProgress: (lookedAt: Int, phase: String) -> Unit = { _, _ -> }): List<MatchCandidate> = withContext(Dispatchers.IO) {
+    /** Candidates still needing review, plus labels auto-linked this scan. */
+    data class ScanResult(
+        val candidates: List<MatchCandidate>,
+        val autoLinked: List<String> = emptyList()
+    )
+
+    suspend fun scanAndMatch(onProgress: (lookedAt: Int, phase: String) -> Unit = { _, _ -> }): ScanResult = withContext(Dispatchers.IO) {
         onProgress(0, "Importing matches…")
         val installed = InstalledAppScanner(context).scan { count -> onProgress(count, "Importing matches…") }
         onProgress(installed.size, "Matching installed apps…")
         val index = runCatching { indexProvider.entries() }.getOrDefault(emptyList())
         val tracked = dao.observeAll().first()
-        AutoMatchMatcher.match(
+        val matched = AutoMatchMatcher.match(
             installed = installed,
             index = index,
             trackedPackageNames = tracked.mapNotNull { it.packageName }.toSet(),
             trackedRepoUrls = tracked.map { it.sourceUrl }.toSet(),
             rejectedKeys = rejectedKeys()
+        )
+        // Auto-link only unambiguous, certain matches. If two candidates
+        // compete for one package, both stay in review.
+        val byPackage = matched.groupBy { it.installed.packageName.lowercase() }
+        val autoLinked = mutableListOf<String>()
+        val linkedPackages = mutableSetOf<String>()
+        for (candidate in matched) {
+            val pkg = candidate.installed.packageName.lowercase()
+            if (pkg in linkedPackages) continue
+            if (byPackage[pkg].orEmpty().size != 1) continue
+            if (!AutoMatchMatcher.isAutoLinkable(candidate)) continue
+            val ok = runCatching { confirm(candidate) }.isSuccess
+            if (ok) { autoLinked += candidate.installed.label; linkedPackages += pkg }
+        }
+        ScanResult(
+            candidates = matched.filterNot {
+                it.installed.packageName.lowercase() in linkedPackages
+            },
+            autoLinked = autoLinked
         )
     }
 
