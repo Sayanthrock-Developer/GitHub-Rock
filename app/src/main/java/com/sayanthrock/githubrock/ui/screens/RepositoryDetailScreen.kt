@@ -396,7 +396,7 @@ fun RepositoryDetailScreen(
                 RepoSection.Releases -> {
                     item { OutlinedButton(onClick = { newReleaseTargetBranch = repository?.defaultBranch.orEmpty(); showCreateRelease = true }, Modifier.fillMaxWidth()) { Text(tr("New release")) } }
                     items(state.releases, key = { it.id }) { release ->
-                        SummaryCard(release.name ?: release.tagName, "${release.tagName} • ${release.assets.size} assets")
+                        SummaryCard(release.name ?: release.tagName, "${release.tagName} • ${release.assets.size} assets • ${release.assets.sumOf { it.downloadCount }} downloads")
                         TextButton(onClick = { expandedRelease = if (expandedRelease == release.id) null else release.id }) {
                             Text(if (expandedRelease == release.id) "Hide release notes" else "View release notes")
                         }
@@ -417,7 +417,10 @@ fun RepositoryDetailScreen(
                         }
                         release.assets.forEach { asset ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(asset.name, style = MaterialTheme.typography.bodySmall)
+                                Column(Modifier.weight(1f)) {
+                                    Text(asset.name, style = MaterialTheme.typography.bodySmall)
+                                    Text("${asset.downloadCount} downloads", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 TextButton(onClick = {
                                     val downloadUrl = if (repository?.private == true) {
                                         asset.downloadUrl

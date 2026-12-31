@@ -706,7 +706,7 @@ private fun RepositoryReleasePanel(
         // Bold editorial section header + compact channel chip row
         BentoSectionHeader(
             title = tr("Get the app"),
-            trailing = selectedRelease?.let { "${it.assets.size} asset${if (it.assets.size == 1) "" else "s"}" }
+            trailing = selectedRelease?.let { "${it.assets.size} asset${if (it.assets.size == 1) "" else "s"} • ${compactCountLong(it.assets.sumOf { asset -> asset.downloadCount })} downloads" }
         )
 
         // Bento Application Status & Lifecycle Bar (Open / Update / Install / Uninstall / Track)
@@ -1323,6 +1323,7 @@ private fun ReleaseAssetOption(
                     BentoTagPill(label = info.format)
                     BentoTagPill(label = info.architecture)
                     BentoTagPill(label = formatBytes(asset.size))
+                    BentoTagPill(label = "${compactCountLong(asset.downloadCount)} downloads")
                 }
             }
         }
@@ -2093,6 +2094,20 @@ private fun compactCount(value: Int): String = when {
         val whole = value / 1_000
         val decimal = (value % 1_000) / 100
         if (decimal == 0) "${whole}k" else "$whole.${decimal}k"
+    }
+    else -> value.toString()
+}
+
+private fun compactCountLong(value: Long): String = when {
+    value >= 1_000_000 -> {
+        val whole = value / 1_000_000
+        val decimal = (value % 1_000_000) / 100_000
+        if (decimal == 0L) "${whole}M" else "$whole.${decimal}M"
+    }
+    value >= 1_000 -> {
+        val whole = value / 1_000
+        val decimal = (value % 1_000) / 100
+        if (decimal == 0L) "${whole}k" else "$whole.${decimal}k"
     }
     else -> value.toString()
 }
