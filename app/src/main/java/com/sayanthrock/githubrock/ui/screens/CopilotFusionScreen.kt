@@ -151,7 +151,7 @@ fun CopilotFusionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 44.dp),
+            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {

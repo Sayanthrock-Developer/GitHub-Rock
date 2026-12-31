@@ -48,7 +48,7 @@ fun RepositoryDetailSectionScreen(
     sectionNameOverride: String? = null
 ) {
     if (sectionNameOverride == "Discussions") {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current)) {
             Button(onClick = onBack) { Text(tr("Back")) }
             RepositoryCommunitySection(
                 onOpenUrl = {},
@@ -122,7 +122,7 @@ private fun CommitReaderScreen(
 ) {
     LaunchedEffect(sha) { viewModel.load(sha) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Button(onClick = onBack) { Text(tr("Back")) }
@@ -233,7 +233,7 @@ private fun CheckSuiteReaderScreen(
 ) {
     LaunchedEffect(checkSuiteId) { viewModel.load(checkSuiteId) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Button(onClick = onBack) { Text(tr("Back")) }

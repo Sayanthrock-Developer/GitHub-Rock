@@ -456,7 +456,7 @@ fun IssuesScreen(onBack: () -> Unit, initialIssueNumber: Int? = null, viewModel:
             if (state.loading && state.issues.isEmpty()) {
                 Spacer(Modifier.size(24.dp)); AppLoadingIndicator()
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item { PinnedIssuesSection(state, viewModel) }
                     if (state.loading) {
                         item { AppLoadingIndicator(compact = true) }
@@ -534,7 +534,7 @@ private fun IssueDetailsScreen(
 ) {
     var showOrganise by remember { mutableStateOf(false) }
     Scaffold(topBar = { TopAppBar(title = { Text("Issue #${issue.number}") }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } }) }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(issue.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

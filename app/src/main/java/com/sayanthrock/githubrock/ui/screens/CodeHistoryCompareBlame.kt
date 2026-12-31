@@ -536,7 +536,7 @@ fun CodeHistoryCompareBlameDialog(
                         start = RockSpacing.screen,
                         end = RockSpacing.screen,
                         top = RockSpacing.xs,
-                        bottom = RockSpacing.xl
+                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
                     ),
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
                 ) {

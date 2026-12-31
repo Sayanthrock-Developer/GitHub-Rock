@@ -115,7 +115,7 @@ fun AccountSwitcherHubScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {

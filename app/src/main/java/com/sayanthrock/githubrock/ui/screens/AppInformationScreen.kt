@@ -352,7 +352,7 @@ fun AppInformationContent(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 48.dp),
+            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {

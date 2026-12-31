@@ -204,7 +204,7 @@ fun ProfileLibraryScreen(section: ProfileLibrarySection, onBack: () -> Unit, onO
             )
         )
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ProfileLibrarySummary(section.icon, section.title, section.subtitle, state.repositories.size) }
             if (section == ProfileLibrarySection.Favourites) {
                 item {

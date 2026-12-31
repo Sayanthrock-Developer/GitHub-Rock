@@ -891,7 +891,7 @@ private fun NavSearchRow(
             },
             modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = searchLabel },
             shape = RoundedCornerShape(percent = 50),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.84f),
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
         ) {
@@ -917,7 +917,7 @@ private fun NavSearchRow(
             onClick = { showSheet = true },
             modifier = Modifier.fillMaxHeight().semantics { contentDescription = platformLabel },
             shape = RoundedCornerShape(percent = 50),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f),
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ) {
             Row(

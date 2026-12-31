@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
         busy=false
     }
     fun toggle(c:DiagnosticCategory){categories=if(c in categories)categories-c else categories+c}
-    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Column(Modifier.fillMaxSize().padding(start=16.dp,top=16.dp,end=16.dp,bottom=16.dp+com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row{TextButton(onClick=onBack){Text("Back")};Text("Share Diagnostic Logs",style=MaterialTheme.typography.headlineSmall)}
         Text("Logs stay on this device unless you share them. Tokens, passwords, cookies, OAuth codes and sensitive URL parameters are redacted. Review the preview before sharing.",style=MaterialTheme.typography.bodySmall)
         DiagnosticCategory.entries.forEach{c->Row{Checkbox(c in categories,{toggle(c)});Text(when(c){DiagnosticCategory.LOG->"Recent logs";DiagnosticCategory.CRASH->"Crashes";DiagnosticCategory.DOWNLOAD->"Download failures";DiagnosticCategory.NETWORK->"Network summaries"})}}

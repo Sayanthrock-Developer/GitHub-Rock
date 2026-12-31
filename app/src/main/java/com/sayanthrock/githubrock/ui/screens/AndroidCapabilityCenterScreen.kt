@@ -204,7 +204,7 @@ private fun AndroidCapabilityCenterContent(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 48.dp),
+            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {

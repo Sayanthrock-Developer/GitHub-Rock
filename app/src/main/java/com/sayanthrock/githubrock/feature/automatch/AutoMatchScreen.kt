@@ -123,7 +123,7 @@ fun AutoMatchScreen(
         Spacer(Modifier.height(12.dp))
         // Group multiple candidates per installed app together.
         val grouped = remember(candidates) { candidates.groupBy { it.installed.packageName } }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             grouped.forEach { (_, group) ->
                 items(group, key = { it.key }) { candidate ->
                     MatchCard(candidate,

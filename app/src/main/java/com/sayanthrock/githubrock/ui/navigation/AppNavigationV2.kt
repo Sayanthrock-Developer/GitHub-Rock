@@ -328,7 +328,7 @@ fun MainNavigationV2(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalNavigationBottomInset.current),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -503,7 +503,7 @@ fun MainNavigationV2(
         if (snackbarHostState.currentSnackbarData != null) {
             SnackbarHost(
                 snackbarHostState,
-                Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).padding(horizontal = 16.dp, vertical = 12.dp)
+                Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).padding(start = 16.dp, end = 16.dp, bottom = 12.dp + LocalNavigationBottomInset.current)
             )
         }
     }

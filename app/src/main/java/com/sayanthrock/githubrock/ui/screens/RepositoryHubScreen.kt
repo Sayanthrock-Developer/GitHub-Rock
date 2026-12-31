@@ -198,7 +198,12 @@ fun RepositoryHubScreen(
 
     val repositoryReady = displayedRepository != null && !state.loading && state.error == null
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            SnackbarHost(
+                snackbar,
+                Modifier.padding(bottom = com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current)
+            )
+        },
         topBar = {
             RepositoryWorkspaceTopBar(repository = displayedRepository, repositoryReady = repositoryReady, repositoryLoading = state.loading, repositoryHasError = state.error != null, onBack = onBack, onOpenManager = { nativeSectionName = RepoSection.Overview.name; workspacePage = "manager" }, onOpenFiles = { workspacePage = "files" }, isFavourite = state.isFavourite, onToggleFavourite = viewModel::toggleFavourite, onOpenOptionsSheet = { showOptionsSheet = true })
         }

@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
             result.onFailure{e->message=when((e as? ForgeHttpException)?.httpCode){401->"Token rejected (revoked or expired). Not saved.";403->"Token forbidden or expired. Not saved.";else->"Could not verify token for $n. Not saved."}}
             busy=false }}){Text(if(busy)"Testing…" else "Test & save / replace token")}
         message?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
-        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        LazyColumn(contentPadding=androidx.compose.foundation.layout.PaddingValues(bottom=16.dp+com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),verticalArrangement=Arrangement.spacedBy(8.dp)){
             items(connections,key={it.host}){c->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text(c.host,style=MaterialTheme.typography.titleMedium)
                 Text(listOfNotNull(c.login?.let{"@$it"},when(c.status){ForgeAuthStatus.VALID->"Verified";ForgeAuthStatus.REVOKED_OR_EXPIRED->"Revoked or expired — replace token";ForgeAuthStatus.FORBIDDEN_OR_EXPIRED->"Forbidden or expired — replace token";else->c.status.name}).joinToString(" · "),style=MaterialTheme.typography.bodySmall)

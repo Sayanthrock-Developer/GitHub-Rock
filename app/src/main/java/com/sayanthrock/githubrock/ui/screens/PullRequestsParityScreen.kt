@@ -357,7 +357,7 @@ fun PullRequestsParityScreen(
 
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 40.dp),
+            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(state.pulls, key = { it.id }) { pull ->

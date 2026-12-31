@@ -427,7 +427,7 @@ fun NativeProfileScreen(
                 start = RockSpacing.screen,
                 end = RockSpacing.screen,
                 top = RockSpacing.sm,
-                bottom = RockSpacing.xxl + RockSpacing.xxs
+                bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
             ),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {

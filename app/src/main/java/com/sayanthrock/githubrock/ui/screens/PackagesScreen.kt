@@ -482,7 +482,7 @@ fun PackagesScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 32.dp),
+            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             state.warning?.let { warning ->
