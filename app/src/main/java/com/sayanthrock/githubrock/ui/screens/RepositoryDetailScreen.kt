@@ -182,7 +182,7 @@ fun RepositoryDetailScreen(
         LazyColumn(
             state = rememberLazyListState(),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 40.dp),
+            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (state.section) {

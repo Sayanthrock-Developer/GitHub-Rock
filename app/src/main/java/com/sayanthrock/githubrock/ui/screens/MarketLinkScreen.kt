@@ -104,7 +104,7 @@ fun MarketLinkScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row {

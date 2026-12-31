@@ -164,7 +164,7 @@ fun RepositoryShowcaseContent(
     LazyColumn(
         state = readmeListState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (loading && repository == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }

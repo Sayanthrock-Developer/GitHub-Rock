@@ -162,7 +162,7 @@ fun GitHubSettingsScreen(
                 start = 16.dp,
                 top = RockSpacing.sm,
                 end = 16.dp,
-                bottom = RockSpacing.xxl
+                bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
             ),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {

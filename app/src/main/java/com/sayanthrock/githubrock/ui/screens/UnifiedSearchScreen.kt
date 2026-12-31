@@ -304,7 +304,7 @@ fun UnifiedSearchScreen(
         }
 
         if (query.trim().length < 2 && history.isNotEmpty()) {
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Recent searches"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -348,7 +348,7 @@ fun UnifiedSearchScreen(
         LaunchedEffect(nearResultsEnd, loadedResultCount, state.loadingMore, state.hasMore) {
             if (nearResultsEnd && !state.loadingMore && state.hasMore) viewModel.loadMore()
         }
-        LazyColumn(state = resultsListState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(state = resultsListState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.repositories.isNotEmpty()) {
                 item { SectionTitle("Repositories") }
                 items(state.repositories.filterNot { repo -> hiddenRepositories.any { it.equals(repo.fullName, ignoreCase = true) } }, key = { "repo-" + it.id }) { repo ->

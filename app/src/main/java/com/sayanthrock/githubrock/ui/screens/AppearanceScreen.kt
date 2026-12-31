@@ -333,7 +333,7 @@ fun AppearanceContent(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, RockSpacing.sm, 16.dp, RockSpacing.xxl),
+            contentPadding = PaddingValues(16.dp, RockSpacing.sm, 16.dp, RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md),
         ) {
             item {

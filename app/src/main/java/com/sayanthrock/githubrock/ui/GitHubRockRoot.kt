@@ -286,7 +286,9 @@ fun GitHubRockRoot(
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator()
                                 }
-                            } else NavigationContent(navController = navController, bottomContentPadding = navigationContentBottomPadding) {
+                            // Let content fill the full screen behind the transparent floating bar;
+                            // scrollable screens add LocalNavigationBottomInset to their contentPadding.
+                            } else NavigationContent(navController = navController, bottomContentPadding = 0.dp) {
                                 // Freeze the start tab once appearance first
                                 // loads: changing NavHost startDestination
                                 // later (timeout -> stored value) resets the

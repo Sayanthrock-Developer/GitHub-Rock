@@ -298,6 +298,7 @@ fun InstalledAppsScreen(
             else -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(state.visibleApps, key = { it.packageName }) { app ->

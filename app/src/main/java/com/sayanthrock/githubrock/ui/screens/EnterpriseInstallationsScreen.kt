@@ -291,7 +291,7 @@ fun EnterpriseInstallationsScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(RockSpacing.screen),
+            contentPadding = PaddingValues(start = RockSpacing.screen, top = RockSpacing.screen, end = RockSpacing.screen, bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
         ) {
             item {

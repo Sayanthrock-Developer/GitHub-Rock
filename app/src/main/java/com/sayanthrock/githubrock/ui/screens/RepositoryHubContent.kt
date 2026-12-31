@@ -243,7 +243,7 @@ fun RepositoryHubContent(
             start = RockSpacing.sm,
             top = RockSpacing.xs,
             end = RockSpacing.sm,
-            bottom = RockSpacing.md
+            bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
         ),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
@@ -1917,7 +1917,7 @@ private fun FullScreenReadmeDialog(
                         .padding(padding)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.sm)
-                        .padding(bottom = RockSpacing.lg),
+                        .padding(bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
                     verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
                 ) {
                     androidx.compose.runtime.CompositionLocalProvider(

@@ -229,7 +229,7 @@ fun CustomPropertiesScreen(onBack: () -> Unit, viewModel: CustomPropertiesViewMo
     }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {

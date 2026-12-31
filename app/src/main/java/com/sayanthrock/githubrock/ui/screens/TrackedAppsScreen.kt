@@ -389,7 +389,7 @@ fun TrackedAppsScreen(
     // lower buttons were clipped and unreachable.
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = RockSpacing.screen),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = RockSpacing.sm),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = RockSpacing.sm, bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         item(key = "app-updates-header") {

@@ -124,7 +124,7 @@ fun ProfileUpdatesScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -449,7 +449,7 @@ private fun GitHubNotificationsScreen(
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(tr("No notifications"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(tr("GitHub has nothing matching this filter."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             } else {
-                LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.visibleItems, key = { it.id }) { notification ->
                         NotificationCard(notification, onRead = { viewModel.markRead(notification.id) }, onOpen = {
                             // Show what this notification is, readable in
@@ -517,7 +517,7 @@ private fun ManageNotificationsPanel(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     if (state.loading && !state.loaded) { AppLoadingIndicator(Modifier.padding(32.dp)); return }
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         state.error?.let { message -> item { Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer) } } }
         if (tab == 1) {
             item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
