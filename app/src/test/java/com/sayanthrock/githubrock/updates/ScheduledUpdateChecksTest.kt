@@ -57,6 +57,16 @@ class ScheduledUpdateChecksTest {
         assertFalse(ScheduledUpdateCheckPolicy.shouldNotify(app(installed = null), emptySet()))
     }
 
+    @Test fun skippedVersionNeverNotifiesButNewerDoes() {
+        // Notification "Skip this version" stores ignoredVersion; v-prefix
+        // differences must still count as the same skipped release.
+        assertFalse(ScheduledUpdateCheckPolicy.shouldNotify(app(ignored = "v1.1.0"), emptySet()))
+        assertFalse(ScheduledUpdateCheckPolicy.shouldNotify(app(ignored = "1.1"), emptySet()))
+        // A newer release after the skipped one is offered again.
+        assertTrue(ScheduledUpdateCheckPolicy.shouldNotify(
+            app(latest = "1.2.0", ignored = "1.1.0"), emptySet()))
+    }
+
     @Test fun dedupeSameVersionNotifiesOnce() {
         val key = ScheduledUpdateCheckPolicy.notificationKey(app())
         assertFalse(ScheduledUpdateCheckPolicy.shouldNotify(app(), setOf(key)))

@@ -57,7 +57,7 @@ class UpdateNotificationManager @Inject constructor(
         val releasedIst = releaseTimeIst(app.latestReleasePublishedAt)
         val text = "$name $available is available (current: $current)" +
             (releasedIst?.let { ". Released $it" } ?: "") +
-            ". Tap Download to queue it, then install from Downloads."
+            ". Tap Download to queue it, Skip this version to ignore this release, or open tracked apps."
         val built = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Update available: $name")
@@ -65,6 +65,7 @@ class UpdateNotificationManager @Inject constructor(
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openTrackedAppsIntent(notificationId(app)))
             .addAction(0, "Download", downloadIntent(app))
+            .addAction(0, "Skip this version", skipIntent(app))
             .addAction(0, "Open tracked apps", openTrackedAppsIntent(notificationId(app) + 1))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -91,6 +92,17 @@ class UpdateNotificationManager @Inject constructor(
         Intent(context, UpdateDownloadReceiver::class.java).apply {
             action = UpdateDownloadReceiver.ACTION_DOWNLOAD_UPDATE
             putExtra(UpdateDownloadReceiver.EXTRA_TRACKED_APP_ID, app.id)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun skipIntent(app: TrackedAppEntity): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        notificationId(app) + 2,
+        Intent(context, UpdateDownloadReceiver::class.java).apply {
+            action = UpdateDownloadReceiver.ACTION_SKIP_UPDATE
+            putExtra(UpdateDownloadReceiver.EXTRA_TRACKED_APP_ID, app.id)
+            putExtra(UpdateDownloadReceiver.EXTRA_SKIPPED_VERSION, app.latestVersionName)
         },
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
