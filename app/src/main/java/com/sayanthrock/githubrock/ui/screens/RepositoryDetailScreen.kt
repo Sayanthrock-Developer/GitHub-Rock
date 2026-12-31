@@ -124,6 +124,9 @@ fun RepositoryDetailScreen(
     var destinationPath by remember { mutableStateOf("") }
     var fileOperationBranch by remember { mutableStateOf("") }
     var fileOperationMessage by remember { mutableStateOf("") }
+    var codeToolPath by remember { mutableStateOf<String?>(null) }
+    var codeToolTab by remember { mutableStateOf(CodeToolTab.History) }
+    var showCodeTools by remember { mutableStateOf(false) }
     LaunchedEffect(repository?.id, repository?.defaultBranch) {
         repository?.let { viewModel.setRepositoryDefaults(it.defaultBranch) }
     }
@@ -210,6 +213,21 @@ fun RepositoryDetailScreen(
                                     )
                                     OutlinedButton(onClick = { showNewFile = true }) { Text(tr("New text file")) }
                                 }
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(onClick = {
+                                        codeToolPath = state.currentPath.takeIf { it.isNotBlank() }
+                                        codeToolTab = CodeToolTab.History
+                                        showCodeTools = true
+                                    }) { Text(tr("History")) }
+                                    OutlinedButton(onClick = {
+                                        codeToolPath = null
+                                        codeToolTab = CodeToolTab.Compare
+                                        showCodeTools = true
+                                    }) { Text(tr("Compare branches")) }
+                                }
                                 if (state.branches.isNotEmpty()) {
                                     Row(
                                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -251,6 +269,18 @@ fun RepositoryDetailScreen(
                                 TextButton(onClick = { viewModel.openDirectory(entry.path) }) { Text(tr("Open folder")) }
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("View file")) }; TextButton(onClick = { viewModel.openFile(entry.path) }) { Text(tr("Edit file")) } }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = {
+                                        codeToolPath = entry.path
+                                        codeToolTab = CodeToolTab.History
+                                        showCodeTools = true
+                                    }) { Text(tr("History")) }
+                                    TextButton(onClick = {
+                                        codeToolPath = entry.path
+                                        codeToolTab = CodeToolTab.Blame
+                                        showCodeTools = true
+                                    }) { Text(tr("Blame")) }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = {
                                         fileMoveTarget = entry
@@ -444,6 +474,16 @@ fun RepositoryDetailScreen(
                 }
             }
         }
+    }
+    if (showCodeTools && repository != null) {
+        CodeHistoryCompareBlameDialog(
+            owner = repository.owner.login,
+            repo = repository.name,
+            branch = state.currentBranch.ifBlank { repository.defaultBranch },
+            path = codeToolPath,
+            initialTab = codeToolTab,
+            onDismiss = { showCodeTools = false }
+        )
     }
     mergePull?.let { pull ->
         AlertDialog(
