@@ -763,6 +763,7 @@ fun TrackedAppsScreen(
                         onUnignorePermanently = { viewModel.unignorePermanently(app) },
                         onRemove = { viewModel.remove(app) },
                         onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                        onSetPinnedVariant = { pinned -> viewModel.setPinnedVariant(app, pinned) },
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
                         onDowngrade = { viewModel.loadDowngrades(app) },
@@ -825,6 +826,7 @@ fun TrackedAppsScreen(
                         onUnignorePermanently = { viewModel.unignorePermanently(app) },
                         onRemove = { viewModel.remove(app) },
                         onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                        onSetPinnedVariant = { pinned -> viewModel.setPinnedVariant(app, pinned) },
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
                         onDowngrade = { viewModel.loadDowngrades(app) },
@@ -976,6 +978,7 @@ private fun TrackedAppCard(
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
     onSetChannel: (Boolean, String?) -> Unit = { _, _ -> },
+    onSetPinnedVariant: (Boolean) -> Unit = {},
     onSetChecksEnabled: (Boolean) -> Unit = {},
     onOlderVersions: () -> Unit = {},
     onDowngrade: () -> Unit = {}
@@ -1113,6 +1116,17 @@ private fun TrackedAppCard(
                             text = { Text(if (app.assetPattern.isNullOrBlank()) "Set APK file filter…" else "APK filter: ${app.assetPattern}") },
                             onClick = { showCardMenu = false; showAssetFilter = true }
                         )
+                        if (app.pinnedAssetVariant.isNullOrBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Pin this APK variant") },
+                                onClick = { showCardMenu = false; onSetPinnedVariant(true) }
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Pinned: ${GitHubAppUpdateRepository.assetVariantLabel(app.pinnedAssetVariant)} (tap to unpin)") },
+                                onClick = { showCardMenu = false; onSetPinnedVariant(false) }
+                            )
+                        }
                         DropdownMenuItem(text = { Text("All versions (Stable / Beta)…") }, onClick = { showCardMenu = false; onOlderVersions() })
                         if (!app.installedVersionName.isNullOrBlank() && !app.packageName.isNullOrBlank()) {
                             DropdownMenuItem(text = { Text("Downgrade…") }, onClick = { showCardMenu = false; onDowngrade() })

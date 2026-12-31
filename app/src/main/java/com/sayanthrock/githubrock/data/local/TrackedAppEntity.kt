@@ -52,7 +52,9 @@ data class TrackedAppEntity(
     /** True when the currently offered latest release is a beta/prerelease. */
     val latestIsPrerelease: Boolean = false,
     /** Optional APK filename filter (substring or * wildcard), e.g. "arm64" or "*universal*.apk". */
-    val assetPattern: String? = null
+    val assetPattern: String? = null,
+    /** Pinned APK variant key (architecture/format/flavour) chosen by the user. */
+    val pinnedAssetVariant: String? = null
 )
 
 @Dao
@@ -101,6 +103,9 @@ interface TrackedAppDao {
 
     @Query("UPDATE tracked_apps SET trustedCertificateSha256 = :certificateSha256, trustedCertificateHistory = :history, trustEstablishedAt = :establishedAt, trustSource = :source WHERE id = :id")
     suspend fun updateTrustedCertificate(id: Long, certificateSha256: String?, history: String?, establishedAt: Long?, source: String?)
+
+    @Query("UPDATE tracked_apps SET pinnedAssetVariant = :variant WHERE id = :id")
+    suspend fun updatePinnedAssetVariant(id: Long, variant: String?)
 
     @Query("UPDATE tracked_apps SET includePrereleases = :includePrereleases, assetPattern = :assetPattern WHERE id = :id")
     suspend fun updateUpdateChannel(id: Long, includePrereleases: Boolean, assetPattern: String?)

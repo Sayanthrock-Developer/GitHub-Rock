@@ -617,6 +617,25 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /** Pin the currently offered APK variant, or clear the pin, then re-check. */
+    fun setPinnedVariant(app: TrackedAppEntity, pinned: Boolean) {
+        viewModelScope.launch {
+            val variant = if (pinned) {
+                app.latestAssetName?.takeIf(String::isNotBlank)
+                    ?.let { GitHubAppUpdateRepository.assetVariantKey(it) }
+            } else null
+            if (pinned && variant == null) {
+                _message.value = "Check for updates first, then pin the APK variant."
+                return@launch
+            }
+            dao.updatePinnedAssetVariant(app.id, variant)
+            _message.value = if (variant == null)
+                "${app.repository}: APK variant unpinned."
+            else "${app.repository}: pinned ${GitHubAppUpdateRepository.assetVariantLabel(variant)}."
+            check(app.copy(pinnedAssetVariant = variant))
+        }
+    }
+
     fun remove(app: TrackedAppEntity) {
         viewModelScope.launch { updates.remove(app.id); _message.value = "App source unlinked." }
     }

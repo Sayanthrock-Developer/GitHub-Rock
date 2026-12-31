@@ -55,7 +55,7 @@ object OlderVersions {
      */
     fun options(releases: List<Release>, app: TrackedAppEntity): List<OlderVersionOption> =
         releases.filter { !it.draft }.mapNotNull { release ->
-            val asset = GitHubAppUpdateRepository.selectApkAsset(release.assets, app.assetPattern)
+            val asset = GitHubAppUpdateRepository.selectApkAsset(release.assets, app.assetPattern, pinnedVariant = app.pinnedAssetVariant)
                 ?: return@mapNotNull null
             val apkUrl = asset.browserDownloadUrl?.takeIf(String::isNotBlank)
                 ?: return@mapNotNull null
