@@ -50,8 +50,8 @@ class GitHubNotificationSyncTest {
 
     @Test
     fun legacyIdOnlySeenStateIsDetectedForMigration() {
-        assertEquals(true, NotificationSyncPolicy.hasLegacySeenKeys(setOf("1", "2")))
-        assertEquals(false, NotificationSyncPolicy.hasLegacySeenKeys(setOf("1@2026-12-09T00:00:00Z")))
+        org.junit.Assert.assertTrue(NotificationSyncPolicy.hasLegacySeenKeys(setOf("1", "2")))
+        org.junit.Assert.assertFalse(NotificationSyncPolicy.hasLegacySeenKeys(setOf("1@2026-12-09T00:00:00Z")))
     }
 
     @Test
