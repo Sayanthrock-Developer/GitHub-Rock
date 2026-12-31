@@ -124,14 +124,29 @@ class NavigationRoutingTest {
 
     @Test
     fun navigationFootprintCoversSearchBarAndContainerPadding() {
-        // Search 52 + gap 6 + container padding 32 + capsule. The old
-        // footprint missed 16.dp and bottom content hid behind the bar.
-        assertEquals(172f, navigationBarFootprint(NavigationBarStyle.GlassDock).value, 0.01f)
-        assertEquals(158f, navigationBarFootprint(NavigationBarStyle.Compact).value, 0.01f)
-        assertEquals(162f, navigationBarFootprint(NavigationBarStyle.DotIndicator).value, 0.01f)
+        // Search 52 + gap 6 + outer vertical padding 12 + bar vertical inset 8 + capsule.
+        assertEquals(140f, navigationBarFootprint(NavigationBarStyle.GlassDock).value, 0.01f)
+        assertEquals(132f, navigationBarFootprint(NavigationBarStyle.Compact).value, 0.01f)
+        assertEquals(136f, navigationBarFootprint(NavigationBarStyle.DotIndicator).value, 0.01f)
         // Large font grows labelled bars; footprint must grow with it.
-        assertEquals(188f, navigationBarFootprint(NavigationBarStyle.GlassDock, fontScale = 2f).value, 0.01f)
-        assertEquals(158f, navigationBarFootprint(NavigationBarStyle.IconOnly, fontScale = 2f).value, 0.01f)
+        assertEquals(152.8f, navigationBarFootprint(NavigationBarStyle.GlassDock, fontScale = 2f).value, 0.01f)
+        assertEquals(132f, navigationBarFootprint(NavigationBarStyle.IconOnly, fontScale = 2f).value, 0.01f)
+        assertEquals(62f, navigationBarCapsuleHeight(NavigationBarStyle.GlassDock).value, 0.01f)
+        assertEquals(54f, navigationBarCapsuleHeight(NavigationBarStyle.Compact).value, 0.01f)
+    }
+
+    @Test
+    fun navLabelAutoFitShrinksLongLabelsAndRespectsFontScale() {
+        // Fits already: unchanged.
+        assertEquals(10.5f, fitNavLabelFontSp(10.5f, measuredWidthPx = 40f, availableWidthPx = 48f), 0.01f)
+        // Overflows at normal font scale: shrinks to fit with a 4% safety buffer.
+        assertEquals(8.64f, fitNavLabelFontSp(10.5f, measuredWidthPx = 56f, availableWidthPx = 48f, fontScale = 1f), 0.02f)
+        // Large font scale lowers the sp floor proportionally so physical glyphs stay >= 7.5dp.
+        val scaled = fitNavLabelFontSp(10.5f, measuredWidthPx = 70f, availableWidthPx = 48f, fontScale = 1.25f)
+        assertEquals(6.91f, scaled, 0.02f)
+        // Extreme overflow stops at the readable ~7.5dp floor.
+        assertEquals(6.0f, fitNavLabelFontSp(10.5f, measuredWidthPx = 200f, availableWidthPx = 48f, fontScale = 1.25f), 0.01f)
+        assertEquals(7.5f, fitNavLabelFontSp(10.5f, measuredWidthPx = 200f, availableWidthPx = 48f, fontScale = 1f), 0.01f)
     }
 
     @Test

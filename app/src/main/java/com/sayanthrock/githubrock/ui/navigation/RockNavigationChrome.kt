@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -103,24 +104,58 @@ import kotlinx.coroutines.launch
  * and scrolls underneath the transparent bar (no background band). */
 val LocalNavigationBottomInset = staticCompositionLocalOf { 0.dp }
 
-/** Footprint of the floating bottom container: search pill row (52.dp)
- * + gap + container padding + bar capsule. Content reserves this much
- * bottom space so the last item can scroll clear of the whole container,
- * search pill included. */
-internal fun navigationBarFootprint(style: NavigationBarStyle, fontScale: Float = 1f): Dp {
-    // Bar capsule (incl. its vertical padding) + search row 52 + gap 6 +
-    // outer vertical padding 16 + inner padding 16. The old +74 missed
-    // 16.dp of container padding, so the last content hid behind the bar.
-    val capsule = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 68.dp
-        NavigationBarStyle.DotIndicator -> 72.dp
-        else -> 82.dp
+private val NavChromeVerticalPadding = 6.dp
+private val NavChromeHorizontalPadding = 4.dp
+private val NavBarVerticalInset = 4.dp
+private val NavSearchRowHeight = 52.dp
+private val NavChromeItemGap = 6.dp
+
+/** Exact bar capsule height shared by [PremiumBottomBar] and [navigationBarFootprint]. */
+internal fun navigationBarCapsuleHeight(style: NavigationBarStyle, fontScale: Float = 1f): Dp {
+    val safeFontScale = if (fontScale.isFinite()) fontScale else 1f
+    val base = when (style) {
+        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 54.dp
+        NavigationBarStyle.DotIndicator -> 58.dp
+        else -> 62.dp
     }
-    // Labelled styles grow the bar with font scale (see PremiumBottomBar).
+    // Labelled styles grow slightly with font scale so icons and labels keep breathing room.
     val fontExtra = if (style == NavigationBarStyle.IconOnly) 0.dp
-        else ((fontScale - 1f).coerceIn(0f, 1f) * 16f).dp
-    return capsule + 90.dp + fontExtra
+    else ((safeFontScale - 1f).coerceIn(0f, 0.8f) * 16f).dp
+    return base + fontExtra
 }
+
+/** Shrinks a navigation label only when its measured width exceeds the tab's
+ * available space, accounting for the active system/app font scale. */
+internal fun fitNavLabelFontSp(
+    baseSp: Float,
+    measuredWidthPx: Float,
+    availableWidthPx: Float,
+    fontScale: Float = 1f
+): Float {
+    if (!baseSp.isFinite() || baseSp <= 0f) return 10f
+    if (!availableWidthPx.isFinite() || availableWidthPx <= 0f ||
+        !measuredWidthPx.isFinite() || measuredWidthPx <= 0f ||
+        measuredWidthPx <= availableWidthPx
+    ) {
+        return baseSp
+    }
+    val safeFontScale = if (fontScale.isFinite() && fontScale > 0f) fontScale else 1f
+    // Keep glyphs at least ~7.5dp tall so labels remain legible even at very large font scales.
+    val minSp = (7.5f / safeFontScale).coerceAtMost(baseSp)
+    val ratio = (availableWidthPx / measuredWidthPx) * 0.96f
+    return (baseSp * ratio).coerceIn(minSp, baseSp)
+}
+
+/** Footprint of the floating bottom container: search pill row (52.dp)
+ * + gap (6.dp) + outer vertical padding (12.dp) + bar vertical inset (8.dp)
+ * + bar capsule height. Content reserves this exact height so the last item
+ * stays fully visible above the bar without extra dead space. */
+internal fun navigationBarFootprint(style: NavigationBarStyle, fontScale: Float = 1f): Dp =
+    navigationBarCapsuleHeight(style, fontScale) +
+        NavSearchRowHeight +
+        NavChromeItemGap +
+        NavChromeVerticalPadding * 2 +
+        NavBarVerticalInset * 2
 
 internal val rockNavigationDestinations = listOf(
     TopDestinationV2.Home,
@@ -186,9 +221,8 @@ fun RockNavigationChrome(
             // not add it again or the footprint math breaks.
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp)
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = NavChromeHorizontalPadding, vertical = NavChromeVerticalPadding),
+            verticalArrangement = Arrangement.spacedBy(NavChromeItemGap)
         ) {
             AnimatedVisibility(
                 visible = !compactOnScroll,
@@ -398,22 +432,9 @@ private fun PremiumBottomBar(
     val duration = (RockMotion.duration(reduceMotion, RockMotion.Navigation) /
         animationSpeed.coerceIn(0.5f, 1.5f)).toInt()
     // Large-font users get a taller bar instead of shrunken labels.
-    val fontScaleExtra = ((LocalDensity.current.fontScale - 1f).coerceIn(0f, 0.8f) * 20f).dp
-    val barHeight = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 56.dp
-        NavigationBarStyle.DotIndicator -> 60.dp
-        else -> 66.dp
-    } + if (style == NavigationBarStyle.IconOnly) 0.dp else fontScaleExtra
-    val horizontalInset = when (style) {
-        NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> 8.dp
-        NavigationBarStyle.DotIndicator -> 12.dp
-        else -> 8.dp
-    }
-    val verticalInset = when (style) {
-        NavigationBarStyle.Compact, NavigationBarStyle.IconOnly -> 6.dp
-        NavigationBarStyle.DotIndicator -> 6.dp
-        else -> 8.dp
-    }
+    val barHeight = navigationBarCapsuleHeight(style, LocalDensity.current.fontScale)
+    val horizontalInset = 0.dp
+    val verticalInset = NavBarVerticalInset
     val barShape = when (style) {
         NavigationBarStyle.Classic, NavigationBarStyle.GradientBar -> RoundedCornerShape(RockRadius.xl)
         NavigationBarStyle.NeonGlow -> RoundedCornerShape(RockRadius.xl)
@@ -511,7 +532,7 @@ private fun PremiumBottomBar(
                 )
                 val indicatorWidth = when (style) {
                     NavigationBarStyle.DotIndicator -> 20.dp
-                    else -> (itemWidth - 6.dp).coerceIn(0.dp, 84.dp).coerceAtMost(itemWidth)
+                    else -> (itemWidth - 2.dp).coerceIn(0.dp, 88.dp).coerceAtMost(itemWidth)
                 }
                 val indicatorOffset by animateDpAsState(
                     targetValue = itemWidth * selectedIndex.coerceAtLeast(0) + (itemWidth - indicatorWidth) / 2,
@@ -665,6 +686,21 @@ private fun PremiumNavItem(
         }
     }
 
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val badgeRingColor = if (selected) {
+        when (style) {
+            NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary
+            NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer
+            NavigationBarStyle.DotIndicator,
+            NavigationBarStyle.NeonGlow,
+            NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.primary
+        }
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+
     Box(
         modifier = Modifier
             .width(width)
@@ -705,47 +741,73 @@ private fun PremiumNavItem(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.offset(x = 5.dp, y = (-5).dp)
+                        border = BorderStroke(1.5.dp, badgeRingColor),
+                        modifier = Modifier
+                            .offset(x = 8.dp, y = (-4).dp)
+                            .heightIn(min = 16.dp)
+                            .widthIn(min = 16.dp)
                     ) {
-                        Text(
-                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                            color = MaterialTheme.colorScheme.onError,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                                color = MaterialTheme.colorScheme.onError,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.5.sp,
+                                    lineHeight = 9.5.sp,
+                                    letterSpacing = 0.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 4.5.dp, vertical = 1.dp)
+                            )
+                        }
                     }
                 }
             }
             if (style != NavigationBarStyle.IconOnly && (style != NavigationBarStyle.PillLabel || selected)) {
-                if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(4.dp))
-                val computedFontSp = run {
-                    val base = when {
-                        style == NavigationBarStyle.Compact -> 10f
-                        style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
-                        else -> 11f
-                    }
-                    val labelLength = tr(destination.label).length.coerceAtLeast(1)
-                    val fit = (width.value - 10f) / (labelLength * 0.60f)
-                    // Never below 10sp and never cancel the user's font
-                    // scale; the bar grows taller for large fonts instead.
-                    minOf(base, fit).coerceIn(9f, base)
+                if (style != NavigationBarStyle.Compact) Spacer(Modifier.height(3.dp))
+                val label = tr(destination.label)
+                val baseSp = when {
+                    style == NavigationBarStyle.Compact -> 10f
+                    style == NavigationBarStyle.Signature && width >= 68.dp -> 12f
+                    width >= 60.dp -> 11f
+                    else -> 10.5f
+                }
+                val baseStyle = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = baseSp.sp,
+                    lineHeight = (baseSp + 2f).sp,
+                    letterSpacing = 0.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                )
+                val availableWidthPx = with(density) { (width - 8.dp).coerceAtLeast(16.dp).toPx() }
+                val fittedFontSp = remember(textMeasurer, label, baseStyle, availableWidthPx, density.fontScale) {
+                    val measuredWidthPx = textMeasurer.measure(
+                        text = label,
+                        style = baseStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    ).size.width.toFloat()
+                    fitNavLabelFontSp(
+                        baseSp = baseSp,
+                        measuredWidthPx = measuredWidthPx,
+                        availableWidthPx = availableWidthPx,
+                        fontScale = density.fontScale
+                    )
                 }
                 Text(
-                    text = tr(destination.label),
+                    text = label,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     color = labelTint,
-                    // Normal readable label in the user's chosen font theme;
-                    // narrower tabs step down slightly so "Downloads" fits.
-                    style = MaterialTheme.typography.labelMedium,
-                    // Auto-fit: shrink the label so long names ("Downloads")
-                    // are never truncated ("Downlo...") on narrow tabs or at
-                    // large font scales / high DPI.
-                    fontSize = computedFontSp.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    lineHeight = (computedFontSp + 2f).sp
+                    // Measured fit keeps long names ("Downloads") intact across
+                    // narrow tabs, translations, and large font scales.
+                    style = baseStyle.copy(
+                        fontSize = fittedFontSp.sp,
+                        lineHeight = (fittedFontSp + 2f).sp
+                    )
                 )
             }
         }
@@ -834,9 +896,9 @@ private fun NavSearchRow(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
                     com.sayanthrock.githubrock.ui.icons.RockIcon.Search.vector(),
@@ -845,11 +907,7 @@ private fun NavSearchRow(
                 )
                 Text(
                     tr("Search repo, developer..."),
-                    style = if (compact && !expanded) {
-                        MaterialTheme.typography.bodyMedium
-                    } else {
-                        MaterialTheme.typography.bodyLarge
-                    },
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -865,9 +923,9 @@ private fun NavSearchRow(
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(platform, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(platform, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 Icon(
                     com.sayanthrock.githubrock.ui.icons.RockIcon.ArrowDropDown.vector(),
                     contentDescription = tr("Choose platform"),
