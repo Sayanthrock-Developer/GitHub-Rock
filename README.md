@@ -26,6 +26,10 @@ GitHub Rock is a native Android app for GitHub: browse repositories, manage issu
   <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 10 or newer" />
 </p>
 
+<p>
+  <a href="https://trendshift.io/repositories/439747?utm_source=repository-badge&utm_medium=badge&utm_campaign=badge-repository-439747" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/439747" alt="Sayanthrock-Developer%2FGitHub-Rock | Trendshift" width="250" height="55" /></a>
+</p>
+
 **Made by Sayanth Rock**
 
 <sub>GitHub is a trademark of GitHub, Inc. GitHub Rock is not affiliated with or endorsed by GitHub, Inc.</sub>
