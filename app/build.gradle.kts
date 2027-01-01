@@ -62,7 +62,13 @@ val buildTimestampUtc = System.getenv("GITHUB_RUN_STARTED_AT")?.takeIf { it.isNo
 
 android {
     namespace = "com.sayanthrock.githubrock"
-    compileSdk = 37
+    // Compose 1.13 / Material 3 1.5.0 (BOM 2026.12.00) require compiling
+    // against Android 37.1; targetSdk/minSdk are unchanged.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     defaultConfig {
         applicationId = "com.sayanthrock.githubrock"
         minSdk = 29
