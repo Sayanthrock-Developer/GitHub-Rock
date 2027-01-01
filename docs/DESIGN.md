@@ -142,5 +142,7 @@ Compose Material 3 Expressive APIs for the remaining design-system pieces:
 - **Accessibility:** 48 dp minimum targets on connected buttons, selected
   state is never colour-only (shape + emphasized label + checked semantics),
   contrast-checked colour roles, and adaptive density/font scaling are
-  preserved. Expressive APIs are experimental in the current Compose
-  Material 3 version and are opted into explicitly at each use site.
+  preserved. The Compose BOM moves to 2026.12.00 (Material 3 1.5.0) because
+  the previous BOM's Material 3 1.4.0 kept the Expressive components
+  internal/absent; the still-experimental loading-indicator APIs are opted
+  into explicitly at each use site.
