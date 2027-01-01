@@ -71,6 +71,7 @@ import com.sayanthrock.githubrock.core.navigation.GitHubWebDestination
 import com.sayanthrock.githubrock.core.navigation.GitHubWebSection
 import com.sayanthrock.githubrock.core.navigation.filterGitHubWebSections
 import com.sayanthrock.githubrock.core.navigation.githubWebSections
+import com.sayanthrock.githubrock.core.navigation.gitHubInAppRoute
 import com.sayanthrock.githubrock.ui.components.GlassCard
 
 // Only features that actually work in the app today may be Ready or
@@ -504,7 +505,7 @@ private fun GitHubWebDestinationRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    tr("GitHub web"),
+                    tr(if (gitHubInAppRoute(destination.url) != null) "In app" else "GitHub web"),
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
