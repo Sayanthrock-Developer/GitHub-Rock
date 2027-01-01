@@ -65,6 +65,7 @@ import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
+import com.sayanthrock.githubrock.ui.components.M3ExpressiveWavyProgress
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
@@ -73,6 +74,17 @@ import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.motion.RockReveal
+import com.sayanthrock.githubrock.ui.motion.LiveIslandPayload
+import com.sayanthrock.githubrock.ui.motion.LocalLiveIslandController
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
 import java.util.Locale
 
 @Composable
@@ -91,6 +103,7 @@ fun BuildsScreen(
     val actionState by viewModel.state.collectAsStateWithLifecycle()
     val preferences by appearanceViewModel.state.collectAsStateWithLifecycle()
     val downloadsViewModel: DownloadsViewModel = hiltViewModel()
+    val liveIsland = LocalLiveIslandController.current
     var selectedRepository by remember(repositories, initialRepository?.id) {
         mutableStateOf(initialRepository?.let { initial -> repositories.firstOrNull { it.id == initial.id } ?: initial } ?: repositories.firstOrNull())
     }
@@ -123,14 +136,42 @@ fun BuildsScreen(
         buildHealthSummary(repositoryRuns, actionState.artifacts.size)
     }
 
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = StandardScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.md)
-        ) {
-            item { RockReveal(0) { BuildsHeader() } }
-            item { RockReveal(1) { BuildsSectionHeader("Overview") } }
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Builds"),
+                eyebrow = tr("GITHUB ACTIONS"),
+                subtitle = tr("Workflows, runs and artifacts"),
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+            )
+        },
+        bodyContent = {
+            ProvideNoPlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .elasticOverscroll(Orientation.Vertical),
+                    contentPadding = PaddingValues(
+                        start = RockSpacing.screen,
+                        top = topHeaderPadding + RockSpacing.xs,
+                        end = RockSpacing.screen,
+                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) RockSpacing.xs else RockSpacing.md)
+                ) {
+                    item { RockReveal(1) { BuildsSectionHeader("Overview") } }
             item { RockReveal(1) { BuildSummary(health, preferences) } }
             item { RockReveal(2) { BuildFilterRow(filter) { filter = it } } }
             item {
@@ -162,13 +203,38 @@ fun BuildsScreen(
             item { RockReveal(5) { WorkflowCodePanel(actionState, preferences) } }
             item {
                 RockReveal(6) {
+                    val refreshingBuildMsg = tr("Refreshing GitHub Actions run")
+                    val dispatchingBuildMsg = tr("Dispatching workflow on")
                     BuildExecutionPanel(
                         mode = mode,
                         repository = selectedRepo,
                         actionState = actionState,
                         preferences = preferences,
-                        onRefresh = { selectedRepo?.let(viewModel::loadAndroidBuild) },
-                        onDispatch = { ref -> selectedRepo?.let { viewModel.dispatchAndroidBuild(it, ref) } },
+                        onRefresh = {
+                            selectedRepo?.let { repo ->
+                                liveIsland?.show(
+                                    LiveIslandPayload(
+                                        title = repo.name,
+                                        subtitle = refreshingBuildMsg,
+                                        isSuccess = true,
+                                        holdMillis = 2_400L,
+                                    )
+                                )
+                                viewModel.loadAndroidBuild(repo)
+                            }
+                        },
+                        onDispatch = { ref ->
+                            selectedRepo?.let { repo ->
+                                liveIsland?.show(
+                                    LiveIslandPayload(
+                                        title = repo.name,
+                                        subtitle = "$dispatchingBuildMsg $ref",
+                                        isSuccess = true,
+                                    )
+                                )
+                                viewModel.dispatchAndroidBuild(repo, ref)
+                            }
+                        },
                         onCreateWorkflowPullRequest = { branch, yaml, artifact ->
                             selectedRepo?.let { viewModel.createWorkflowPullRequest(it, branch, yaml, artifact) }
                         }
@@ -201,30 +267,32 @@ fun BuildsScreen(
                     }
                 }
             }
-        }
-
-        if (selectedRun != null && selectedRepo != null) {
-            RunDetailsDialog(
-                run = selectedRun,
-                repository = selectedRepo,
-                jobs = actionState.jobs,
-                artifacts = actionState.artifacts,
-                preferences = preferences,
-                onDismiss = { selectedRunId = null },
-                onOpenFullDetails = {
-                    selectedRunId = null
-                    onOpenRun(selectedRepo, selectedRun)
-                },
-                detailsLoaded = actionState.run?.id == selectedRun.id,
-                onRefresh = { viewModel.loadAndroidBuild(selectedRepo, selectedRun.id) },
-                onRerun = { viewModel.rerunRun(selectedRepo, selectedRun.id) },
-                onRerunFailedJobs = { viewModel.rerunFailedJobs(selectedRepo, selectedRun.id) },
-                onCancel = { viewModel.cancelRun(selectedRepo, selectedRun.id) },
-                onDownload = { artifact ->
-                    downloadsViewModel.enqueue(artifact.archiveDownloadUrl, "${selectedRepo.name}-${artifact.name}-${artifact.id}.zip")
                 }
-            )
+            }
         }
+    )
+
+    if (selectedRun != null && selectedRepo != null) {
+        RunDetailsDialog(
+            run = selectedRun,
+            repository = selectedRepo,
+            jobs = actionState.jobs,
+            artifacts = actionState.artifacts,
+            preferences = preferences,
+            onDismiss = { selectedRunId = null },
+            onOpenFullDetails = {
+                selectedRunId = null
+                onOpenRun(selectedRepo, selectedRun)
+            },
+            detailsLoaded = actionState.run?.id == selectedRun.id,
+            onRefresh = { viewModel.loadAndroidBuild(selectedRepo, selectedRun.id) },
+            onRerun = { viewModel.rerunRun(selectedRepo, selectedRun.id) },
+            onRerunFailedJobs = { viewModel.rerunFailedJobs(selectedRepo, selectedRun.id) },
+            onCancel = { viewModel.cancelRun(selectedRepo, selectedRun.id) },
+            onDownload = { artifact ->
+                downloadsViewModel.enqueue(artifact.archiveDownloadUrl, "${selectedRepo.name}-${artifact.name}-${artifact.id}.zip")
+            }
+        )
     }
 }
 
@@ -566,8 +634,7 @@ private fun BuildExecutionPanel(
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = buildAccent.copy(alpha = .12f),
-                            border = BorderStroke(1.dp, buildAccent.copy(alpha = .35f))
+                            color = buildAccent.copy(alpha = .16f)
                         ) {
                             Row(Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xxs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
                                 Surface(Modifier.size(7.dp), shape = RoundedCornerShape(50), color = buildAccent) {}
@@ -585,11 +652,11 @@ private fun BuildExecutionPanel(
                             }
                             Text("$buildProgress% complete", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = buildAccent)
                         }
-                        LinearProgressIndicator(
-                            progress = { shownProgress },
-                            Modifier.fillMaxWidth(),
-                            color = buildAccent,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        M3ExpressiveWavyProgress(
+                            progress = shownProgress,
+                            modifier = Modifier.fillMaxWidth(),
+                            activeColor = buildAccent,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
@@ -1038,11 +1105,11 @@ private fun RunDetailsDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                LinearProgressIndicator(
-                                    progress = { if (preferences.reduceMotion) jobPercent / 100f else animatedJobProgress },
-                                    Modifier.fillMaxWidth(),
-                                    color = accent,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                M3ExpressiveWavyProgress(
+                                    progress = if (preferences.reduceMotion) jobPercent / 100f else animatedJobProgress,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    activeColor = accent,
+                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                                 )
                             }
                         }
@@ -1056,10 +1123,14 @@ private fun RunDetailsDialog(
                     } else {
                         items(jobs, key = { it.id }) { job ->
                             val selected = selectedJobId == job.id
-                            OutlinedCard(
+                            Card(
                                 onClick = { selectedJobId = if (selected) null else job.id },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                                border = BorderStroke(1.dp, if (selected) accent else MaterialTheme.colorScheme.outlineVariant)
+                                shape = RoundedCornerShape(RockRadius.lg),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+                                    else MaterialTheme.colorScheme.surfaceContainerLow
+                                )
                             ) {
                                 Row(Modifier.padding(if (preferences.compactCards) RockSpacing.sm else RockSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
                                     val failed = job.conclusion in failureConclusions

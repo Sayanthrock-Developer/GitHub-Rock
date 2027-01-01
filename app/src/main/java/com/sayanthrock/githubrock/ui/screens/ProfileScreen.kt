@@ -53,6 +53,8 @@ import com.sayanthrock.githubrock.core.navigation.normalizedGitHubLogin
 import com.sayanthrock.githubrock.ui.AppMode
 import com.sayanthrock.githubrock.ui.ProfileExplorerState
 import com.sayanthrock.githubrock.ui.components.LogoutConfirmationSheet
+import com.sayanthrock.githubrock.ui.components.M3OrganicShape
+import com.sayanthrock.githubrock.ui.components.M3OrganicStyle
 import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.theme.RockShapes
@@ -65,6 +67,22 @@ import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.icons.vector
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenu
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenuItem
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 
 data class ConnectedProfileDashboardUiState(
@@ -135,10 +153,14 @@ fun ProfileScreen(
         { onInspectProfile(normalizedLogin) }
     }
 
+    val bookmarksCount = if (dashboardStateOverride == null) {
+        val bookmarkViewModel: BookmarkActionViewModel = hiltViewModel()
+        bookmarkViewModel.bookmarks.collectAsStateWithLifecycle().value.size
+    } else 0
     val libraryItems = listOf(
         ProfileMenuItem(RockIcon.Star.vector(), "Stars", "Your starred repositories from GitHub", { activeLibraryRoute = ProfileLibrarySection.Stars.route }),
         ProfileMenuItem(RockIcon.Star.vector(), "Star lists", "Your GitHub star lists", { activeLibraryRoute = ProfileLibrarySection.StarLists.route }),
-        ProfileMenuItem(RockIcon.Favorite.vector(), "Favourites", "Repositories pinned inside GitHub Rock", { activeLibraryRoute = ProfileLibrarySection.Favourites.route }),
+        ProfileMenuItem(RockIcon.Favorite.vector(), "Favourites", if (bookmarksCount > 0) "$bookmarksCount booked repositories saved on this device" else "Repositories pinned inside GitHub Rock", { activeLibraryRoute = ProfileLibrarySection.Favourites.route }),
         ProfileMenuItem(RockIcon.History.vector(), "Recently viewed", "Repositories you have opened on this device", { activeLibraryRoute = ProfileLibrarySection.RecentlyViewed.route })
     )
     val updateItems = listOf(
@@ -171,57 +193,123 @@ fun ProfileScreen(
         Triple(RockIcon.Info.vector(), "App info", onOpenAppInfo)
     )
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = StandardScreenPadding,
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
-    ) {
-        item { RockReveal(0) { ProfileHeader(onOpenSettings = onOpenSettings) } }
-        item {
-            RockReveal(1) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(quickActions) { (icon, label, action) ->
-                        Surface(
-                            onClick = action,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    var headerMenuOpen by remember { mutableStateOf(false) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Profile"),
+                eyebrow = tr("GITHUB ROCK"),
+                subtitle = tr("Your account, libraries and app preferences"),
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                trailing = {
+                    Box {
+                        FilledTonalIconButton(onClick = { headerMenuOpen = !headerMenuOpen }) {
+                            Icon(RockIcon.Settings.vector(), contentDescription = tr("Profile actions"))
+                        }
+                        RockOriginMenu(
+                            expanded = headerMenuOpen,
+                            onDismissRequest = { headerMenuOpen = false },
+                            origin = TransformOrigin(0.92f, 0f),
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            RockOriginMenuItem(
+                                text = tr("Settings"),
+                                leadingIcon = RockIcon.Settings.vector(),
+                                onClick = { headerMenuOpen = false; onOpenSettings() },
+                            )
+                            RockOriginMenuItem(
+                                text = tr("Accounts"),
+                                leadingIcon = RockIcon.AccountCircle.vector(),
+                                onClick = { headerMenuOpen = false; onOpenAccounts() },
+                            )
+                            RockOriginMenuItem(
+                                text = tr("Downloads"),
+                                leadingIcon = RockIcon.Downloads.vector(),
+                                onClick = { headerMenuOpen = false; onOpenDownloads() },
+                            )
+                            RockOriginMenuItem(
+                                text = tr("About"),
+                                leadingIcon = RockIcon.Info.vector(),
+                                onClick = { headerMenuOpen = false; onOpenAppInfo() },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        bodyContent = {
+            ProvideNoPlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .elasticOverscroll(Orientation.Vertical),
+                    contentPadding = PaddingValues(
+                        start = RockSpacing.screen,
+                        top = topHeaderPadding + RockSpacing.xs,
+                        end = RockSpacing.screen,
+                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.lg)
+                ) {
+                    item {
+                        RockReveal(1) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text(
-                                    tr(label),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                items(quickActions) { (icon, label, action) ->
+                                    Surface(
+                                        onClick = action,
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                            Text(
+                                                tr(label),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+                    item { RockReveal(1) { ProfileHeroCard(displayedProfile, mode, openFullProfile, onOpenRepositories, onOpenFollowers, onOpenFollowing) } }
+                    if (explorerState.loading) {
+                        item { RockReveal(2) { AppLoadingIndicator(compact = true) } }
+                    }
+                    explorerState.error?.let { message ->
+                        item { RockReveal(2) { Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(RockSpacing.md), color = MaterialTheme.colorScheme.onErrorContainer) } } }
+                    }
+                    item { RockReveal(2) { ProfileMenuGroup("Library", libraryItems, accentOffset = 0) } }
+                    item { RockReveal(3) { ProfileMenuGroup("Updates", updateItems, accentOffset = 1) } }
+                    item { RockReveal(4) { ProfileMenuGroup("App", appItems, accentOffset = 2) } }
+                    item { RockReveal(5) { ProfileMenuGroup("Account", accountItems, accentOffset = 0) } }
                 }
             }
         }
-        item { RockReveal(1) { ProfileHeroCard(displayedProfile, mode, openFullProfile, onOpenRepositories, onOpenFollowers, onOpenFollowing) } }
-        if (explorerState.loading) {
-            item { RockReveal(2) { AppLoadingIndicator(compact = true) } }
-        }
-        explorerState.error?.let { message ->
-            item { RockReveal(2) { Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) { Text(message, Modifier.padding(RockSpacing.md), color = MaterialTheme.colorScheme.onErrorContainer) } } }
-        }
-        item { RockReveal(2) { ProfileMenuGroup("Library", libraryItems, accentOffset = 0) } }
-        item { RockReveal(3) { ProfileMenuGroup("Updates", updateItems, accentOffset = 1) } }
-        item { RockReveal(4) { ProfileMenuGroup("App", appItems, accentOffset = 2) } }
-        item { RockReveal(5) { ProfileMenuGroup("Account", accountItems, accentOffset = 0) } }
-    }
+    )
 
     if (showLogoutSheet) {
         LogoutConfirmationSheet(
@@ -294,16 +382,15 @@ private fun ProfileHeroCard(
             verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
         ) {
             Surface(
-                modifier = Modifier.size(96.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+                modifier = Modifier.size(100.dp),
+                shape = M3OrganicShape(M3OrganicStyle.Cookie8),
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 if (!profile?.avatarUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = profile?.avatarUrl,
                         contentDescription = "${profile?.login} avatar",
-                        modifier = Modifier.size(96.dp).clip(CircleShape)
+                        modifier = Modifier.size(92.dp).clip(M3OrganicShape(M3OrganicStyle.Cookie8))
                     )
                 } else {
                     Box(contentAlignment = Alignment.Center) {
@@ -311,18 +398,18 @@ private fun ProfileHeroCard(
                             profile?.login?.take(2)?.uppercase(Locale.ROOT) ?: "GR",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
             }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(
                     mode.name.uppercase(Locale.ROOT),
                     modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 4.dp),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
             Column(

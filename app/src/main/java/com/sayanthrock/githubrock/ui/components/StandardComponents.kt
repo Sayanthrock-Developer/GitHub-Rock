@@ -133,31 +133,43 @@ fun StandardSectionHeader(
     supporting: String? = null,
     modifier: Modifier = Modifier
 ) {
-    // GitHub-style section label: small, quiet, uppercase. The content
-    // below it carries the emphasis, not the header decoration.
+    // 2027 Material 3 Expressive section header: confident sentence-case
+    // emphasis paired with a primary tonal marker pill.
     Row(
         modifier = modifier.fillMaxWidth().padding(top = RockSpacing.sm, bottom = RockSpacing.xxs),
-        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(width = 6.dp, height = 16.dp)
+                .clip(RoundedCornerShape(RockRadius.pill))
+                .background(MaterialTheme.colorScheme.primary)
+        )
         Text(
-            title.uppercase(),
+            title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.8.sp,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         supporting?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Surface(
+                shape = RoundedCornerShape(RockRadius.pill),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    it,
+                    modifier = Modifier.padding(horizontal = RockSpacing.xs, vertical = 2.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -167,11 +179,12 @@ fun StandardSettingsGroup(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val border = rockSurfaceBorder(RockSurfaceRole.Card)
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RockShapes.cardShape(),
+        shape = RockShapes.largeCardShape(),
         color = rockSurfaceColor(RockSurfaceRole.Card),
-        border = rockSurfaceBorder(RockSurfaceRole.Card)
+        border = if (border.width > 0.dp) border else null
     ) {
         Column(content = content)
     }
@@ -180,8 +193,9 @@ fun StandardSettingsGroup(
 @Composable
 fun StandardSettingsDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = RockSpacing.md + 40.dp + RockSpacing.sm),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        modifier = Modifier.padding(start = RockSpacing.md + 40.dp + RockSpacing.sm, end = RockSpacing.md),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
     )
 }
 
@@ -200,7 +214,7 @@ fun StandardSettingsRow(
     val stateMillis = rockStateMillis()
     val containerColor by animateColorAsState(
         targetValue = when {
-            destructive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+            destructive -> MaterialTheme.colorScheme.errorContainer
             selected -> MaterialTheme.colorScheme.primaryContainer
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
@@ -209,7 +223,7 @@ fun StandardSettingsRow(
     )
     val rowBackground by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
         } else {
             Color.Transparent
         },
@@ -217,7 +231,7 @@ fun StandardSettingsRow(
         label = "settings row background",
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.06f else 1f,
+        targetValue = if (selected) 1.08f else 1f,
         animationSpec = tween(stateMillis),
         label = "settings row icon scale",
     )
@@ -234,7 +248,7 @@ fun StandardSettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = 62.dp)
             .clip(RockShapes.controlShape())
             .background(rowBackground)
             .then(interactionModifier)
@@ -252,29 +266,32 @@ fun StandardSettingsRow(
                             BorderStroke(if (isTv) 3.dp else 2.dp, MaterialTheme.colorScheme.primary),
                             RockShapes.controlShape()
                         )
-                    selected ->
-                        Modifier.border(
-                            BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-                            RockShapes.controlShape()
-                        )
                     else -> Modifier
                 }
             )
-            .padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs + 2.dp),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(40.dp).graphicsLayer {
+            modifier = Modifier.size(42.dp).graphicsLayer {
                 scaleX = iconScale
                 scaleY = iconScale
             },
-            shape = RoundedCornerShape(RockRadius.md),
-            color = containerColor,
-            border = BorderStroke(1.dp, accent.copy(alpha = if (selected) 0.55f else 0.28f))
+            shape = if (selected) CircleShape else RoundedCornerShape(RockRadius.md),
+            color = containerColor
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = when {
+                        destructive -> MaterialTheme.colorScheme.onErrorContainer
+                        selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -148,6 +148,7 @@ import com.sayanthrock.githubrock.ui.theme.RockDarkText
 import com.sayanthrock.githubrock.ui.theme.RockLightText
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.parseAccentHex
+import com.sayanthrock.githubrock.ui.motion.RockDropSwitch
 import java.util.Locale
 
 @Composable
@@ -804,7 +805,7 @@ private fun NavigationTabRow(
                 IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Move ${destination.accessibilityLabel} up") }
                 IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Move ${destination.accessibilityLabel} down") }
             }
-            Switch(checked = visible, onCheckedChange = { onToggle() }, enabled = canToggle)
+            RockDropSwitch(checked = visible, onCheckedChange = { onToggle() }, enabled = canToggle)
         }
     }
 }
@@ -910,7 +911,7 @@ private fun AnimationStyleControl(selected: AnimationStyle, speed: Float, reduce
                     Text(tr("Reduce motion"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(tr("Minimize movement and transition effects throughout the app"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = reduceMotion, onCheckedChange = onReduceMotion)
+                RockDropSwitch(checked = reduceMotion, onCheckedChange = onReduceMotion)
             }
             Text(if (reduceMotion) "Motion is minimized. Style, preview, and speed are temporarily inactive." else "Settings save automatically and apply across the interface.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
@@ -1446,7 +1447,7 @@ private fun Float.asPercent(): String = "${((if (isFinite()) this else 0f) * 100
 internal fun Float.oneDecimal(): String = String.format(Locale.US, "%.1f", if (isFinite()) this else 0f)
 
 @Composable private fun TypographyPreview() = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) { Text(tr("Interface preview"), style = MaterialTheme.typography.headlineSmall); Text(tr("Clean typography preview"), style = MaterialTheme.typography.titleMedium); Text(tr("Repositories, workflows, releases, and code remain readable at every selected size."), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-@Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { Switch(checked, onCheckedChange) } }
+@Composable private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) { StandardSettingsRow(icon, title, subtitle) { RockDropSwitch(checked, onCheckedChange) } }
 
 
 @Composable

@@ -77,6 +77,26 @@ import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.icons.RockIcon
 import com.sayanthrock.githubrock.ui.motion.RockReveal
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.motion.LocalLiveIslandController
+import com.sayanthrock.githubrock.ui.motion.LiveIslandPayload
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockHoldBookButton
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenu
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenuItem
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import com.sayanthrock.githubrock.ui.motion.rememberVelocitySnapFlingBehavior
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.abs
 import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
@@ -174,8 +194,10 @@ fun HomeScreen(
     publicRepositories: List<GitHubRepositoryModel> = emptyList(),
     organizationLogins: List<String> = emptyList(),
     scopeViewModel: HomeRepositoryScopeViewModel = hiltViewModel(),
+    bookmarkViewModel: BookmarkActionViewModel = hiltViewModel(),
 ) {
     val separateMyPublic by scopeViewModel.separateMyPublic.collectAsState()
+    val bookmarks by bookmarkViewModel.bookmarks.collectAsState()
     var selectedPlatformName by rememberSaveable { mutableStateOf(HomePlatform.All.name) }
     var selectedCategoryName by rememberSaveable { mutableStateOf(HomeCategory.All.name) }
     var selectedSortName by rememberSaveable { mutableStateOf(HomeSort.Updated.name) }
@@ -232,16 +254,67 @@ fun HomeScreen(
         visibleRepositories.sortedByDescending { it.stars }.take(5)
     }
 
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = StandardScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.lg),
-        ) {
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Home"),
+                eyebrow = tr("GITHUB ROCK · 2027"),
+                subtitle = tr("Discover, hold to book, and track releases"),
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                trailing = if (onOpenExplore != null) {
+                    {
+                        Surface(
+                            onClick = onOpenExplore,
+                            shape = RoundedCornerShape(percent = 50),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier.rockPressScale(shape = RoundedCornerShape(percent = 50))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(RockIcon.Explore.vector(), contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(tr("Explore"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    }
+                } else null,
+            )
+        },
+        bodyContent = {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                ProvideNoPlatformOverscroll {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .elasticOverscroll(Orientation.Vertical),
+                        contentPadding = PaddingValues(
+                            start = RockSpacing.screen,
+                            top = topHeaderPadding + RockSpacing.xs,
+                            end = RockSpacing.screen,
+                            bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(RockSpacing.lg),
+                    ) {
             if (onOpenActivity != null) {
                 item {
                     RockReveal(1) {
@@ -309,6 +382,8 @@ fun HomeScreen(
                         HomeFeaturedCarousel(
                             repositories = featuredRepositories,
                             currentLogin = currentLogin,
+                            bookmarks = bookmarks,
+                            onToggleBook = { repo, booked -> bookmarkViewModel.setBookmarked(repo.fullName, booked) },
                             onOpenRepo = onOpenRepo,
                         )
                     }
@@ -321,13 +396,7 @@ fun HomeScreen(
                         category = selectedCategory,
                         repositoryCount = visibleRepositories.size,
                         selectedSort = selectedSort,
-                        onToggleSort = {
-                            selectedSortName = if (selectedSort == HomeSort.Updated) {
-                                HomeSort.Popular.name
-                            } else {
-                                HomeSort.Updated.name
-                            }
-                        },
+                        onSelectSort = { selectedSortName = it.name },
                     )
                 }
             }
@@ -364,6 +433,8 @@ fun HomeScreen(
                         } else {
                             null
                         },
+                        booked = repository.fullName.lowercase() in bookmarks,
+                        onToggleBook = { booked -> bookmarkViewModel.setBookmarked(repository.fullName, booked) },
                         onClick = { onOpenRepo(repository) },
                         onLongClick = { hiddenRepositoryName = repository.fullName },
                     )
@@ -372,8 +443,11 @@ fun HomeScreen(
 
 
             item { Spacer(Modifier.height(8.dp)) }
+                    }
+                }
+            }
         }
-    }
+    )
 
     if (showPlatformSheet) {
         HomePlatformPickerSheet(
@@ -475,8 +549,9 @@ private fun HomeResultsHeader(
     category: HomeCategory,
     repositoryCount: Int,
     selectedSort: HomeSort,
-    onToggleSort: () -> Unit,
+    onSelectSort: (HomeSort) -> Unit,
 ) {
+    var sortMenuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
@@ -495,19 +570,47 @@ private fun HomeResultsHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Surface(
-            onClick = onToggleSort,
-            modifier = Modifier.rockPressScale(),
-            shape = RoundedCornerShape(percent = 50),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        ) {
-            Text(
-                text = selectedSort.label,
-                modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
+        Box {
+            Surface(
+                onClick = { sortMenuOpen = !sortMenuOpen },
+                modifier = Modifier.rockPressScale(shape = RoundedCornerShape(percent = 50)),
+                shape = RoundedCornerShape(percent = 50),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = selectedSort.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Icon(
+                        imageVector = RockIcon.ArrowDropDown.vector(),
+                        contentDescription = tr("Choose sort order"),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            RockOriginMenu(
+                expanded = sortMenuOpen,
+                onDismissRequest = { sortMenuOpen = false },
+                origin = TransformOrigin(0.9f, 0f),
+            ) {
+                HomeSort.entries.forEach { sort ->
+                    RockOriginMenuItem(
+                        text = tr(sort.label),
+                        selected = sort == selectedSort,
+                        onClick = {
+                            sortMenuOpen = false
+                            onSelectSort(sort)
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -556,6 +659,8 @@ private fun DiscoveryRepositoryCard(
     repository: GitHubRepositoryModel,
     currentLogin: String?,
     rank: Int?,
+    booked: Boolean = false,
+    onToggleBook: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -711,6 +816,16 @@ private fun DiscoveryRepositoryCard(
                         icon = RockIcon.Schedule.vector(),
                         value = relativeRepositoryTime(repository.updatedAt),
                         contentDescription = "Updated ${relativeRepositoryTime(repository.updatedAt)}",
+                    )
+                }
+                if (onToggleBook != null) {
+                    RockHoldBookButton(
+                        booked = booked,
+                        label = "Book",
+                        bookedLabel = "Booked",
+                        itemTitle = repository.name,
+                        onToggleBook = onToggleBook,
+                        onViewBooked = onClick,
                     )
                 }
                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
@@ -1035,6 +1150,8 @@ private fun HomeMyPublicToggle(showMy: Boolean, onShowMy: (Boolean) -> Unit) {
 private fun HomeFeaturedCarousel(
     repositories: List<GitHubRepositoryModel>,
     currentLogin: String?,
+    bookmarks: Set<String> = emptySet(),
+    onToggleBook: ((GitHubRepositoryModel, Boolean) -> Unit)? = null,
     onOpenRepo: (GitHubRepositoryModel) -> Unit,
 ) {
     val context = LocalContext.current
@@ -1048,10 +1165,11 @@ private fun HomeFeaturedCarousel(
         }.getOrDefault(false)
     }
     val pagerState = rememberPagerState(pageCount = { repositories.size })
+    val velocityFling = rememberVelocitySnapFlingBehavior(pagerState)
     LaunchedEffect(pagerState, repositories.size, reducedMotion) {
         if (reducedMotion || repositories.size < 2) return@LaunchedEffect
         while (true) {
-            kotlinx.coroutines.delay(4000)
+            kotlinx.coroutines.delay(5200)
             if (!pagerState.isScrollInProgress) {
                 val next = (pagerState.currentPage + 1) % repositories.size
                 pagerState.animateScrollToPage(next)
@@ -1059,19 +1177,48 @@ private fun HomeFeaturedCarousel(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Featured"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        HorizontalPager(
-            state = pagerState,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            pageSpacing = 12.dp,
-        ) { page ->
-            DiscoveryRepositoryCard(
-                repository = repositories[page],
-                currentLogin = currentLogin,
-                rank = page + 1,
-                onClick = { onOpenRepo(repositories[page]) },
-                onLongClick = {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(tr("Featured"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                tr("Flick to browse"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        ProvideNoPlatformOverscroll {
+            HorizontalPager(
+                state = pagerState,
+                flingBehavior = velocityFling,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .elasticOverscroll(Orientation.Horizontal, maxPullPx = 180f, resistance = 0.5f),
+                pageSpacing = 12.dp,
+            ) { page ->
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                val depth = abs(pageOffset).coerceIn(0f, 1f)
+                val repo = repositories[page]
+                DiscoveryRepositoryCard(
+                    modifier = Modifier.graphicsLayer {
+                        if (!reducedMotion) {
+                            val s = 1f - depth * 0.055f
+                            scaleX = s
+                            scaleY = s
+                            alpha = 1f - depth * 0.22f
+                        }
+                    },
+                    repository = repo,
+                    currentLogin = currentLogin,
+                    rank = page + 1,
+                    booked = repo.fullName.lowercase() in bookmarks,
+                    onToggleBook = onToggleBook?.let { cb -> { booked -> cb(repo, booked) } },
+                    onClick = { onOpenRepo(repo) },
+                    onLongClick = {},
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1080,7 +1227,7 @@ private fun HomeFeaturedCarousel(
             for (index in repositories.indices) {
                 Box(
                     Modifier.padding(horizontal = 4.dp)
-                        .size(width = if (index == pagerState.currentPage) 18.dp else 7.dp, height = 7.dp)
+                        .size(width = if (index == pagerState.currentPage) 22.dp else 7.dp, height = 7.dp)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(
                             if (index == pagerState.currentPage) MaterialTheme.colorScheme.primary

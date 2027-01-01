@@ -97,6 +97,27 @@ import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceColor
+import com.sayanthrock.githubrock.ui.motion.FluidDesignMath
+import com.sayanthrock.githubrock.ui.motion.LocalTiltSpecular
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenu
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenuItem
+import com.sayanthrock.githubrock.ui.motion.tiltGlassHighlight
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 /** Bottom space scrollable content must reserve so its last item can scroll
@@ -189,10 +210,18 @@ fun RockNavigationChrome(
     // order never changes when the bar appears or the form factor flips.
     val density = LocalDensity.current
     val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+    var searchMorphed by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedPlatform by rememberSaveable { mutableStateOf("All") }
+    var showPlatformMenu by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val haptic = LocalHapticFeedback.current
     if (visibleDestinations.isEmpty()) return
     // Null when the current screen belongs to no visible tab: highlight
     // nothing rather than lying about the selected tab.
     val selectedRoute = selectedNavigationRoute(entry?.destination?.route, visibleDestinations)
+    val activeDestination = visibleDestinations.firstOrNull { it.route == selectedRoute }
+        ?: visibleDestinations.first()
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     if (isTv) {
         TvNavigationRail(
@@ -205,64 +234,289 @@ fun RockNavigationChrome(
         )
         return
     }
+    BackHandler(enabled = searchMorphed) {
+        searchMorphed = false
+        showPlatformMenu = false
+    }
+    LaunchedEffect(searchMorphed) {
+        if (searchMorphed) {
+            kotlinx.coroutines.delay(140)
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+    fun openSearchFor(query: String, platform: String) {
+        val platformFilter = when (platform) {
+            "Android" -> "topic:android"
+            "macOS" -> "topic:macos"
+            "Windows" -> "topic:windows"
+            "Linux" -> "topic:linux"
+            else -> ""
+        }
+        val combined = listOf(query.trim(), platformFilter).filter { it.isNotBlank() }.joinToString(" ")
+        val route = if (combined.isBlank()) "search" else "search?query=" + android.net.Uri.encode(combined)
+        searchMorphed = false
+        showPlatformMenu = false
+        runCatching { navController.navigate(route) { launchSingleTop = true } }
+    }
+
+    val barHeight = navigationBarCapsuleHeight(style, density.fontScale)
     // Only the bar itself overlays the content. A fillMaxSize box here sat
     // over every screen and swallowed side-sliding / scrolling touches
     // outside the bar, so main options and horizontal lists felt dead.
     Box(modifier.fillMaxWidth().zIndex(10f), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(
-            visible = !keyboardVisible,
+            visible = !keyboardVisible || searchMorphed,
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 }
         ) {
-        Column(
-            // Transparent container: only the search pill and the bar
-            // capsule themselves are visible, no background band behind
-            // them. navigationBarsPadding lives here only; the bar must
-            // not add it again or the footprint math breaks.
-            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+            val dockContainerModifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .then(
+                    if (searchMorphed) Modifier.padding(bottom = with(density) { WindowInsets.ime.getBottom(density).toDp().coerceAtLeast(0.dp) })
+                    else Modifier
+                )
                 .navigationBarsPadding()
-                .padding(horizontal = NavChromeHorizontalPadding, vertical = NavChromeVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(NavChromeItemGap)
-        ) {
-            AnimatedVisibility(
-                visible = !compactOnScroll,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-            NavSearchRow(
-                compact = compactOnScroll,
-                reduceMotion = reduceMotion,
-                onSearch = {
-                    runCatching { navController.navigate("search") { launchSingleTop = true } }
+                .padding(horizontal = NavChromeHorizontalPadding + 4.dp, vertical = NavChromeVerticalPadding + 2.dp)
+
+            androidx.compose.animation.AnimatedContent(
+                targetState = searchMorphed,
+                modifier = dockContainerModifier,
+                transitionSpec = {
+                    val enter = if (reduceMotion) fadeIn(tween(0))
+                    else fadeIn(tween(150)) + androidx.compose.animation.scaleIn(
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                        initialScale = 0.90f
+                    )
+                    val exit = if (reduceMotion) fadeOut(tween(0))
+                    else fadeOut(tween(110)) + androidx.compose.animation.scaleOut(
+                        animationSpec = tween(110),
+                        targetScale = 0.90f
+                    )
+                    androidx.compose.animation.ContentTransform(
+                        targetContentEnter = enter,
+                        initialContentExit = exit,
+                        sizeTransform = androidx.compose.animation.SizeTransform(clip = false) { _, _ ->
+                            if (reduceMotion) tween(0) else spring(dampingRatio = 0.78f, stiffness = 380f)
+                        }
+                    )
                 },
-                onPlatform = { platform ->
-                    val query = when (platform) {
-                        "Android" -> "topic:android"
-                        "macOS" -> "topic:macos"
-                        "Windows" -> "topic:windows"
-                        "Linux" -> "topic:linux"
-                        else -> ""
+                label = "nav-search-morph"
+            ) { expanded ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!expanded) {
+                    // Full glass lens tab bar.
+                    PremiumBottomBar(
+                        selectedRoute = selectedRoute,
+                        destinations = visibleDestinations,
+                        style = style,
+                        animationStyle = animationStyle,
+                        reduceMotion = reduceMotion,
+                        animationSpeed = animationSpeed,
+                        lowPerformance = lowPerformance,
+                        profileBadgeCount = profileBadgeCount,
+                        downloadsBadgeCount = downloadsBadgeCount,
+                        activeDownloadCount = activeDownloadCount,
+                        onDestinationSelected = { navigateToTopLevel(navController, it, context) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .zIndex(10f)
+                    )
+                    // Circular glass Search morph button (shrinks tabs to one on tap).
+                    if (!compactOnScroll) {
+                        val searchA11y = tr("Search repositories")
+                        Surface(
+                            onClick = {
+                                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                searchMorphed = true
+                            },
+                            modifier = Modifier
+                                .size(barHeight)
+                                .zIndex(11f)
+                                .clip(CircleShape)
+                                .liquidGlassSpecular(CircleShape)
+                                .tiltGlassHighlight(strength = 1.1f)
+                                .semantics { contentDescription = searchA11y },
+                            shape = CircleShape,
+                            color = rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.82f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            border = rockSurfaceBorder(RockSurfaceRole.Navigation),
+                            shadowElevation = 6.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    com.sayanthrock.githubrock.ui.icons.RockIcon.Search.vector(),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                     }
-                    val route = if (query.isBlank()) "search" else "search?query=" + android.net.Uri.encode(query)
-                    runCatching { navController.navigate(route) { launchSingleTop = true } }
+                } else {
+                    // Tabs shrunk to ONE single pill showing the active tab icon.
+                    val collapseA11y = tr("Expand navigation tabs")
+                    Surface(
+                        onClick = {
+                            runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                            searchMorphed = false
+                            showPlatformMenu = false
+                        },
+                        modifier = Modifier
+                            .size(barHeight)
+                            .zIndex(11f)
+                            .clip(CircleShape)
+                            .liquidGlassSpecular(CircleShape, selected = true)
+                            .tiltGlassHighlight(strength = 1.15f)
+                            .semantics { contentDescription = collapseA11y },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)),
+                        shadowElevation = 8.dp
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = activeDestination.selectedIcon,
+                                contentDescription = activeDestination.accessibilityLabel,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    // Search button morphed into the full inline glass search bar.
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(barHeight)
+                            .zIndex(11f)
+                            .clip(CircleShape)
+                            .liquidGlassSpecular(CircleShape, selected = true)
+                            .tiltGlassHighlight(strength = 0.95f),
+                        shape = CircleShape,
+                        color = rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.92f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(1.4.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        shadowElevation = 10.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 14.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                com.sayanthrock.githubrock.ui.icons.RockIcon.Search.vector(),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        tr("Search repo, developer..."),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = { openSearchFor(searchQuery, selectedPlatform) }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester)
+                                )
+                            }
+                            // Platform picker chip whose menu grows out of the tapped pill.
+                            Box {
+                                Surface(
+                                    onClick = { showPlatformMenu = !showPlatformMenu },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            selectedPlatform,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Icon(
+                                            com.sayanthrock.githubrock.ui.icons.RockIcon.ArrowDropDown.vector(),
+                                            contentDescription = tr("Choose platform"),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                RockOriginMenu(
+                                    expanded = showPlatformMenu,
+                                    onDismissRequest = { showPlatformMenu = false },
+                                    origin = TransformOrigin(0.85f, 1f)
+                                ) {
+                                    for (option in listOf("All", "Android", "macOS", "Windows", "Linux")) {
+                                        RockOriginMenuItem(
+                                            text = if (option == "All") tr("All platforms") else option,
+                                            selected = selectedPlatform == option,
+                                            onClick = {
+                                                selectedPlatform = option
+                                                showPlatformMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    if (searchQuery.isNotBlank()) {
+                                        openSearchFor(searchQuery, selectedPlatform)
+                                    } else {
+                                        searchMorphed = false
+                                    }
+                                },
+                                shape = CircleShape,
+                                color = if (searchQuery.isNotBlank()) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = if (searchQuery.isNotBlank()) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (searchQuery.isNotBlank()) {
+                                            com.sayanthrock.githubrock.ui.icons.RockIcon.ChevronRight.vector()
+                                        } else {
+                                            com.sayanthrock.githubrock.ui.icons.RockIcon.Close.vector()
+                                        },
+                                        contentDescription = if (searchQuery.isNotBlank()) tr("Search") else tr("Close search"),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-            )
             }
-        PremiumBottomBar(
-            selectedRoute = selectedRoute,
-            destinations = visibleDestinations,
-            style = style,
-            animationStyle = animationStyle,
-            reduceMotion = reduceMotion,
-            animationSpeed = animationSpeed,
-            lowPerformance = lowPerformance,
-            profileBadgeCount = profileBadgeCount,
-            downloadsBadgeCount = downloadsBadgeCount,
-            activeDownloadCount = activeDownloadCount,
-            onDestinationSelected = { navigateToTopLevel(navController, it, context) },
-            modifier = Modifier.zIndex(10f)
-        )
-        }
+            }
         }
     }
 }
@@ -503,6 +757,10 @@ private fun PremiumBottomBar(
                     .padding(horizontal = 4.dp, vertical = 4.dp)
             ) {
                 val itemWidth = maxWidth / destinations.size
+                val density = LocalDensity.current
+                val tilt = LocalTiltSpecular.current
+                val isClearGlassLens = style == NavigationBarStyle.GlassDock || style == NavigationBarStyle.Premium
+                val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 val treatment = selectedDestination?.let(::signatureTabTreatment) ?: SignatureTabTreatment.Pill
                 val signatureShape: Shape = when (treatment) {
                     SignatureTabTreatment.Pill -> CircleShape
@@ -515,14 +773,14 @@ private fun PremiumBottomBar(
                 val indicatorShape = when {
                     style == NavigationBarStyle.DotIndicator -> CircleShape
                     style == NavigationBarStyle.Signature -> signatureShape
-                    style == NavigationBarStyle.PillLabel || style == NavigationBarStyle.GlassDock -> CircleShape
+                    style == NavigationBarStyle.PillLabel || isClearGlassLens -> CircleShape
                     else -> RoundedCornerShape(RockRadius.lg)
                 }
                 val indicatorColor by animateColorAsState(
                     targetValue = when {
                         style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
                         style == NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                        style == NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary
+                        isClearGlassLens -> Color.Transparent
                         style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary.copy(alpha = 0.26f)
                         style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
@@ -534,16 +792,72 @@ private fun PremiumBottomBar(
                     NavigationBarStyle.DotIndicator -> 20.dp
                     else -> (itemWidth - 2.dp).coerceIn(0.dp, 88.dp).coerceAtMost(itemWidth)
                 }
-                val indicatorOffset by animateDpAsState(
-                    targetValue = itemWidth * selectedIndex.coerceAtLeast(0) + (itemWidth - indicatorWidth) / 2,
-                    animationSpec = indicatorSpec(animationStyle, reduceMotion, duration),
-                    label = "nav-indicator-offset"
-                )
-                // Sliding active indicator inside the translucent capsule.
+                val itemWidthPx = with(density) { itemWidth.toPx() }
+                val indicatorWidthPx = with(density) { indicatorWidth.toPx() }
+                val targetIndex = selectedIndex.coerceAtLeast(0)
+                val targetCenterPx = itemWidthPx * targetIndex + itemWidthPx / 2f
+                val lensCenterAnim = remember { Animatable(targetCenterPx) }
+                LaunchedEffect(targetCenterPx, reduceMotion) {
+                    if (reduceMotion) {
+                        lensCenterAnim.snapTo(targetCenterPx)
+                    } else {
+                        lensCenterAnim.animateTo(
+                            targetValue = targetCenterPx,
+                            animationSpec = spring(
+                                stiffness = when (animationStyle) {
+                                    AnimationStyle.Liquid -> 300f
+                                    AnimationStyle.Magnetic -> 540f
+                                    else -> 380f
+                                },
+                                dampingRatio = 0.72f,
+                            ),
+                        )
+                    }
+                }
+                val indicatorOffsetDp = with(density) {
+                    (lensCenterAnim.value - indicatorWidthPx / 2f).toDp()
+                }
+                val lensVelocityStretch = if (isClearGlassLens && !reduceMotion) {
+                    (kotlin.math.abs(lensCenterAnim.velocity) / 2_800f).coerceIn(0f, 0.26f)
+                } else 0f
+                val scheme = MaterialTheme.colorScheme
+
+                // Sliding icons sit behind the crystal specular rim while bending optically as the lens glides.
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    val badgeCounts = navigationBadgeCounts(destinations, profileBadgeCount, downloadsBadgeCount)
+                    destinations.forEachIndexed { index, destination ->
+                        val itemBadgeCount = badgeCounts[destination.route] ?: 0
+                        val isDownloadingTab = destination == TopDestinationV2.Downloads && activeDownloadCount > 0
+                        val itemCenterPx = itemWidthPx * index + itemWidthPx / 2f
+                        key(destination.route) {
+                        PremiumNavItem(
+                            destination = destination,
+                            selected = destination.route == selectedRoute,
+                            style = style,
+                            animationStyle = animationStyle,
+                            reduceMotion = reduceMotion,
+                            duration = duration,
+                            width = itemWidth,
+                            badgeCount = itemBadgeCount,
+                            isDownloading = isDownloadingTab,
+                            lowPerformance = lowPerformance,
+                            lensCenterXPx = { if (selectedIndex >= 0 && isClearGlassLens) lensCenterAnim.value else Float.NaN },
+                            lensWidthPx = indicatorWidthPx,
+                            itemCenterXPx = itemCenterPx,
+                            onClick = {
+                                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                onDestinationSelected(destination)
+                            }
+                        )
+                        }
+                    }
+                }
+
+                // Sliding active indicator: crystal clear glass lens for GlassDock & Premium.
                 if (selectedIndex >= 0) Box(
                     Modifier
                         .offset(
-                            x = indicatorOffset,
+                            x = indicatorOffsetDp,
                             y = if (style == NavigationBarStyle.DotIndicator) barHeight - 16.dp else 0.dp
                         )
                         .width(indicatorWidth)
@@ -551,23 +865,71 @@ private fun PremiumBottomBar(
                             if (style == NavigationBarStyle.DotIndicator) Modifier.height(4.dp)
                             else Modifier.fillMaxHeight()
                         )
+                        .graphicsLayer {
+                            scaleX = 1f + lensVelocityStretch
+                            scaleY = 1f - lensVelocityStretch * 0.28f
+                        }
                         .clip(indicatorShape)
                         .then(
-                            when {
-                                style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.Outline ->
-                                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f), indicatorShape)
-                                style == NavigationBarStyle.Signature ->
-                                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), indicatorShape)
-                                isTransparentBar && style != NavigationBarStyle.DotIndicator ->
-                                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), indicatorShape)
-                                else -> Modifier
-                            }
-                        )
-                        .then(
-                            if (style == NavigationBarStyle.GlassDock) {
-                                Modifier.background(MaterialTheme.colorScheme.primary)
+                            if (isClearGlassLens) {
+                                Modifier.drawWithContent {
+                                    // Clear refractive glass body: bright upper sheen, clear optical center, subtle caustic base.
+                                    drawRoundRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(
+                                                (if (dark) Color.White else scheme.surface).copy(alpha = if (dark) 0.22f else 0.56f),
+                                                (if (dark) Color.White else scheme.primary).copy(alpha = 0.04f),
+                                                scheme.primary.copy(alpha = if (dark) 0.14f else 0.12f),
+                                            )
+                                        ),
+                                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                                    )
+                                    // Tilt-reactive specular crescent inside the lens dome.
+                                    val gx = size.width * (0.5f + tilt.x * 0.36f)
+                                    val gy = size.height * (0.28f + tilt.y * 0.26f)
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = if (dark) 0.48f else 0.72f),
+                                                Color.Transparent,
+                                            ),
+                                            center = Offset(gx, gy),
+                                            radius = size.minDimension * 0.75f,
+                                        ),
+                                        center = Offset(gx, gy),
+                                        radius = size.minDimension * 0.75f,
+                                    )
+                                    // Double refractive rim: crisp top white + chromatic bottom caustic.
+                                    val sw = 1.4.dp.toPx()
+                                    drawRoundRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = if (dark) 0.65f else 0.90f),
+                                                scheme.primary.copy(alpha = 0.28f),
+                                                scheme.tertiary.copy(alpha = 0.44f),
+                                            )
+                                        ),
+                                        topLeft = Offset(sw / 2f, sw / 2f),
+                                        size = Size((size.width - sw).coerceAtLeast(0f), (size.height - sw).coerceAtLeast(0f)),
+                                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                                        style = Stroke(width = sw),
+                                    )
+                                    drawContent()
+                                }
                             } else {
-                                Modifier.background(indicatorColor)
+                                Modifier
+                                    .then(
+                                        when {
+                                            style == NavigationBarStyle.Signature && treatment == SignatureTabTreatment.Outline ->
+                                                Modifier.border(1.5.dp, scheme.primary.copy(alpha = 0.72f), indicatorShape)
+                                            style == NavigationBarStyle.Signature ->
+                                                Modifier.border(1.dp, scheme.primary.copy(alpha = 0.28f), indicatorShape)
+                                            isTransparentBar && style != NavigationBarStyle.DotIndicator ->
+                                                Modifier.border(1.dp, scheme.primary.copy(alpha = 0.22f), indicatorShape)
+                                            else -> Modifier
+                                        }
+                                    )
+                                    .background(indicatorColor)
                             }
                         )
                 ) {
@@ -581,31 +943,6 @@ private fun PremiumBottomBar(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
-                    }
-                }
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    val badgeCounts = navigationBadgeCounts(destinations, profileBadgeCount, downloadsBadgeCount)
-                    destinations.forEach { destination ->
-                        val itemBadgeCount = badgeCounts[destination.route] ?: 0
-                        val isDownloadingTab = destination == TopDestinationV2.Downloads && activeDownloadCount > 0
-                        key(destination.route) {
-                        PremiumNavItem(
-                            destination = destination,
-                            selected = destination.route == selectedRoute,
-                            style = style,
-                            animationStyle = animationStyle,
-                            reduceMotion = reduceMotion,
-                            duration = duration,
-                            width = itemWidth,
-                            badgeCount = itemBadgeCount,
-                            isDownloading = isDownloadingTab,
-                            lowPerformance = lowPerformance,
-                            onClick = {
-                                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                                onDestinationSelected(destination)
-                            }
-                        )
-                        }
                     }
                 }
             }
@@ -625,16 +962,21 @@ private fun PremiumNavItem(
     badgeCount: Int = 0,
     isDownloading: Boolean = false,
     lowPerformance: Boolean = false,
+    lensCenterXPx: () -> Float = { Float.NaN },
+    lensWidthPx: Float = 0f,
+    itemCenterXPx: Float = 0f,
     onClick: () -> Unit
 ) {
+    val isClearLensStyle = style == NavigationBarStyle.GlassDock || style == NavigationBarStyle.Premium
     val activeIcon = when {
+        isClearLensStyle -> MaterialTheme.colorScheme.primary
         style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.onPrimaryContainer
         style == NavigationBarStyle.NeonGlow || style == NavigationBarStyle.GradientBar -> MaterialTheme.colorScheme.primary
         style == NavigationBarStyle.DotIndicator -> MaterialTheme.colorScheme.primary
-        // Rock 2.0 solid primary indicator: active content uses onPrimary.
         else -> MaterialTheme.colorScheme.onPrimary
     }
     val activeLabel = when {
+        isClearLensStyle -> MaterialTheme.colorScheme.onSurface
         style == NavigationBarStyle.Signature -> MaterialTheme.colorScheme.onPrimaryContainer
         style == NavigationBarStyle.NeonGlow ||
             style == NavigationBarStyle.GradientBar ||
@@ -690,7 +1032,7 @@ private fun PremiumNavItem(
     val textMeasurer = rememberTextMeasurer()
     val badgeRingColor = if (selected) {
         when (style) {
-            NavigationBarStyle.GlassDock -> MaterialTheme.colorScheme.primary
+            NavigationBarStyle.GlassDock, NavigationBarStyle.Premium -> MaterialTheme.colorScheme.surfaceContainerHigh
             NavigationBarStyle.Signature -> MaterialTheme.colorScheme.primaryContainer
             NavigationBarStyle.DotIndicator,
             NavigationBarStyle.NeonGlow,
@@ -725,14 +1067,36 @@ private fun PremiumNavItem(
             modifier = Modifier
                 .padding(horizontal = 2.dp)
                 .padding(bottom = if (style == NavigationBarStyle.DotIndicator) 8.dp else 0.dp)
+                .graphicsLayer {
+                    val lc = lensCenterXPx()
+                    if (!reduceMotion && !lc.isNaN()) {
+                        val t = FluidDesignMath.lensTransformForItem(
+                            itemCenterX = itemCenterXPx,
+                            lensCenterX = lc,
+                            lensWidth = lensWidthPx,
+                        )
+                        translationX = t.shiftXPx
+                        translationY = t.liftYPx
+                        rotationZ = t.rotationZDeg
+                    }
+                }
         ) {
             Box(contentAlignment = Alignment.TopEnd) {
                 Icon(
                     imageVector = if (selected) destination.selectedIcon else destination.icon,
                     contentDescription = null,
                     modifier = Modifier.size(iconSize).graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
+                        val lc = lensCenterXPx()
+                        val lensScale = if (!reduceMotion && !lc.isNaN()) {
+                            FluidDesignMath.lensTransformForItem(
+                                itemCenterX = itemCenterXPx,
+                                lensCenterX = lc,
+                                lensWidth = lensWidthPx,
+                            ).scale
+                        } else 1f
+                        val s = iconScale * lensScale
+                        scaleX = s
+                        scaleY = s
                         translationY = downloadOffset.value
                     },
                     tint = iconTint
@@ -832,146 +1196,3 @@ private fun colorSpec(style: AnimationStyle, reduceMotion: Boolean, duration: In
     else -> spring(stiffness = 480f, dampingRatio = 0.82f)
 }
 
-
-/**
- * Search pill + platform dropdown above the nav icons, inside the same
- * rounded bottom container (own implementation). While scrolling this
- * row collapses away so only the navigation bar shows; it returns when
- * scrolling stops. Tapping search expands it before opening search.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun NavSearchRow(
-    compact: Boolean,
-    reduceMotion: Boolean,
-    onSearch: () -> Unit,
-    onPlatform: (String) -> Unit
-) {
-    val searchLabel = tr("Search repositories")
-    val platformLabel = tr("Choose platform")
-    var platform by remember { mutableStateOf("All") }
-    var expanded by remember { mutableStateOf(false) }
-    var showSheet by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    // Normal height is 52.dp; tapping search expands to 60.dp with
-    // animation. Scrolling hides the whole row (see caller), and the
-    // expanded state resets so it comes back at normal height.
-    LaunchedEffect(compact) {
-        if (compact) expanded = false
-    }
-    val rowHeight by animateDpAsState(
-        targetValue = when {
-            expanded -> 60.dp
-            compact -> 48.dp
-            else -> 52.dp
-        },
-        animationSpec = tween(if (reduceMotion) 0 else 260),
-        label = "nav-search-height"
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).height(rowHeight),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            onClick = {
-                // Expand first so the animation is actually seen, then open
-                // search. Previously navigation happened in the same frame,
-                // so the expand animation never showed on the phone.
-                if (expanded || reduceMotion) {
-                    expanded = true
-                    onSearch()
-                } else {
-                    expanded = true
-                    scope.launch {
-                        kotlinx.coroutines.delay(260)
-                        onSearch()
-                    }
-                }
-            },
-            modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = searchLabel },
-            shape = RoundedCornerShape(percent = 50),
-            color = rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.84f),
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    com.sayanthrock.githubrock.ui.icons.RockIcon.Search.vector(),
-                    contentDescription = tr("Search repositories"),
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    tr("Search repo, developer..."),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Surface(
-            onClick = { showSheet = true },
-            modifier = Modifier.fillMaxHeight().semantics { contentDescription = platformLabel },
-            shape = RoundedCornerShape(percent = 50),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f),
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(platform, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                Icon(
-                    com.sayanthrock.githubrock.ui.icons.RockIcon.ArrowDropDown.vector(),
-                    contentDescription = tr("Choose platform"),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-    if (showSheet) {
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showSheet = false }) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(tr("Choose your OS"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                for (option in listOf("All", "Android", "macOS", "Windows", "Linux")) {
-                    val label = if (option == "All") "All platforms" else option
-                    Surface(
-                        onClick = {
-                            platform = option
-                            showSheet = false
-                            onPlatform(option)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(RockRadius.lg),
-                        color = if (platform == option) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (platform == option) {
-                                Icon(
-                                    com.sayanthrock.githubrock.ui.icons.RockIcon.Check.vector(),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Text(tr(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-}

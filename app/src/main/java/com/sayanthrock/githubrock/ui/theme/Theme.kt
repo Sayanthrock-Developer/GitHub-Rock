@@ -69,7 +69,16 @@ private data class AccentPalette(val dark: Color, val darkContainer: Color, val 
 private fun AccentPalette(dark: Color, darkContainer: Color, light: Color, lightContainer: Color) = AccentPalette(dark, darkContainer, light, lightContainer, Color(0xFF071012), dark, Color.White, Color(0xFF102A2D))
 
 private fun AccentColor.palette(): AccentPalette = when (this) {
-    AccentColor.DefaultGitHubRock -> AccentPalette(Color(0xFF2F81F7), Color(0xFF0C2D6B), Color(0xFF0969DA), Color(0xFFDDF4FF))
+    AccentColor.DefaultGitHubRock -> AccentPalette(
+        dark = Color(0xFF96B8FF),
+        darkContainer = Color(0xFF1E3F99),
+        light = Color(0xFF2D5BFF),
+        lightContainer = Color(0xFFDCE3FF),
+        onDark = Color(0xFF051E5C),
+        onDarkContainer = Color(0xFFDCE7FF),
+        onLight = Color.White,
+        onLightContainer = Color(0xFF081F73)
+    )
     AccentColor.Cyan -> AccentPalette(Color(0xFF52D3DC), Color(0xFF143F43), Color(0xFF007A83), Color(0xFFB7EEF1))
     AccentColor.Red, AccentColor.Coral -> AccentPalette(Color(0xFFFF8B86), Color(0xFF5A2422), Color(0xFFB42318), Color(0xFFFFE2DE))
     AccentColor.Orange -> AccentPalette(Color(0xFFFFA657), Color(0xFF553018), Color(0xFFBC4C00), Color(0xFFFFE2C6))
@@ -116,28 +125,28 @@ internal fun darkColors(accentColor: AccentColor, customAccentHex: String?) = ac
         onPrimary = a.onDark,
         primaryContainer = a.darkContainer,
         onPrimaryContainer = a.onDarkContainer,
-        secondary = RockDarkMuted,
-        onSecondary = Color(0xFF1B242D),
-        secondaryContainer = Color(0xFF1E2630),
-        onSecondaryContainer = Color(0xFFE6EDF3),
-        tertiary = RockGreen,
-        onTertiary = Color(0xFF071A0E),
-        tertiaryContainer = Color(0xFF133322),
-        onTertiaryContainer = Color(0xFFAFEFC0),
-        background = Color(0xFF0B0D10),
-        surface = Color(0xFF111418),
-        surfaceVariant = Color(0xFF191D22),
-        surfaceContainerLowest = Color(0xFF080A0D),
-        surfaceContainerLow = Color(0xFF0F1318),
-        surfaceContainer = Color(0xFF14181E),
-        surfaceContainerHigh = Color(0xFF1B2027),
-        surfaceContainerHighest = Color(0xFF242A33),
-        outline = RockDarkBorder,
-        outlineVariant = Color(0xFF2B313A),
-        error = RockRed,
-        onBackground = RockDarkText,
-        onSurface = RockDarkText,
-        onSurfaceVariant = Color(0xFFB1BAC4)
+        secondary = Color(0xFFCBB8FF),
+        onSecondary = Color(0xFF2D176B),
+        secondaryContainer = Color(0xFF42317B),
+        onSecondaryContainer = Color(0xFFEBE2FF),
+        tertiary = Color(0xFF6FE39A),
+        onTertiary = Color(0xFF04391B),
+        tertiaryContainer = Color(0xFF135230),
+        onTertiaryContainer = Color(0xFFB7F7CA),
+        background = Color(0xFF0E0F18),
+        surface = Color(0xFF12131F),
+        surfaceVariant = Color(0xFF202338),
+        surfaceContainerLowest = Color(0xFF090A11),
+        surfaceContainerLow = Color(0xFF161828),
+        surfaceContainer = Color(0xFF1D2034),
+        surfaceContainerHigh = Color(0xFF262A44),
+        surfaceContainerHighest = Color(0xFF313655),
+        outline = Color(0xFF4A4E70),
+        outlineVariant = Color(0xFF2D314B),
+        error = Color(0xFFFF8F8A),
+        onBackground = Color(0xFFE8E9F6),
+        onSurface = Color(0xFFE8E9F6),
+        onSurfaceVariant = Color(0xFFB7BBD4)
     )
 }
 internal fun lightColors(accentColor: AccentColor, customAccentHex: String?) = accentPalette(accentColor, customAccentHex).let { a ->
@@ -146,28 +155,28 @@ internal fun lightColors(accentColor: AccentColor, customAccentHex: String?) = a
         onPrimary = a.onLight,
         primaryContainer = a.lightContainer,
         onPrimaryContainer = a.onLightContainer,
-        secondary = Color(0xFF59636E),
+        secondary = Color(0xFF6941C6),
         onSecondary = Color.White,
-        secondaryContainer = Color(0xFFE6ECF2),
-        onSecondaryContainer = Color(0xFF1F2328),
-        tertiary = RockLightGreen,
+        secondaryContainer = Color(0xFFECDCFF),
+        onSecondaryContainer = Color(0xFF290868),
+        tertiary = Color(0xFF0B875B),
         onTertiary = Color.White,
-        tertiaryContainer = Color(0xFFDAFBE1),
-        onTertiaryContainer = Color(0xFF0D4420),
-        background = RockLightBackground,
-        surface = RockLightSurface,
-        surfaceVariant = RockLightSurfaceHigh,
-        surfaceContainerLowest = RockLightSurface,
-        surfaceContainerLow = Color(0xFFF3F6F9),
-        surfaceContainer = Color(0xFFEDF1F5),
-        surfaceContainerHigh = Color(0xFFE5EAEF),
-        surfaceContainerHighest = Color(0xFFDCE2E8),
-        outline = RockLightBorder,
-        outlineVariant = Color(0xFFD8DEE4),
+        tertiaryContainer = Color(0xFFC2F7DC),
+        onTertiaryContainer = Color(0xFF003822),
+        background = Color(0xFFF4F4FF),
+        surface = Color(0xFFF9F9FF),
+        surfaceVariant = Color(0xFFE5E6F8),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFECEEFF),
+        surfaceContainer = Color(0xFFE5E6FA),
+        surfaceContainerHigh = Color(0xFFDCDEF5),
+        surfaceContainerHighest = Color(0xFFD2D4EE),
+        outline = Color(0xFF747896),
+        outlineVariant = Color(0xFFC8CBE2),
         error = RockLightRed,
-        onBackground = RockLightText,
-        onSurface = RockLightText,
-        onSurfaceVariant = RockLightMuted
+        onBackground = Color(0xFF181A2C),
+        onSurface = Color(0xFF181A2C),
+        onSurfaceVariant = Color(0xFF4A4E6B)
     )
 }
 
@@ -308,25 +317,25 @@ internal fun ColorScheme.ensureTextContrast(): ColorScheme {
 
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> copy(
-        // Primer Material (the default design language): Material 3 structure
-        // with GitHub Primer colour roles. Neutral canvas, flat bordered
-        // surfaces, one blue accent. No violet wash, no glow, no gradient.
-        // Every other theme style below stays selectable in Appearance.
-        background = if (dark) Color(0xFF0D1117) else Color(0xFFF6F8FA),
-        surface = if (dark) Color(0xFF161B22) else Color.White,
-        surfaceVariant = if (dark) Color(0xFF21262D) else Color(0xFFEAEEF2),
-        surfaceContainerLowest = if (dark) Color(0xFF010409) else Color.White,
-        surfaceContainerLow = if (dark) Color(0xFF0D1117) else Color(0xFFF6F8FA),
-        surfaceContainer = if (dark) Color(0xFF161B22) else Color(0xFFEFF1F3),
-        surfaceContainerHigh = if (dark) Color(0xFF21262D) else Color(0xFFE6EAEE),
-        surfaceContainerHighest = if (dark) Color(0xFF30363D) else Color(0xFFD8DEE4),
-        outline = if (dark) Color(0xFF3D444D) else Color(0xFFB7BFC9),
-        outlineVariant = if (dark) Color(0xFF30363D) else Color(0xFFD0D7DE),
-        onBackground = if (dark) Color(0xFFE6EDF3) else Color(0xFF1F2328),
-        onSurface = if (dark) Color(0xFFE6EDF3) else Color(0xFF1F2328),
-        onSurfaceVariant = if (dark) Color(0xFF9198A1) else Color(0xFF59636E),
-        secondary = if (dark) Color(0xFF9198A1) else Color(0xFF59636E),
-        tertiary = if (dark) Color(0xFF3FB950) else Color(0xFF1A7F37)
+        // 2027 Material 3 Expressive (default design language): vibrant cobalt,
+        // iris/violet secondary, and mint-emerald tertiary over rich indigo-tinted
+        // tonal surface-container steps with zero harsh wireframe feel.
+        // Primer product styling remains selectable via Appearance > GitHub.
+        background = if (dark) Color(0xFF0E0F18) else Color(0xFFF4F4FF),
+        surface = if (dark) Color(0xFF12131F) else Color(0xFFF9F9FF),
+        surfaceVariant = if (dark) Color(0xFF202338) else Color(0xFFE5E6F8),
+        surfaceContainerLowest = if (dark) Color(0xFF090A11) else Color.White,
+        surfaceContainerLow = if (dark) Color(0xFF161828) else Color(0xFFECEEFF),
+        surfaceContainer = if (dark) Color(0xFF1D2034) else Color(0xFFE5E6FA),
+        surfaceContainerHigh = if (dark) Color(0xFF262A44) else Color(0xFFDCDEF5),
+        surfaceContainerHighest = if (dark) Color(0xFF313655) else Color(0xFFD2D4EE),
+        outline = if (dark) Color(0xFF4A4E70) else Color(0xFF747896),
+        outlineVariant = if (dark) Color(0xFF2D314B) else Color(0xFFC8CBE2),
+        onBackground = if (dark) Color(0xFFE8E9F6) else Color(0xFF181A2C),
+        onSurface = if (dark) Color(0xFFE8E9F6) else Color(0xFF181A2C),
+        onSurfaceVariant = if (dark) Color(0xFFB7BBD4) else Color(0xFF4A4E6B),
+        secondary = if (dark) Color(0xFFCBB8FF) else Color(0xFF6941C6),
+        tertiary = if (dark) Color(0xFF6FE39A) else Color(0xFF0B875B)
     )
     ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(

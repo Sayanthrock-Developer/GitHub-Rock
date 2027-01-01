@@ -61,6 +61,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.sayanthrock.githubrock.ui.components.M3OrganicShape
+import com.sayanthrock.githubrock.ui.components.M3OrganicStyle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,6 +77,19 @@ import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.components.RockSegmentedBar
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockHoldBookButton
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenu
+import com.sayanthrock.githubrock.ui.motion.RockOriginMenuItem
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
 import com.sayanthrock.githubrock.ui.theme.LocalRemoteImagesEnabled
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.tabular
@@ -110,8 +125,10 @@ fun ExploreScreen(
     onOpenCollections: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
     onOpenUnifiedSearch: () -> Unit = {},
+    bookmarkViewModel: BookmarkActionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val bookmarks by bookmarkViewModel.bookmarks.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -184,25 +201,58 @@ fun ExploreScreen(
         }
     }
 
-    PullToRefreshBox(
-        isRefreshing = state.refreshing,
-        onRefresh = viewModel::refresh,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = StandardScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                RockScreenHeroHeader(
-                    title = tr("Explore"),
-                    eyebrow = tr("DISCOVER"),
-                    subtitle = tr("Discover projects from the GitHub community"),
-                    onBack = onBack
-                )
-            }
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Explore"),
+                eyebrow = tr("DISCOVER"),
+                subtitle = tr("Discover projects from the GitHub community"),
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                leading = {
+                    Surface(
+                        onClick = onBack,
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(RockIcon.Back.vector(), contentDescription = tr("Back"), modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            )
+        },
+        bodyContent = {
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                ProvideNoPlatformOverscroll {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .elasticOverscroll(Orientation.Vertical),
+                        contentPadding = PaddingValues(
+                            start = RockSpacing.screen,
+                            top = topHeaderPadding + RockSpacing.xs,
+                            end = RockSpacing.screen,
+                            bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -299,17 +349,21 @@ fun ExploreScreen(
                                 label = if (activeCount > 0) "Filters · $activeCount" else "Filters",
                                 onClick = { clearMenuOpen = true },
                             )
-                            DropdownMenu(expanded = clearMenuOpen, onDismissRequest = { clearMenuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(tr("Clear all filters")) },
+                            RockOriginMenu(
+                                expanded = clearMenuOpen,
+                                onDismissRequest = { clearMenuOpen = false },
+                                origin = TransformOrigin(0.18f, 0f),
+                            ) {
+                                RockOriginMenuItem(
+                                    text = tr("Clear all filters"),
                                     onClick = {
                                         clearMenuOpen = false
                                         selectedCategory = ExploreCategory.All
                                         viewModel.clearAllFilters()
                                     },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(tr("Filter Activity")) },
+                                RockOriginMenuItem(
+                                    text = tr("Filter Activity"),
                                     onClick = { clearMenuOpen = false; showActivitySheet = true },
                                 )
                             }
@@ -322,15 +376,15 @@ fun ExploreScreen(
                                 label = state.period.label + " ▾",
                                 onClick = { periodMenuOpen = true },
                             )
-                            DropdownMenu(expanded = periodMenuOpen, onDismissRequest = { periodMenuOpen = false }) {
+                            RockOriginMenu(
+                                expanded = periodMenuOpen,
+                                onDismissRequest = { periodMenuOpen = false },
+                                origin = TransformOrigin(0.25f, 0f),
+                            ) {
                                 TrendingPeriod.entries.forEach { period ->
-                                    DropdownMenuItem(
-                                        text = { Text(period.label) },
-                                        trailingIcon = {
-                                            if (period == state.period) {
-                                                Icon(RockIcon.Check.vector(), contentDescription = null)
-                                            }
-                                        },
+                                    RockOriginMenuItem(
+                                        text = period.label,
+                                        selected = period == state.period,
                                         onClick = { periodMenuOpen = false; viewModel.setPeriod(period) },
                                     )
                                 }
@@ -556,11 +610,13 @@ fun ExploreScreen(
                     period = state.period,
                     starred = repository.id in state.starredIds,
                     starring = repository.id in state.starringIds,
+                    booked = repository.fullName.lowercase() in bookmarks,
                     contributorCount = state.contributorCounts[repository.id],
                     installedStatus = normalizeRepoFullName(repository.fullName)?.let(installedByRepo::get),
                     onOpenRepo = onOpenRepo,
                     onOpenProfile = onOpenProfile,
                     onToggleStar = { viewModel.toggleStar(repository) },
+                    onToggleBook = { booked -> bookmarkViewModel.setBookmarked(repository.fullName, booked) },
                 )
             }
             if (state.loadingMore) {
@@ -581,8 +637,11 @@ fun ExploreScreen(
                 }
             }
             item { Spacer(Modifier.height(8.dp)) }
+                    }
+                }
+            }
         }
-    }
+    )
     if (showActivitySheet) {
         var draft by remember(state.activityFilters) { mutableStateOf(state.activityFilters) }
         ModalBottomSheet(onDismissRequest = { showActivitySheet = false }) {
@@ -700,11 +759,13 @@ private fun ExploreRepositoryCard(
     period: TrendingPeriod,
     starred: Boolean,
     starring: Boolean,
+    booked: Boolean = false,
     contributorCount: Int?,
     installedStatus: InstalledRepoAppStatus? = null,
     onOpenRepo: (GitHubRepositoryModel) -> Unit,
     onOpenProfile: (String) -> Unit,
     onToggleStar: () -> Unit,
+    onToggleBook: ((Boolean) -> Unit)? = null,
 ) {
     val showImages = LocalRemoteImagesEnabled.current
     GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { onOpenRepo(repository) }) {
@@ -724,22 +785,21 @@ private fun ExploreRepositoryCard(
             ) {
                 Surface(
                     modifier = Modifier.size(58.dp),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = M3OrganicShape(M3OrganicStyle.Cookie8),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     if (showImages && repository.owner.avatarUrl.isNotBlank()) {
                         AsyncImage(
                             model = repository.owner.avatarUrl,
                             contentDescription = "${repository.owner.login} avatar",
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().clip(M3OrganicShape(M3OrganicStyle.Cookie8)),
                             contentScale = ContentScale.Crop,
                         )
                     } else {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                             Text(
                                 repository.name.take(2).uppercase(Locale.ROOT),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -868,21 +928,37 @@ private fun ExploreRepositoryCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(
-                onClick = onToggleStar,
-                enabled = !starring,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(RockIcon.Star.vector(selected = starred), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when {
-                        starring -> tr("Working…")
-                        starred -> tr("STARRED")
-                        else -> tr("STAR")
-                    },
-                    fontWeight = FontWeight.Bold,
-                )
+                OutlinedButton(
+                    onClick = onToggleStar,
+                    enabled = !starring,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Icon(RockIcon.Star.vector(selected = starred), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when {
+                            starring -> tr("Working…")
+                            starred -> tr("STARRED")
+                            else -> tr("STAR")
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (onToggleBook != null) {
+                    RockHoldBookButton(
+                        booked = booked,
+                        label = "Book",
+                        bookedLabel = "Booked",
+                        itemTitle = repository.name,
+                        onToggleBook = onToggleBook,
+                        onViewBooked = { onOpenRepo(repository) },
+                    )
+                }
             }
 
         }
