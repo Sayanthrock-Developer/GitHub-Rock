@@ -159,3 +159,34 @@ Checked against GitHub's "Authorizing OAuth apps" documentation:
   exactly which permissions the app receives, and organizations may
   still restrict third-party apps until an organization owner approves
   access. Tokens stay in encrypted on-device storage.
+
+### Classic token route audit
+
+- Classic OAuth scopes requested at login (full list, owner-approved
+  2026-12-30): `repo workflow notifications user admin:org gist project
+  write:packages delete:packages delete_repo admin:org_hook
+  admin:public_key admin:ssh_signing_key admin:gpg_key admin:repo_hook
+  codespace read:audit_log copilot read:org read:discussion
+  read:project read:packages write:discussion`. GitHub shows these on
+  its own permission screen; the user can approve fewer, and a reduced
+  grant is reported in the app instead of failing silently. Dangerous
+  scopes (`delete_repo`, `delete:packages`, `admin:*`) keep their
+  warning; paid/eligibility scopes (`codespace`, `copilot`) only work
+  when the account is eligible.
+- Which route gives which token: Firebase GitHub provider and a classic
+  OAuth App device flow return a classic OAuth token (`gho_…`) carrying
+  the scopes above, including `notifications`, so the Notifications API
+  works. The Sayanth Rock Mobile GitHub App route returns a GitHub App
+  user token (`ghu_…`, `offline_access` only); GitHub Apps have no
+  notifications permission, and the app says so honestly instead of
+  claiming the user is signed out. A pasted classic personal access
+  token (`ghp_…`) carries exactly the scopes the user selected.
+- Token stage now offers **Create classic token on GitHub**, opening
+  GitHub's own classic token page with all scopes above pre-selected
+  and description `GitHub-Rock`. The user creates and pastes the token
+  themselves; it is never asked for in chat.
+- Storage verified: tokens live in `EncryptedSharedPreferences`
+  (Android Keystore AES-256-GCM master key, AES256_SIV keys /
+  AES256_GCM values) in `github_rock_secure_tokens`, with
+  `allowBackup=false` and that file excluded from cloud backup and
+  device transfer rules.

@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.sayanthrock.githubrock.R
 import com.sayanthrock.githubrock.core.model.DeviceCodeResponse
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.data.auth.ClassicTokenCreation
 import com.sayanthrock.githubrock.ui.DeviceAuthState
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.ExpressiveActionButton
@@ -947,10 +948,10 @@ private fun TokenStage(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            tr("The token is checked with GitHub and stored encrypted on this device. Never send it in chat."),
+                            tr("The token is checked with GitHub and stored encrypted on this device. Never send it in chat. Classic scopes include dangerous delete/admin permissions — uncheck any you do not want on GitHub before creating it."),
                             color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 3,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -994,8 +995,8 @@ private fun TokenStage(
                 Spacer(Modifier.height(RockSpacing.xxs))
 
                 ExpressiveTextAction(
-                    text = tr("Create a token on GitHub"),
-                    onClick = { onOpenGitHubUrl("https://github.com/settings/tokens") },
+                    text = tr("Create classic token on GitHub"),
+                    onClick = { onOpenGitHubUrl(ClassicTokenCreation.url()) },
                     color = colors.primary,
                     fontWeight = FontWeight.SemiBold
                 )

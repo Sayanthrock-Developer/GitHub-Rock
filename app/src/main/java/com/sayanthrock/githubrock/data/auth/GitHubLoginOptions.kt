@@ -73,6 +73,23 @@ data class PersonalAccessTokenValidation(
     val scopes: List<String>
 )
 
+/**
+ * Pre-filled classic personal access token creation link. GitHub opens its
+ * own token page with every classic scope GitHub-Rock uses pre-selected;
+ * the user reviews, can uncheck dangerous scopes, creates the token
+ * themselves and pastes it back into the app. The app never creates,
+ * receives or transmits the token anywhere else.
+ */
+object ClassicTokenCreation {
+    fun url(scopes: String = GITHUB_OAUTH_SCOPES): String {
+        val encodedScopes = scopes.split(' ')
+            .filter { it.isNotBlank() }
+            .joinToString(",") { it.replace(":", "%3A") }
+        return "https://github.com/settings/tokens/new" +
+            "?scopes=$encodedScopes&description=GitHub-Rock"
+    }
+}
+
 object PersonalAccessTokens {
     /** Returns the trimmed token, or null when it cannot be a GitHub token. */
     fun normalize(raw: String): String? {
