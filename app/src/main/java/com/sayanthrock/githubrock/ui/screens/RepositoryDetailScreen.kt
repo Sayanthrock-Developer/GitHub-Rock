@@ -810,10 +810,10 @@ fun RepositoryDetailScreen(
                 TextButton(onClick = {
                     val template = selectedTemplate
                     when {
-                        newIssueTitle.isBlank() -> issueFormError = tr("An issue title is required")
+                        newIssueTitle.isBlank() -> issueFormError = "An issue title is required"
                         template != null && template.fields.isNotEmpty() &&
                             IssueForms.missingRequired(template, issueFormValues, issueFormSelected).isNotEmpty() ->
-                            issueFormError = tr("Please fill in the required fields marked *")
+                            issueFormError = "Please fill in the required fields marked *"
                         else -> {
                             val body = if (template != null && template.fields.isNotEmpty()) {
                                 IssueForms.renderBody(template, issueFormValues, issueFormSelected)
