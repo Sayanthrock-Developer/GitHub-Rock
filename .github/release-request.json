@@ -1,6 +1,6 @@
 {
-  "version": "0.4.6",
+  "version": "0.4.7",
   "prerelease": false,
   "public": true,
-  "note": "GitHub Rock v0.4.6 test build above v0.4.5. Included merged PR #657: .md/.markdown/.mdx files open readable in full in app (headings, clean text, bullets/tasks, quotes/alerts, code, tables, images including relative URLs, details), editor opens Markdown in preview first with Edit Markdown preserved, code/text/image files readable, followers profile to repositories preserved, no options removed. Universal APK runs on arm64 phones. Phone test needed: install/update, tap .md file and read fully, code/text/image files, followers profile opens their repositories, all tabs, Back. CI green is not phone proof."
+  "note": "GitHub Rock v0.4.7 test build above v0.4.6. Included merged PR #659 navigation bar width/labels/active pill/badge, #660 content scrolls behind transparent floating navigation bar, #662 no repeated dangerous-scopes warning, #663 Connect/Continue with GitHub UI removed (browser/token/guest login remain), #664 Material 3 Expressive login and setup redesign with immersive nav and fast startup, #665 update history with install/update/downgrade/reinstall actions, timestamps and exact release notes saved offline, #666 Dhizuku Device Owner grant test separate from Shizuku (Shizuku access never counts as Dhizuku). Followers profile to repositories, .md readable opening and My/Public separation preserved, no options removed. Universal APK runs on arm64 phones. Phone test needed: install/update, update history and offline notes, Dhizuku Not granted without Device Owner, navigation bar, login/setup, .md readable, followers profile opens their repositories, My/Public, all tabs, Back. CI green is not phone proof."
 }
