@@ -364,6 +364,40 @@ private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorSchem
     ThemeStyle.CrimsonNoir -> copy(background = if (dark) Color(0xFF140608) else Color(0xFFFFF5F5), surface = if (dark) Color(0xFF210B0E) else Color.White, surfaceVariant = if (dark) Color(0xFF2E1014) else Color(0xFFFCE7E7), surfaceContainerLowest = if (dark) Color(0xFF0D0405) else Color.White, surfaceContainerLow = if (dark) Color(0xFF0D0405) else Color(0xFFFFF9F9), surfaceContainer = if (dark) Color(0xFF210B0E) else Color(0xFFFFF0F0), surfaceContainerHigh = if (dark) Color(0xFF35161B) else Color(0xFFFDE2E2), surfaceContainerHighest = if (dark) Color(0xFF452028) else Color(0xFFFBD0D0), outline = if (dark) Color(0xFF7A3440) else Color(0xFFD89AA2), outlineVariant = if (dark) Color(0xFF4A2028) else Color(0xFFF3C6CB), onBackground = if (dark) Color(0xFFFFF0F1) else Color(0xFF45131A), onSurface = if (dark) Color(0xFFFFF0F1) else Color(0xFF45131A), onSurfaceVariant = if (dark) Color(0xFFE8BFC4) else Color(0xFF7A3440), secondary = if (dark) Color(0xFFFCA5A5) else Color(0xFFDC2626), tertiary = if (dark) Color(0xFFFDBA74) else Color(0xFFEA580C))
     ThemeStyle.ArcticIce -> copy(background = if (dark) Color(0xFF061018) else Color(0xFFF4FAFF), surface = if (dark) Color(0xFF0B1C28) else Color.White, surfaceVariant = if (dark) Color(0xFF102836) else Color(0xFFE1F0FA), surfaceContainerLowest = if (dark) Color(0xFF040B10) else Color.White, surfaceContainerLow = if (dark) Color(0xFF040B10) else Color(0xFFF9FCFF), surfaceContainer = if (dark) Color(0xFF0B1C28) else Color(0xFFEDF6FD), surfaceContainerHigh = if (dark) Color(0xFF14344A) else Color(0xFFDCEFFB), surfaceContainerHighest = if (dark) Color(0xFF1C4660) else Color(0xFFC4E2F5), outline = if (dark) Color(0xFF2E6584) else Color(0xFF84B4CC), outlineVariant = if (dark) Color(0xFF173D52) else Color(0xFFBEDDF0), onBackground = if (dark) Color(0xFFEBF7FF) else Color(0xFF0B2C42), onSurface = if (dark) Color(0xFFEBF7FF) else Color(0xFF0B2C42), onSurfaceVariant = if (dark) Color(0xFFAAD2E8) else Color(0xFF38647E), secondary = if (dark) Color(0xFF7DD3FC) else Color(0xFF0284C7), tertiary = if (dark) Color(0xFFA5F3FC) else Color(0xFF0891B2))
     ThemeStyle.SunsetDune -> copy(background = if (dark) Color(0xFF160C07) else Color(0xFFFFF8F0), surface = if (dark) Color(0xFF24140B) else Color.White, surfaceVariant = if (dark) Color(0xFF331D10) else Color(0xFFFDEBD7), surfaceContainerLowest = if (dark) Color(0xFF0E0704) else Color.White, surfaceContainerLow = if (dark) Color(0xFF0E0704) else Color(0xFFFFFBF5), surfaceContainer = if (dark) Color(0xFF24140B) else Color(0xFFFFF3E4), surfaceContainerHigh = if (dark) Color(0xFF3A2412) else Color(0xFFFBE5C8), surfaceContainerHighest = if (dark) Color(0xFF4A2F17) else Color(0xFFF7D3A8), outline = if (dark) Color(0xFF8A5A30) else Color(0xFFD9A86B), outlineVariant = if (dark) Color(0xFF4D3319) else Color(0xFFF0D3AC), onBackground = if (dark) Color(0xFFFFF3E6) else Color(0xFF452708), onSurface = if (dark) Color(0xFFFFF3E6) else Color(0xFF452708), onSurfaceVariant = if (dark) Color(0xFFEBC9A3) else Color(0xFF7A4E24), secondary = if (dark) Color(0xFFFDBA74) else Color(0xFFEA580C), tertiary = if (dark) Color(0xFFF9A8D4) else Color(0xFFDB2777))
+    ThemeStyle.GitHub -> copy(
+        // GitHub theme: Primer product principles in GitHub Rock's own
+        // implementation. Flat neutral canvas, one-pixel style borders,
+        // green primary actions, blue secondary links and no glow or glass.
+        // Shapes and surfaces are tightened in GitHubRockTheme below so the
+        // whole app changes, while every existing option stays available.
+        background = if (dark) Color(0xFF0D1117) else Color.White,
+        surface = if (dark) Color(0xFF161B22) else Color.White,
+        surfaceVariant = if (dark) Color(0xFF21262D) else Color(0xFFF6F8FA),
+        surfaceContainerLowest = if (dark) Color(0xFF010409) else Color.White,
+        surfaceContainerLow = if (dark) Color(0xFF0D1117) else Color(0xFFF6F8FA),
+        surfaceContainer = if (dark) Color(0xFF161B22) else Color(0xFFF6F8FA),
+        surfaceContainerHigh = if (dark) Color(0xFF21262D) else Color(0xFFEAEEF2),
+        surfaceContainerHighest = if (dark) Color(0xFF30363D) else Color(0xFFD8DEE4),
+        outline = if (dark) Color(0xFF3D444D) else Color(0xFFD1D9E0),
+        outlineVariant = if (dark) Color(0xFF30363D) else Color(0xFFD1D9E0),
+        onBackground = if (dark) Color(0xFFF0F6FC) else Color(0xFF1F2328),
+        onSurface = if (dark) Color(0xFFF0F6FC) else Color(0xFF1F2328),
+        onSurfaceVariant = if (dark) Color(0xFF9198A1) else Color(0xFF59636E),
+        primary = if (dark) Color(0xFF238636) else Color(0xFF1F883D),
+        onPrimary = Color.White,
+        primaryContainer = if (dark) Color(0xFF0F2D1A) else Color(0xFFDAFBE1),
+        onPrimaryContainer = if (dark) Color(0xFF7EE787) else Color(0xFF116329),
+        secondary = if (dark) Color(0xFF4493F8) else Color(0xFF0969DA),
+        onSecondary = Color.White,
+        secondaryContainer = if (dark) Color(0xFF0C2D6B) else Color(0xFFDDF4FF),
+        onSecondaryContainer = if (dark) Color(0xFFA5D6FF) else Color(0xFF0550AE),
+        tertiary = if (dark) Color(0xFFAB7DF8) else Color(0xFF8250DF),
+        onTertiary = Color.White,
+        tertiaryContainer = if (dark) Color(0xFF2E1A47) else Color(0xFFFBEFFF),
+        onTertiaryContainer = if (dark) Color(0xFFD2A8FF) else Color(0xFF6639BA),
+        error = if (dark) Color(0xFFF85149) else Color(0xFFD1242F),
+        onError = Color.White
+    )
     ThemeStyle.Monochrome -> copy(background = if (dark) Color(0xFF0A0A0A) else Color(0xFFF5F5F5), surface = if (dark) Color(0xFF141414) else Color.White, surfaceVariant = if (dark) Color(0xFF1F1F1F) else Color(0xFFE8E8E8), surfaceContainerLowest = if (dark) Color(0xFF050505) else Color.White, surfaceContainerLow = if (dark) Color(0xFF101010) else Color(0xFFFAFAFA), surfaceContainer = if (dark) Color(0xFF171717) else Color(0xFFF0F0F0), surfaceContainerHigh = if (dark) Color(0xFF222222) else Color(0xFFE4E4E4), surfaceContainerHighest = if (dark) Color(0xFF2E2E2E) else Color(0xFFD8D8D8), outline = if (dark) Color(0xFF5A5A5A) else Color(0xFF9A9A9A), outlineVariant = if (dark) Color(0xFF333333) else Color(0xFFCCCCCC), onBackground = if (dark) Color(0xFFF2F2F2) else Color(0xFF141414), onSurface = if (dark) Color(0xFFF2F2F2) else Color(0xFF141414), onSurfaceVariant = if (dark) Color(0xFFBDBDBD) else Color(0xFF4D4D4D), primary = if (dark) Color.White else Color(0xFF141414), onPrimary = if (dark) Color.Black else Color.White, primaryContainer = if (dark) Color(0xFF2E2E2E) else Color(0xFFE0E0E0), onPrimaryContainer = if (dark) Color.White else Color(0xFF141414), secondary = if (dark) Color(0xFFCCCCCC) else Color(0xFF404040), onSecondary = if (dark) Color.Black else Color.White, secondaryContainer = if (dark) Color(0xFF262626) else Color(0xFFE8E8E8), onSecondaryContainer = if (dark) Color(0xFFF2F2F2) else Color(0xFF262626), tertiary = if (dark) Color(0xFF9E9E9E) else Color(0xFF616161), onTertiary = if (dark) Color.Black else Color.White, tertiaryContainer = if (dark) Color(0xFF1F1F1F) else Color(0xFFEEEEEE), onTertiaryContainer = if (dark) Color(0xFFE0E0E0) else Color(0xFF333333), error = if (dark) Color(0xFFF2F2F2) else Color(0xFF141414), onError = if (dark) Color.Black else Color.White)
     ThemeStyle.ElectricLime -> copy(background = if (dark) Color(0xFF0D1206) else Color(0xFFFAFFF0), surface = if (dark) Color(0xFF161E0B) else Color.White, surfaceVariant = if (dark) Color(0xFF1F2A10) else Color(0xFFEFF8D7), surfaceContainerLowest = if (dark) Color(0xFF080C04) else Color.White, surfaceContainerLow = if (dark) Color(0xFF080C04) else Color(0xFFFDFFF7), surfaceContainer = if (dark) Color(0xFF161E0B) else Color(0xFFF4FAE0), surfaceContainerHigh = if (dark) Color(0xFF283817) else Color(0xFFE6F2C4), surfaceContainerHighest = if (dark) Color(0xFF35491F) else Color(0xFFD6EAA3), outline = if (dark) Color(0xFF5A7A2E) else Color(0xFFA3C46B), outlineVariant = if (dark) Color(0xFF33451A) else Color(0xFFD9EBAE), onBackground = if (dark) Color(0xFFF7FBEA) else Color(0xFF2A3D0B), onSurface = if (dark) Color(0xFFF7FBEA) else Color(0xFF2A3D0B), onSurfaceVariant = if (dark) Color(0xFFCFE3A3) else Color(0xFF546B2A), secondary = if (dark) Color(0xFFBEF264) else Color(0xFF65A30D), tertiary = if (dark) Color(0xFF5EEAD4) else Color(0xFF0D9488))
 }
@@ -408,6 +442,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
     val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
+    val gitHubTheme = themeStyle == ThemeStyle.GitHub
     val colors = remember(
         context,
         systemColors,
@@ -448,10 +483,10 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
     // Liquid glass uses large refractive radii so the whole app looks new.
-    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else it }
-    val safeSurfaceOpacity = surfaceOpacity.safeFinite(1f, 0.55f, 1f)
-    val safeSurfaceBorder = surfaceBorder.safeFinite(0.38f, 0f, 1f)
-    val safeSurfaceElevation = surfaceElevation.safeFinite(2f, 0f, 12f)
+    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else if (gitHubTheme) minOf(it, 0.28f) else it }
+    val safeSurfaceOpacity = if (gitHubTheme) 1f else surfaceOpacity.safeFinite(1f, 0.55f, 1f)
+    val safeSurfaceBorder = if (gitHubTheme) 0.85f else surfaceBorder.safeFinite(0.38f, 0f, 1f)
+    val safeSurfaceElevation = if (gitHubTheme) 0f else surfaceElevation.safeFinite(2f, 0f, 12f)
     val safeSurfaceContrast = surfaceContrast.safeFinite(1f, 0.85f, 1.15f)
     val safeBackgroundDepth = backgroundDepth.safeFinite(0.08f, 0f, 0.30f)
     // DPI fit: cap combined display/font scaling for the actual screen width
@@ -486,7 +521,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
             backgroundDepth = safeBackgroundDepth
         )
     }
-    val resolvedCodeColors = remember(codeColorStyle, darkTheme) { codeColors(codeColorStyle, darkTheme) }
+    val resolvedCodeColors = remember(codeColorStyle, darkTheme, gitHubTheme) { codeColors(if (gitHubTheme) CodeColorStyle.GitHub else codeColorStyle, darkTheme) }
     val typography = remember(fontFamily, fontWeight) { rockTypography(fontFamily, fontWeight) }
     val shapes = remember(safeShapeScale) { shapesFor(safeShapeScale) }
     CompositionLocalProvider(
@@ -504,12 +539,12 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalCodeColorStyle provides codeColorStyle,
         LocalLogDisplayStyle provides logDisplayStyle,
         LocalCodeColors provides resolvedCodeColors,
-        LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else surfaceStyle,
+        LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else if (gitHubTheme) RockSurfaceStyle.Solid else surfaceStyle,
         LocalLiquidGlass provides liquidGlass,
         LocalLiquidGlassBeta provides liquidGlassBeta,
         LocalGlassBlur provides glassBlur,
-        LocalDisplayBackgroundStyle provides displayBackgroundStyle,
-        LocalGlowAnimated provides glowAnimated,
+        LocalDisplayBackgroundStyle provides if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
+        LocalGlowAnimated provides if (gitHubTheme) false else glowAnimated,
         LocalRockShapeScale provides safeShapeScale,
         LocalRockSurfaceCustomization provides surfaceCustomization,
         LocalDensity provides density,
@@ -517,8 +552,8 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     ) {
         MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes) {
             RockDisplayBackground(
-                style = displayBackgroundStyle,
-                glowAnimated = glowAnimated,
+                style = if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
+                glowAnimated = if (gitHubTheme) false else glowAnimated,
                 reduceMotion = reduceMotion,
                 liquidGlass = liquidGlass,
                 liquidGlassBeta = liquidGlassBeta,

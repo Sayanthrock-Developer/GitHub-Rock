@@ -64,7 +64,8 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.SunsetDune, ThemeStyle.fromStored("SunsetDune"))
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
         assertEquals(ThemeStyle.Monochrome, ThemeStyle.fromStored("Monochrome"))
-        assertEquals(20, ThemeStyle.entries.size)
+        assertEquals(ThemeStyle.GitHub, ThemeStyle.fromStored("GitHub"))
+        assertEquals(21, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }
