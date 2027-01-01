@@ -5,6 +5,7 @@ import com.sayanthrock.githubrock.ui.theme.RockRadius
 import com.sayanthrock.githubrock.core.translation.tr
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +25,7 @@ import com.sayanthrock.githubrock.core.model.WorkflowDisplayState
 import com.sayanthrock.githubrock.core.model.WorkflowJob
 import com.sayanthrock.githubrock.core.model.WorkflowRun
 import com.sayanthrock.githubrock.core.model.displayState
+import com.sayanthrock.githubrock.core.util.WorkflowJobGraph
 import com.sayanthrock.githubrock.core.model.formatRunTime
 import com.sayanthrock.githubrock.core.model.runTime
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
@@ -53,7 +55,10 @@ fun BuildDetailsScreen(mode: AppMode, repository: GitHubRepositoryModel, runId: 
         } ?: item { GlassCard { Text(if (state.loading) "Loading build details…" else "Build run details are unavailable.") } }
         if (state.tracking) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         item { Text(tr("Jobs"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-        if (!preferences.workflowStepDetails) item { GlassCard { Text(tr("Job & step details are off in Account settings, so jobs and steps are hidden."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else if (state.jobs.isEmpty()) item { GlassCard { Text(tr("No job details returned yet."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else items(state.jobs, key = { it.id }) { job -> JobDetailsCard(job, preferences) { onOpenJob(runId, job.id) } }
+        if (!preferences.workflowStepDetails) item { GlassCard { Text(tr("Job & step details are off in Account settings, so jobs and steps are hidden."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else if (state.jobs.isEmpty()) item { GlassCard { Text(tr("No job details returned yet."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else {
+            item { JobGraphCard(state.jobs, preferences) { jobId -> onOpenJob(runId, jobId) } }
+            items(state.jobs, key = { it.id }) { job -> JobDetailsCard(job, preferences) { onOpenJob(runId, job.id) } }
+        }
         item { Text(tr("Artifacts"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         if (state.artifacts.isEmpty()) item { GlassCard { Text(tr("No downloadable artifacts were published for this run."), color = MaterialTheme.colorScheme.onSurfaceVariant) } } else items(state.artifacts, key = { it.id }) { artifact -> ArtifactButton(artifact) { onOpenArtifact(runId, artifact.id) } }
     }
@@ -158,6 +163,76 @@ private fun RunUsageCard(run: WorkflowRun) {
 @Composable private fun BuildRunHeader(run: WorkflowRun, workflowName: String?, preferences: AppearancePreferences) { val state = run.displayState(); val accent = buildRunColor(state, preferences); GlassCard { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { BuildStatusIcon(state, accent); Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(run.displayTitle.ifBlank { run.name ?: "Workflow run" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); workflowName?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } }; Text("#${run.id}", color = accent, fontWeight = FontWeight.Bold) } } }
 @Composable private fun BuildMetadata(run: WorkflowRun) { GlassCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Metadata("Status", run.displayState().name); Metadata("Branch", run.headBranch); Metadata("Event", run.event); Metadata("Run", "#${run.id}"); Metadata("Created (IST)", formatBuildTimeIst(run.createdAt)); Metadata("Started (IST)", formatBuildTimeIst(run.runStartedAt)); Metadata("Ended (IST)", if (run.status == "completed") formatBuildTimeIst(run.updatedAt) else null) } } }
 @Composable private fun Metadata(label: String, value: String?) { Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value?.ifBlank { "—" } ?: "—") } }
+
+@Composable
+private fun JobGraphCard(jobs: List<WorkflowJob>, preferences: AppearancePreferences, onOpenJob: (Long) -> Unit) {
+    val nodes = remember(jobs) { WorkflowJobGraph.nodes(jobs) }
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr("Job graph"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                tr("Timeline from GitHub start and end times. Jobs running at the same time are shown in separate lanes. GitHub does not provide job dependency links in this API."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            nodes.forEach { node ->
+                val job = node.job
+                val failed = job.conclusion in setOf("failure", "timed_out", "action_required", "startup_failure")
+                val passed = job.conclusion == "success"
+                val accent = if (!preferences.statusColors) MaterialTheme.colorScheme.primary else if (failed) MaterialTheme.colorScheme.error else if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onOpenJob(job.id) },
+                    shape = RoundedCornerShape(RockRadius.lg),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = .35f))
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BuildStatusIcon(if (failed) WorkflowDisplayState.Failed else if (passed) WorkflowDisplayState.Success else null, accent)
+                            Column(Modifier.weight(1f)) {
+                                Text(job.name, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    listOfNotNull(
+                                        tr("Lane") + " ${node.lane + 1}",
+                                        job.conclusion ?: job.status,
+                                        node.durationSeconds?.let { formatGraphDuration(it) },
+                                        job.runnerName?.takeIf(String::isNotBlank)
+                                    ).joinToString(" • "),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .align(Alignment.CenterStart)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f), RoundedCornerShape(RockRadius.lg))
+                            )
+                            Box(
+                                Modifier
+                                    .offset(x = maxWidth * node.startFraction)
+                                    .width((maxWidth * node.widthFraction).coerceAtLeast(14.dp))
+                                    .height(14.dp)
+                                    .background(accent, RoundedCornerShape(RockRadius.lg))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatGraphDuration(seconds: Long): String {
+    val minutes = seconds / 60
+    val remaining = seconds % 60
+    return if (minutes > 0) "${minutes}m ${remaining}s" else "${remaining}s"
+}
+
 @Composable private fun JobDetailsCard(job: WorkflowJob, preferences: AppearancePreferences, onClick: () -> Unit) { var expanded by remember(job.id) { mutableStateOf(true) }; val failed = job.conclusion in setOf("failure", "timed_out", "action_required", "startup_failure"); val passed = job.conclusion == "success"; val accent = if (!preferences.statusColors) MaterialTheme.colorScheme.primary else if (failed) MaterialTheme.colorScheme.error else if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary; Surface(modifier = Modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(RockRadius.lg), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .42f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) { Column(Modifier.padding(if (preferences.compactCards) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (preferences.compactCards) 6.dp else 8.dp)) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { BuildStatusIcon(if (failed) WorkflowDisplayState.Failed else if (passed) WorkflowDisplayState.Success else null, accent); Column(Modifier.weight(1f)) { Text(job.name, fontWeight = FontWeight.SemiBold); Text(job.conclusion ?: job.status, color = accent, style = MaterialTheme.typography.labelMedium) }; if (job.steps.isNotEmpty()) IconButton(onClick = { expanded = !expanded }) { Icon(if (expanded) RockIcon.ExpandLess.vector() else RockIcon.ExpandMore.vector(), "Toggle steps") } }; if (expanded) job.steps.forEachIndexed { index, step -> val stepFailed = step.conclusion in setOf("failure", "timed_out", "action_required", "startup_failure"); val stepPassed = step.conclusion == "success"; val stepAccent = if (!preferences.statusColors) MaterialTheme.colorScheme.primary else if (stepFailed) MaterialTheme.colorScheme.error else if (stepPassed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary; Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("${index + 1}", Modifier.width(28.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(step.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall); Text(step.conclusion ?: step.status, color = stepAccent, style = MaterialTheme.typography.labelSmall) } } } } }
 @Composable private fun StatusCard(message: String, error: Boolean, preferences: AppearancePreferences) { val accent = if (error && preferences.statusColors) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary; Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(RockRadius.md), color = accent.copy(alpha = .10f), border = BorderStroke(1.dp, accent.copy(alpha = .35f))) { Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (error) RockIcon.Error.vector() else RockIcon.Check.vector(), null, tint = accent); Text(message, color = accent) } } }
 @Composable private fun BuildStatusIcon(state: WorkflowDisplayState?, accent: Color) { Icon(when (state) { WorkflowDisplayState.Success -> RockIcon.Check.vector(); WorkflowDisplayState.Failed -> RockIcon.Error.vector(); else -> RockIcon.Sync.vector() }, contentDescription = state?.name ?: "Running", tint = accent) }
