@@ -61,6 +61,7 @@ import com.sayanthrock.githubrock.core.util.DiffLineKind
 import com.sayanthrock.githubrock.core.util.MarkdownBlockKind
 import com.sayanthrock.githubrock.core.util.MarkdownRenderer
 import com.sayanthrock.githubrock.core.util.ReleaseNotes
+import com.sayanthrock.githubrock.core.util.SourceArchiveDownload
 import com.sayanthrock.githubrock.core.util.TextDiff
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.ContentTranslateText
@@ -255,6 +256,25 @@ fun RepositoryDetailScreen(
                                         codeToolTab = CodeToolTab.Compare
                                         showCodeTools = true
                                     }) { Text(tr("Compare branches")) }
+                                    // Source archive of the selected branch, queued in
+                                    // Downloads with real progress/pause/cancel/remove.
+                                    SourceArchiveDownload.Format.entries.forEach { format ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                val repo = repository ?: return@OutlinedButton
+                                                val branch = state.currentBranch.ifBlank { repo.defaultBranch }
+                                                downloadsViewModel.enqueue(
+                                                    url = SourceArchiveDownload.archiveUrl(
+                                                        repo.owner.login, repo.name, branch, format
+                                                    ),
+                                                    fileName = SourceArchiveDownload.fileName(repo.name, branch, format),
+                                                    repositoryFullName = repo.fullName
+                                                )
+                                                Toast.makeText(context, "Added to Downloads", Toast.LENGTH_SHORT).show()
+                                            },
+                                            enabled = repository != null
+                                        ) { Text(tr(format.label)) }
+                                    }
                                 }
                                 if (state.branches.isNotEmpty()) {
                                     Row(
@@ -482,6 +502,28 @@ fun RepositoryDetailScreen(
                             Text("${if (release.draft) "Draft" else "Published"} • ${if (release.prerelease) "Prerelease" else "Stable"} • ${ReleaseNotes.formatPublishedIst(release.publishedAt) ?: "Not published"}", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { editReleaseTarget = release; editReleaseName = release.name.orEmpty(); editReleaseNotes = release.body.orEmpty(); editReleasePrerelease = release.prerelease }) { Text(tr("Edit release")) }
                             TextButton(onClick = { deleteReleaseTarget = release }) { Text(tr("Delete release")) }
+                        }
+                        // Source code archives for this release tag, like github.com.
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SourceArchiveDownload.Format.entries.forEach { format ->
+                                TextButton(onClick = {
+                                    val repo = repository ?: return@TextButton
+                                    val apiUrl = when (format) {
+                                        SourceArchiveDownload.Format.ZIP -> release.zipballUrl
+                                        SourceArchiveDownload.Format.TAR_GZ -> release.tarballUrl
+                                    }?.takeIf(String::isNotBlank) ?: SourceArchiveDownload.archiveUrl(
+                                        repo.owner.login, repo.name, release.tagName, format
+                                    )
+                                    downloadsViewModel.enqueue(
+                                        url = apiUrl,
+                                        fileName = SourceArchiveDownload.fileName(repo.name, release.tagName, format),
+                                        repositoryFullName = repo.fullName,
+                                        releaseName = release.name ?: release.tagName,
+                                        releaseUrl = release.htmlUrl
+                                    )
+                                    Toast.makeText(context, "Added to Downloads", Toast.LENGTH_SHORT).show()
+                                }) { Text(tr("Source code") + " (" + format.extension + ")") }
+                            }
                         }
                         release.assets.forEach { asset ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
