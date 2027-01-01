@@ -286,6 +286,7 @@ fun DownloadsRedesignScreen(
         onUninstall = triggerUninstall,
         onInspectApk = openInspector,
         onOpenActions = { actionTargetId = it.id },
+        onRemoveDownload = { deleteTargetId = it.id },
         onOpenProfile = onOpenProfile,
         onOpenRepository = onOpenRepository,
         onPauseAll = { viewModel.pauseAll(downloads) },
@@ -426,15 +427,31 @@ fun DownloadsRedesignScreen(
     }
 
     deleteTarget?.let { item ->
+        val isActiveTransfer = item.state == DownloadState.DOWNLOADING ||
+            item.state == DownloadState.QUEUED ||
+            item.state == DownloadState.RETRYING ||
+            item.state == DownloadState.PAUSED ||
+            item.state == DownloadState.VERIFYING
         AlertDialog(
             onDismissRequest = { deleteTargetId = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = RoundedCornerShape(RockRadius.lg),
-            title = { Text(tr("Delete download?"), fontWeight = FontWeight.Bold) },
-            text = { Text(tr("This removes the local file and its download history. This cannot be undone.")) },
+            title = { Text(tr("Remove download?"), fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    if (isActiveTransfer) {
+                        "This cancels ${item.fileName} and removes its partial file and download record. This cannot be undone."
+                    } else {
+                        "This removes ${item.fileName}, its local file, and its download record. This cannot be undone."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(item); deleteTargetId = null }) {
-                    Text(tr("Delete"), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        tr(if (isActiveTransfer) "Cancel and remove" else "Remove"),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text(tr("Keep")) } }
@@ -473,6 +490,7 @@ internal fun DownloadsRedesignContent(
     onSelectFilter: (DownloadListFilter) -> Unit,
     onPrimaryAction: (DownloadEntity) -> Unit,
     onOpenActions: (DownloadEntity) -> Unit,
+    onRemoveDownload: (DownloadEntity) -> Unit = {},
     onOpenProfile: (String) -> Unit,
     onOpenRepository: (String, String) -> Unit = { _, _ -> },
     onPauseAll: () -> Unit = {},
@@ -572,6 +590,7 @@ internal fun DownloadsRedesignContent(
                     onUninstall = { onUninstall(item) },
                     onInspectApk = { onInspectApk(item) },
                     onOpenActions = { onOpenActions(item) },
+                    onRemoveDownload = { onRemoveDownload(item) },
                     onOpenProfile = onOpenProfile,
                     onOpenRepository = onOpenRepository
                 )
@@ -842,6 +861,7 @@ private fun BentoDownloadCard(
     onUninstall: () -> Unit,
     onInspectApk: () -> Unit,
     onOpenActions: () -> Unit,
+    onRemoveDownload: () -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenRepository: (String, String) -> Unit
 ) {
@@ -1132,7 +1152,7 @@ private fun BentoDownloadCard(
             }
             if (isTerminal && isApk && !localFileExists) {
                 Text(
-                    tr("APK file is missing. Tap More → Delete or download it again."),
+                    tr("APK file is missing. Tap Remove download or download it again."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -1206,6 +1226,23 @@ private fun BentoDownloadCard(
                         }
                     }
                 }
+
+                // Always visible per-item remove: deleting one download must
+                // not require opening More or clearing every completed item.
+                BentoActionButton(
+                    label = tr(
+                        if (isTransferActive || state == DownloadState.PAUSED) {
+                            "Cancel and remove"
+                        } else {
+                            "Remove download"
+                        }
+                    ),
+                    icon = Icons.Default.Delete,
+                    onClick = onRemoveDownload,
+                    tone = BentoButtonTone.Destructive,
+                    minHeight = 40.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))

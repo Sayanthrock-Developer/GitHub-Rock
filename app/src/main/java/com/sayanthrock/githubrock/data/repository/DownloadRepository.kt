@@ -353,9 +353,13 @@ class DownloadRepository @Inject constructor(
         dao.updateProgress(download.id, DownloadState.CANCELLED.wireValue, 0, 0, null, null, 0, null, null)
     }
 
+    /**
+     * Remove one download completely: cancel any live transfer first, then
+     * delete its record and both the finished and partial local files.
+     */
     suspend fun delete(download: DownloadEntity) {
-        dao.delete(download.id)
         cancelJob(download.id)
+        dao.delete(download.id)
         deleteOwnedFile(download.localPath)
         deleteOwnedFile(partialFile(download).absolutePath)
     }
