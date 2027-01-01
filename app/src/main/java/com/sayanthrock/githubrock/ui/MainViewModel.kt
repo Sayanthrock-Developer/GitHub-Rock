@@ -193,7 +193,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
     fun completeFirebaseGitHubSignIn(accessToken: String) =
         launchTokenValidation(
             status = "Verifying GitHub account…",
-            retryWithBrowser = browserLoginConfigured
+            retryWithBrowser = false
         ) { authRepository.loginWithGitHubAccessToken(accessToken) }
 
     fun failFirebaseGitHubSignIn(message: String) {
@@ -202,7 +202,7 @@ class MainViewModel @Inject constructor(private val authRepository: DeviceFlowAu
                 isLoading = false,
                 auth = DeviceAuthState(
                     error = message,
-                    retryWithBrowser = browserLoginConfigured
+                    retryWithBrowser = false
                 )
             )
         }

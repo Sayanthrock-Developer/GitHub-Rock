@@ -86,6 +86,15 @@ object GitHubExternalLinkLauncher {
      */
     fun openAuthenticationUrl(context: Context, rawUrl: String): Boolean {
         if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) return false
+        // Device verification: a plain VIEW intent first, so the signed-in
+        // GitHub app can handle the exact github.com/login/device link
+        // when installed instead of forcing a browser Custom Tab that may
+        // have no GitHub session and demand password/one-time password.
+        // The URL is strictly validated above; fall back to Custom Tab /
+        // browser when nothing handles the plain intent.
+        if (GitHubUrlPolicy.isGitHubDeviceVerificationUrl(rawUrl) &&
+            launchViewIntent(context, rawUrl)
+        ) return true
         val customTabsPackage = findCustomTabsPackage(context)
         if (isExternalBrowserPackage(customTabsPackage, context.packageName) &&
             launchCustomTab(context, rawUrl, requireNotNull(customTabsPackage), false)
@@ -141,6 +150,14 @@ object GitHubExternalLinkLauncher {
             if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return runCatching { customTab.launchUrl(context, Uri.parse(rawUrl)); true }.getOrDefault(false)
+    }
+
+    private fun launchViewIntent(context: Context, rawUrl: String): Boolean {
+        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(viewIntent); true }.getOrDefault(false)
     }
 
     private fun launchBrowserIntent(context: Context, rawUrl: String): Boolean {

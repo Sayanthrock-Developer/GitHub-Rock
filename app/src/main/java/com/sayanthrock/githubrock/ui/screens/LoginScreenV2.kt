@@ -522,32 +522,38 @@ private fun WelcomeStage(
 ) {
     val colors = MaterialTheme.colorScheme
     val options = buildList {
-        // Optional browser OAuth, only when its backend is configured so
-        // it can never appear as a dead option.
+        // Primary route: one-time-code Device Flow. The browser route can
+        // land on GitHub's username/password (and one-time-password)
+        // sign-in page when the browser has no GitHub session, which left
+        // users stuck even though the app itself was working. Approving a
+        // one-time code returns to the app automatically by polling.
+        add(
+            LoginOptionSpec(
+                icon = RockIcon.Security,
+                title = tr("Continue with GitHub"),
+                subtitle = tr("Approve with a one-time code"),
+                description = "Continue with GitHub with a one-time code",
+                highlighted = configured,
+                enabled = configured && !loading,
+                onClick = onDeviceCodeLogin
+            )
+        )
+        // Optional browser OAuth, only when configured so it can never
+        // appear as a dead option. Labelled honestly: GitHub may ask for
+        // the account password or a one-time password in the browser.
         if (browserLoginConfigured) {
             add(
                 LoginOptionSpec(
                     icon = RockIcon.OpenInBrowser,
-                    title = tr("Continue with GitHub"),
-                    subtitle = tr("Approve on GitHub in your browser — returns to the app"),
-                    description = "Continue with GitHub in browser",
-                    highlighted = true,
+                    title = tr("Browser sign-in"),
+                    subtitle = tr("GitHub may ask for password or one-time password"),
+                    description = "Sign in in browser",
+                    highlighted = !configured,
                     enabled = !loading,
                     onClick = onBrowserLogin
                 )
             )
         }
-        add(
-            LoginOptionSpec(
-                icon = RockIcon.Security,
-                title = tr("One-time code"),
-                subtitle = tr("Enter the code on GitHub"),
-                description = "Sign in with a one-time code",
-                highlighted = !browserLoginConfigured,
-                enabled = configured && !loading,
-                onClick = onDeviceCodeLogin
-            )
-        )
         add(
             LoginOptionSpec(
                 icon = RockIcon.Lock,
@@ -1307,6 +1313,17 @@ private fun DeviceCodeStage(
                 }
             }
         }
+
+        Spacer(Modifier.height(RockSpacing.sm))
+
+        Text(
+            tr("Tap Open GitHub authorization, approve there, then return. Sign-in finishes automatically. If GitHub asks you to sign in, do it only on github.com."),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
 
         Spacer(Modifier.weight(1f))
 
