@@ -1,61 +1,54 @@
-# GitHub-Rock on Windows, iPhone, Mac and every device
+# GitHub-Rock on Android, iPhone, Windows, Linux and Mac
 
-GitHub-Rock today is a native Android app (Kotlin + Compose). An APK cannot
-install on Windows, iPhone or Mac. This document is the honest, free route
-to every device, and what each route can and cannot do.
+GitHub-Rock is a native Android app (Kotlin + Compose) — the full app.
+The same account options are available on every other platform through the
+companion below. An APK cannot install on iPhone, Windows, Linux or Mac.
 
-## The free route that works everywhere today: installable PWA
+## What exists now
 
-`web/` in this repository is a real, installable Progressive Web App
-companion. Hosted over HTTPS (GitHub Pages is free), it installs like a
-real app:
-
-| Device | How to install | Cost |
+| Platform | Route | Cost |
 | --- | --- | --- |
-| Windows | Edge/Chrome: open the site, Install app button / address-bar install icon | Free |
-| Mac | Chrome/Edge: Install app. Safari: File > Add to Dock | Free |
-| iPhone/iPad | Safari: Share > Add to Home Screen | Free |
-| Android | Chrome: Install app (the native APK stays the full app) | Free |
-| Linux | Chrome/Edge: Install app | Free |
+| Android | Native APK from GitHub releases (full app) | Free |
+| iPhone/iPad | Installable PWA: Safari > Share > Add to Home Screen | Free |
+| Windows laptop/PC | Native companion installer (msi/nsis), built by CI from `desktop/` | Free, unsigned |
+| Linux laptop/PC | Native companion packages (AppImage/deb/rpm), built by CI | Free |
+| Mac | Native companion app/dmg (Apple Silicon + Intel), built by CI | Free, unsigned |
+| Any browser | Installable PWA (Chrome/Edge Install app, Mac Safari Add to Dock) | Free |
 
-What the PWA companion really does (no placeholders): search public GitHub
-repositories through the public GitHub API, paste a repository link or
-`owner/repo` to open it directly, view stars/forks/language/description,
-open the repository, and work offline for the app shell after first load.
-It is a companion subset, not the full Android app: login, downloads,
-installer, Actions and editing stay in the native Android app until a
-shared cross-platform core exists. Nothing in the PWA asks for a password
-or token.
+The companion (`desktop/`, Tauri 2) and the PWA (`web/`, shared frontend in
+`site/`) really do: public search, sign-in with your own fine-grained token
+(kept only in the tab/session, sent only to api.github.com), My repositories
+(only yours), Public repositories (only other people's), People —
+followers/following open their profile and repositories — readable file
+browsing, notifications, my issues/PRs, repository issues/PRs, Actions
+runs with re-run/cancel when your token allows, release downloads, and
+repository compare. No placeholders, no fake sign-in.
 
-### Publish it free with GitHub Pages
+Android-only options stay in the Android app: APK install/update tracking,
+background downloads with pause/resume, Shizuku/Dhizuku, phone app scan.
 
-1. Merge this change.
+## Honest limits
+
+- **iPhone native app:** the Tauri shell can target iOS, and CI can build a
+  signed IPA only when Apple signing secrets exist. Putting it on other
+  people's iPhones (App Store/TestFlight) needs the paid Apple Developer
+  Program (about US$99/year). Free personal sideload expires after 7 days.
+  Under the free-only rule, the PWA install is the iPhone route.
+- **Unsigned desktop builds:** Windows SmartScreen and macOS Gatekeeper
+  warn on first open. Removing the warnings needs paid code signing /
+  Apple notarization.
+- **Sign-in:** GitHub Pages cannot hold an app secret, so companion/PWA
+  sign-in uses a fine-grained personal access token you create on GitHub.
+  Use only the repositories/permissions you need and a short expiry. Never
+  paste a token into chat.
+
+## Publish the PWA free with GitHub Pages
+
+1. Merge the change.
 2. Repository Settings > Pages > Build and deployment > Source:
-   **GitHub Actions** (one-time, free). The Pages workflow publishes the
-   SEO landing page at the site root and this PWA under `/web/`.
-3. Open `https://sayanthrock-developer.github.io/GitHub-Rock/web/` on each
-   device and install as above.
+   **GitHub Actions** (one-time, free).
+3. Open `https://sayanthrock-developer.github.io/GitHub-Rock/web/` on the
+   phone/computer and install as above.
 
-## Native apps per platform: honest limits
-
-- **Windows / Mac / Linux desktop:** Compose Multiplatform (Desktop) can
-  reuse Kotlin/Compose code and build free installers. Unsigned builds
-  show SmartScreen (Windows) / Gatekeeper (Mac) warnings; removing those
-  warnings needs paid code-signing / Apple notarization. This is a large
-  migration from the Android-only modules, not a switch.
-- **iPhone native:** Compose Multiplatform / Kotlin Multiplatform can
-  target iOS, but building needs a Mac with Xcode, and putting the app on
-  other people's iPhones through the App Store or TestFlight needs the
-  paid Apple Developer Program (about US$99/year). Free personal sideload
-  from Xcode expires after 7 days and only works on your own devices.
-  Under the free-only rule, the PWA is the iPhone route.
-- **One codebase for all:** the long-term path is extracting shared
-  domain/data/UI into Kotlin Multiplatform modules, keeping Android-only
-  features (APK install, Shizuku, downloads) behind platform interfaces.
-  Until then, do not claim the full app exists on other platforms.
-
-## Recommendation
-
-Ship the PWA companion now for Windows/Mac/iPhone install, keep Android
-native as the full app, and migrate to Compose Multiplatform in stages if
-native desktop/iOS becomes worth the paid Apple/signing costs.
+Desktop installers are built by `.github/workflows/cross-platform-build.yml`
+on pull requests touching `desktop/`/`site/` and as part of releases.
