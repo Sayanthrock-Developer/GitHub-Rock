@@ -68,6 +68,18 @@ import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
 import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
 import com.sayanthrock.githubrock.ui.components.rockTopAppBarColors
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockDropSwitch
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,27 +158,55 @@ fun GitHubSettingsScreen(
         return
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(tr("Account settings"), fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } },
-                colors = rockTopAppBarColors()
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Settings"),
+                eyebrow = tr("PREFERENCES · 2027"),
+                subtitle = tr("Account, customization, motion & security"),
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                leading = {
+                    Surface(
+                        onClick = onBack,
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(RockIcon.Back.vector(), contentDescription = tr("Back"), modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
             )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                top = RockSpacing.sm,
-                end = 16.dp,
-                bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
-            ),
-            verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
-        ) {
-            item { ProfileHeader(profile = profile, onOpen = { profile?.login?.let(onOpenProfile) }) }
+        },
+        bodyContent = {
+            ProvideNoPlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .elasticOverscroll(Orientation.Vertical),
+                    contentPadding = PaddingValues(
+                        start = RockSpacing.screen,
+                        top = topHeaderPadding + RockSpacing.xs,
+                        end = RockSpacing.screen,
+                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
+                ) {
+                    item { ProfileHeader(profile = profile, onOpen = { profile?.login?.let(onOpenProfile) }) }
 
             item { StandardSectionHeader("Public Profile") }
             item {
@@ -208,7 +248,7 @@ fun GitHubSettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Switch(
+                        RockDropSwitch(
                             checked = separateMyPublic,
                             onCheckedChange = homeScopeViewModel::setSeparateMyPublic
                         )
@@ -268,7 +308,7 @@ fun GitHubSettingsScreen(
                             Text(tr("App notifications"), fontWeight = FontWeight.SemiBold)
                             Text(tr("Notify this device about new GitHub notifications"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = appNotificationsEnabled, onCheckedChange = { enabled ->
+                        RockDropSwitch(checked = appNotificationsEnabled, onCheckedChange = { enabled ->
                             if (!enabled) {
                                 pendingNotificationEnable = false
                                 notificationSettingsViewModel.setEnabled(false)
@@ -429,8 +469,10 @@ fun GitHubSettingsScreen(
                     }
                 }
             }
+                }
+            }
         }
-    }
+    )
 
     if (showBuildSettings) {
         BuildSettingsDialog(
@@ -500,7 +542,7 @@ private fun BuildSettingSwitch(title: String, subtitle: String, checked: Boolean
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        RockDropSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

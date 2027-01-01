@@ -81,16 +81,20 @@ fun rockSurfaceColor(role: RockSurfaceRole): Color {
 fun rockSurfaceBorder(role: RockSurfaceRole = RockSurfaceRole.Card): BorderStroke {
     val tokens = rockSurfaceTokens(role)
     val liquid = LocalLiquidGlass.current
-    return BorderStroke(
-        width = if (liquid) 1.4.dp else RockBorderWidth,
-        color = if (liquid) {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f * tokens.borderAlpha)
-        } else {
-            // Soft expressive edge: tonal step does the separation,
-            // the border only finishes the shape.
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-        }
-    )
+    return when {
+        liquid -> BorderStroke(
+            width = 1.4.dp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f * tokens.borderAlpha)
+        )
+        // Borderless tonal separation by default in 2027 Material 3 Expressive;
+        // GitHub Primer (0.85 border pref), High Contrast, and raised user border
+        // settings still render crisp outlines.
+        tokens.borderAlpha < 0.25f -> BorderStroke(0.dp, Color.Transparent)
+        else -> BorderStroke(
+            width = RockBorderWidth,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = (tokens.borderAlpha * 2.2f).coerceIn(0.28f, 0.90f))
+        )
+    }
 }
 
 @Composable

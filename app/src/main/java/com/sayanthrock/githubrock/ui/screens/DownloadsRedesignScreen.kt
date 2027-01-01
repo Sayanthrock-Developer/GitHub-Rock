@@ -114,6 +114,18 @@ import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockReveal
+import com.sayanthrock.githubrock.ui.motion.LiveIslandPayload
+import com.sayanthrock.githubrock.ui.motion.LocalLiveIslandController
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
 import com.sayanthrock.githubrock.ui.theme.RockBorderWidth
 import com.sayanthrock.githubrock.ui.theme.RockRadius
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
@@ -513,20 +525,78 @@ internal fun DownloadsRedesignContent(
     val visibleDownloads = remember(downloads, selectedFilter, searchQuery, sort) {
         searchAndSortDownloads(filterDownloads(downloads, selectedFilter), searchQuery, sort)
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = StandardScreenPadding,
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
-    ) {
-        item {
-            RockReveal(0) {
-                DownloadsBentoMasthead(
-                    downloads = downloads,
-                    pendingUpdatesCount = pendingUpdatesCount,
-                    onOpenAppUpdates = onOpenAppUpdates
-                )
-            }
-        }
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+    val liveIsland = LocalLiveIslandController.current
+    val downloadsCountText = "${downloads.size} item${if (downloads.size == 1) "" else "s"} · ${pendingUpdatesCount} updates"
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Downloads"),
+                eyebrow = tr("LIBRARY"),
+                subtitle = downloadsCountText,
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                trailing = if (onOpenAppUpdates != null && pendingUpdatesCount > 0) {
+                    {
+                        Surface(
+                            onClick = {
+                                liveIsland?.show(
+                                    LiveIslandPayload(
+                                        title = "App Updates",
+                                        subtitle = "$pendingUpdatesCount update${if (pendingUpdatesCount == 1) "" else "s"} ready",
+                                        isSuccess = true,
+                                    )
+                                )
+                                onOpenAppUpdates()
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) {
+                            Text(
+                                text = "$pendingUpdatesCount",
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                } else null,
+            )
+        },
+        bodyContent = {
+            ProvideNoPlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .elasticOverscroll(Orientation.Vertical),
+                    contentPadding = PaddingValues(
+                        start = RockSpacing.screen,
+                        top = topHeaderPadding + RockSpacing.xs,
+                        end = RockSpacing.screen,
+                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                ) {
+                    item {
+                        RockReveal(0) {
+                            DownloadsBentoMasthead(
+                                downloads = downloads,
+                                pendingUpdatesCount = pendingUpdatesCount,
+                                onOpenAppUpdates = onOpenAppUpdates
+                            )
+                        }
+                    }
         if (quickToolsHeader != null) {
             item { RockReveal(1) { quickToolsHeader() } }
         }
@@ -597,7 +667,10 @@ internal fun DownloadsRedesignContent(
             }
         }
         item { Spacer(Modifier.height(RockSpacing.xs)) }
-    }
+                }
+            }
+        }
+    )
 }
 
 @Composable
@@ -927,9 +1000,8 @@ private fun BentoDownloadCard(
             ) {
                 Surface(
                     modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(RockRadius.md),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    border = BorderStroke(RockBorderWidth, MaterialTheme.colorScheme.outlineVariant)
+                    shape = RoundedCornerShape(RockRadius.lg),
+                    color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         val iconBitmap = appIconBitmap
@@ -939,7 +1011,7 @@ private fun BentoDownloadCard(
                                 contentDescription = preferredApplicationName(item.fileName, apkState?.label),
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(RockRadius.md)),
+                                    .clip(RoundedCornerShape(RockRadius.lg)),
                                 contentScale = ContentScale.Crop
                             )
                         } else {

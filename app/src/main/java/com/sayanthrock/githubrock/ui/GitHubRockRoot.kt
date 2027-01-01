@@ -302,6 +302,10 @@ fun GitHubRockRoot(
                 }
                 Box(Modifier.fillMaxSize().nestedScroll(navScrollConnection)) {
                     ProvideRockMotion(motionConfig) {
+                        com.sayanthrock.githubrock.ui.motion.ProvideTiltSpecular(
+                            enabled = !motionConfig.reduceMotion && !motionConfig.lowPerformance
+                        ) {
+                        com.sayanthrock.githubrock.ui.motion.ProvideLiveIsland {
                         CompositionLocalProvider(LocalNavigationBottomInset provides navigationContentBottomPadding) {
                             if (!appearanceLoaded) {
                                 // Brief gate so the NavHost start tab is the stored
@@ -319,6 +323,8 @@ fun GitHubRockRoot(
                                 MainNavigationV2(navController, state, viewModel::searchRepositories, viewModel::loadMoreRepositories, viewModel::inspectProfile, viewModel::rememberRepository, openGitHubUrl, viewModel::refresh, viewModel::logout, startDestination = appearanceState.startTab, onReauthorizeNotifications = viewModel::startDeviceCodeLogin)
                             }
                             if (appearanceLoaded) RockNavigationChrome(modifier = Modifier.align(Alignment.BottomCenter), navController = navController, destinations = navigationDestinations, style = appearanceState.navigationBarStyle, animationStyle = appearanceState.animationStyle, reduceMotion = motionConfig.reduceMotion, animationSpeed = motionConfig.speed, lowPerformance = motionConfig.lowPerformance, profileBadgeCount = state.unreadNotificationCount, downloadsBadgeCount = pendingAppUpdateCount, activeDownloadCount = activeDownloadCount, compactOnScroll = navCompactState.value)
+                        }
+                        }
                         }
                     }
                 }

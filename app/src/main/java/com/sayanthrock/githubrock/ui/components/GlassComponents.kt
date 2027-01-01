@@ -107,14 +107,14 @@ fun GlassCard(
             )
     }
 
+    val resolvedBorder = rockSurfaceBorder()
+    val resolvedBorderColor = (resolvedBorder.brush as? SolidColor)?.value ?: scheme.outlineVariant
+    val hasRestingBorder = resolvedBorder.width > 0.dp && resolvedBorderColor.alpha > 0.01f
     val borderColor by animateColorAsState(
         targetValue = when {
             onClick != null && focused.value -> scheme.primary
             selected -> scheme.primary.copy(alpha = 0.85f)
-            // BorderStroke exposes a Brush, not a Color; rockSurfaceBorder
-            // always builds it from a solid colour.
-            else -> (rockSurfaceBorder().brush as? SolidColor)?.value
-                ?: scheme.outlineVariant
+            else -> resolvedBorderColor
         },
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else RockMotion.Fast),
         label = "glass card border",
@@ -122,8 +122,8 @@ fun GlassCard(
     val shadow by animateDpAsState(
         targetValue = when {
             liquid -> 0.dp
-            selected -> 5.dp
-            else -> 3.dp
+            selected -> 4.dp
+            else -> 0.dp
         },
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else RockMotion.Standard),
         label = "glass card shadow",
@@ -154,15 +154,13 @@ fun GlassCard(
             .rockPressScale(enabled = onClick != null && enabled, shape = shape),
         shape = shape,
         color = cardColor,
-        border = BorderStroke(
-            width = when {
-                onClick != null && focused.value -> if (isTv) 3.dp else 2.dp
-                selected -> 1.5.dp
-                liquid -> 1.2.dp
-                else -> 1.dp
-            },
-            color = borderColor,
-        ),
+        border = when {
+            onClick != null && focused.value -> BorderStroke(if (isTv) 3.dp else 2.dp, borderColor)
+            selected -> BorderStroke(1.5.dp, borderColor)
+            liquid -> BorderStroke(1.2.dp, borderColor)
+            hasRestingBorder -> BorderStroke(1.dp, borderColor)
+            else -> null
+        },
         tonalElevation = rockSurfaceTokens(RockSurfaceRole.Card).elevation,
         shadowElevation = shadow
     ) {
@@ -255,18 +253,19 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
     // White specular reads on dark glass; on light glass a surface-tinted
     // highlight keeps the edge visible without blowing out contrast.
     val specular = if (dark) Color.White else scheme.surfaceContainerHighest
+    val tiltState = com.sayanthrock.githubrock.ui.motion.LocalTiltSpecular.current
     return this.drawWithCache {
         val edgeBrush = Brush.verticalGradient(
             colors = listOf(
-                specular.copy(alpha = 0.55f * strength),
-                specular.copy(alpha = 0.10f * strength),
+                specular.copy(alpha = 0.58f * strength),
+                specular.copy(alpha = 0.12f * strength),
                 Color.Transparent,
-                scheme.primary.copy(alpha = 0.28f * strength),
+                scheme.primary.copy(alpha = 0.30f * strength),
             )
         )
         val topGlow = Brush.verticalGradient(
             colors = listOf(
-                specular.copy(alpha = 0.13f * strength),
+                specular.copy(alpha = 0.15f * strength),
                 Color.Transparent,
             )
         )
@@ -278,11 +277,18 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
                 is Outline.Generic -> addPath(outline.path)
             }
         }
-        val bloomCenter = Offset(size.width * 0.08f, 0f)
-        val bloomRadius = size.minDimension * 0.9f
+        val bloomCenter = Offset(
+            size.width * (0.5f + tiltState.x * 0.44f).coerceIn(0.02f, 0.98f),
+            size.height * (0.14f + tiltState.y * 0.28f).coerceIn(0f, 0.65f),
+        )
+        val bloomRadius = size.minDimension * 0.95f
         val bloomBrush = if (bloomRadius > 0f) {
             Brush.radialGradient(
-                colors = listOf(specular.copy(alpha = 0.16f * strength), Color.Transparent),
+                colors = listOf(
+                    specular.copy(alpha = (if (liquid) 0.26f else 0.16f) * strength),
+                    scheme.primary.copy(alpha = (if (liquid) 0.08f else 0.04f) * strength),
+                    Color.Transparent,
+                ),
                 center = bloomCenter,
                 radius = bloomRadius,
             )
@@ -302,8 +308,8 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
             if (size.width <= 0f || size.height <= 0f) return@onDrawWithContent
             clipPath(clip) {
                 // Top-edge light falloff.
-                drawRect(brush = topGlow, size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.22f))
-                // Corner specular bloom, top-left.
+                drawRect(brush = topGlow, size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.24f))
+                // Tilt-reactive specular bloom gliding across the glass pane.
                 if (bloomBrush != null) {
                     drawCircle(
                         brush = bloomBrush,

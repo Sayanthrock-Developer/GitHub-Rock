@@ -144,14 +144,30 @@ class FeedDataRepository @Inject constructor(
 @Singleton
 class BookmarkStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("github_rock_bookmarks", Context.MODE_PRIVATE)
-    fun isBookmarked(fullName: String): Boolean = fullName.lowercase() in all()
-    fun all(): Set<String> = prefs.getStringSet(KEY, emptySet()).orEmpty()
+    private val _bookmarks = kotlinx.coroutines.flow.MutableStateFlow(readAll())
+    val bookmarks: kotlinx.coroutines.flow.StateFlow<Set<String>> = _bookmarks
+
+    private fun readAll(): Set<String> = prefs.getStringSet(KEY, emptySet()).orEmpty().toSet()
+
+    fun isBookmarked(fullName: String): Boolean = fullName.lowercase() in _bookmarks.value
+    fun all(): Set<String> = readAll()
     fun toggle(fullName: String): Boolean {
         val key = fullName.lowercase()
-        val next = all().toMutableSet()
+        val next = readAll().toMutableSet()
         val added = if (key in next) { next.remove(key); false } else { next.add(key); true }
         prefs.edit().putStringSet(KEY, next).apply()
+        _bookmarks.value = next.toSet()
         return added
+    }
+    fun setBookmarked(fullName: String, bookmarked: Boolean): Boolean {
+        val key = fullName.lowercase()
+        val next = readAll().toMutableSet()
+        val changed = if (bookmarked) next.add(key) else next.remove(key)
+        if (changed) {
+            prefs.edit().putStringSet(KEY, next).apply()
+            _bookmarks.value = next.toSet()
+        }
+        return bookmarked
     }
     private companion object { const val KEY = "bookmarked_repositories" }
 }

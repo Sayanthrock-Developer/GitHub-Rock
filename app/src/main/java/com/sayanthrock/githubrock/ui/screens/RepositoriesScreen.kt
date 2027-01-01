@@ -110,6 +110,16 @@ import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.components.RockSegmentedBar
 import com.sayanthrock.githubrock.ui.components.StandardScreenPadding
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
+import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
+import com.sayanthrock.githubrock.ui.motion.RockHoldBookButton
+import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
+import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.tabular
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -179,9 +189,11 @@ fun RepositoriesScreen(
     endReached: Boolean = false,
     historyViewModel: RepositorySearchHistoryViewModel = hiltViewModel(),
     visibilityViewModel: RepositoryVisibilityViewModel = hiltViewModel(),
-    installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel()
+    installedAppsViewModel: RepositoryInstalledAppsViewModel = hiltViewModel(),
+    bookmarkViewModel: BookmarkActionViewModel = hiltViewModel()
 ) {
     val history by historyViewModel.history.collectAsStateWithLifecycle()
+    val bookmarks by bookmarkViewModel.bookmarks.collectAsStateWithLifecycle()
     val hiddenRepositories by visibilityViewModel.hiddenRepositories.collectAsStateWithLifecycle()
     val installedByRepo by installedAppsViewModel.installedByRepo.collectAsStateWithLifecycle()
     var showHiddenRepositories by rememberSaveable { mutableStateOf(false) }
@@ -351,26 +363,80 @@ fun RepositoriesScreen(
         if (nearEnd && !loadingMore && !endReached) onLoadMore()
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = StandardScreenPadding,
-        verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
-    ) {
-        item {
-            RockReveal(0) {
-                RepositoryChartsHeader(
-                    repositoryCount = visibleRepositories.size,
-                    creationEnabled = creationEnabled,
-                    activeFilterCount = activeFilterCount,
-                    onCreate = { showCreateRepository = true },
-                    onSearch = { searchFocusRequester.requestFocus() },
-                    onOpenFilters = { showFilters = true },
-                    hiddenCount = hiddenRepositories.size,
-                    onOpenHidden = { showHiddenRepositories = true }
-                )
-            }
-        }
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableFloatStateOf(0f) }
+    val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val scrollOffsetPx = {
+        if (listState.firstVisibleItemIndex > 0) 240f
+        else listState.firstVisibleItemScrollOffset.toFloat()
+    }
+
+    RockProgressiveBlurHeaderBox(
+        scrollOffsetPx = scrollOffsetPx,
+        headerContent = {
+            RockFloatingHeaderBar(
+                title = tr("Repositories"),
+                eyebrow = tr("REPOSITORY LIBRARY"),
+                subtitle = "${visibleRepositories.size} repositor${if (visibleRepositories.size == 1) "y" else "ies"}",
+                scrollOffsetPx = scrollOffsetPx,
+                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                trailing = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RepositoryRoundAction(
+                            icon = Icons.Default.Search,
+                            contentDescription = tr("Search repositories"),
+                            onClick = { searchFocusRequester.requestFocus() },
+                        )
+                        if (creationEnabled) {
+                            RepositoryRoundAction(
+                                icon = Icons.Default.Add,
+                                contentDescription = tr("Create repository"),
+                                onClick = { showCreateRepository = true },
+                            )
+                        }
+                        if (hiddenRepositories.isNotEmpty()) {
+                            RepositoryRoundAction(
+                                icon = Icons.Default.Close,
+                                contentDescription = tr("Manage hidden repositories"),
+                                onClick = { showHiddenRepositories = true },
+                            )
+                        }
+                        BadgedBox(
+                            badge = {
+                                if (activeFilterCount > 0) {
+                                    Badge { Text(activeFilterCount.toString()) }
+                                }
+                            }
+                        ) {
+                            RepositoryRoundAction(
+                                icon = Icons.Default.Tune,
+                                contentDescription = tr("Filter repositories"),
+                                primary = true,
+                                onClick = { showFilters = true },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        bodyContent = {
+            ProvideNoPlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .elasticOverscroll(Orientation.Vertical),
+                    contentPadding = PaddingValues(
+                        start = RockSpacing.screen,
+                        top = topHeaderPadding + RockSpacing.xs,
+                        end = RockSpacing.screen,
+                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
+                ) {
 
         item {
             RockReveal(1) {
@@ -492,6 +558,8 @@ fun RepositoriesScreen(
                     badge = badge,
                     currentLogin = connectedLogin,
                     installedStatus = normalizeRepoFullName(repository.fullName)?.let(installedByRepo::get),
+                    booked = repository.fullName.lowercase() in bookmarks,
+                    onToggleBook = { booked -> bookmarkViewModel.setBookmarked(repository.fullName, booked) },
                     onClick = { onOpen(repository) }
                 )
             }
@@ -515,7 +583,10 @@ fun RepositoriesScreen(
                 )
             }
         }
-    }
+                }
+            }
+        }
+    )
 
     if (showHiddenRepositories) {
         ModalBottomSheet(onDismissRequest = { showHiddenRepositories = false }) {
@@ -790,6 +861,8 @@ private fun RepositoryChartCard(
     badge: String?,
     currentLogin: String?,
     installedStatus: InstalledRepoAppStatus? = null,
+    booked: Boolean = false,
+    onToggleBook: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val platforms = remember(repository) { repositoryPlatforms(repository) }
@@ -915,6 +988,16 @@ private fun RepositoryChartCard(
                     RepositoryChartMetric(Icons.Default.Star, compactRepositoryCount(repository.stars))
                     RepositoryChartMetric(Icons.Default.CallSplit, compactRepositoryCount(repository.forks))
                     RepositoryChartMetric(Icons.Default.Schedule, relativeRepositoryTime(repository.updatedAt))
+                }
+                if (onToggleBook != null) {
+                    RockHoldBookButton(
+                        booked = booked,
+                        label = "Book",
+                        bookedLabel = "Booked",
+                        itemTitle = repository.name,
+                        onToggleBook = onToggleBook,
+                        onViewBooked = onClick,
+                    )
                 }
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(
@@ -1218,19 +1301,18 @@ private fun RepositoryFilterNavigationRow(
             .fillMaxWidth()
             .semantics { this.contentDescription = contentDescription },
         shape = RoundedCornerShape(RockRadius.lg),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(Modifier.size(42.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primary.copy(alpha = .13f)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+            Surface(Modifier.size(44.dp), shape = RoundedCornerShape(RockRadius.md), color = MaterialTheme.colorScheme.primaryContainer) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp)) }
             }
             Text(text = label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Surface(Modifier.size(34.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
+            Surface(Modifier.size(34.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) }
             }
         }

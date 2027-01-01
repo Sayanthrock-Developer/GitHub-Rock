@@ -6,14 +6,18 @@ option stays — only the visual language changes.
 
 ## Principles
 
-- **Material 3 Expressive structure, GitHub Primer colour roles.** Tonal
-  surface-container layers, larger friendly radii, generous spacing, one
-  blue accent (`#2F81F7` dark / `#0969DA` light) plus the user's selected
-  accent/dynamic colour. Accent means interactive or selected.
-- **Tonal separation, soft edges.** Cards sit on `surfaceContainerLow`,
-  controls on `surfaceContainer`, elevated/navigation on
+- **2027 Material 3 Expressive (default) with Cobalt/Violet/Mint tonal roles.**
+  Rich indigo-tinted `surfaceContainer` hierarchy (`#0E0F18` dark / `#F4F4FF` light),
+  vibrant cobalt primary (`#96B8FF` dark / `#2D5BFF` light), iris/violet secondary,
+  and mint-emerald tertiary — plus dynamic wallpaper colour when enabled.
+  GitHub Primer styling stays selectable under **Appearance → Design style → GitHub**.
+- **Borderless tonal separation & organic silhouettes.** Cards sit borderless on
+  `surfaceContainerLow`, controls on `surfaceContainer`, elevated/navigation on
   `surfaceContainerHigh`, sheets on `surfaceContainerLow`, code on
-  `surfaceContainerLowest`, with a soft 1 dp `outlineVariant` edge.
+  `surfaceContainerLowest`. Featured avatars/badges use scalloped organic shapes
+  (`M3OrganicShape`), grouped lists use outer `28 dp` / inner `6 dp` corners
+  (`m3GroupedItemShape`), and determinate progress bars use animated waves
+  (`M3ExpressiveWavyProgress`).
 - **Transparent iOS-style navigation bar** stays: only the capsule itself,
   content scrolls under it, no full background band, and the last item on
   every screen stays fully visible above it.
@@ -67,3 +71,39 @@ surfaces, compact radii, green primary actions, blue secondary links and
 matching code colours in light and dark mode. It removes no option; choosing
 another design style restores that style's surface, shape and background
 choices.
+
+## 2027 Material 3 Expressive motion & optics
+
+Implemented in `ui/motion/FluidDesignMath.kt` and `ui/motion/FluidMotionPrimitives.kt`,
+and applied across **Home**, **Repositories**, **Builds**, **Downloads**,
+**Profile**, **Settings**, and **Explore** (honouring `reduceMotion` and
+`lowPerformance`):
+
+1. **Clear glass lens tab pill** — `PremiumBottomBar` / `PremiumNavItem` slide a
+   refractive crystal lens that magnifies, lifts, and bends icons optically as
+   it glides across them (`FluidDesignMath.lensTransformForItem`).
+2. **Progressive 0→20 px top-edge header blur** — `RockProgressiveBlurHeaderBox`
+   and `RockFloatingHeaderBar` blur scrolled content strongest near the top
+   edge using Compose `GraphicsLayer` + `RenderEffect` on API 31+ with a
+   multi-stop frosted gradient fallback on API 29–30.
+3. **Morphing search dock** — tapping the circular Search button shrinks the
+   tab bar to one active-tab pill while morphing the button into an inline
+   glass search bar with an origin-growing OS picker.
+4. **Flick-velocity carousel snap** — `rememberVelocitySnapFlingBehavior` uses
+   release speed to pick which card `HomeFeaturedCarousel` lands on.
+5. **Half-speed elastic overscroll** — `Modifier.elasticOverscroll` drags at
+   0.5× speed past the edge with asymptotic damping and springs back on release.
+6. **Tilt-reactive glass highlights** — `ProvideTiltSpecular` publishes a
+   single lifecycle-aware gravity/accelerometer vector via `LocalTiltSpecular`,
+   shifting specular blooms on `GlassCard`, the tab lens, switch knobs, and
+   the live island.
+7. **Origin-growing menus** — `RockOriginMenu` / `RockOriginMenuItem` grow
+   directly out of the tapped button's `TransformOrigin` and close back into it.
+8. **Droplet switch knob** — `RockDropSwitch` squashes and stretches its knob
+   like a liquid drop proportional to slide velocity.
+9. **1-second hold-to-book button** — `RockHoldBookButton` fills over 1 s while
+   held (persisted via `BookmarkStore`); releasing early drains proportionally.
+10. **Dynamic live island** — `ProvideLiveIsland` / `RockLiveIsland` grows from
+    a top safe-edge pill into a live card after booking or actions, then
+    shrinks smoothly back.
+
