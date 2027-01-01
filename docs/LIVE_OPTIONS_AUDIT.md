@@ -28,7 +28,7 @@ website-only where the GitHub API allows; state honest limits.
 
 ## Next live fixes, one by one
 
-Issue dependencies, star lists, community health, issue forms,
+Issue dependencies, community health, issue forms,
 label/milestone CRUD, Actions cache/variables/environments, organisation
 teams, download resume + SHA-256, home widgets, trending/topics.
 Each as its own draft PR with tests; phone test is the verdict.
