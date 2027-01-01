@@ -58,3 +58,12 @@ preset scales the whole scale together; no option is removed.
 - Buttons/chips/dialogs/sheets share the expressive radius scale;
   selected = `primaryContainer`.
 - While scrolling, only the navigation bar stays; search returns on stop.
+
+## GitHub theme
+
+Appearance > Design style > **GitHub** applies Primer product principles in
+GitHub Rock's own implementation: flat neutral canvas, bordered solid
+surfaces, compact radii, green primary actions, blue secondary links and
+matching code colours in light and dark mode. It removes no option; choosing
+another design style restores that style's surface, shape and background
+choices.
