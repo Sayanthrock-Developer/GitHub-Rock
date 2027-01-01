@@ -161,9 +161,25 @@ class TrackedAppsViewModel @Inject constructor(
         viewModelScope.launch { runCatching { refreshInstalledVersions() } }
     }
 
+    /**
+     * Link-form attempt state. Kept separate from [message] so a failure
+     * stays on the form with the entered link intact and an enabled Retry,
+     * instead of a one-off dialog over a cleared, greyed-out form.
+     */
+    private val _linkAttempt = MutableStateFlow(LinkAttemptState())
+    val linkAttempt = _linkAttempt.asStateFlow()
+
     fun addRepository(url: String, packageName: String, installedVersion: String) {
+        if (_linkAttempt.value.running) return
+        _linkAttempt.value = LinkAttemptState(
+            running = true,
+            attemptedUrl = url,
+            attemptedPackageName = packageName,
+            attemptedInstalledVersion = installedVersion
+        )
         viewModelScope.launch {
-            runCatching {
+            var linked = false
+            try {
                 val app = updates.addRepository(url)
                 if (packageName.isNotBlank()) {
                     val pkg = packageName.trim()
@@ -174,10 +190,43 @@ class TrackedAppsViewModel @Inject constructor(
                         info?.second
                     )
                 }
+                // The source is saved from here on: a release-check failure
+                // (network, rate limit, no release yet) is not a link
+                // failure and must not be reported as an invalid link.
+                linked = true
+                _linkAttempt.value = _linkAttempt.value.copy(linked = true)
                 updates.checkForUpdate(app.id)
-            }.onSuccess { _message.value = "App source added and checked." }
-                .onFailure { _message.value = it.message ?: "Could not add this app source." }
+                _linkAttempt.value = _linkAttempt.value.copy(
+                    running = false, error = null, failureKind = null, succeededUrl = url
+                )
+                _message.value = "App source added and checked."
+            } catch (cancelled: CancellationException) {
+                _linkAttempt.value = _linkAttempt.value.copy(running = false)
+                throw cancelled
+            } catch (error: Exception) {
+                val (kind, text) = LinkFailureClassifier.classify(error, linked)
+                _linkAttempt.value = _linkAttempt.value.copy(
+                    running = false, error = text, failureKind = kind, linked = linked
+                )
+            }
         }
+    }
+
+    /** Re-run the exact failed attempt: same link, same selected app. */
+    fun retryLink() {
+        val attempt = _linkAttempt.value
+        if (!attempt.retryEnabled) return
+        addRepository(
+            attempt.attemptedUrl,
+            attempt.attemptedPackageName,
+            attempt.attemptedInstalledVersion
+        )
+    }
+
+    /** Editing the link clears the old failure; the form stays usable. */
+    fun clearLinkError() {
+        if (_linkAttempt.value.running) return
+        _linkAttempt.value = _linkAttempt.value.copy(error = null, failureKind = null)
     }
 
     fun check(app: TrackedAppEntity) {
