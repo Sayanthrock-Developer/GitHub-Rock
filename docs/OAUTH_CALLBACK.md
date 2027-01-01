@@ -139,3 +139,23 @@ Checked against GitHub's "Authorizing OAuth apps" documentation:
   includes `public_repo`/`security_events`) and reports missing scopes so
   reduced functionality can be explained and re-requested. PAT validation
   already reads the `X-OAuth-Scopes` header from `GET /user`.
+
+### Behaviour notes (studied from other GitHub clients, own implementation)
+
+- One clear primary option: **Continue with GitHub** opens GitHub's own
+  authorize page; approval happens on github.com, never by typing a
+  GitHub password into the app, and the result returns to the app
+  automatically (redirect for the browser routes, automatic polling for
+  the one-time-code route).
+- Cancellation and errors are shown once, honestly, with a retry path;
+  a cancelled browser sign-in must not loop or stick on resume.
+- Account chooser: the backend PKCE route sends
+  `prompt=select_account`, so GitHub shows its account chooser. The
+  Firebase route cannot force that parameter (GitHub's authorize
+  endpoint does not accept OIDC prompt parameters through Firebase);
+  there GitHub shows the signed-in account and its own
+  use-a-different-account option when available.
+- A personal access token stays available for users who want to choose
+  exactly which permissions the app receives, and organizations may
+  still restrict third-party apps until an organization owner approves
+  access. Tokens stay in encrypted on-device storage.

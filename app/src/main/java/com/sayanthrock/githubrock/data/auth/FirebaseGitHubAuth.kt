@@ -66,6 +66,32 @@ object FirebaseGitHubAuthConfig {
 }
 
 /**
+ * Guards one pending browser sign-in result against duplicate delivery.
+ * The same pending task is delivered at most once, even across repeated
+ * activity resumes after it completes, so a cancelled or failed sign-in
+ * is reported once honestly instead of looping on every resume.
+ */
+internal class PendingDeliveryGuard {
+    private val inFlight = AtomicBoolean(false)
+    @Volatile private var lastClaimed: Any? = null
+
+    fun tryClaim(token: Any): Boolean {
+        if (lastClaimed === token) return false
+        if (!inFlight.compareAndSet(false, true)) return false
+        if (lastClaimed === token) {
+            inFlight.set(false)
+            return false
+        }
+        lastClaimed = token
+        return true
+    }
+
+    fun release() {
+        inFlight.set(false)
+    }
+}
+
+/**
  * Launches Firebase Authentication's browser-based GitHub OAuth flow and
  * hands the resulting GitHub OAuth access token back to GitHub Rock's
  * encrypted [com.sayanthrock.githubrock.core.security.TokenStore].
@@ -77,11 +103,7 @@ object FirebaseGitHubAuthClient {
         GITHUB_OAUTH_SCOPES.split(' ').filter { it.isNotBlank() }
 
     private const val AUTH_APP_NAME = "github-rock-auth"
-    private val pendingDeliveryInFlight = AtomicBoolean(false)
-
-    /** First caller wins; duplicate resume/start deliveries are ignored. */
-    internal fun tryClaimPendingDelivery(flag: AtomicBoolean): Boolean =
-        flag.compareAndSet(false, true)
+    private val pendingDeliveryGuard = PendingDeliveryGuard()
 
     fun ensureAuth(context: Context): FirebaseAuth? {
         if (!FirebaseGitHubAuthConfig.isConfigured) return null
@@ -130,15 +152,15 @@ object FirebaseGitHubAuthClient {
     ): Boolean {
         val auth = ensureAuth(activity) ?: return false
         val pending = auth.pendingAuthResult ?: return false
-        if (!tryClaimPendingDelivery(pendingDeliveryInFlight)) return true
-        pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
+        if (!pendingDeliveryGuard.tryClaim(pending)) return true
+        pending.addOnCompleteListener { pendingDeliveryGuard.release() }
         pending
             .addOnSuccessListener { result ->
-                pendingDeliveryInFlight.set(false)
+                pendingDeliveryGuard.release()
                 deliverAuthResult(auth, result, onSuccess, onError)
             }
             .addOnFailureListener { error ->
-                pendingDeliveryInFlight.set(false)
+                pendingDeliveryGuard.release()
                 onError(formatErrorMessage(error, activity))
             }
         return true
@@ -156,15 +178,15 @@ object FirebaseGitHubAuthClient {
         }
         val pending = auth.pendingAuthResult
         if (pending != null) {
-            if (tryClaimPendingDelivery(pendingDeliveryInFlight)) {
-                pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
+            if (pendingDeliveryGuard.tryClaim(pending)) {
+                pending.addOnCompleteListener { pendingDeliveryGuard.release() }
                 pending
                     .addOnSuccessListener { result ->
-                        pendingDeliveryInFlight.set(false)
+                        pendingDeliveryGuard.release()
                         deliverAuthResult(auth, result, onSuccess, onError)
                     }
                     .addOnFailureListener { error ->
-                        pendingDeliveryInFlight.set(false)
+                        pendingDeliveryGuard.release()
                         onError(formatErrorMessage(error, activity))
                     }
             }

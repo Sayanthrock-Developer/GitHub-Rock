@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicBoolean
 
 class FirebaseGitHubAuthTest {
     @Test
@@ -36,12 +35,19 @@ class FirebaseGitHubAuthTest {
     }
 
     @Test
-    fun `pending delivery claim allows only first caller until reset`() {
-        val flag = AtomicBoolean(false)
-        assertTrue(FirebaseGitHubAuthClient.tryClaimPendingDelivery(flag))
-        assertFalse(FirebaseGitHubAuthClient.tryClaimPendingDelivery(flag))
-        flag.set(false)
-        assertTrue(FirebaseGitHubAuthClient.tryClaimPendingDelivery(flag))
+    fun `pending delivery guard delivers same result only once`() {
+        val guard = PendingDeliveryGuard()
+        val first = Any()
+        val second = Any()
+        assertTrue(guard.tryClaim(first))
+        // Duplicate resume while in flight, and after completion, is ignored
+        // so cancel/error is shown once instead of looping.
+        assertFalse(guard.tryClaim(first))
+        assertFalse(guard.tryClaim(second))
+        guard.release()
+        assertFalse(guard.tryClaim(first))
+        // A genuinely new sign-in attempt can still be delivered.
+        assertTrue(guard.tryClaim(second))
     }
 
     @Test(expected = IllegalArgumentException::class)
