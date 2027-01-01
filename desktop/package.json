@@ -1,0 +1,13 @@
+{
+  "name": "github-rock-companion",
+  "version": "0.4.7",
+  "private": true,
+  "description": "GitHub-Rock companion for Windows, Linux, macOS and iOS (Tauri)",
+  "scripts": {
+    "tauri": "tauri",
+    "generate-icons": "node scripts/generate-icons.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

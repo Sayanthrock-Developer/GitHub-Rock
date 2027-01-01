@@ -1,0 +1,1 @@
+Placeholder. Run: node desktop/scripts/generate-icons.mjs (runs automatically before every Tauri build) to generate the real binary icon.

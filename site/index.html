@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GitHub-Rock</title>
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GitHub-Rock">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0d1117;color:#e6edf3}
+header{padding:20px 16px 8px;max-width:900px;margin:auto}h1{margin:0;font-size:28px}.sub{color:#9da7b3;margin:6px 0 0}
+main{max-width:900px;margin:auto;padding:16px}form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px;padding:14px;border-radius:14px;border:1px solid #30363d;background:#161b22;color:inherit;font-size:16px}
+button{padding:12px 16px;border:0;border-radius:14px;background:#0969da;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+button.alt{background:#21262d;border:1px solid #30363d;color:#e6edf3}button.danger{background:#b62324}
+#install{display:none;margin:12px 0;width:100%;background:#238636}.hint{color:#9da7b3;font-size:14px;line-height:1.5}
+.card{display:block;text-decoration:none;color:inherit;background:#161b22;border:1px solid #30363d;border-radius:16px;padding:16px;margin:12px 0}
+.name{font-weight:700;font-size:18px;color:#58a6ff;word-break:break-word}.desc{color:#c9d1d9;margin:8px 0}.meta{color:#9da7b3;font-size:14px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0}nav button{white-space:nowrap;background:#21262d;border:1px solid #30363d;color:#e6edf3}
+nav button.on{background:#0969da;color:#fff}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.warn{background:#3d2e00;border:1px solid #9e6a03;border-radius:14px;padding:12px}
+a{color:#58a6ff}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #30363d;text-align:left;word-break:break-word}
+</style>
+</head>
+<body>
+<header><h1>GitHub-Rock</h1><p class="sub">Search, sign in, and use your GitHub account on Android, iPhone, Windows, Linux and Mac.</p></header>
+<main>
+<button id="install" type="button" data-ga-event="install_app_click">Install GitHub-Rock</button>
+<p class="hint" id="installHelp"></p>
+<section class="card" id="accountBox"></section>
+<nav id="tabs"></nav>
+<p class="hint" id="status">Public mode: search works without sign-in.</p>
+<div id="view"></div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

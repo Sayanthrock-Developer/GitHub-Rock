@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GitHub-Rock",
+  "version": "0.4.7",
+  "identifier": "com.sayanthrock.githubrock.companion",
+  "build": {
+    "frontendDist": "../../site",
+    "beforeBuildCommand": "node scripts/generate-icons.mjs"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "GitHub-Rock",
+        "width": 1100,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.github.com; font-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "GitHub-Rock for Windows, Linux, macOS and iOS",
+    "longDescription": "Search repositories, sign in with your own GitHub token, read files, follow people and their repositories, check notifications, issues, pull requests, Actions and release downloads. Android-only options such as APK installing stay in the native Android app.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": { "minimumSystemVersion": "11.0" },
+    "iOS": { "minimumSystemVersion": "15.0" }
+  }
+}
