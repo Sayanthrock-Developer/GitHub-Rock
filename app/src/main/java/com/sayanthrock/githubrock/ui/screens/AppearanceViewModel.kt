@@ -52,7 +52,7 @@ class AppearanceViewModel @Inject constructor(
         catch (_: Exception) { /* keep the screen alive; value stays unchanged */ }
     }
 
-    val state: StateFlow<AppearancePreferences> = preferences.appearance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppearancePreferences())
+    val state: StateFlow<AppearancePreferences> = preferences.appearance.stateIn(viewModelScope, SharingStarted.Eagerly, AppearancePreferences())
     val forgeHosts: StateFlow<Set<String>> = preferences.forgeHosts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
     val downloadsWifiOnly: StateFlow<Boolean> = preferences.downloadsWifiOnly.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val downloadsSaveToPublicFolder: StateFlow<Boolean> = preferences.downloadsSaveToPublicFolder.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -117,7 +117,7 @@ class AppearanceViewModel @Inject constructor(
     /** True once the stored appearance (incl. start tab) has actually loaded. */
     val appearanceLoaded: StateFlow<Boolean> = preferences.appearance
         .map { true }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     fun resetNavigation() = launchSafe { preferences.resetNavigation() }
     fun setDynamicColor(enabled: Boolean) = launchSafe { preferences.setDynamicColor(enabled) }
     fun setTrueBlack(enabled: Boolean) = launchSafe { preferences.setTrueBlack(enabled) }
