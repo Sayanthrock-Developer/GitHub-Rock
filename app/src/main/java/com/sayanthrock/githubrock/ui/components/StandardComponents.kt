@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,7 +29,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -40,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -94,6 +100,7 @@ fun rockTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
 private fun rockStateMillis(baseMillis: Int = RockMotion.Fast): Int =
     if (LocalReduceMotion.current || LocalRockMotion.current.reduceMotion) 0 else baseMillis
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StandardScreenHeader(
     title: String,
@@ -110,8 +117,7 @@ fun StandardScreenHeader(
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -127,6 +133,7 @@ fun StandardScreenHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StandardSectionHeader(
     title: String,
@@ -149,8 +156,7 @@ fun StandardSectionHeader(
         Text(
             title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -372,6 +378,7 @@ fun RockEyebrowLabel(
 }
 
 /** Expressive screen header with optional tonal back pill, eyebrow tag, and trailing action. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RockScreenHeroHeader(
     title: String,
@@ -414,8 +421,7 @@ fun RockScreenHeroHeader(
             eyebrow?.let { RockEyebrowLabel(it) }
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineLargeEmphasized,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -620,7 +626,15 @@ fun RockFilterPill(
     )
 }
 
-/** Connected segmented pill switcher for 2-4 mutually exclusive modes. */
+/**
+ * Connected Material 3 Expressive button group for 2-4 mutually exclusive
+ * modes. The official ButtonGroup/ToggleButton pair provides connected
+ * leading/middle/trailing shapes, checked shape morphing, pressed-width
+ * animation and an overflow menu on narrow screens or large font scales.
+ * The public API and selection behaviour are unchanged: tapping the already
+ * selected option keeps it selected, and every option stays reachable.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> RockSegmentedBar(
     options: List<T>,
@@ -629,84 +643,71 @@ fun <T> RockSegmentedBar(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RockRadius.lg),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    if (options.isEmpty()) return
+    val labels = options.map { labelFor(it) }
+    val reduceMotion = LocalReduceMotion.current || LocalRockMotion.current.reduceMotion
+    val interactionSources = remember(options.size) {
+        List(options.size) { MutableInteractionSource() }
+    }
+    ButtonGroup(
+        overflowIndicator = { menuState ->
+            ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
+        },
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).selectableGroup(),
+        expandedRatio = if (reduceMotion) 0f else ButtonGroupDefaults.ExpandedRatio,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            options.forEach { option ->
-                key(option) {
-                    val isSelected = option == selected
-                    val stateMillis = rockStateMillis(RockMotion.Standard)
-                    val containerColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            Color.Transparent
+        options.forEachIndexed { index, option ->
+            val isSelected = option == selected
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = isSelected,
+                        onCheckedChange = { checked ->
+                            if (checked) onSelect(option)
                         },
-                        animationSpec = tween(stateMillis),
-                        label = "segmented container",
-                    )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        shapes = when {
+                            options.size == 1 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            index == options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
-                        animationSpec = tween(stateMillis),
-                        label = "segmented content",
-                    )
-                    val segmentScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0.97f,
-                        animationSpec = tween(stateMillis),
-                        label = "segmented scale",
-                    )
-                    Surface(
+                        interactionSource = interactionSources[index],
+                        contentPadding = PaddingValues(horizontal = RockSpacing.xs, vertical = RockSpacing.sm),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
-                            .graphicsLayer {
-                                scaleX = segmentScale
-                                scaleY = segmentScale
-                            }
-                            .clip(RoundedCornerShape(RockRadius.md))
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.Tab,
-                                onClick = { onSelect(option) }
-                            )
-                            .rockPressScale(
-                                pressedScale = 0.94f,
-                                shape = RoundedCornerShape(RockRadius.md),
-                                highlightColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary
+                            .then(
+                                if (reduceMotion) {
+                                    Modifier
                                 } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                            ),
-                        shape = RoundedCornerShape(RockRadius.md),
-                        color = containerColor,
-                        contentColor = contentColor,
-                        shadowElevation = if (isSelected) 3.dp else 0.dp
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs)) {
-                            Text(
-                                text = labelFor(option),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                    Modifier.animateWidth(interactionSources[index])
+                                }
                             )
-                        }
+                    ) {
+                        Text(
+                            text = labels[index],
+                            style = if (isSelected) {
+                                MaterialTheme.typography.labelLargeEmphasized
+                            } else {
+                                MaterialTheme.typography.labelLarge
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        text = { Text(labels[index], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        onClick = {
+                            onSelect(option)
+                            menuState.dismiss()
+                        },
+                        interactionSource = interactionSources[index]
+                    )
                 }
-            }
+            )
         }
     }
 }

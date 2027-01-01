@@ -6,6 +6,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -444,6 +446,7 @@ private fun DisplaySize.scale() = when (this) { DisplaySize.Small -> .90f; Displ
 internal fun Float.safeFinite(default: Float, min: Float, max: Float): Float = if (isFinite()) coerceIn(min, max) else default
 private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.Default -> 1f; FontSize.Large -> 1.14f }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Off, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Plain, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -532,6 +535,13 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     }
     val resolvedCodeColors = remember(codeColorStyle, darkTheme, gitHubTheme) { codeColors(if (gitHubTheme) CodeColorStyle.GitHub else codeColorStyle, darkTheme) }
     val typography = remember(fontFamily, fontWeight) { rockTypography(fontFamily, fontWeight) }
+    // Official Material 3 Expressive spring physics for built-in components.
+    // Reduce Motion and the calmer GitHub (Primer) style use the standard
+    // scheme; custom Rock motion keeps honouring its own reduce-motion and
+    // low-performance switches.
+    val motionScheme = remember(reduceMotion, gitHubTheme) {
+        if (reduceMotion || gitHubTheme) MotionScheme.standard() else MotionScheme.expressive()
+    }
     val shapes = remember(safeShapeScale) { shapesFor(safeShapeScale) }
     CompositionLocalProvider(
         // Plain Compose Text defaults to LocalContentColor. Without a root value,
@@ -559,7 +569,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalDensity provides density,
         LocalTextSelectionColors provides selectionColors
     ) {
-        MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes) {
+        MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, motionScheme = motionScheme) {
             RockDisplayBackground(
                 style = if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
                 glowAnimated = if (gitHubTheme) false else glowAnimated,
