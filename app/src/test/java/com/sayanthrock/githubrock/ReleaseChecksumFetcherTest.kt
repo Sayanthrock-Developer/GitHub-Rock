@@ -66,4 +66,27 @@ class ReleaseChecksumFetcherTest {
 
         assertFalse(ChecksumVerifier.matches(actual, incorrect))
     }
+
+    @Test
+    fun bsdChecksumEntry_isParsedForZipAsset() {
+        val sha = "a".repeat(64)
+        server.enqueue(MockResponse().setResponseCode(200).setBody("SHA256 (source.zip) = $sha\n"))
+        assertEquals(sha, ReleaseChecksumFetcher.tryFetch(client, server.url("/checksums").toString(), "source.zip"))
+    }
+
+    @Test
+    fun bareDigestFile_isParsedAsSoleEntry() {
+        val sha = "b".repeat(64)
+        server.enqueue(MockResponse().setResponseCode(200).setBody("$sha\n"))
+        assertEquals(sha, ReleaseChecksumFetcher.tryFetch(client, server.url("/checksums").toString(), "archive.tar.gz"))
+    }
+
+    @Test
+    fun multipleEntriesWithoutTarget_areNotGuessed() {
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("${"c".repeat(64)}  other.zip\n${"d".repeat(64)}  another.zip\n")
+        )
+        assertNull(ReleaseChecksumFetcher.tryFetch(client, server.url("/checksums").toString(), "source.zip"))
+    }
 }

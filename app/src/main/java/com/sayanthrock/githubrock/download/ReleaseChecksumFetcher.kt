@@ -30,8 +30,21 @@ internal object ReleaseChecksumFetcher {
         val normalizedTarget = targetName.trim()
         val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val entries = lines.mapNotNull { line ->
-            val match = Regex("^([A-Fa-f0-9]{64})\\s+(?:\\*|)(.+)$").matchEntire(line) ?: return@mapNotNull null
-            match.groupValues[1].lowercase() to match.groupValues[2].trim().removePrefix("*")
+            // GNU format: <digest>  [*]filename
+            Regex("^([A-Fa-f0-9]{64})\\s+(?:\\*|)(.+)$").matchEntire(line)?.let { match ->
+                return@mapNotNull match.groupValues[1].lowercase() to
+                    match.groupValues[2].trim().removePrefix("*")
+            }
+            // BSD format: SHA256 (filename) = <digest>
+            Regex("(?i)^SHA-?256\\s*\\((.+?)\\)\\s*=\\s*([A-Fa-f0-9]{64})$").matchEntire(line)?.let { match ->
+                return@mapNotNull match.groupValues[2].lowercase() to match.groupValues[1].trim()
+            }
+            // Bare digest file: a single <digest> line with no filename. It
+            // is only trusted below when it is the sole entry.
+            Regex("^([A-Fa-f0-9]{64})$").matchEntire(line)?.let { match ->
+                return@mapNotNull match.groupValues[1].lowercase() to ""
+            }
+            null
         }.toList()
         entries.firstOrNull { it.second == normalizedTarget || it.second.substringAfterLast('/') == normalizedTarget }?.let { return it.first }
         return if (entries.size == 1) entries.first().first else null
