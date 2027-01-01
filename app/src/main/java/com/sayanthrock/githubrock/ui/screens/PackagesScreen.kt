@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -45,6 +44,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
+import com.sayanthrock.githubrock.ui.components.RockSkeletonList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -538,7 +539,7 @@ fun PackagesScreen(
                         )
                     }
                     if (state.versionsLoading) {
-                        item { CircularProgressIndicator() }
+                        item { RockSkeletonList(label = tr("Loading versions...")) }
                     } else if (state.versions.isEmpty() && state.error == null) {
                         item {
                             Text(
@@ -618,7 +619,7 @@ fun PackagesScreen(
                         }
                     }
                     if (state.loading) {
-                        item { CircularProgressIndicator() }
+                        item { RockSkeletonList(label = tr("Loading packages...")) }
                     } else if (visible.isEmpty() && state.error == null) {
                         item {
                             Text(
@@ -736,7 +737,7 @@ private fun PackageVersionDetailContent(
             "${pkg.name} · ${pkg.packageType}",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (loading) CircularProgressIndicator()
+        if (loading) AppLoadingIndicator(compact = true)
         val rows = listOfNotNull(
             "Version ID ${version.id}",
             version.tags.takeIf { it.isNotEmpty() }

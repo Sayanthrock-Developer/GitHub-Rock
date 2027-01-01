@@ -367,9 +367,22 @@ private fun DownloadProgressDetails(item: DownloadEntity) {
     }
 }
 
+/** Clear download stage, komi-store style: waiting, downloading, paused, verifying. */
+internal fun downloadStageLabel(status: String): String = when (status) {
+    "queued" -> "Waiting to download"
+    "downloading" -> "Downloading"
+    "paused" -> "Paused"
+    "verifying" -> "Verifying"
+    "retrying" -> "Retrying"
+    "completed", "installable" -> "Downloaded"
+    "failed" -> "Failed"
+    "cancelled" -> "Cancelled"
+    else -> "Downloading"
+}
+
 internal fun downloadProgressText(item: DownloadEntity): String {
     val downloaded = item.downloadedBytes.coerceAtLeast(0L)
-    val parts = mutableListOf<String>()
+    val parts = mutableListOf(downloadStageLabel(item.status))
     if (item.totalBytes > 0L) {
         parts += "${downloadProgressPercent(item)}%"
         parts += "${formatDownloadBytes(downloaded)} of ${formatDownloadBytes(item.totalBytes)}"
