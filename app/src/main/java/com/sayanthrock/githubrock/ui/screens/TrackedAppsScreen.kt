@@ -763,6 +763,7 @@ fun TrackedAppsScreen(
                         onUnignorePermanently = { viewModel.unignorePermanently(app) },
                         onRemove = { viewModel.remove(app) },
                         onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                        onAddAnotherApp = { pattern -> viewModel.addAnotherApp(app, pattern) },
                         onSetPinnedVariant = { pinned -> viewModel.setPinnedVariant(app, pinned) },
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
@@ -826,6 +827,7 @@ fun TrackedAppsScreen(
                         onUnignorePermanently = { viewModel.unignorePermanently(app) },
                         onRemove = { viewModel.remove(app) },
                         onSetChannel = { pre, pattern -> viewModel.setUpdateChannel(app, pre, pattern) },
+                        onAddAnotherApp = { pattern -> viewModel.addAnotherApp(app, pattern) },
                         onSetPinnedVariant = { pinned -> viewModel.setPinnedVariant(app, pinned) },
                         onSetChecksEnabled = { enabled -> viewModel.setChecksEnabled(app, enabled) },
                         onOlderVersions = { viewModel.loadOlderVersions(app) },
@@ -978,6 +980,7 @@ private fun TrackedAppCard(
     onOpen: () -> Unit,
     onUninstall: () -> Unit,
     onSetChannel: (Boolean, String?) -> Unit = { _, _ -> },
+    onAddAnotherApp: (String) -> Unit = {},
     onSetPinnedVariant: (Boolean) -> Unit = {},
     onSetChecksEnabled: (Boolean) -> Unit = {},
     onOlderVersions: () -> Unit = {},
@@ -991,6 +994,8 @@ private fun TrackedAppCard(
         if (result !is ExternalActionResult.Started) externalPrompt = result
     }
     var showAssetFilter by remember { mutableStateOf(false) }
+    var showAddAnotherApp by remember { mutableStateOf(false) }
+    var anotherAppFilterText by remember(app.id) { mutableStateOf("") }
     var assetFilterText by remember(app.id, app.assetPattern) { mutableStateOf(app.assetPattern.orEmpty()) }
     val appLabel = remember(app.packageName, app.repository) {
         app.packageName?.let { pkg ->
@@ -1044,6 +1049,37 @@ private fun TrackedAppCard(
             }
         )
     }
+    if (showAddAnotherApp) {
+        AlertDialog(
+            onDismissRequest = { showAddAnotherApp = false },
+            title = { Text("Add another app") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${app.repository} may publish more than one app. Enter the APK file filter for the other app, for example photos or *photos*.apk. It is tracked and updated separately from this app.")
+                    OutlinedTextField(
+                        value = anotherAppFilterText,
+                        onValueChange = { anotherAppFilterText = it },
+                        label = { Text("APK file filter") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = anotherAppFilterText.isNotBlank(),
+                    onClick = {
+                        showAddAnotherApp = false
+                        onAddAnotherApp(anotherAppFilterText.trim())
+                        anotherAppFilterText = ""
+                    }
+                ) { Text("Add and check") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddAnotherApp = false }) { Text("Cancel") }
+            }
+        )
+    }
     ExternalActionPrompt(externalPrompt) { externalPrompt = null }
     val clipboard = LocalClipboardManager.current
     // MIUI/HyperOS app-row style: one soft translucent card per app, a large
@@ -1065,7 +1101,7 @@ private fun TrackedAppCard(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(appLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(app.packageName ?: "${app.owner} · ${app.repository}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(app.packageName ?: "${app.owner} · ${app.repository}" + (app.assetPattern?.takeIf(String::isNotBlank)?.let { " · APK filter: $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "Version " + (app.installedVersionName?.takeIf(String::isNotBlank) ?: "not linked") +
                             (app.latestVersionName?.takeIf(String::isNotBlank)?.let { " → $it" } ?: ""),
@@ -1127,6 +1163,7 @@ private fun TrackedAppCard(
                                 onClick = { showCardMenu = false; onSetPinnedVariant(false) }
                             )
                         }
+                        DropdownMenuItem(text = { Text("Add another app from this repository…") }, onClick = { showCardMenu = false; showAddAnotherApp = true })
                         DropdownMenuItem(text = { Text("All versions (Stable / Beta)…") }, onClick = { showCardMenu = false; onOlderVersions() })
                         if (!app.installedVersionName.isNullOrBlank() && !app.packageName.isNullOrBlank()) {
                             DropdownMenuItem(text = { Text("Downgrade…") }, onClick = { showCardMenu = false; onDowngrade() })

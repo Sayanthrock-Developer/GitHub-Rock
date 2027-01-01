@@ -180,6 +180,22 @@ class TrackedAppsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Track another app from the same repository as [app], picked out by
+     * its APK file filter, then check it for updates right away.
+     */
+    fun addAnotherApp(app: TrackedAppEntity, assetPattern: String) {
+        viewModelScope.launch {
+            runCatching {
+                val added = updates.addAnotherAppFromRepository(app, assetPattern)
+                updates.checkForUpdate(added.id)
+                added
+            }.onSuccess {
+                _message.value = "App from ${app.repository} is tracked and checked."
+            }.onFailure { _message.value = it.message ?: "Could not add another app from this repository." }
+        }
+    }
+
     fun check(app: TrackedAppEntity) {
         viewModelScope.launch {
             _busyIds.value = _busyIds.value + app.id
