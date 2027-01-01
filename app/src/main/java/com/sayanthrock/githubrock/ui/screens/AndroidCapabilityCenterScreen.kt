@@ -55,6 +55,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sayanthrock.githubrock.core.util.Android17Support
+import com.sayanthrock.githubrock.feature.installer.DhizukuGrant
+import com.sayanthrock.githubrock.feature.installer.DhizukuGrantCheck
+import com.sayanthrock.githubrock.feature.installer.DhizukuGrantStatus
 import com.sayanthrock.githubrock.feature.installer.InstallerMode
 import com.sayanthrock.githubrock.feature.installer.PrivilegedAvailability
 import com.sayanthrock.githubrock.feature.installer.ShizukuInstaller
@@ -74,7 +77,8 @@ internal data class AndroidCapabilityState(
     val shizukuRunning: Boolean = false,
     val shizukuAllowed: Boolean = false,
     val dhizukuInstalled: Boolean = false,
-    val dhizukuAllowed: Boolean = false
+    /** Dhizuku grant is its own test; Shizuku authorization never fills it. */
+    val dhizukuGrant: DhizukuGrant = DhizukuGrant(DhizukuGrantStatus.NOT_AVAILABLE)
 ) {
     /** Local-network approval only exists for Android 17 + targetSdk 37. */
     val localNetworkRequired: Boolean
@@ -89,7 +93,7 @@ internal data class AndroidCapabilityState(
             batteryUnrestricted,
             localNetworkAllowed,
             shizukuAllowed,
-            dhizukuAllowed
+            dhizukuGrant.granted
         ).count { it }
 
     companion object {
@@ -340,16 +344,19 @@ private fun AndroidCapabilityCenterContent(
             item {
                 CapabilityCard(
                     icon = RockIcon.Security.vector(),
-                    title = "Dhizuku",
-                    description = "Optional Dhizuku permission (com.rosan.dhizuku.permission.API) so Dhizuku can list and approve GitHub Rock. " +
-                        "Dhizuku must be installed and active as device owner for privileged operations.",
-                    ready = state.dhizukuAllowed,
-                    status = when {
-                        state.dhizukuAllowed -> "Allowed"
-                        !state.dhizukuInstalled -> "Dhizuku app not found"
-                        else -> "Approval needed"
+                    title = "Dhizuku (Device Owner)",
+                    description = "Separate from Shizuku: Dhizuku access is granted on its own, " +
+                        "even in Shizuku-Next. This test passes only when a Dhizuku provider is " +
+                        "the active Device Owner and GitHub Rock holds the Dhizuku API permission. " +
+                        state.dhizukuGrant.detail,
+                    ready = state.dhizukuGrant.granted,
+                    status = when (state.dhizukuGrant.status) {
+                        DhizukuGrantStatus.GRANTED -> "Dhizuku grant verified"
+                        DhizukuGrantStatus.NOT_AVAILABLE -> "Dhizuku not available"
+                        DhizukuGrantStatus.NOT_GRANTED -> "Dhizuku not granted"
                     },
-                    actionLabel = if (state.dhizukuInstalled && !state.dhizukuAllowed) {
+                    actionLabel = if (state.dhizukuInstalled &&
+                        !state.dhizukuGrant.apiPermissionGranted) {
                         "Allow Dhizuku"
                     } else null,
                     onAction = onRequestDhizuku
@@ -456,11 +463,11 @@ internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityStat
         shizukuRunning = shizukuStatus.availability == PrivilegedAvailability.READY ||
             shizukuStatus.availability == PrivilegedAvailability.RUNNING_NOT_AUTHORIZED,
         shizukuAllowed = shizukuStatus.availability == PrivilegedAvailability.READY,
-        dhizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.DHIZUKU_PACKAGE),
-        dhizukuAllowed = ContextCompat.checkSelfPermission(
-            context,
-            AndroidCapabilityState.DHIZUKU_PERMISSION
-        ) == PackageManager.PERMISSION_GRANTED
+        dhizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.DHIZUKU_PACKAGE) ||
+            isPackageInstalled(context, AndroidCapabilityState.SHIZUKU_PACKAGE),
+        // Own Dhizuku test: Device Owner provider + Dhizuku API permission.
+        // The Shizuku binder state above is never used here.
+        dhizukuGrant = DhizukuGrantCheck.probe(context)
     )
 }
 
