@@ -28,6 +28,7 @@ import com.sayanthrock.githubrock.core.security.InstallDecision
 import com.sayanthrock.githubrock.core.security.SigningDriftPolicy
 import com.sayanthrock.githubrock.core.security.SigningDriftStatus
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
+import com.sayanthrock.githubrock.core.util.ReleaseChecksumResolver
 import com.sayanthrock.githubrock.core.util.inspectApk
 import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
@@ -71,6 +72,11 @@ class DownloadWorker @AssistedInject constructor(
         val apiFallbackUrl = inputData.getString(KEY_API_FALLBACK_URL)?.trim()?.takeIf(String::isNotBlank)
         val checksumUrl = inputData.getString(KEY_CHECKSUM_URL)?.trim()?.takeIf(String::isNotBlank)
         val name = inputData.getString(KEY_NAME)?.safeFileName()?.takeIf(String::isNotBlank) ?: return Result.failure()
+        // Total size recorded when this download was paused/queued. A resume
+        // whose Content-Range total differs means the file changed on the
+        // server (stable URLs serve new builds), so appending would mix
+        // bytes from two different files.
+        val expectedTotal = inputData.getLong(KEY_EXPECTED_TOTAL, 0L)
         // Strictly parse the published digest (`sha256:<hex>` or bare hex).
         // An unparseable digest is treated as unavailable, never as verified.
         var expectedSha = AssetDigest.parse(inputData.getString(KEY_SHA256))
@@ -123,7 +129,7 @@ class DownloadWorker @AssistedInject constructor(
                     }
                     attempt.code == 206 && existing > 0L -> {
                         val range = attempt.header("Content-Range")?.let(::parseContentRange)
-                        if (range == null || range.first != existing || range.third <= existing) {
+                        if (range == null || !isValidResumeRange(range.first, range.second, range.third, existing, expectedTotal)) {
                             attempt.close(); resolvedResponse = null; partial.delete(); existing = 0L
                             if (restarted) error("Server returned an invalid byte range")
                             restarted = true
@@ -195,7 +201,7 @@ class DownloadWorker @AssistedInject constructor(
 
             // Fetch optional verification metadata only after the binary is safely
             // present. Failure here leaves the downloaded file intact and unverified.
-            if (expectedSha == null && checksumUrl != null && isPackageAsset(name)) {
+            if (expectedSha == null && checksumUrl != null && !ReleaseChecksumResolver.isSha256Asset(name)) {
                 expectedSha = AssetDigest.parse(
                     ReleaseChecksumFetcher.tryFetch(
                         // Optional metadata: bound it so a hung checksum
@@ -723,6 +729,7 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_CHECKSUM_SOURCE = "download_checksum_source"
         const val KEY_CHECKSUM_URL = "download_checksum_url"
         const val KEY_PARTIAL_PATH = "download_partial_path"
+        const val KEY_EXPECTED_TOTAL = "download_expected_total"
         const val KEY_EXPECTED_PACKAGE = "download_expected_package"
         const val KEY_DELIBERATE_DOWNGRADE = "download_deliberate_downgrade"
         private const val DOWNLOAD_CHANNEL_ID = "github_rock_downloads"
@@ -747,3 +754,23 @@ internal fun isRetryableHttpStatus(code: Int): Boolean =
  */
 internal fun isEmptyPackageResponse(code: Int, contentLength: Long, isPackage: Boolean): Boolean =
     isPackage && code == 200 && contentLength == 0L
+
+/**
+ * A 206 resume is only safe to append when it continues exactly at the
+ * partial length and, when the total recorded at pause time is known, the
+ * server still reports that same total. A different total means the file
+ * changed between pause and resume; the caller restarts from byte zero
+ * instead of mixing bytes from two different files.
+ */
+internal fun isValidResumeRange(
+    start: Long,
+    end: Long,
+    total: Long,
+    existingBytes: Long,
+    expectedTotal: Long
+): Boolean =
+    existingBytes > 0L &&
+        start == existingBytes &&
+        end >= start &&
+        total > existingBytes &&
+        (expectedTotal <= 0L || total == expectedTotal)

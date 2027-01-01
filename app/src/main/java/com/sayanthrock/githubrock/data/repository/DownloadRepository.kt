@@ -563,6 +563,7 @@ class DownloadRepository @Inject constructor(
                     DownloadWorker.KEY_CHECKSUM_SOURCE to download.checksumSource,
                     DownloadWorker.KEY_CHECKSUM_URL to download.checksumUrl,
                     DownloadWorker.KEY_PARTIAL_PATH to download.localPath?.takeIf { it.endsWith(".part") },
+                    DownloadWorker.KEY_EXPECTED_TOTAL to download.totalBytes,
                     DownloadWorker.KEY_EXPECTED_PACKAGE to download.packageName,
                     DownloadWorker.KEY_DELIBERATE_DOWNGRADE to download.deliberateDowngrade
                 )
@@ -611,7 +612,10 @@ class DownloadRepository @Inject constructor(
                     asset.downloadUrl == sourceUrl ||
                     asset.browserDownloadUrl == sourceUrl
             } ?: return@runCatching null
-            val checksumUrl = if (target.name.endsWith(".apk", true) || target.name.endsWith(".aab", true)) {
+            // SHA-256 checksum files verify every release asset type (APK,
+            // AAB, ZIP, tar.gz, ...), not only packages. A checksum asset
+            // itself is never verified against another checksum asset.
+            val checksumUrl = if (!ReleaseChecksumResolver.isSha256Asset(target.name)) {
                 ReleaseChecksumResolver.findFor(target, release.assets)?.browserDownloadUrl?.takeIf(String::isNotBlank)
             } else null
             ResolvedReleaseAsset(
