@@ -111,4 +111,9 @@ icnsHead.write("icns", 0, "ascii");
 icnsHead.writeUInt32BE(icnsBody.length + 8, 4);
 writeFileSync(path.join(iconsDir, "icon.icns"), Buffer.concat([icnsHead, icnsBody]));
 
+// The Arch Linux package step also uses site/assets/icon-512.png.
+const siteAssets = path.resolve(iconsDir, "..", "..", "..", "site", "assets");
+mkdirSync(siteAssets, { recursive: true });
+writeFileSync(path.join(siteAssets, "icon-512.png"), pngs[512]);
+
 console.log("Companion icons generated in", iconsDir);
