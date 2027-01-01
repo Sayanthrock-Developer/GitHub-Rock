@@ -28,7 +28,7 @@ data class IssueFormTemplate(
 )
 
 /**
- * Tolerant parser for GitHub issue forms (.github/ISSUE_TEMPLATE/*.yml) and
+ * Tolerant parser for GitHub issue forms (YAML files in .github/ISSUE_TEMPLATE) and
  * Markdown issue templates. It understands the documented subset GitHub
  * itself accepts for forms: markdown, input, textarea, dropdown and
  * checkboxes fields, required validation, labels and assignees. Unknown
