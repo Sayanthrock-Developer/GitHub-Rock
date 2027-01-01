@@ -3,6 +3,7 @@ package com.sayanthrock.githubrock.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.data.local.UpdateHistoryDao
+import com.sayanthrock.githubrock.data.local.UpdateHistoryAction
 import com.sayanthrock.githubrock.data.local.UpdateHistoryEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -41,6 +42,31 @@ internal fun groupUpdateHistoryByDate(
             UpdateHistoryDayGroup(date = date, label = label, entries = dayEntries)
         }
 }
+
+internal fun updateHistoryActionLabel(entry: UpdateHistoryEntity): String =
+    when (entry.action) {
+        UpdateHistoryAction.UPDATE -> "Updated"
+        UpdateHistoryAction.DOWNGRADE -> "Downgraded"
+        UpdateHistoryAction.REINSTALL -> "Reinstalled"
+        UpdateHistoryAction.INSTALL -> "Installed"
+        // Legacy rows: derive only from what was recorded, never invent.
+        else -> if (entry.previousVersionName.isNullOrBlank()) "Installed" else "Updated"
+    }
+
+internal fun filterUpdateHistory(
+    entries: List<UpdateHistoryEntity>,
+    actionFilter: String?
+): List<UpdateHistoryEntity> =
+    if (actionFilter == null) entries
+    else entries.filter { entry ->
+        entry.action == actionFilter ||
+            (entry.action == UpdateHistoryAction.UNKNOWN &&
+                updateHistoryActionLabel(entry) == when (actionFilter) {
+                    UpdateHistoryAction.INSTALL -> "Installed"
+                    UpdateHistoryAction.UPDATE -> "Updated"
+                    else -> ""
+                })
+    }
 
 internal fun formatUpdateVersionTransition(previousVersion: String?, newVersion: String): String =
     if (!previousVersion.isNullOrBlank() && previousVersion != newVersion) {

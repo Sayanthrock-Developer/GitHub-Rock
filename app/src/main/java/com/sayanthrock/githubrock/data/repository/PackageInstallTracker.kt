@@ -12,6 +12,7 @@ import com.sayanthrock.githubrock.data.local.DownloadState
 import com.sayanthrock.githubrock.data.local.TrackedAppDao
 import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.local.UpdateHistoryDao
+import com.sayanthrock.githubrock.data.local.UpdateHistoryAction
 import com.sayanthrock.githubrock.data.local.UpdateHistoryEntity
 import com.sayanthrock.githubrock.data.settings.AppPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -46,6 +47,36 @@ fun isInstallableDownload(app: TrackedAppEntity): Boolean =
         app.installedVersionName.isNullOrBlank()
 
 /**
+ * Classifies a completed install from real before/after versions only.
+ * Version codes win; names are the fallback; nothing is guessed — with no
+ * previous version it is an install, with an equal version a reinstall.
+ */
+internal fun classifyUpdateHistoryAction(
+    previousVersionName: String?,
+    previousVersionCode: Long?,
+    newVersionName: String,
+    newVersionCode: Long?,
+    deliberateDowngrade: Boolean = false
+): String = when {
+    previousVersionCode != null && newVersionCode != null && newVersionCode < previousVersionCode ->
+        UpdateHistoryAction.DOWNGRADE
+    previousVersionCode != null && newVersionCode != null && newVersionCode > previousVersionCode ->
+        UpdateHistoryAction.UPDATE
+    previousVersionCode != null && newVersionCode != null ->
+        UpdateHistoryAction.REINSTALL
+    deliberateDowngrade && !previousVersionName.isNullOrBlank() ->
+        UpdateHistoryAction.DOWNGRADE
+    previousVersionName.isNullOrBlank() -> UpdateHistoryAction.INSTALL
+    GitHubAppUpdateRepository.sameVersion(previousVersionName, newVersionName) ->
+        UpdateHistoryAction.REINSTALL
+    GitHubAppUpdateRepository.isNewerVersion(newVersionName, previousVersionName) ->
+        UpdateHistoryAction.UPDATE
+    GitHubAppUpdateRepository.isNewerVersion(previousVersionName, newVersionName) ->
+        UpdateHistoryAction.DOWNGRADE
+    else -> UpdateHistoryAction.UPDATE
+}
+
+/**
  * Reconciles downloaded APKs against Android's PackageManager after an install/update
  * finishes: updates tracked-app state, records Update History, and optionally cleans up
  * the internal APK when "Delete APK after install" is enabled.
@@ -71,6 +102,7 @@ class PackageInstallTracker @Inject constructor(
                     (targetPackageName == null || item.packageName == targetPackageName)
             }
             val deleteAfterInstall = preferences.deleteApkAfterInstall.first()
+            val recordedPackages = mutableSetOf<String>()
 
             for (download in installableApks) {
                 val pkg = download.packageName ?: continue
@@ -86,9 +118,16 @@ class PackageInstallTracker @Inject constructor(
 
                 val trackedList = trackedAppDao.findAllByPackageName(pkg)
                 val tracked = trackedList.firstOrNull()
-                val previousVersion = trackedList
-                    .mapNotNull { it.installedVersionName }
-                    .firstOrNull { it.isNotBlank() && it != (download.versionName ?: installed.versionName) }
+                val latestHistoryBefore = updateHistoryDao.latestForPackage(pkg)
+                // Real previous version, best evidence first: snapshot taken
+                // at download time, tracked installed version, last history.
+                val previousVersion = download.previousVersionName?.takeIf(String::isNotBlank)
+                    ?: trackedList.mapNotNull { it.installedVersionName }
+                        .firstOrNull { it.isNotBlank() }
+                    ?: latestHistoryBefore?.newVersionName?.takeIf(String::isNotBlank)
+                val previousVersionCode = download.previousVersionCode
+                    ?: trackedList.mapNotNull { it.installedVersionCode }.firstOrNull()
+                    ?: latestHistoryBefore?.newVersionCode
                 val newVersion = download.versionName
                     ?.takeIf { it.isNotBlank() }
                     ?: download.releaseName?.takeIf { it.isNotBlank() }
@@ -108,12 +147,10 @@ class PackageInstallTracker @Inject constructor(
                 }
                 syncInstalledTrustBaseline(pkg, trackedList)
 
-                val latestHistory = updateHistoryDao.latestForPackage(pkg)
-                val alreadyLoggedSameVersion = latestHistory != null &&
-                    latestHistory.newVersionName == newVersion &&
-                    (System.currentTimeMillis() - latestHistory.installedAt) < 10 * 60 * 1000L
-
-                if (!alreadyLoggedSameVersion) {
+                // One entry per package per reconcile pass (several download
+                // rows for the same install must not duplicate it), but a
+                // genuine reinstall later is recorded again.
+                if (recordedPackages.add(pkg)) {
                     val label = installed.applicationInfo
                         ?.let { runCatching { context.packageManager.getApplicationLabel(it).toString() }.getOrNull() }
                         ?.takeIf { it.isNotBlank() }
@@ -126,10 +163,32 @@ class PackageInstallTracker @Inject constructor(
                             appName = label,
                             repositoryFullName = download.repositoryFullName
                                 ?: tracked?.let { "${it.owner}/${it.repository}" },
-                            previousVersionName = previousVersion,
+                            previousVersionName = previousVersion
+                                ?.takeIf { it != newVersion },
                             newVersionName = newVersion,
-                            releaseNotes = tracked?.releaseNotes,
-                            installedAt = System.currentTimeMillis()
+                            // Exact notes saved with this download; tracked
+                            // notes only when they are for this same version
+                            // (never another version's notes).
+                            releaseNotes = download.releaseNotes?.takeIf(String::isNotBlank)
+                                ?: tracked?.takeIf {
+                                    GitHubAppUpdateRepository.sameVersion(it.latestVersionName, newVersion) ||
+                                        (download.releaseUrl != null && it.latestReleaseUrl == download.releaseUrl)
+                                }?.releaseNotes?.takeIf(String::isNotBlank),
+                            installedAt = System.currentTimeMillis(),
+                            action = classifyUpdateHistoryAction(
+                                previousVersionName = previousVersion,
+                                previousVersionCode = previousVersionCode,
+                                newVersionName = newVersion,
+                                newVersionCode = installedCode,
+                                deliberateDowngrade = download.deliberateDowngrade
+                            ),
+                            previousVersionCode = previousVersionCode,
+                            newVersionCode = installedCode,
+                            releaseTag = download.releaseName?.takeIf(String::isNotBlank),
+                            releaseUrl = download.releaseUrl?.takeIf(String::isNotBlank)
+                                ?: tracked?.latestReleaseUrl?.takeIf {
+                                    GitHubAppUpdateRepository.sameVersion(tracked.latestVersionName, newVersion)
+                                }
                         )
                     )
                 }
