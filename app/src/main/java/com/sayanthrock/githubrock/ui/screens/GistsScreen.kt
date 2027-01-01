@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +51,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
+import com.sayanthrock.githubrock.ui.components.RockSkeletonList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -494,7 +495,7 @@ fun GistsScreen(
                             ).joinToString(" · "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (state.detailLoading) CircularProgressIndicator()
+                        if (state.detailLoading) AppLoadingIndicator(compact = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (detail.htmlUrl.isNotBlank()) {
                                 OutlinedButton(onClick = { onOpenGitHubUrl(detail.htmlUrl) }) {
@@ -576,7 +577,7 @@ fun GistsScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        if (state.commentsLoading) CircularProgressIndicator()
+                        if (state.commentsLoading) AppLoadingIndicator(compact = true)
                         state.commentsError?.let { commentsError ->
                             Text(tr(commentsError), color = MaterialTheme.colorScheme.error)
                             OutlinedButton(onClick = { viewModel.loadComments(detail.id) }) {
@@ -649,7 +650,7 @@ fun GistsScreen(
                     }
                 }
                 if (state.loading) {
-                    item { CircularProgressIndicator() }
+                    item { RockSkeletonList(label = tr("Loading gists...")) }
                 } else if (visible.isEmpty() && state.error == null) {
                     item {
                         Text(
