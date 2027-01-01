@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.feature.installer
 
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,10 +24,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import com.sayanthrock.githubrock.ui.components.GlassCard
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 @HiltViewModel
 class AdvancedInstallerViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val preferences: InstallerPreferences,
     private val service: InstallerService
 ) : ViewModel() {
@@ -37,9 +40,12 @@ class AdvancedInstallerViewModel @Inject constructor(
         private set
     var thirdPartyPackage by mutableStateOf(service.thirdPartyPackage())
         private set
+    /** Dhizuku grant, tested separately; never derived from Shizuku. */
+    var dhizukuGrant by mutableStateOf<DhizukuGrant?>(null); private set
 
     fun refresh() {
         status = service.status()
+        dhizukuGrant = DhizukuGrantCheck.probe(context)
         thirdPartyApps = service.thirdPartyInstallers()
         thirdPartyPackage = service.thirdPartyPackage()
     }
@@ -59,6 +65,10 @@ class AdvancedInstallerViewModel @Inject constructor(
                 "Third-party installer selected. Choose the app below."
             else -> "Selected ${newMode.name}. It stays inactive until you authorize it below."
         }
+    }
+    fun testDhizuku() {
+        dhizukuGrant = DhizukuGrantCheck.probe(context)
+        message = dhizukuGrant?.detail
     }
     fun authorize() = service.requestAuthorization { granted ->
         refresh()
@@ -107,6 +117,39 @@ fun AdvancedInstallerSettings(
                     style = MaterialTheme.typography.bodySmall)
                 if (it.detail.isNotBlank())
                     Text(it.detail, style = MaterialTheme.typography.bodySmall)
+            }
+            status?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Install route now: " + when (
+                        InstallerSelection.effectiveMode(viewModel.mode, it)
+                    ) {
+                        InstallerMode.STANDARD -> "Standard Android installer"
+                        InstallerMode.SHIZUKU -> "Shizuku"
+                        InstallerMode.SUI -> "Sui"
+                        InstallerMode.THIRD_PARTY -> "Third-party installer app"
+                    } + ". Dhizuku is not an install route in GitHub Rock; " +
+                        "its grant below is separate from Shizuku.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Dhizuku (Device Owner)", fontWeight = FontWeight.Bold)
+            Text(
+                when (viewModel.dhizukuGrant?.status) {
+                    DhizukuGrantStatus.GRANTED -> "Granted — verified separately from Shizuku."
+                    DhizukuGrantStatus.NOT_GRANTED -> "Not granted."
+                    DhizukuGrantStatus.NOT_AVAILABLE, null -> "Not available on this phone."
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
+            viewModel.dhizukuGrant?.detail?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = viewModel::testDhizuku) {
+                Text("Test Dhizuku grant")
             }
             if (viewModel.mode == InstallerMode.THIRD_PARTY) {
                 Spacer(Modifier.height(8.dp))

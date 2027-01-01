@@ -1,5 +1,7 @@
 package com.sayanthrock.githubrock
 
+import com.sayanthrock.githubrock.feature.installer.DhizukuGrant
+import com.sayanthrock.githubrock.feature.installer.DhizukuGrantStatus
 import com.sayanthrock.githubrock.ui.screens.AndroidCapabilityState
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -57,7 +59,7 @@ class AndroidCapabilityContractTest {
                 apkInstallAllowed = true,
                 batteryUnrestricted = true,
                 shizukuAllowed = true,
-                dhizukuAllowed = true
+                dhizukuGrant = DhizukuGrant(DhizukuGrantStatus.GRANTED)
             ).readyCount
         )
         assertEquals(
