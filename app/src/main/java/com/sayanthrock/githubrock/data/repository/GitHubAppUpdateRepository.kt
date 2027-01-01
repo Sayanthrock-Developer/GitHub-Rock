@@ -114,6 +114,36 @@ class GitHubAppUpdateRepository @Inject constructor(
     }
 
     /**
+     * Track a second app shipped from the same repository (for example a
+     * repository publishing both an Auth and a Photos APK). The new row
+     * shares the source but carries its own APK file filter, so update
+     * checks and downloads pick that app's file instead of the first
+     * app's. The package name is learned later from the downloaded APK;
+     * it is never guessed here. Adding the same filter twice returns the
+     * existing row instead of creating a duplicate.
+     */
+    suspend fun addAnotherAppFromRepository(
+        app: TrackedAppEntity,
+        assetPattern: String
+    ): TrackedAppEntity = addMutex.withLock {
+        val pattern = assetPattern.trim()
+        require(pattern.isNotBlank()) {
+            "Enter an APK file filter for the other app, for example photos or *photos*.apk."
+        }
+        val siblings = trackedApps.findAllBySource(app.owner, app.repository)
+            .filter { it.sourceUrl.equals(app.sourceUrl, ignoreCase = true) }
+        findSameRepositoryApp(siblings, app.sourceUrl, pattern)?.let { return@withLock it }
+        val created = TrackedAppEntity(
+            sourceUrl = app.sourceUrl,
+            owner = app.owner,
+            repository = app.repository,
+            includePrereleases = app.includePrereleases,
+            assetPattern = pattern
+        )
+        created.copy(id = trackedApps.upsert(created))
+    }
+
+    /**
      * GitHub Rock tracks itself for updates: without this, the app's own
      * new GitHub Release was never checked (only user-added apps were),
      * so no update badge/popup could ever appear for GitHub Rock itself.
@@ -515,6 +545,25 @@ class GitHubAppUpdateRepository @Inject constructor(
     suspend fun remove(id: Long) = trackedApps.delete(id)
 
     companion object {
+        /**
+         * The already-tracked app from [sourceUrl] whose APK file filter
+         * matches [assetPattern] (trimmed, case-insensitive), or null.
+         * A blank filter never matches: the first app from a repository
+         * usually has no filter, and a second app must name its file.
+         */
+        fun findSameRepositoryApp(
+            rows: List<TrackedAppEntity>,
+            sourceUrl: String,
+            assetPattern: String
+        ): TrackedAppEntity? {
+            val pattern = assetPattern.trim()
+            if (pattern.isBlank()) return null
+            return rows.firstOrNull { row ->
+                row.sourceUrl.equals(sourceUrl, ignoreCase = true) &&
+                    row.assetPattern?.trim().equals(pattern, ignoreCase = true)
+            }
+        }
+
         /** Accepts gitlab.com/group/subgroup/repo with optional release-page suffix. */
         fun parseGitLabRepository(raw: String): Pair<String, String>? = runCatching {
             val uri = URI(raw.trim().let { if ("://" in it) it else "https://$it" })
