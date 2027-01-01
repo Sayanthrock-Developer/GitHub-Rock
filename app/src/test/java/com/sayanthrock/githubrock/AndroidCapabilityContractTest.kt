@@ -51,26 +51,60 @@ class AndroidCapabilityContractTest {
         assertTrue("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" in manifest)
     }
 
-    @Test fun capabilityReadinessCountsCoreDownloadSupportAndGrantedOptions() {
-        assertEquals(
-            7,
-            AndroidCapabilityState(
-                notificationsEnabled = true,
-                apkInstallAllowed = true,
-                batteryUnrestricted = true,
-                shizukuAllowed = true,
-                dhizukuGrant = DhizukuGrant(DhizukuGrantStatus.GRANTED)
-            ).readyCount
+    @Test fun coreReadinessMatchesCoreCardsAndOptionalIsSeparate() {
+        // Everything core allowed, optional Shizuku/Dhizuku absent: fully
+        // core-ready (the old single count could never reach its total).
+        val coreOnly = AndroidCapabilityState(
+            notificationsEnabled = true,
+            apkInstallAllowed = true,
+            batteryUnrestricted = false,
+            deviceSdk = 35,
+            targetSdk = 36,
+            localNetworkAllowed = false
         )
-        assertEquals(
-            1,
-            AndroidCapabilityState(
-                notificationsEnabled = false,
-                apkInstallAllowed = false,
-                batteryUnrestricted = false,
-                localNetworkAllowed = false
-            ).readyCount
+        assertEquals(AndroidCapabilityState.CORE_TOTAL, coreOnly.coreReadyCount)
+        assertEquals(0, coreOnly.optionalReadyCount)
+
+        // Battery "System managed" (not unrestricted) and local network
+        // not-required are ready states, matching their cards.
+        assertTrue(coreOnly.batteryReady)
+        assertTrue(coreOnly.localNetworkReady)
+
+        val all = AndroidCapabilityState(
+            notificationsEnabled = true,
+            apkInstallAllowed = true,
+            batteryUnrestricted = true,
+            shizukuAllowed = true,
+            dhizukuGrant = DhizukuGrant(DhizukuGrantStatus.GRANTED)
         )
+        assertEquals(AndroidCapabilityState.CORE_TOTAL, all.coreReadyCount)
+        assertEquals(AndroidCapabilityState.OPTIONAL_TOTAL, all.optionalReadyCount)
+
+        // Only downloads + battery system-managed + local-network
+        // not-required are ready when notifications/install are denied.
+        val denied = AndroidCapabilityState(
+            notificationsEnabled = false,
+            apkInstallAllowed = false,
+            batteryUnrestricted = false,
+            deviceSdk = 35,
+            targetSdk = 36,
+            localNetworkAllowed = false
+        )
+        assertEquals(3, denied.coreReadyCount)
+        assertEquals(0, denied.optionalReadyCount)
+    }
+
+    @Test fun localNetworkRequiredAndDeniedIsNotCoreReady() {
+        val state = AndroidCapabilityState(
+            notificationsEnabled = true,
+            apkInstallAllowed = true,
+            batteryUnrestricted = true,
+            deviceSdk = 37,
+            targetSdk = 37,
+            localNetworkAllowed = false
+        )
+        assertFalse(state.localNetworkReady)
+        assertEquals(AndroidCapabilityState.CORE_TOTAL - 1, state.coreReadyCount)
     }
 
     @Test fun localNetworkOnlyRequiredOnAndroid17Target() {

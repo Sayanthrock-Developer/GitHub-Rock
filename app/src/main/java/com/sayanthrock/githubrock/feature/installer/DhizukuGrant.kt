@@ -26,6 +26,14 @@ data class DhizukuGrant(
     /** Provider package that is Device Owner, when one is. */
     val deviceOwnerPackage: String? = null,
     val apiPermissionGranted: Boolean = false,
+    /**
+     * Whether any installed app actually defines
+     * [DhizukuGrantCheck.DHIZUKU_PERMISSION] on this phone. The standalone
+     * Dhizuku app defines it; Shizuku/Shizuku-Next alone may not. Requesting
+     * an undefined permission is denied immediately by Android, so the
+     * "Allow Dhizuku" button must only appear when this is true.
+     */
+    val apiPermissionDefined: Boolean = false,
     val detail: String = ""
 ) {
     val granted: Boolean get() = status == DhizukuGrantStatus.GRANTED
@@ -47,23 +55,50 @@ object DhizukuGrantCheck {
      * Pure decision (unit-tested). Note there is deliberately no Shizuku
      * authorization input: Shizuku access can never satisfy this check.
      */
+    /**
+     * Pure decision for the "Allow Dhizuku" button (unit-tested): only offer
+     * a runtime request when some installed app defines the permission and
+     * GitHub Rock does not already hold it. An undefined permission would be
+     * denied immediately with no dialog, which looked like a dead button.
+     */
+    fun canRequestApiPermission(
+        apiPermissionDefined: Boolean,
+        apiPermissionGranted: Boolean
+    ): Boolean = apiPermissionDefined && !apiPermissionGranted
+
+    fun canRequestApiPermission(grant: DhizukuGrant): Boolean =
+        canRequestApiPermission(grant.apiPermissionDefined, grant.apiPermissionGranted)
+
     fun evaluate(
         installedProviders: Set<String>,
         deviceOwnerProviders: Set<String>,
-        apiPermissionGranted: Boolean
+        apiPermissionGranted: Boolean,
+        apiPermissionDefined: Boolean
     ): DhizukuGrant {
         val owner = PROVIDER_PACKAGES.firstOrNull { it in deviceOwnerProviders }
+        val undefinedNote = if (!apiPermissionDefined && !apiPermissionGranted) {
+            " The Dhizuku API permission is not defined by any app on this " +
+                "phone (Shizuku/Shizuku-Next alone does not define it), so " +
+                "there is no Allow button to tap: Android would deny the " +
+                "request immediately. Install/activate the Dhizuku provider " +
+                "that defines it, then approve GitHub Rock there."
+        } else {
+            ""
+        }
         return when {
             installedProviders.isEmpty() && owner == null -> DhizukuGrant(
                 status = DhizukuGrantStatus.NOT_AVAILABLE,
                 apiPermissionGranted = apiPermissionGranted,
+                apiPermissionDefined = apiPermissionDefined,
                 detail = "No Dhizuku provider (Dhizuku or Shizuku-Next) was found " +
-                    "on this phone, so there is no Dhizuku grant to test."
+                    "on this phone, so there is no Dhizuku grant to test." +
+                    undefinedNote
             )
             owner != null && apiPermissionGranted -> DhizukuGrant(
                 status = DhizukuGrantStatus.GRANTED,
                 deviceOwnerPackage = owner,
                 apiPermissionGranted = true,
+                apiPermissionDefined = apiPermissionDefined,
                 detail = "Dhizuku grant verified separately from Shizuku: " +
                     "$owner is the Device Owner and GitHub Rock holds the " +
                     "Dhizuku API permission."
@@ -71,18 +106,20 @@ object DhizukuGrantCheck {
             owner == null -> DhizukuGrant(
                 status = DhizukuGrantStatus.NOT_GRANTED,
                 apiPermissionGranted = apiPermissionGranted,
+                apiPermissionDefined = apiPermissionDefined,
                 detail = "Not granted: no Dhizuku provider is active as Device " +
                     "Owner on this phone. Shizuku being authorized does not " +
-                    "count as a Dhizuku grant."
+                    "count as a Dhizuku grant." + undefinedNote
             )
             else -> DhizukuGrant(
                 status = DhizukuGrantStatus.NOT_GRANTED,
                 deviceOwnerPackage = owner,
                 apiPermissionGranted = false,
+                apiPermissionDefined = apiPermissionDefined,
                 detail = "Not granted: $owner is the Device Owner, but GitHub " +
                     "Rock does not hold the Dhizuku API permission yet. " +
                     "Approve GitHub Rock in the Dhizuku provider; Shizuku " +
-                    "authorization alone is not enough."
+                    "authorization alone is not enough." + undefinedNote
             )
         }
     }
@@ -103,6 +140,12 @@ object DhizukuGrantCheck {
         val permission = ContextCompat.checkSelfPermission(
             context, DHIZUKU_PERMISSION
         ) == PackageManager.PERMISSION_GRANTED
-        return evaluate(installed, owners, permission)
+        // Defined by an installed app (the standalone Dhizuku app), or not
+        // defined at all (e.g. only Shizuku/Shizuku-Next present): requesting
+        // an undefined permission is an instant silent denial.
+        val permissionDefined = runCatching {
+            context.packageManager.getPermissionInfo(DHIZUKU_PERMISSION, 0)
+        }.isSuccess
+        return evaluate(installed, owners, permission, permissionDefined)
     }
 }

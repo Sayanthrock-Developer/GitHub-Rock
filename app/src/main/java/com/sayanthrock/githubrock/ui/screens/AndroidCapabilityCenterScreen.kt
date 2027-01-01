@@ -76,7 +76,6 @@ internal data class AndroidCapabilityState(
     val shizukuInstalled: Boolean = false,
     val shizukuRunning: Boolean = false,
     val shizukuAllowed: Boolean = false,
-    val dhizukuInstalled: Boolean = false,
     /** Dhizuku grant is its own test; Shizuku authorization never fills it. */
     val dhizukuGrant: DhizukuGrant = DhizukuGrant(DhizukuGrantStatus.NOT_AVAILABLE)
 ) {
@@ -85,18 +84,40 @@ internal data class AndroidCapabilityState(
         get() = deviceSdk >= Android17Support.API_LEVEL &&
             targetSdk >= Android17Support.API_LEVEL
 
-    val readyCount: Int
+    /**
+     * Battery card is ready either way: "System managed" is a working state
+     * and unrestricted usage is only an optional extra, so the count must
+     * match the card instead of requiring unrestricted.
+     */
+    val batteryReady: Boolean get() = true
+
+    /** Not required on this Android version counts as ready, like the card. */
+    val localNetworkReady: Boolean
+        get() = !localNetworkRequired || localNetworkAllowed
+
+    /**
+     * Core ready count, matching the core cards exactly: downloads,
+     * notifications, APK install, battery (system-managed or unrestricted)
+     * and local network (not-required or allowed). Optional Shizuku/Dhizuku
+     * are counted separately below, so a phone without them can still be
+     * fully core-ready instead of never reaching the total.
+     */
+    val coreReadyCount: Int
         get() = listOf(
             true,
             notificationsEnabled,
             apkInstallAllowed,
-            batteryUnrestricted,
-            localNetworkAllowed,
-            shizukuAllowed,
-            dhizukuGrant.granted
+            batteryReady,
+            localNetworkReady
         ).count { it }
 
+    /** Optional advanced installers; not needed for normal use. */
+    val optionalReadyCount: Int
+        get() = listOf(shizukuAllowed, dhizukuGrant.granted).count { it }
+
     companion object {
+        const val CORE_TOTAL = 5
+        const val OPTIONAL_TOTAL = 2
         const val SHIZUKU_PERMISSION = "moe.shizuku.manager.permission.API_V23"
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         const val DHIZUKU_PERMISSION = "com.rosan.dhizuku.permission.API"
@@ -129,9 +150,19 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { refresh() }
+    var dhizukuDeniedMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val dhizukuPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { refresh() }
+    ) { granted ->
+        dhizukuDeniedMessage = if (granted) {
+            null
+        } else {
+            "Dhizuku permission was denied. GitHub Rock cannot use Dhizuku " +
+                "until you approve it in the Dhizuku provider; Shizuku " +
+                "authorization alone is not enough."
+        }
+        refresh()
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -143,6 +174,7 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
 
     AndroidCapabilityCenterContent(
         state = state,
+        dhizukuDeniedMessage = dhizukuDeniedMessage,
         onBack = onBack,
         notificationActionLabel = if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
             "Open notification settings"
@@ -168,7 +200,13 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
             ShizukuInstaller(context).requestAuthorization { refresh() }
         },
         onRequestDhizuku = {
-            dhizukuPermissionLauncher.launch(AndroidCapabilityState.DHIZUKU_PERMISSION)
+            // Never launch a request Android would deny silently because no
+            // installed app defines the permission (Shizuku-only phones).
+            if (DhizukuGrantCheck.canRequestApiPermission(state.dhizukuGrant)) {
+                dhizukuPermissionLauncher.launch(AndroidCapabilityState.DHIZUKU_PERMISSION)
+            } else {
+                refresh()
+            }
         },
         onOpenInstallPermission = { openUnknownSourcesSettings(context) },
         onOpenBatterySettings = { openBatterySettings(context) },
@@ -180,6 +218,7 @@ fun AndroidCapabilityCenterScreen(onBack: () -> Unit) {
 @Composable
 private fun AndroidCapabilityCenterContent(
     state: AndroidCapabilityState,
+    dhizukuDeniedMessage: String? = null,
     onBack: () -> Unit,
     notificationActionLabel: String = "Allow notifications",
     onRequestNotifications: () -> Unit,
@@ -238,9 +277,16 @@ private fun AndroidCapabilityCenterContent(
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                "${state.readyCount} of 7 ready",
+                                "${state.coreReadyCount} of " +
+                                    "${AndroidCapabilityState.CORE_TOTAL} core ready",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Optional advanced: ${state.optionalReadyCount} of " +
+                                    "${AndroidCapabilityState.OPTIONAL_TOTAL} ready " +
+                                    "(Shizuku, Dhizuku) — not needed for normal use.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 tr("GitHub Rock requests only capabilities that are connected to implemented features."),
@@ -309,7 +355,7 @@ private fun AndroidCapabilityCenterContent(
                         else ->
                             "No local-network approval is required on this Android version, so GitHub Rock does not declare that permission yet. It will be added with the Android 17 update."
                     },
-                    ready = state.localNetworkAllowed,
+                    ready = state.localNetworkReady,
                     status = when {
                         !state.localNetworkRequired -> "Not required on this Android version"
                         state.localNetworkAllowed -> "Allowed"
@@ -322,6 +368,7 @@ private fun AndroidCapabilityCenterContent(
                 )
             }
 
+            item { StandardSectionHeader("Optional advanced") }
             item {
                 CapabilityCard(
                     icon = RockIcon.Security.vector(),
@@ -348,15 +395,20 @@ private fun AndroidCapabilityCenterContent(
                     description = "Separate from Shizuku: Dhizuku access is granted on its own, " +
                         "even in Shizuku-Next. This test passes only when a Dhizuku provider is " +
                         "the active Device Owner and GitHub Rock holds the Dhizuku API permission. " +
-                        state.dhizukuGrant.detail,
+                        state.dhizukuGrant.detail +
+                        (dhizukuDeniedMessage?.let { " $it" } ?: ""),
                     ready = state.dhizukuGrant.granted,
                     status = when (state.dhizukuGrant.status) {
                         DhizukuGrantStatus.GRANTED -> "Dhizuku grant verified"
                         DhizukuGrantStatus.NOT_AVAILABLE -> "Dhizuku not available"
                         DhizukuGrantStatus.NOT_GRANTED -> "Dhizuku not granted"
                     },
-                    actionLabel = if (state.dhizukuInstalled &&
-                        !state.dhizukuGrant.apiPermissionGranted) {
+                    // Only when an installed app defines the permission:
+                    // with Shizuku/Shizuku-Next alone the request would be
+                    // denied instantly with no dialog (dead button).
+                    actionLabel = if (
+                        DhizukuGrantCheck.canRequestApiPermission(state.dhizukuGrant)
+                    ) {
                         "Allow Dhizuku"
                     } else null,
                     onAction = onRequestDhizuku
@@ -463,8 +515,6 @@ internal fun readAndroidCapabilityState(context: Context): AndroidCapabilityStat
         shizukuRunning = shizukuStatus.availability == PrivilegedAvailability.READY ||
             shizukuStatus.availability == PrivilegedAvailability.RUNNING_NOT_AUTHORIZED,
         shizukuAllowed = shizukuStatus.availability == PrivilegedAvailability.READY,
-        dhizukuInstalled = isPackageInstalled(context, AndroidCapabilityState.DHIZUKU_PACKAGE) ||
-            isPackageInstalled(context, AndroidCapabilityState.SHIZUKU_PACKAGE),
         // Own Dhizuku test: Device Owner provider + Dhizuku API permission.
         // The Shizuku binder state above is never used here.
         dhizukuGrant = DhizukuGrantCheck.probe(context)
@@ -531,8 +581,3 @@ private fun openAppDetails(context: Context) {
     }
 }
 
-private fun isPackageInstalled(context: Context, packageName: String): Boolean =
-    runCatching {
-        context.packageManager.getPackageInfo(packageName, 0)
-        true
-    }.getOrDefault(false)
