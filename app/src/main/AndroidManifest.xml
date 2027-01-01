@@ -179,6 +179,16 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notifications.NotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.sayanthrock.githubrock.action.NOTIFICATION_DONE" />
+                <action android:name="com.sayanthrock.githubrock.action.NOTIFICATION_READ" />
+                <action android:name="com.sayanthrock.githubrock.action.NOTIFICATION_REPLY" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".updates.UpdateDownloadReceiver"
             android:exported="false">
             <intent-filter>

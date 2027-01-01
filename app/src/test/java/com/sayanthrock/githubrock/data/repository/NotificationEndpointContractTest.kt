@@ -24,6 +24,12 @@ class NotificationEndpointContractTest {
         assertEquals("notifications/threads/{threadId}", patch!!.value)
     }
 
+    @Test fun markThreadDoneUsesDelete() {
+        val delete = method("markNotificationDone").getAnnotation(DELETE::class.java)
+        assertNotNull(delete)
+        assertEquals("notifications/threads/{threadId}", delete!!.value)
+    }
+
     @Test fun markAllReadUsesPutNotifications() {
         val put = method("markNotificationsRead").getAnnotation(PUT::class.java)
         assertNotNull(put)
