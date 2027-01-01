@@ -63,6 +63,26 @@ class GitHubNotificationsRepository @Inject constructor(
         }
     }
 
+    /** Mark as done removes the thread from the inbox (DELETE thread). */
+    suspend fun markDone(id: String): Boolean = withContext(Dispatchers.IO) {
+        requireSession()
+        githubApi.markNotificationDone(id).isSuccessful.also { ok ->
+            if (ok) systemNotifications.cancel(id)
+        }
+    }
+
+    /**
+     * Reply from a notification: posts a real comment on the issue or pull
+     * request (the issues comments endpoint serves both). Only offered for
+     * those subject types; other threads get no Reply action at all.
+     */
+    suspend fun replyToThread(owner: String, repo: String, number: Int, body: String): Boolean =
+        withContext(Dispatchers.IO) {
+            requireSession()
+            if (body.isBlank()) return@withContext false
+            runCatching { githubApi.addIssueComment(owner, repo, number, mapOf("body" to body)) }.isSuccess
+        }
+
     fun currentAccessToken(): String? = tokenStore.read()?.accessToken
 
     fun clearSystemNotifications() = systemNotifications.cancelAllGitHub()

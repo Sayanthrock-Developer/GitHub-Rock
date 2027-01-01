@@ -84,7 +84,7 @@ class NotificationSyncWorker @AssistedInject constructor(
                 seenForAccount.isEmpty() -> {
                     // First sync for this account: one summary instead of a
                     // burst of notifications for every old unread thread.
-                    val summaryPosted = unread.isEmpty() || notifications.showSummary(unread.size)
+                    val summaryPosted = unread.isEmpty() || notifications.showSummary(unread.size, unread)
                     if (summaryPosted) postedKeys += unread.map(NotificationSyncPolicy::seenKey)
                     summaryPosted
                 }
@@ -111,7 +111,7 @@ class NotificationSyncWorker @AssistedInject constructor(
                     // Anything past the individual cap gets one summary so
                     // it is announced, not swallowed.
                     if (allPosted && fresh.size > individual.size) {
-                        if (notifications.showSummary(fresh.size - individual.size)) {
+                        if (notifications.showSummary(fresh.size - individual.size, fresh.drop(individual.size))) {
                             postedKeys += fresh.drop(individual.size)
                                 .map(NotificationSyncPolicy::seenKey)
                         } else {

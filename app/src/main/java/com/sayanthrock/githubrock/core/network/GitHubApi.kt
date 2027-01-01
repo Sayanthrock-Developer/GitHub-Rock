@@ -45,6 +45,8 @@ interface GitHubRestApi {
     // GitHub marks one thread read with PATCH; PUT on the thread path is
     // not a real endpoint and fails, so a single mark-read never stuck.
     @PATCH("notifications/threads/{threadId}") suspend fun markNotificationRead(@Path("threadId") threadId: String): Response<Unit>
+    // Mark a thread as done: DELETE on the thread path (GitHub REST).
+    @DELETE("notifications/threads/{threadId}") suspend fun markNotificationDone(@Path("threadId") threadId: String): Response<Unit>
     @PUT("notifications") suspend fun markNotificationsRead(@Body body: JsonObject): Response<Unit>
     @DELETE("notifications/threads/{threadId}/subscription") suspend fun unsubscribeNotificationThread(@Path("threadId") threadId: String): Response<Unit>
     @GET("repos/{owner}/{repo}/hash-algorithm") suspend fun repositoryHashAlgorithm(@Path("owner") owner: String, @Path("repo") repo: String): Response<RepositoryHashAlgorithmResponse>
