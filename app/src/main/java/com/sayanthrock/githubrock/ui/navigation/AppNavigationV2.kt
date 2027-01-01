@@ -34,6 +34,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.sayanthrock.githubrock.core.navigation.NativeProfileDestination
+import com.sayanthrock.githubrock.core.navigation.gitHubInAppRoute
 import com.sayanthrock.githubrock.core.navigation.NativeProfileSection
 import com.sayanthrock.githubrock.core.navigation.nativeProfileDestination
 import com.sayanthrock.githubrock.ui.AppMode
@@ -235,6 +236,15 @@ fun MainNavigationV2(
         }
     } }
     val openAccountProfile: (String) -> Unit = remember(openNativeProfile) { { login -> openNativeProfile(login, NativeProfileSection.Repositories) } }
+    // Stay inside the application: a github.com link with a real native
+    // screen opens that screen; only GitHub web-only pages (security,
+    // billing, Codespaces, Copilot, Marketplace) leave for the website.
+    val openGitHubUrlInApp: (String) -> Unit = remember(navController, onOpenGitHubUrl) { { url ->
+        val route = gitHubInAppRoute(url)
+        if (route == null || !navController.safeNavigate(route) { launchSingleTop = true }) {
+            onOpenGitHubUrl(url)
+        }
+    } }
     // Top-level destinations swap laterally instead of stacking on top of the
     // current tab, so Back behaviour and the bottom bar stay consistent no
     // matter which button opened them.
@@ -386,7 +396,7 @@ fun MainNavigationV2(
                 ProfileScreenWithMetricNavigation(mode, state.profile, state.profileExplorer, onInspectProfile,
                     { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.safeNavigate(FEATURES_PREVIEW_ROUTE) { launchSingleTop = true } },
                     { navController.safeNavigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, openSettings, { navController.safeNavigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } },
-                    { url -> nativeProfileDestination(url)?.let { openNativeProfile(it.login, it.section) } ?: onOpenGitHubUrl(url) }, openRepo, onLogout,
+                    openGitHubUrlInApp, openRepo, onLogout,
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Repositories) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Followers) } },
                     { state.profile?.login?.let { openNativeProfile(it, NativeProfileSection.Following) } },
@@ -394,7 +404,7 @@ fun MainNavigationV2(
             }
             composable(TopDestinationV2.Options.route) { GitHubSettingsScreen(state.profile, { login -> openNativeProfile(login, NativeProfileSection.Repositories) },
                 { navController.safeNavigate(ACCOUNT_SWITCHER_ROUTE) { launchSingleTop = true } }, { navController.safeNavigate(APP_CUSTOMIZATION_ROUTE) { launchSingleTop = true } },
-                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.safeNavigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, onOpenGitHubUrl, navController::safeNavigateUp,
+                { openTopLevel(TopDestinationV2.Downloads.route) }, { navController.safeNavigate(APP_INFORMATION_ROUTE) { launchSingleTop = true } }, openGitHubUrlInApp, navController::safeNavigateUp,
                 onOpenNotifications = { navController.safeNavigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true } },
                 onOpenForgeConnections = { navController.safeNavigate(FORGE_CONNECTIONS_ROUTE) { launchSingleTop = true } },
                 onOpenAdvancedInstaller = { navController.safeNavigate(ADVANCED_INSTALLER_ROUTE) { launchSingleTop = true } },
@@ -426,7 +436,7 @@ fun MainNavigationV2(
                     }
                 )
             }
-            composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::safeNavigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, onOpenGitHubUrl) }
+            composable(ACCOUNT_SWITCHER_ROUTE) { AccountSwitcherScreen(mode, state.profile, navController::safeNavigateUp, openAccountProfile, com.sayanthrock.githubrock.ui.AccountContextRefreshBus::requestRefresh, onLogout, openGitHubUrlInApp) }
             composable(NATIVE_PROFILE_ROUTE, arguments = listOf(navArgument("login") { type = NavType.StringType }, navArgument("section") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://profile/{login}/{section}" })) {
                 NativeProfileScreen(
                     mode = mode,
@@ -445,10 +455,10 @@ fun MainNavigationV2(
                     onBack = navController::safeNavigateUp,
                     profile = state.profile,
                     onOpenDiagnostics = { navController.safeNavigate(DIAGNOSTICS_ROUTE) { launchSingleTop = true } },
-                    onOpenGitHubUrl = onOpenGitHubUrl
+                    onOpenGitHubUrl = openGitHubUrlInApp
                 )
             }
-            composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, onOpenGitHubUrl, navController::safeNavigateUp) }
+            composable(FEATURES_PREVIEW_ROUTE) { FeaturePreviewScreen(state.profile?.login, openGitHubUrlInApp, navController::safeNavigateUp) }
             composable("repo/{owner}/{repo}", arguments = listOf(navArgument("owner") { type = NavType.StringType }, navArgument("repo") { type = NavType.StringType }), deepLinks = listOf(navDeepLink { uriPattern = "githubrock://repo/{owner}/{repo}" }, navDeepLink { uriPattern = "https://github.com/{owner}/{repo}" })) { e ->
                 RepositoryHubScreen(buildRepositories.firstOrNull { it.owner.login == e.arguments?.getString("owner") && it.name == e.arguments?.getString("repo") }, navController::safeNavigateUp)
             }
