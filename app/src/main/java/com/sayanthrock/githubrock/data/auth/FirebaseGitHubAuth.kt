@@ -45,6 +45,10 @@ object FirebaseGitHubAuthConfig {
     internal fun authDomainFor(projectId: String): String =
         "${projectId.trim()}.firebaseapp.com"
 
+    /** Exact callback the GitHub OAuth App must register for Firebase. */
+    internal fun authHandlerUrlFor(projectId: String): String =
+        "https://${authDomainFor(projectId)}/__/auth/handler"
+
     internal fun buildOptions(projectId: String, appId: String, apiKey: String): FirebaseOptions {
         val cleanProjectId = projectId.trim()
         require(isConfiguredValues(cleanProjectId, appId, apiKey)) {
@@ -62,6 +66,32 @@ object FirebaseGitHubAuthConfig {
 }
 
 /**
+ * Guards one pending browser sign-in result against duplicate delivery.
+ * The same pending task is delivered at most once, even across repeated
+ * activity resumes after it completes, so a cancelled or failed sign-in
+ * is reported once honestly instead of looping on every resume.
+ */
+internal class PendingDeliveryGuard {
+    private val inFlight = AtomicBoolean(false)
+    @Volatile private var lastClaimed: Any? = null
+
+    fun tryClaim(token: Any): Boolean {
+        if (lastClaimed === token) return false
+        if (!inFlight.compareAndSet(false, true)) return false
+        if (lastClaimed === token) {
+            inFlight.set(false)
+            return false
+        }
+        lastClaimed = token
+        return true
+    }
+
+    fun release() {
+        inFlight.set(false)
+    }
+}
+
+/**
  * Launches Firebase Authentication's browser-based GitHub OAuth flow and
  * hands the resulting GitHub OAuth access token back to GitHub Rock's
  * encrypted [com.sayanthrock.githubrock.core.security.TokenStore].
@@ -73,7 +103,7 @@ object FirebaseGitHubAuthClient {
         GITHUB_OAUTH_SCOPES.split(' ').filter { it.isNotBlank() }
 
     private const val AUTH_APP_NAME = "github-rock-auth"
-    private val pendingDeliveryInFlight = AtomicBoolean(false)
+    private val pendingDeliveryGuard = PendingDeliveryGuard()
 
     fun ensureAuth(context: Context): FirebaseAuth? {
         if (!FirebaseGitHubAuthConfig.isConfigured) return null
@@ -122,15 +152,15 @@ object FirebaseGitHubAuthClient {
     ): Boolean {
         val auth = ensureAuth(activity) ?: return false
         val pending = auth.pendingAuthResult ?: return false
-        if (!pendingDeliveryInFlight.compareAndSet(false, true)) return true
-        pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
+        if (!pendingDeliveryGuard.tryClaim(pending)) return true
+        pending.addOnCompleteListener { pendingDeliveryGuard.release() }
         pending
             .addOnSuccessListener { result ->
-                pendingDeliveryInFlight.set(false)
+                pendingDeliveryGuard.release()
                 deliverAuthResult(auth, result, onSuccess, onError)
             }
             .addOnFailureListener { error ->
-                pendingDeliveryInFlight.set(false)
+                pendingDeliveryGuard.release()
                 onError(formatErrorMessage(error, activity))
             }
         return true
@@ -148,15 +178,15 @@ object FirebaseGitHubAuthClient {
         }
         val pending = auth.pendingAuthResult
         if (pending != null) {
-            if (pendingDeliveryInFlight.compareAndSet(false, true)) {
-                pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
+            if (pendingDeliveryGuard.tryClaim(pending)) {
+                pending.addOnCompleteListener { pendingDeliveryGuard.release() }
                 pending
                     .addOnSuccessListener { result ->
-                        pendingDeliveryInFlight.set(false)
+                        pendingDeliveryGuard.release()
                         deliverAuthResult(auth, result, onSuccess, onError)
                     }
                     .addOnFailureListener { error ->
-                        pendingDeliveryInFlight.set(false)
+                        pendingDeliveryGuard.release()
                         onError(formatErrorMessage(error, activity))
                     }
             }
@@ -218,7 +248,7 @@ object FirebaseGitHubAuthClient {
             raw.contains("redirect_uri", ignoreCase = true) ||
                 raw.contains("unauthorized domain", ignoreCase = true) ||
                 raw.contains("auth domain", ignoreCase = true) ->
-                "Firebase rejected the sign-in redirect$detailSuffix. Check the GitHub OAuth callback is https://${FirebaseGitHubAuthConfig.authDomainFor(FirebaseGitHubAuthConfig.projectId)}/__/auth/handler, or use Continue with GitHub (One-time code)."
+                "Firebase rejected the sign-in redirect$detailSuffix. Check the GitHub OAuth callback is ${FirebaseGitHubAuthConfig.authHandlerUrlFor(FirebaseGitHubAuthConfig.projectId)}, or use Continue with GitHub (One-time code)."
             errorCode.equals("ERROR_INVALID_CREDENTIAL", ignoreCase = true) ||
                 raw.contains("invalid credential", ignoreCase = true) ->
                 "GitHub sign-in was rejected by Firebase. Check the GitHub OAuth app secret saved in Firebase Console, or use Continue with GitHub (One-time code)."

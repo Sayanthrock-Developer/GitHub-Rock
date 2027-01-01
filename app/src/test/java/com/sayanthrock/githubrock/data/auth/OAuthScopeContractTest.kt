@@ -26,4 +26,19 @@ class OAuthScopeContractTest {
             scopes
         )
     }
+
+    @Test fun classicTokenCreationUrlPrefillsAllScopes() {
+        val url = ClassicTokenCreation.url()
+        assertTrue(url.startsWith("https://github.com/settings/tokens/new?scopes="))
+        assertTrue(url.endsWith("&description=GitHub-Rock"))
+        // Notifications and dangerous scopes are pre-selected for the user
+        // to review or uncheck on GitHub itself.
+        assertTrue("notifications" in url)
+        assertTrue("delete_repo" in url)
+        assertTrue("admin%3Aorg" in url)
+        assertEquals(
+            GITHUB_OAUTH_SCOPES.split(' ').size,
+            url.substringAfter("scopes=").substringBefore("&").split(',').size
+        )
+    }
 }

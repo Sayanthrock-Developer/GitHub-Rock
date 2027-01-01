@@ -26,6 +26,30 @@ class FirebaseGitHubAuthTest {
         )
     }
 
+    @Test
+    fun `firebase auth handler url is exact github oauth callback`() {
+        assertEquals(
+            "https://github-rock-5c804.firebaseapp.com/__/auth/handler",
+            FirebaseGitHubAuthConfig.authHandlerUrlFor(" github-rock-5c804 ")
+        )
+    }
+
+    @Test
+    fun `pending delivery guard delivers same result only once`() {
+        val guard = PendingDeliveryGuard()
+        val first = Any()
+        val second = Any()
+        assertTrue(guard.tryClaim(first))
+        // Duplicate resume while in flight, and after completion, is ignored
+        // so cancel/error is shown once instead of looping.
+        assertFalse(guard.tryClaim(first))
+        assertFalse(guard.tryClaim(second))
+        guard.release()
+        assertFalse(guard.tryClaim(first))
+        // A genuinely new sign-in attempt can still be delivered.
+        assertTrue(guard.tryClaim(second))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `firebase options require complete configuration`() {
         FirebaseGitHubAuthConfig.buildOptions("", "1:123:android:abc123", "AIzaSyTestKeyTestKeyTestKeyTestKey12")

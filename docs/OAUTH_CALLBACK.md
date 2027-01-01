@@ -44,6 +44,38 @@ GitHub Rock registers the exact Android deep link
   and its GitHub OAuth App callback configured as documented in
   `docs/GITHUB_AUTH_AND_SIGNING.md`. Device quick login does not.
 
+## Official GitHub redirect — owner setup (exact steps)
+
+The highlighted **Continue with GitHub** option on the login screen opens
+GitHub's own authorize page in the browser/Custom Tab and returns to the
+app. No password is ever asked inside GitHub Rock. For it to work, the
+owner must confirm both routes below; the app cannot do these steps:
+
+### Route A — Firebase GitHub provider (bundled config)
+
+1. Firebase Console → project `github-rock-5c804` → Authentication →
+   Sign-in method → **GitHub provider: ON**, with the GitHub OAuth App's
+   client ID and client secret saved there (secret only in Firebase
+   Console — never in the app, chat, or repository).
+2. In that GitHub OAuth App (GitHub → Settings → Developer settings →
+   OAuth Apps), set the Authorization callback URL to exactly:
+   `https://github-rock-5c804.firebaseapp.com/__/auth/handler`
+3. Firebase Console → Project settings → Android app
+   `com.sayanthrock.githubrock`: register the **release signing SHA-1**
+   (and the debug SHA-1 if testing a debug build), then re-download
+   `google-services.json` if Firebase asks for it.
+4. Returning from the Custom Tab is handled even when the activity is
+   not recreated: the app re-checks Firebase's pending result on every
+   resume, with duplicate deliveries ignored.
+
+### Route B — Backend PKCE callback
+
+- The backend route (`githubrock://oauth/callback` after the backend
+  redirect) needs the GitHub OAuth client secret **on the backend
+  only**. The secret must never be placed in the Android app; without a
+  configured backend this route stays hidden and Route A / one-time
+  code / token / guest remain available.
+
 ## Sayanth Rock Mobile GitHub App
 
 Quick GitHub login now defaults to the public client ID of the
@@ -107,3 +139,54 @@ Checked against GitHub's "Authorizing OAuth apps" documentation:
   includes `public_repo`/`security_events`) and reports missing scopes so
   reduced functionality can be explained and re-requested. PAT validation
   already reads the `X-OAuth-Scopes` header from `GET /user`.
+
+### Behaviour notes (studied from other GitHub clients, own implementation)
+
+- One clear primary option: **Continue with GitHub** opens GitHub's own
+  authorize page; approval happens on github.com, never by typing a
+  GitHub password into the app, and the result returns to the app
+  automatically (redirect for the browser routes, automatic polling for
+  the one-time-code route).
+- Cancellation and errors are shown once, honestly, with a retry path;
+  a cancelled browser sign-in must not loop or stick on resume.
+- Account chooser: the backend PKCE route sends
+  `prompt=select_account`, so GitHub shows its account chooser. The
+  Firebase route cannot force that parameter (GitHub's authorize
+  endpoint does not accept OIDC prompt parameters through Firebase);
+  there GitHub shows the signed-in account and its own
+  use-a-different-account option when available.
+- A personal access token stays available for users who want to choose
+  exactly which permissions the app receives, and organizations may
+  still restrict third-party apps until an organization owner approves
+  access. Tokens stay in encrypted on-device storage.
+
+### Classic token route audit
+
+- Classic OAuth scopes requested at login (full list, owner-approved
+  2026-12-30): `repo workflow notifications user admin:org gist project
+  write:packages delete:packages delete_repo admin:org_hook
+  admin:public_key admin:ssh_signing_key admin:gpg_key admin:repo_hook
+  codespace read:audit_log copilot read:org read:discussion
+  read:project read:packages write:discussion`. GitHub shows these on
+  its own permission screen; the user can approve fewer, and a reduced
+  grant is reported in the app instead of failing silently. Dangerous
+  scopes (`delete_repo`, `delete:packages`, `admin:*`) keep their
+  warning; paid/eligibility scopes (`codespace`, `copilot`) only work
+  when the account is eligible.
+- Which route gives which token: Firebase GitHub provider and a classic
+  OAuth App device flow return a classic OAuth token (`gho_…`) carrying
+  the scopes above, including `notifications`, so the Notifications API
+  works. The Sayanth Rock Mobile GitHub App route returns a GitHub App
+  user token (`ghu_…`, `offline_access` only); GitHub Apps have no
+  notifications permission, and the app says so honestly instead of
+  claiming the user is signed out. A pasted classic personal access
+  token (`ghp_…`) carries exactly the scopes the user selected.
+- Token stage now offers **Create classic token on GitHub**, opening
+  GitHub's own classic token page with all scopes above pre-selected
+  and description `GitHub-Rock`. The user creates and pastes the token
+  themselves; it is never asked for in chat.
+- Storage verified: tokens live in `EncryptedSharedPreferences`
+  (Android Keystore AES-256-GCM master key, AES256_SIV keys /
+  AES256_GCM values) in `github_rock_secure_tokens`, with
+  `allowBackup=false` and that file excluded from cloud backup and
+  device transfer rules.
