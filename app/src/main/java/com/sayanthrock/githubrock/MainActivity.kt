@@ -17,6 +17,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.sayanthrock.githubrock.core.navigation.GitHubExternalLinkLauncher
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
             window.navigationBarDividerColor = Color.TRANSPARENT
         }
+        applyImmersiveNavigationBar()
         if (consumeOAuthCallback(intent)) setIntent(Intent())
         captureDeepLink(intent)
         if (redirectNonRepositoryGitHubUrl(intent)) {
@@ -138,20 +141,19 @@ class MainActivity : ComponentActivity() {
           }
         }
 
-        // Navigation epoch: record the build that last ran before any UI.
-        // The NavController is non-saveable (see GitHubRockRoot), so a
-        // back stack saved by an older build/process death is never
-        // restored; this epoch marker makes upgrades visible in
-        // Diagnostics instead of silently reusing poisoned state.
-        runCatching {
-            val epochPrefs = getSharedPreferences("navigation_epoch", MODE_PRIVATE)
-            val lastVersion = epochPrefs.safeGetInt("version_code", 0)
-            if (lastVersion != BuildConfig.VERSION_CODE) {
-                com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore(this).record(
-                    com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory.LOG,
-                    "navigation epoch $lastVersion -> ${BuildConfig.VERSION_CODE}; saved back stack not restored"
-                )
-                epochPrefs.edit().putInt("version_code", BuildConfig.VERSION_CODE).apply()
+        // Fast cold start: record the navigation epoch off the main thread so
+        // SharedPreferences/DiagnosticsStore disk I/O never delays frame 1.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                val epochPrefs = getSharedPreferences("navigation_epoch", MODE_PRIVATE)
+                val lastVersion = epochPrefs.safeGetInt("version_code", 0)
+                if (lastVersion != BuildConfig.VERSION_CODE) {
+                    com.sayanthrock.githubrock.core.diagnostics.DiagnosticsStore(this@MainActivity).record(
+                        com.sayanthrock.githubrock.core.diagnostics.DiagnosticCategory.LOG,
+                        "navigation epoch $lastVersion -> ${BuildConfig.VERSION_CODE}; saved back stack not restored"
+                    )
+                    epochPrefs.edit().putInt("version_code", BuildConfig.VERSION_CODE).apply()
+                }
             }
         }
         val motionCapabilities = detectMotionCapabilities(this)
@@ -201,18 +203,29 @@ class MainActivity : ComponentActivity() {
                 remoteImagePlaceholder = appearance.remoteImages.placeholder
             ) {
                 SideEffect {
-                    // enableEdgeToEdge() owns transparent system bars. Only the icon appearance is
-                    // updated here so explicit Light/Dark/AMOLED choices remain synchronized with
-                    // the resolved Compose theme without painting a separate system-bar surface.
+                    // Keep the system bottom navigation bar hidden (transient swipe to reveal)
+                    // and sync status-bar icon contrast with the resolved Compose theme.
                     WindowCompat.getInsetsController(window, view).apply {
                         isAppearanceLightStatusBars = !useDarkTheme
                         isAppearanceLightNavigationBars = !useDarkTheme
+                        systemBarsBehavior =
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        hide(WindowInsetsCompat.Type.navigationBars())
                     }
                 }
                 ProvideUiTranslation(appearance.appLanguageTag, translationService) {
                     GitHubRockRoot(viewModel)
                 }
             }
+        }
+    }
+
+    /** Hides the system bottom navigation bar for clean full-screen display. */
+    private fun applyImmersiveNavigationBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 
@@ -252,7 +265,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
+        if (hasFocus) {
+            applyImmersiveNavigationBar()
+            if (refreshRateLoaded) applyRefreshRate(selectedRefreshRate)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

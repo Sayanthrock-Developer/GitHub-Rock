@@ -25,34 +25,38 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.svg.SvgDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 @HiltAndroidApp
 class GitHubRockApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
-    @Inject lateinit var workerFactory: HiltWorkerFactory
-    @Inject lateinit var buildNotifications: BuildNotificationManager
-    @Inject lateinit var gitHubNotifications: GitHubNotificationManager
-    @Inject lateinit var notificationSyncScheduler: NotificationSyncScheduler
-    @Inject lateinit var appPreferences: AppPreferences
-    @Inject lateinit var githubClient: OkHttpClient
-    @Inject lateinit var packageInstallTracker: PackageInstallTracker
-    @Inject lateinit var updateCheckScheduler: UpdateCheckScheduler
-    @Inject lateinit var updateNotificationManager: UpdateNotificationManager
+    @Inject lateinit var workerFactory: Lazy<HiltWorkerFactory>
+    @Inject lateinit var buildNotifications: Lazy<BuildNotificationManager>
+    @Inject lateinit var gitHubNotifications: Lazy<GitHubNotificationManager>
+    @Inject lateinit var notificationSyncScheduler: Lazy<NotificationSyncScheduler>
+    @Inject lateinit var appPreferences: Lazy<AppPreferences>
+    @Inject lateinit var githubClient: Lazy<OkHttpClient>
+    @Inject lateinit var packageInstallTracker: Lazy<PackageInstallTracker>
+    @Inject lateinit var updateCheckScheduler: Lazy<UpdateCheckScheduler>
+    @Inject lateinit var updateNotificationManager: Lazy<UpdateNotificationManager>
 
     /** Latest saved remote-image settings, read by the Coil interceptor. */
     @Volatile private var remoteImageSettings: RemoteImageSettings = RemoteImageSettings()
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val pkg = intent?.data?.schemeSpecificPart?.takeIf(String::isNotBlank) ?: return
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                runCatching { packageInstallTracker.reconcileInstalledDownloads(pkg) }
+            appScope.launch {
+                runCatching { packageInstallTracker.get().reconcileInstalledDownloads(pkg) }
             }
         }
     }
@@ -61,9 +65,6 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
         super.onCreate()
         // Redacted crash capture for share-only diagnostics (idempotent).
         DiagnosticsStore.installCrashHandler(this)
-        updateNotificationManager.createChannel()
-        buildNotifications.createChannel()
-        gitHubNotifications.createChannel()
         val packageFilter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REPLACED)
@@ -76,29 +77,31 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
             packageFilter,
             ContextCompat.RECEIVER_EXPORTED
         )
-        // Keep the image-loader policy in step with Settings, so
-        // "Show remote images" OFF (and Wi-Fi-only / animation choices)
-        // apply to every screen, not only the ones that check locally.
-        // Own coroutine so it does not wait behind the startup work below.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { appPreferences.migrateDesignLanguageIfNeeded() }
-            runCatching { appPreferences.appearance.collect { remoteImageSettings = it.remoteImages } }
+        // Fast cold start: keep Application.onCreate() feather-light and push
+        // notification channels, preference migration and image policy off the
+        // main thread so the first Compose frame renders immediately.
+        appScope.launch {
+            runCatching { updateNotificationManager.get().createChannel() }
+            runCatching { buildNotifications.get().createChannel() }
+            runCatching { gitHubNotifications.get().createChannel() }
+            val prefs = appPreferences.get()
+            runCatching { prefs.migrateDesignLanguageIfNeeded() }
+            runCatching { prefs.appearance.collect { remoteImageSettings = it.remoteImages } }
         }
-        // Periodic new-notification checks; the worker no-ops for guests and
-        // signed-out users, and scheduling respects the Settings toggle.
-        // Each startup task guarded separately: an unguarded throw here
-        // (WorkManager/DataStore) kills the process just after open and
-        // looks like a crash on first tap.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        // Delay periodic background WorkManager/update checks past first frame
+        // so cold-start CPU and disk belong completely to opening the UI.
+        appScope.launch {
+            delay(1_800L)
+            val prefs = appPreferences.get()
             runCatching {
-                if (appPreferences.notificationsEnabled.first()) {
-                    notificationSyncScheduler.ensureScheduled()
+                if (prefs.notificationsEnabled.first()) {
+                    notificationSyncScheduler.get().ensureScheduled()
                 }
             }
-            runCatching { updateCheckScheduler.syncFromPreferences() }
+            runCatching { updateCheckScheduler.get().syncFromPreferences() }
             runCatching {
-                if (appPreferences.scheduledUpdateChecks.first().enabled) {
-                    updateCheckScheduler.checkNow()
+                if (prefs.scheduledUpdateChecks.first().enabled) {
+                    updateCheckScheduler.get().checkNow()
                 }
             }
         }
@@ -115,7 +118,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
                 add(
                     OkHttpNetworkFetcherFactory(
                         callFactory = {
-                            githubClient.newBuilder()
+                            githubClient.get().newBuilder()
                                 .addInterceptor(
                                     RemoteImageInterceptor(
                                         settings = { remoteImageSettings },
@@ -150,7 +153,7 @@ class GitHubRockApplication : Application(), Configuration.Provider, SingletonIm
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
+            .setWorkerFactory(workerFactory.get())
             .setMinimumLoggingLevel(if (BuildConfig.DEBUG) android.util.Log.INFO else android.util.Log.WARN)
             .build()
 }
