@@ -69,7 +69,7 @@ data class DashboardPayload(
 )
 @Serializable data class Owner(val login: String, @SerialName("avatar_url") val avatarUrl: String = "", val type: String = "")
 @Serializable data class GitHubRepositoryModel(
-    val id: Long, val name: String, @SerialName("full_name") val fullName: String, val owner: Owner,
+    val id: Long, @SerialName("node_id") val nodeId: String = "", val name: String, @SerialName("full_name") val fullName: String, val owner: Owner,
     val description: String? = null, val private: Boolean = false, val fork: Boolean = false,
     @SerialName("html_url") val htmlUrl: String = "", @SerialName("clone_url") val cloneUrl: String = "",
     @SerialName("default_branch") val defaultBranch: String = "main", val language: String? = null,

@@ -137,6 +137,7 @@ fun ProfileScreen(
 
     val libraryItems = listOf(
         ProfileMenuItem(RockIcon.Star.vector(), "Stars", "Your starred repositories from GitHub", { activeLibraryRoute = ProfileLibrarySection.Stars.route }),
+        ProfileMenuItem(RockIcon.Star.vector(), "Star lists", "Your GitHub star lists", { activeLibraryRoute = ProfileLibrarySection.StarLists.route }),
         ProfileMenuItem(RockIcon.Favorite.vector(), "Favourites", "Repositories pinned inside GitHub Rock", { activeLibraryRoute = ProfileLibrarySection.Favourites.route }),
         ProfileMenuItem(RockIcon.History.vector(), "Recently viewed", "Repositories you have opened on this device", { activeLibraryRoute = ProfileLibrarySection.RecentlyViewed.route })
     )
