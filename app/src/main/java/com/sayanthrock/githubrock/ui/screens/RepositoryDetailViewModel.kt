@@ -60,7 +60,12 @@ data class RepositoryDetailState(
     /** True/false when GitHub reported it; null = unknown, GitHub decides. */
     val viewerIsAdmin: Boolean? = null,
     val repositoryOwnerType: String? = null,
-    val insights: RepositoryInsights? = null
+    val insights: RepositoryInsights? = null,
+    val issueTemplates: List<com.sayanthrock.githubrock.core.util.IssueFormTemplate> = emptyList(),
+    val issueTemplatesLoading: Boolean = false,
+    val issueTemplatesLoaded: Boolean = false,
+    val issueTemplatesError: String? = null,
+    val blankIssuesEnabled: Boolean = true
 )
 
 data class RepositoryFileReaderState(
@@ -502,13 +507,40 @@ class RepositoryDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = false) }
     }
 
-    fun createIssue(title: String, body: String) = viewModelScope.launch {
+    fun loadIssueTemplates() {
+        if (_state.value.issueTemplatesLoaded || _state.value.issueTemplatesLoading) return
+        _state.update { it.copy(issueTemplatesLoading = true, issueTemplatesError = null) }
+        viewModelScope.launch {
+            val result = runCatching { repository.issueTemplates(owner, repo) }
+                .getOrElse {
+                    GitHubRepository.IssueTemplateResult(
+                        error = it.message ?: "Issue templates could not be loaded"
+                    )
+                }
+            _state.update {
+                it.copy(
+                    issueTemplates = result.templates,
+                    blankIssuesEnabled = result.blankIssuesEnabled,
+                    issueTemplatesError = result.error,
+                    issueTemplatesLoading = false,
+                    issueTemplatesLoaded = true
+                )
+            }
+        }
+    }
+
+    fun createIssue(
+        title: String,
+        body: String,
+        labels: List<String> = emptyList(),
+        assignees: List<String> = emptyList()
+    ) = viewModelScope.launch {
         if (title.isBlank()) {
             _state.update { it.copy(error = "An issue title is required") }
             return@launch
         }
         _state.update { it.copy(loading = true, error = null, message = null) }
-        runCatching { repository.createIssue(owner, repo, title.trim(), body.trim()) }
+        runCatching { repository.createIssue(owner, repo, title.trim(), body.trim(), labels, assignees) }
             .onSuccess { issue -> _state.update { it.copy(issues = listOf(issue) + it.issues, message = "Issue #${issue.number} created") } }
             .onFailure { error -> _state.update { it.copy(error = error.message ?: "Unable to create issue") } }
         _state.update { it.copy(loading = false) }
