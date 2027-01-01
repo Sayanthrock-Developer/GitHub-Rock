@@ -687,6 +687,8 @@ fun RepositoryDetailScreen(
     if (showCreateIssue) {
         LaunchedEffect(Unit) { viewModel.loadIssueTemplates() }
         val selectedTemplate = state.issueTemplates.firstOrNull { it.path == selectedIssueTemplatePath }
+        val titleRequiredText = tr("An issue title is required")
+        val fillRequiredText = tr("Please fill in the required fields marked *")
         AlertDialog(
             onDismissRequest = { showCreateIssue = false },
             title = { Text(tr("New issue")) },
@@ -810,10 +812,10 @@ fun RepositoryDetailScreen(
                 TextButton(onClick = {
                     val template = selectedTemplate
                     when {
-                        newIssueTitle.isBlank() -> issueFormError = "An issue title is required"
+                        newIssueTitle.isBlank() -> issueFormError = titleRequiredText
                         template != null && template.fields.isNotEmpty() &&
                             IssueForms.missingRequired(template, issueFormValues, issueFormSelected).isNotEmpty() ->
-                            issueFormError = "Please fill in the required fields marked *"
+                            issueFormError = fillRequiredText
                         else -> {
                             val body = if (template != null && template.fields.isNotEmpty()) {
                                 IssueForms.renderBody(template, issueFormValues, issueFormSelected)

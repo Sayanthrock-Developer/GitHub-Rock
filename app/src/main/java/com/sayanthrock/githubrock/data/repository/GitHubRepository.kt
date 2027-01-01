@@ -415,6 +415,8 @@ class GitHubRepository @Inject constructor(
                 return@withContext IssueTemplateResult(
                     error = "Issue templates could not be loaded (${error.code()})"
                 )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
             } catch (error: Exception) {
                 return@withContext IssueTemplateResult(
                     error = error.message ?: "Issue templates could not be loaded"
