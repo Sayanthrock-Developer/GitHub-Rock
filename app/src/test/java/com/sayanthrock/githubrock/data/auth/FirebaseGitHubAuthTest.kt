@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
 
 class FirebaseGitHubAuthTest {
     @Test
@@ -24,6 +25,23 @@ class FirebaseGitHubAuthTest {
             "github-rock-5c804.firebaseapp.com",
             FirebaseGitHubAuthConfig.authDomainFor("github-rock-5c804")
         )
+    }
+
+    @Test
+    fun `firebase auth handler url is exact github oauth callback`() {
+        assertEquals(
+            "https://github-rock-5c804.firebaseapp.com/__/auth/handler",
+            FirebaseGitHubAuthConfig.authHandlerUrlFor(" github-rock-5c804 ")
+        )
+    }
+
+    @Test
+    fun `pending delivery claim allows only first caller until reset`() {
+        val flag = AtomicBoolean(false)
+        assertTrue(FirebaseGitHubAuthClient.tryClaimPendingDelivery(flag))
+        assertFalse(FirebaseGitHubAuthClient.tryClaimPendingDelivery(flag))
+        flag.set(false)
+        assertTrue(FirebaseGitHubAuthClient.tryClaimPendingDelivery(flag))
     }
 
     @Test(expected = IllegalArgumentException::class)

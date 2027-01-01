@@ -44,6 +44,38 @@ GitHub Rock registers the exact Android deep link
   and its GitHub OAuth App callback configured as documented in
   `docs/GITHUB_AUTH_AND_SIGNING.md`. Device quick login does not.
 
+## Official GitHub redirect — owner setup (exact steps)
+
+The highlighted **Continue with GitHub** option on the login screen opens
+GitHub's own authorize page in the browser/Custom Tab and returns to the
+app. No password is ever asked inside GitHub Rock. For it to work, the
+owner must confirm both routes below; the app cannot do these steps:
+
+### Route A — Firebase GitHub provider (bundled config)
+
+1. Firebase Console → project `github-rock-5c804` → Authentication →
+   Sign-in method → **GitHub provider: ON**, with the GitHub OAuth App's
+   client ID and client secret saved there (secret only in Firebase
+   Console — never in the app, chat, or repository).
+2. In that GitHub OAuth App (GitHub → Settings → Developer settings →
+   OAuth Apps), set the Authorization callback URL to exactly:
+   `https://github-rock-5c804.firebaseapp.com/__/auth/handler`
+3. Firebase Console → Project settings → Android app
+   `com.sayanthrock.githubrock`: register the **release signing SHA-1**
+   (and the debug SHA-1 if testing a debug build), then re-download
+   `google-services.json` if Firebase asks for it.
+4. Returning from the Custom Tab is handled even when the activity is
+   not recreated: the app re-checks Firebase's pending result on every
+   resume, with duplicate deliveries ignored.
+
+### Route B — Backend PKCE callback
+
+- The backend route (`githubrock://oauth/callback` after the backend
+  redirect) needs the GitHub OAuth client secret **on the backend
+  only**. The secret must never be placed in the Android app; without a
+  configured backend this route stays hidden and Route A / one-time
+  code / token / guest remain available.
+
 ## Sayanth Rock Mobile GitHub App
 
 Quick GitHub login now defaults to the public client ID of the

@@ -108,6 +108,29 @@ fun GitHubRockRoot(
             )
         }
     }
+    // Returning from the GitHub Custom Tab does not always recreate the
+    // activity, so the one-shot effect above can miss Firebase's pending
+    // result and leave login stuck. Retry on every resume; the client
+    // guards against duplicate delivery, so this is a no-op otherwise.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context, viewModel) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val activity = context.findActivity()
+                if (activity != null) {
+                    runCatching {
+                        FirebaseGitHubAuthClient.consumePendingResult(
+                            activity = activity,
+                            onSuccess = viewModel::completeFirebaseGitHubSignIn,
+                            onError = viewModel::failFirebaseGitHubSignIn
+                        )
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val openGitHubUrl = remember(context, snackbar, scope, verificationUri, viewModel.configuredBackendEndpoint) { { url: String ->
         val backendEndpoint = viewModel.configuredBackendEndpoint
         val isBackendOAuth = GitHubUrlPolicy.isBackendOAuthStartUrl(url, backendEndpoint)

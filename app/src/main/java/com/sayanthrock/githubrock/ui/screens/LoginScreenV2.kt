@@ -527,9 +527,9 @@ private fun WelcomeStage(
             add(
                 LoginOptionSpec(
                     icon = RockIcon.OpenInBrowser,
-                    title = tr("Browser sign-in"),
-                    subtitle = tr("Approve on GitHub in your browser"),
-                    description = "Sign in in browser",
+                    title = tr("Continue with GitHub"),
+                    subtitle = tr("Approve on GitHub in your browser — returns to the app"),
+                    description = "Continue with GitHub in browser",
                     highlighted = true,
                     enabled = !loading,
                     onClick = onBrowserLogin

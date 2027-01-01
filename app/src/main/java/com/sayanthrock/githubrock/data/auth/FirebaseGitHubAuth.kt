@@ -45,6 +45,10 @@ object FirebaseGitHubAuthConfig {
     internal fun authDomainFor(projectId: String): String =
         "${projectId.trim()}.firebaseapp.com"
 
+    /** Exact callback the GitHub OAuth App must register for Firebase. */
+    internal fun authHandlerUrlFor(projectId: String): String =
+        "https://${authDomainFor(projectId)}/__/auth/handler"
+
     internal fun buildOptions(projectId: String, appId: String, apiKey: String): FirebaseOptions {
         val cleanProjectId = projectId.trim()
         require(isConfiguredValues(cleanProjectId, appId, apiKey)) {
@@ -74,6 +78,10 @@ object FirebaseGitHubAuthClient {
 
     private const val AUTH_APP_NAME = "github-rock-auth"
     private val pendingDeliveryInFlight = AtomicBoolean(false)
+
+    /** First caller wins; duplicate resume/start deliveries are ignored. */
+    internal fun tryClaimPendingDelivery(flag: AtomicBoolean): Boolean =
+        flag.compareAndSet(false, true)
 
     fun ensureAuth(context: Context): FirebaseAuth? {
         if (!FirebaseGitHubAuthConfig.isConfigured) return null
@@ -122,7 +130,7 @@ object FirebaseGitHubAuthClient {
     ): Boolean {
         val auth = ensureAuth(activity) ?: return false
         val pending = auth.pendingAuthResult ?: return false
-        if (!pendingDeliveryInFlight.compareAndSet(false, true)) return true
+        if (!tryClaimPendingDelivery(pendingDeliveryInFlight)) return true
         pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
         pending
             .addOnSuccessListener { result ->
@@ -148,7 +156,7 @@ object FirebaseGitHubAuthClient {
         }
         val pending = auth.pendingAuthResult
         if (pending != null) {
-            if (pendingDeliveryInFlight.compareAndSet(false, true)) {
+            if (tryClaimPendingDelivery(pendingDeliveryInFlight)) {
                 pending.addOnCompleteListener { pendingDeliveryInFlight.set(false) }
                 pending
                     .addOnSuccessListener { result ->
@@ -218,7 +226,7 @@ object FirebaseGitHubAuthClient {
             raw.contains("redirect_uri", ignoreCase = true) ||
                 raw.contains("unauthorized domain", ignoreCase = true) ||
                 raw.contains("auth domain", ignoreCase = true) ->
-                "Firebase rejected the sign-in redirect$detailSuffix. Check the GitHub OAuth callback is https://${FirebaseGitHubAuthConfig.authDomainFor(FirebaseGitHubAuthConfig.projectId)}/__/auth/handler, or use Continue with GitHub (One-time code)."
+                "Firebase rejected the sign-in redirect$detailSuffix. Check the GitHub OAuth callback is ${FirebaseGitHubAuthConfig.authHandlerUrlFor(FirebaseGitHubAuthConfig.projectId)}, or use Continue with GitHub (One-time code)."
             errorCode.equals("ERROR_INVALID_CREDENTIAL", ignoreCase = true) ||
                 raw.contains("invalid credential", ignoreCase = true) ->
                 "GitHub sign-in was rejected by Firebase. Check the GitHub OAuth app secret saved in Firebase Console, or use Continue with GitHub (One-time code)."
