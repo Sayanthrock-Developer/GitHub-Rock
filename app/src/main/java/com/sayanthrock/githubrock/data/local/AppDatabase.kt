@@ -70,7 +70,12 @@ data class DownloadEntity(
     /** Human-readable origin/mirror label shown with the download (v11). */
     val downloadSource: String? = null,
     /** True only when queued from the separate, confirmed Downgrade flow (v13). */
-    val deliberateDowngrade: Boolean = false
+    val deliberateDowngrade: Boolean = false,
+    /** Exact release body resolved at enqueue time, for offline history (v16). */
+    val releaseNotes: String? = null,
+    /** Installed version snapshot taken before this download installs (v16). */
+    val previousVersionName: String? = null,
+    val previousVersionCode: Long? = null
 )
 
 @Dao
@@ -287,7 +292,21 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
     }
 }
 
-@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 15, exportSchema = false)
+/** v15 -> v16: update-history action/version codes/release link + download snapshots. Additive only. */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE update_history ADD COLUMN action TEXT NOT NULL DEFAULT 'unknown'")
+        db.execSQL("ALTER TABLE update_history ADD COLUMN previousVersionCode INTEGER")
+        db.execSQL("ALTER TABLE update_history ADD COLUMN newVersionCode INTEGER")
+        db.execSQL("ALTER TABLE update_history ADD COLUMN releaseTag TEXT")
+        db.execSQL("ALTER TABLE update_history ADD COLUMN releaseUrl TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN releaseNotes TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN previousVersionName TEXT")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN previousVersionCode INTEGER")
+    }
+}
+
+@Database(entities = [RepositoryEntity::class, DownloadEntity::class, TrackedAppEntity::class, UpdateHistoryEntity::class], version = 16, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun repositoryDao(): RepositoryDao
     abstract fun downloadDao(): DownloadDao

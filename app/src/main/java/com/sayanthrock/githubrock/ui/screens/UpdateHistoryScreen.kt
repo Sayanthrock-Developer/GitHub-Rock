@@ -19,7 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.translation.tr
+import com.sayanthrock.githubrock.data.local.UpdateHistoryAction
 import com.sayanthrock.githubrock.data.local.UpdateHistoryEntity
 import com.sayanthrock.githubrock.ui.components.RockEmptyStateCard
 import com.sayanthrock.githubrock.ui.components.RockScreenHeroHeader
@@ -55,7 +59,11 @@ fun UpdateHistoryScreen(
     onBack: () -> Unit,
     viewModel: UpdateHistoryViewModel = hiltViewModel()
 ) {
-    val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val allEntries by viewModel.entries.collectAsStateWithLifecycle()
+    var actionFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val entries = remember(allEntries, actionFilter) {
+        filterUpdateHistory(allEntries, actionFilter)
+    }
     val groups = remember(entries) { groupUpdateHistoryByDate(entries) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -66,9 +74,9 @@ fun UpdateHistoryScreen(
         RockScreenHeroHeader(
             title = tr("Update history"),
             eyebrow = tr("LOG"),
-            subtitle = tr("Installs and updates completed through GitHub Rock"),
+            subtitle = tr("Installs, updates and downgrades completed through GitHub Rock"),
             onBack = onBack,
-            trailing = if (entries.isNotEmpty()) {
+            trailing = if (allEntries.isNotEmpty()) {
                 {
                     IconButton(onClick = { showClearDialog = true }) {
                         Icon(Icons.Default.Delete, contentDescription = tr("Clear history"))
@@ -77,11 +85,32 @@ fun UpdateHistoryScreen(
             } else null
         )
 
+        if (allEntries.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    null to tr("All"),
+                    UpdateHistoryAction.INSTALL to tr("Installed"),
+                    UpdateHistoryAction.UPDATE to tr("Updated"),
+                    UpdateHistoryAction.DOWNGRADE to tr("Downgraded"),
+                    UpdateHistoryAction.REINSTALL to tr("Reinstalled")
+                ).forEach { (value, label) ->
+                    FilterChip(
+                        selected = actionFilter == value,
+                        onClick = { actionFilter = value },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+
         if (entries.isEmpty()) {
             RockEmptyStateCard(
                 icon = Icons.Default.History,
                 title = tr("No update history yet"),
-                subtitle = tr("Completed APK installs and updates will be logged here automatically.")
+                subtitle = tr("Completed APK installs, updates and downgrades will be logged here automatically, with release notes saved for offline viewing.")
             )
         } else {
             LazyColumn(
@@ -155,16 +184,37 @@ private fun UpdateHistoryCard(entry: UpdateHistoryEntity) {
                     Text(timeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        tr(updateHistoryActionLabel(entry)),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = .12f)
+                ) {
+                    Text(
+                        formatUpdateVersionTransition(entry.previousVersionName, entry.newVersionName),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            entry.releaseTag?.takeIf(String::isNotBlank)?.let { tag ->
                 Text(
-                    formatUpdateVersionTransition(entry.previousVersionName, entry.newVersionName),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    tag,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             entry.releaseNotes?.takeIf(String::isNotBlank)?.let { notes ->
@@ -172,12 +222,11 @@ private fun UpdateHistoryCard(entry: UpdateHistoryEntity) {
                     Text(if (expanded) tr("Hide release notes") else tr("Release notes"))
                 }
                 if (expanded) {
+                    // Saved with the download: full text, viewable offline.
                     Text(
                         notes,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 12,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

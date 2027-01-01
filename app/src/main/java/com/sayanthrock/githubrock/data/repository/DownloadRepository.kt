@@ -160,6 +160,11 @@ class DownloadRepository @Inject constructor(
             resolvedChecksumUrl
         )
 
+        // Snapshot the version installed right now (before this download
+        // installs) so Update history can tell install / update / downgrade
+        // apart later, including GitHub Rock updating itself.
+        val previousInstalled = expectedPackage?.takeIf(String::isNotBlank)
+            ?.let { installedVersionSnapshot(it) }
         val existing = findExistingDownload(dao, resolvedAssetId, resolvedUrl, mirrorUrl, repositoryName)
         if (existing != null) {
             if (existing.status in ACTIVE_STATES && hasLiveDownloadWork(existing.id)) {
@@ -231,6 +236,12 @@ class DownloadRepository @Inject constructor(
                 releaseUrl = releaseUrl ?: existing.releaseUrl,
                 assetId = resolvedAssetId ?: existing.assetId,
                 deliberateDowngrade = deliberateDowngrade,
+                // Exact notes for this release; a superseded row must not
+                // keep the old release's notes.
+                releaseNotes = releaseContext?.releaseNotes
+                    ?: if (superseded) null else existing.releaseNotes,
+                previousVersionName = previousInstalled?.first ?: existing.previousVersionName,
+                previousVersionCode = previousInstalled?.second ?: existing.previousVersionCode,
                 errorMessage = null
             )
             dao.upsert(resumed)
@@ -253,7 +264,10 @@ class DownloadRepository @Inject constructor(
             releaseName = releaseName,
             releaseUrl = releaseUrl,
             assetId = resolvedAssetId,
-            deliberateDowngrade = deliberateDowngrade
+            deliberateDowngrade = deliberateDowngrade,
+            releaseNotes = releaseContext?.releaseNotes,
+            previousVersionName = previousInstalled?.first,
+            previousVersionCode = previousInstalled?.second
         )
         val id = dao.upsert(queued)
         schedule(queued.copy(id = id))
@@ -563,6 +577,22 @@ class DownloadRepository @Inject constructor(
     private fun partialFile(download: DownloadEntity): File =
         File(downloadsDirectory, "${download.id}-${download.fileName.safeFileName()}.part")
 
+    private fun installedVersionSnapshot(packageName: String): Pair<String?, Long?>? =
+        runCatching {
+            val pm = applicationContext.packageManager
+            val info = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                pm.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION") pm.getPackageInfo(packageName, 0)
+            }
+            val code = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION") info.versionCode.toLong()
+            }
+            info.versionName to code
+        }.getOrNull()
+
     private suspend fun resolveReleaseContext(
         sourceUrl: String,
         fileName: String,
@@ -580,7 +610,13 @@ class DownloadRepository @Inject constructor(
             val checksumUrl = if (target.name.endsWith(".apk", true) || target.name.endsWith(".aab", true)) {
                 ReleaseChecksumResolver.findFor(target, release.assets)?.browserDownloadUrl?.takeIf(String::isNotBlank)
             } else null
-            ResolvedReleaseAsset(asset = target, checksumUrl = checksumUrl)
+            ResolvedReleaseAsset(
+                asset = target,
+                checksumUrl = checksumUrl,
+                releaseNotes = release.body?.takeIf(String::isNotBlank),
+                releaseTag = release.tagName.takeIf(String::isNotBlank),
+                releaseUrl = release.htmlUrl?.takeIf(String::isNotBlank)
+            )
         }.getOrNull()
     }
 
@@ -641,7 +677,10 @@ class DownloadRepository @Inject constructor(
 
 internal data class ResolvedReleaseAsset(
     val asset: ReleaseAsset,
-    val checksumUrl: String?
+    val checksumUrl: String?,
+    val releaseNotes: String? = null,
+    val releaseTag: String? = null,
+    val releaseUrl: String? = null
 )
 
 internal sealed interface GitHubReleaseLookup {

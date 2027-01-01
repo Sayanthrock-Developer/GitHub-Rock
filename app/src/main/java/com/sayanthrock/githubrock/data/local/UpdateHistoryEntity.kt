@@ -1,5 +1,6 @@
 package com.sayanthrock.githubrock.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -8,8 +9,20 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+/** What actually happened to the package, recorded at install time. */
+object UpdateHistoryAction {
+    const val INSTALL = "install"
+    const val UPDATE = "update"
+    const val DOWNGRADE = "downgrade"
+    const val REINSTALL = "reinstall"
+    /** Legacy rows recorded before the action was stored; never guessed. */
+    const val UNKNOWN = "unknown"
+}
+
 /**
- * Persisted log of app installs and updates completed through GitHub Rock.
+ * Persisted log of app installs, updates and downgrades completed through
+ * GitHub Rock. [releaseNotes] is the exact release body saved at download
+ * time, so it stays viewable offline for that version.
  */
 @Entity(tableName = "update_history")
 data class UpdateHistoryEntity(
@@ -20,7 +33,13 @@ data class UpdateHistoryEntity(
     val previousVersionName: String? = null,
     val newVersionName: String,
     val releaseNotes: String? = null,
-    val installedAt: Long = System.currentTimeMillis()
+    val installedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'unknown'")
+    val action: String = UpdateHistoryAction.UNKNOWN,
+    val previousVersionCode: Long? = null,
+    val newVersionCode: Long? = null,
+    val releaseTag: String? = null,
+    val releaseUrl: String? = null
 )
 
 @Dao
