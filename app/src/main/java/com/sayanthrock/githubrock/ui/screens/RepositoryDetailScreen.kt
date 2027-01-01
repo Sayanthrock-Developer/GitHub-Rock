@@ -4,6 +4,8 @@ import com.sayanthrock.githubrock.ui.theme.RockRadius
 
 import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.core.util.ChecksumVerifier
+import com.sayanthrock.githubrock.core.util.IssueFormFieldType
+import com.sayanthrock.githubrock.core.util.IssueForms
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -96,6 +98,10 @@ fun RepositoryDetailScreen(
     var showCreateIssue by remember { mutableStateOf(false) }
     var newIssueTitle by remember { mutableStateOf("") }
     var newIssueBody by remember { mutableStateOf("") }
+    var selectedIssueTemplatePath by remember { mutableStateOf<String?>(null) }
+    var issueFormError by remember { mutableStateOf<String?>(null) }
+    val issueFormValues = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val issueFormSelected = remember { androidx.compose.runtime.mutableStateMapOf<String, Set<String>>() }
     var showCreatePull by remember { mutableStateOf(false) }
     var newPullTitle by remember { mutableStateOf("") }
     var newPullHead by remember { mutableStateOf("") }
@@ -721,16 +727,158 @@ fun RepositoryDetailScreen(
         )
     }
     if (showCreateIssue) {
+        LaunchedEffect(Unit) { viewModel.loadIssueTemplates() }
+        val selectedTemplate = state.issueTemplates.firstOrNull { it.path == selectedIssueTemplatePath }
+        val titleRequiredText = tr("An issue title is required")
+        val fillRequiredText = tr("Please fill in the required fields marked *")
         AlertDialog(
             onDismissRequest = { showCreateIssue = false },
             title = { Text(tr("New issue")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (state.issueTemplatesLoading) {
+                        Text(tr("Loading issue templates..."))
+                    }
+                    state.issueTemplatesError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (state.issueTemplates.isNotEmpty()) {
+                        Text(tr("Choose a template"), fontWeight = FontWeight.SemiBold)
+                        if (state.blankIssuesEnabled) {
+                            FilterChip(
+                                selected = selectedTemplate == null,
+                                onClick = {
+                                    selectedIssueTemplatePath = null
+                                    issueFormError = null
+                                },
+                                label = { Text(tr("Blank issue")) }
+                            )
+                        }
+                        state.issueTemplates.forEach { template ->
+                            FilterChip(
+                                selected = selectedTemplate?.path == template.path,
+                                onClick = {
+                                    selectedIssueTemplatePath = template.path
+                                    newIssueTitle = template.title
+                                    newIssueBody = template.markdownBody
+                                    issueFormValues.clear()
+                                    issueFormSelected.clear()
+                                    template.fields.forEach { field ->
+                                        if (field.value.isNotBlank()) issueFormValues[field.id] = field.value
+                                    }
+                                    issueFormError = null
+                                },
+                                label = { Text(template.name) }
+                            )
+                            if (selectedTemplate?.path == template.path && template.description.isNotBlank()) {
+                                Text(template.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     OutlinedTextField(value = newIssueTitle, onValueChange = { newIssueTitle = it }, label = { Text(tr("Title")) }, singleLine = true)
-                    OutlinedTextField(value = newIssueBody, onValueChange = { newIssueBody = it }, label = { Text(tr("Description (optional)")) }, minLines = 3, maxLines = 6)
+                    if (selectedTemplate == null || selectedTemplate.fields.isEmpty()) {
+                        OutlinedTextField(value = newIssueBody, onValueChange = { newIssueBody = it }, label = { Text(tr("Description (optional)")) }, minLines = 3, maxLines = 6)
+                    } else {
+                        selectedTemplate.fields.forEach { field ->
+                            when (field.type) {
+                                IssueFormFieldType.Markdown -> {
+                                    if (field.value.isNotBlank()) Text(field.value)
+                                }
+                                IssueFormFieldType.Input, IssueFormFieldType.Textarea -> {
+                                    if (field.description.isNotBlank()) {
+                                        Text(field.description, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    OutlinedTextField(
+                                        value = issueFormValues[field.id].orEmpty(),
+                                        onValueChange = { issueFormValues[field.id] = it },
+                                        label = { Text(field.label.ifBlank { field.id } + if (field.required) " *" else "") },
+                                        placeholder = { if (field.placeholder.isNotBlank()) Text(field.placeholder) },
+                                        singleLine = field.type == IssueFormFieldType.Input,
+                                        minLines = if (field.type == IssueFormFieldType.Textarea) 3 else 1,
+                                        maxLines = if (field.type == IssueFormFieldType.Textarea) 6 else 1
+                                    )
+                                }
+                                IssueFormFieldType.Dropdown -> {
+                                    Text(
+                                        field.label.ifBlank { field.id } + if (field.required) " *" else "",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (field.description.isNotBlank()) {
+                                        Text(field.description, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    field.options.forEach { option ->
+                                        val chosen = issueFormSelected[field.id].orEmpty()
+                                        FilterChip(
+                                            selected = option.label in chosen,
+                                            onClick = {
+                                                issueFormSelected[field.id] = when {
+                                                    option.label in chosen -> chosen - option.label
+                                                    field.multiple -> chosen + option.label
+                                                    else -> setOf(option.label)
+                                                }
+                                            },
+                                            label = { Text(option.label) }
+                                        )
+                                    }
+                                }
+                                IssueFormFieldType.Checkboxes -> {
+                                    Text(
+                                        field.label.ifBlank { field.id } + if (field.required) " *" else "",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (field.description.isNotBlank()) {
+                                        Text(field.description, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    field.options.forEach { option ->
+                                        val chosen = issueFormSelected[field.id].orEmpty()
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = option.label in chosen,
+                                                onCheckedChange = { checked ->
+                                                    issueFormSelected[field.id] =
+                                                        if (checked) chosen + option.label else chosen - option.label
+                                                }
+                                            )
+                                            Text(option.label + if (option.required) " *" else "")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    issueFormError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.createIssue(newIssueTitle, newIssueBody); newIssueTitle = ""; newIssueBody = ""; showCreateIssue = false }) { Text(tr("Create")) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    val template = selectedTemplate
+                    when {
+                        newIssueTitle.isBlank() -> issueFormError = titleRequiredText
+                        template != null && template.fields.isNotEmpty() &&
+                            IssueForms.missingRequired(template, issueFormValues, issueFormSelected).isNotEmpty() ->
+                            issueFormError = fillRequiredText
+                        else -> {
+                            val body = if (template != null && template.fields.isNotEmpty()) {
+                                IssueForms.renderBody(template, issueFormValues, issueFormSelected)
+                            } else newIssueBody
+                            viewModel.createIssue(
+                                newIssueTitle,
+                                body,
+                                template?.labels.orEmpty(),
+                                template?.assignees.orEmpty()
+                            )
+                            newIssueTitle = ""
+                            newIssueBody = ""
+                            selectedIssueTemplatePath = null
+                            issueFormValues.clear()
+                            issueFormSelected.clear()
+                            issueFormError = null
+                            showCreateIssue = false
+                        }
+                    }
+                }) { Text(tr("Create")) }
+            },
             dismissButton = { TextButton(onClick = { showCreateIssue = false }) { Text(tr("Cancel")) } }
         )
     }

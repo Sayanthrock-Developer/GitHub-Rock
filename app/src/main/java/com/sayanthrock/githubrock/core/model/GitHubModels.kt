@@ -209,7 +209,7 @@ internal fun deviceVerificationUrl(verificationUri: String, verificationUriCompl
     }
 }
 @Serializable data class DeviceTokenResponse(@SerialName("access_token") val accessToken: String? = null, @SerialName("token_type") val tokenType: String? = null, val scope: String? = null, @SerialName("expires_in") val expiresIn: Long? = null, @SerialName("refresh_token") val refreshToken: String? = null, val error: String? = null, @SerialName("error_description") val errorDescription: String? = null, @SerialName("refresh_token_expires_in") val refreshTokenExpiresIn: Long? = null, val interval: Int? = null)
-@Serializable data class CreateIssueRequest(val title: String, val body: String? = null)
+@Serializable data class CreateIssueRequest(val title: String, val body: String? = null, val labels: List<String>? = null, val assignees: List<String>? = null)
 @Serializable data class UpdateIssueRequest(val state: String? = null, val title: String? = null, val body: String? = null, val labels: List<String>? = null, val assignees: List<String>? = null, val milestone: Int? = null)
 @Serializable data class IssueReactionRequest(val content: String)
 @Serializable data class CreateReleaseRequest(@SerialName("tag_name") val tagName: String, val name: String? = null, val body: String? = null, val draft: Boolean = true, val prerelease: Boolean = false, @SerialName("target_commitish") val targetCommitish: String? = null, @SerialName("generate_release_notes") val generateReleaseNotes: Boolean = false)

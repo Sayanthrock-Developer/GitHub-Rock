@@ -7,6 +7,8 @@ import com.sayanthrock.githubrock.core.network.GitHubRestApi
 import com.sayanthrock.githubrock.core.network.GraphQlRequest
 import com.sayanthrock.githubrock.core.util.BuildRunTracker
 import com.sayanthrock.githubrock.core.util.runCatchingPreservingCancellation
+import com.sayanthrock.githubrock.core.util.IssueFormTemplate
+import com.sayanthrock.githubrock.core.util.IssueForms
 import com.sayanthrock.githubrock.core.util.SourceFileDecoder
 import com.sayanthrock.githubrock.data.local.RepositoryDao
 import com.sayanthrock.githubrock.data.local.RepositoryEntity
@@ -372,10 +374,72 @@ class GitHubRepository @Inject constructor(
     suspend fun issues(owner: String, repo: String): List<GitHubIssue> =
         api.issues(owner, repo).filter { it.pullRequest == null }
 
-    suspend fun createIssue(owner: String, repo: String, title: String, body: String): GitHubIssue {
+    suspend fun createIssue(
+        owner: String,
+        repo: String,
+        title: String,
+        body: String,
+        labels: List<String> = emptyList(),
+        assignees: List<String> = emptyList()
+    ): GitHubIssue {
         check(title.isNotBlank()) { "An issue title is required" }
-        return api.createIssue(owner, repo, CreateIssueRequest(title, body.takeIf { it.isNotBlank() }))
+        return api.createIssue(
+            owner, repo,
+            CreateIssueRequest(
+                title,
+                body.takeIf { it.isNotBlank() },
+                labels.takeIf { it.isNotEmpty() },
+                assignees.takeIf { it.isNotEmpty() }
+            )
+        )
     }
+
+    data class IssueTemplateResult(
+        val templates: List<IssueFormTemplate> = emptyList(),
+        val blankIssuesEnabled: Boolean = true,
+        val error: String? = null
+    )
+
+    /**
+     * Real issue templates from .github/ISSUE_TEMPLATE on the default
+     * branch: YAML issue forms and Markdown templates, plus config.yml
+     * blank_issues_enabled. A missing folder simply means no templates;
+     * other failures are reported, never hidden behind a fake list.
+     */
+    suspend fun issueTemplates(owner: String, repo: String): IssueTemplateResult =
+        withContext(Dispatchers.IO) {
+            val entries = try {
+                api.contents(owner, repo, ".github/ISSUE_TEMPLATE", null)
+            } catch (error: retrofit2.HttpException) {
+                if (error.code() == 404) return@withContext IssueTemplateResult()
+                return@withContext IssueTemplateResult(
+                    error = "Issue templates could not be loaded (${error.code()})"
+                )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                return@withContext IssueTemplateResult(
+                    error = error.message ?: "Issue templates could not be loaded"
+                )
+            }
+            var blankEnabled = true
+            val templates = mutableListOf<IssueFormTemplate>()
+            for (entry in entries.filter { it.type == "file" }.take(50)) {
+                val lower = entry.name.lowercase()
+                val isConfig = lower == "config.yml" || lower == "config.yaml"
+                if (!isConfig && !lower.endsWith(".yml") && !lower.endsWith(".yaml") &&
+                    !lower.endsWith(".md") && !lower.endsWith(".markdown")) continue
+                val text = runCatching {
+                    SourceFileDecoder.decode(api.file(owner, repo, entry.path, null))
+                }.getOrNull() ?: continue
+                if (isConfig) {
+                    IssueForms.blankIssuesEnabled(text)?.let { blankEnabled = it }
+                } else {
+                    IssueForms.parse(entry.path, text)?.let { templates.add(it) }
+                }
+            }
+            IssueTemplateResult(templates.sortedBy { it.name.lowercase() }, blankEnabled)
+        }
 
     suspend fun updateIssueState(owner: String, repo: String, issueNumber: Int, state: String): GitHubIssue {
         val normalized = state.trim().lowercase(Locale.ROOT)
