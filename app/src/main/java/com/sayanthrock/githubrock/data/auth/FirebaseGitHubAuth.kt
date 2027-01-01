@@ -177,7 +177,11 @@ object FirebaseGitHubAuthClient {
             return
         }
         val pending = auth.pendingAuthResult
-        if (pending != null) {
+        // A completed pending result is stale (for example a cancelled
+        // browser attempt). Claiming it again would make this tap do
+        // nothing, so only an in-flight pending result is consumed here;
+        // otherwise a fresh sign-in starts below.
+        if (pending != null && !pending.isComplete) {
             if (pendingDeliveryGuard.tryClaim(pending)) {
                 pending.addOnCompleteListener { pendingDeliveryGuard.release() }
                 pending

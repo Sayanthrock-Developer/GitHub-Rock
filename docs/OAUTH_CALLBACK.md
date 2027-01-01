@@ -46,10 +46,15 @@ GitHub Rock registers the exact Android deep link
 
 ## Official GitHub redirect — owner setup (exact steps)
 
-The highlighted **Continue with GitHub** option on the login screen opens
-GitHub's own authorize page in the browser/Custom Tab and returns to the
-app. No password is ever asked inside GitHub Rock. For it to work, the
-owner must confirm both routes below; the app cannot do these steps:
+The highlighted **Continue with GitHub** option on the login screen uses
+the one-time-code Device Flow and returns to the app automatically by
+polling after approval. The separate **Browser sign-in** option opens
+GitHub's own authorize page in the browser/Custom Tab; when the browser
+has no GitHub session, GitHub may ask for the account username/password
+or a one-time password there (phone report 2027-01-01). The app cannot
+bypass GitHub account authentication and never asks for a password or
+code in chat. For the browser route to work, the owner must confirm both
+routes below; the app cannot do these steps:
 
 ### Route A — Firebase GitHub provider (bundled config)
 
