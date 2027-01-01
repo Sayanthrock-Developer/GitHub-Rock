@@ -22,6 +22,21 @@ internal object PatchBodies {
             if (milestone == null) put("milestone", JsonNull) else put("milestone", milestone)
         }
 
+    fun label(name: String, color: String, description: String): JsonObject =
+        buildJsonObject {
+            put("name", name)
+            put("color", color)
+            if (description.isBlank()) put("description", JsonNull) else put("description", description)
+        }
+
+    fun milestone(title: String, state: String, description: String, dueOn: String?): JsonObject =
+        buildJsonObject {
+            put("title", title)
+            put("state", state)
+            if (description.isBlank()) put("description", JsonNull) else put("description", description)
+            if (dueOn == null) put("due_on", JsonNull) else put("due_on", dueOn)
+        }
+
     fun release(name: String, body: String, draft: Boolean, prerelease: Boolean): JsonObject =
         buildJsonObject {
             if (name.isBlank()) put("name", JsonNull) else put("name", name)

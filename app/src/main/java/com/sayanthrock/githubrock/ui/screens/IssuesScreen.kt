@@ -2,7 +2,9 @@ package com.sayanthrock.githubrock.ui.screens
 
 import com.sayanthrock.githubrock.core.translation.tr
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -39,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.sayanthrock.githubrock.core.model.IssueArtifact
 import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
 import com.sayanthrock.githubrock.core.model.IssueComment
+import com.sayanthrock.githubrock.core.model.GitHubLabel
 import com.sayanthrock.githubrock.core.model.IssueReactionSummary
+import com.sayanthrock.githubrock.core.model.Milestone
 import com.sayanthrock.githubrock.data.repository.GitHubIssuesRepository
 import com.sayanthrock.githubrock.data.repository.OfflineRepositoryCache
 import com.sayanthrock.githubrock.data.repository.isOfflineSnapshotFailure
@@ -91,6 +97,10 @@ data class IssuesUiState(
     val actionLoading: Boolean = false,
     val message: String? = null,
     val organiseOptions: IssueOrganiseOptions = IssueOrganiseOptions(),
+    val manageLabels: List<GitHubLabel> = emptyList(),
+    val manageMilestones: List<Milestone> = emptyList(),
+    val manageLoading: Boolean = false,
+    val manageError: String? = null,
     val artifacts: List<IssueArtifact> = emptyList(),
     val artifactsLoading: Boolean = false,
     val artifactsError: String? = null,
@@ -233,6 +243,61 @@ class IssuesViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { repository.organiseOptions(owner, repo) }
                 .onSuccess { options -> _state.update { it.copy(organiseOptions = options) } }
+        }
+    }
+
+    fun loadLabelsAndMilestones() {
+        _state.update { it.copy(manageLoading = true, manageError = null) }
+        viewModelScope.launch {
+            runCatching {
+                repository.repositoryLabels(owner, repo) to repository.repositoryMilestones(owner, repo)
+            }.onSuccess { (labels, milestones) ->
+                _state.update { it.copy(manageLabels = labels, manageMilestones = milestones, manageLoading = false) }
+            }.onFailure { error ->
+                _state.update { it.copy(manageLoading = false, manageError = friendlyError(error)) }
+            }
+        }
+    }
+
+    fun saveLabel(currentName: String?, name: String, color: String, description: String) =
+        action(if (currentName == null) "Label created" else "Label updated") {
+            if (currentName == null) repository.createLabel(owner, repo, name, color, description)
+            else repository.updateLabel(owner, repo, currentName, name, color, description)
+            refreshLabelsAndMilestones()
+        }
+
+    fun deleteLabel(name: String) = action("Label deleted") {
+        repository.deleteLabel(owner, repo, name)
+        refreshLabelsAndMilestones()
+    }
+
+    fun saveMilestone(number: Int?, title: String, state: String, description: String, dueDate: String) =
+        action(if (number == null) "Milestone created" else "Milestone updated") {
+            if (number == null) repository.createMilestone(owner, repo, title, state, description, dueDate)
+            else repository.updateMilestone(owner, repo, number, title, state, description, dueDate)
+            refreshLabelsAndMilestones()
+        }
+
+    fun deleteMilestone(number: Int) = action("Milestone deleted") {
+        repository.deleteMilestone(owner, repo, number)
+        refreshLabelsAndMilestones()
+    }
+
+    private suspend fun refreshLabelsAndMilestones() {
+        val labels = repository.repositoryLabels(owner, repo)
+        val milestones = repository.repositoryMilestones(owner, repo)
+        _state.update {
+            it.copy(
+                manageLabels = labels,
+                manageMilestones = milestones,
+                manageLoading = false,
+                manageError = null,
+                organiseOptions = it.organiseOptions.copy(
+                    labels = labels.map { label -> label.name },
+                    milestones = milestones.filter { milestone -> milestone.state == "open" }
+                        .map { milestone -> "#${milestone.number} ${milestone.title}" }
+                )
+            )
         }
     }
 
@@ -406,6 +471,7 @@ fun IssuesScreen(onBack: () -> Unit, initialIssueNumber: Int? = null, viewModel:
     var initialDismissed by remember(initialIssueNumber) { mutableStateOf(false) }
     LaunchedEffect(initialIssueNumber) { initialIssueNumber?.let(viewModel::openByNumber) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showLabelsMilestones by remember { mutableStateOf(false) }
     val selected = state.selectedIssue
 
     if (selected != null) {
@@ -435,9 +501,15 @@ fun IssuesScreen(onBack: () -> Unit, initialIssueNumber: Int? = null, viewModel:
         TopAppBar(title = { Text(tr("Issues")) }, navigationIcon = { IconButton(onClick = onBack) { Icon(RockIcon.Back.vector(), "Back") } })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = state.selected == IssueListState.OPEN, onClick = { viewModel.select(IssueListState.OPEN) }, label = { Text(tr("Open")) }, leadingIcon = { Icon(RockIcon.Error.vector(), null, Modifier.size(18.dp)) })
                 FilterChip(selected = state.selected == IssueListState.CLOSED, onClick = { viewModel.select(IssueListState.CLOSED) }, label = { Text(tr("Closed")) }, leadingIcon = { Icon(RockIcon.Check.vector(), null, Modifier.size(18.dp)) })
+                OutlinedButton(onClick = { showLabelsMilestones = true; viewModel.loadLabelsAndMilestones() }) {
+                    Text(tr("Labels & milestones"))
+                }
+            }
+            state.message?.let { message ->
+                Text(message, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             state.offlineSavedAtEpochMillis?.let { savedAt ->
                 Text(
@@ -469,6 +541,186 @@ fun IssuesScreen(onBack: () -> Unit, initialIssueNumber: Int? = null, viewModel:
                 }
             }
         }
+    }
+    if (showLabelsMilestones) {
+        LabelsMilestonesDialog(state, viewModel) { showLabelsMilestones = false }
+    }
+}
+
+@Composable
+private fun LabelsMilestonesDialog(state: IssuesUiState, viewModel: IssuesViewModel, onDismiss: () -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    var editingLabel by remember { mutableStateOf<GitHubLabel?>(null) }
+    var creatingLabel by remember { mutableStateOf(false) }
+    var deletingLabel by remember { mutableStateOf<GitHubLabel?>(null) }
+    var editingMilestone by remember { mutableStateOf<Milestone?>(null) }
+    var creatingMilestone by remember { mutableStateOf(false) }
+    var deletingMilestone by remember { mutableStateOf<Milestone?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Labels & milestones")) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text(tr("Labels") + " (${state.manageLabels.size})") })
+                    FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text(tr("Milestones") + " (${state.manageMilestones.size})") })
+                }
+                if (state.manageLoading) AppLoadingIndicator(compact = true)
+                state.manageError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = viewModel::loadLabelsAndMilestones) { Text(tr("Retry")) }
+                }
+                state.error?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (tab == 0) {
+                    OutlinedButton(onClick = { creatingLabel = true }, enabled = !state.actionLoading) { Text(tr("New label")) }
+                    if (!state.manageLoading && state.manageLabels.isEmpty()) {
+                        Text(tr("No labels in this repository."), style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.manageLabels.forEach { label ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    Modifier.size(14.dp).background(
+                                        color = runCatching { Color(android.graphics.Color.parseColor("#" + label.color)) }
+                                            .getOrDefault(MaterialTheme.colorScheme.primary),
+                                        shape = CircleShape
+                                    )
+                                )
+                                Text(label.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { editingLabel = label }, enabled = !state.actionLoading) { Text(tr("Edit")) }
+                                TextButton(onClick = { deletingLabel = label }, enabled = !state.actionLoading) { Text(tr("Delete")) }
+                            }
+                            label.description?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedButton(onClick = { creatingMilestone = true }, enabled = !state.actionLoading) { Text(tr("New milestone")) }
+                    if (!state.manageLoading && state.manageMilestones.isEmpty()) {
+                        Text(tr("No milestones in this repository."), style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.manageMilestones.forEach { milestone ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "#${milestone.number} ${milestone.title}",
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { editingMilestone = milestone }, enabled = !state.actionLoading) { Text(tr("Edit")) }
+                                TextButton(onClick = { deletingMilestone = milestone }, enabled = !state.actionLoading) { Text(tr("Delete")) }
+                            }
+                            Text(
+                                milestone.state.replaceFirstChar { it.uppercase() } +
+                                    " · ${milestone.openIssues} open · ${milestone.closedIssues} closed" +
+                                    (milestone.dueOn?.take(10)?.let { " · Due $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            milestone.description?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }
+    )
+
+    if (creatingLabel || editingLabel != null) {
+        val label = editingLabel
+        var name by remember(label?.name, creatingLabel) { mutableStateOf(label?.name.orEmpty()) }
+        var color by remember(label?.name, creatingLabel) { mutableStateOf(label?.color?.ifBlank { "d73a4a" } ?: "d73a4a") }
+        var description by remember(label?.name, creatingLabel) { mutableStateOf(label?.description.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { creatingLabel = false; editingLabel = null },
+            title = { Text(tr(if (label == null) "New label" else "Edit label")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text(tr("Name")) }, singleLine = true)
+                    OutlinedTextField(color, { color = it.filter { ch -> ch.isLetterOrDigit() || ch == '#' }.take(7) }, label = { Text(tr("Color (6 hex digits)")) }, singleLine = true)
+                    OutlinedTextField(description, { description = it }, label = { Text(tr("Description")) })
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.saveLabel(label?.name, name, color, description)
+                        creatingLabel = false; editingLabel = null
+                    },
+                    enabled = name.isNotBlank() && !state.actionLoading
+                ) { Text(tr("Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { creatingLabel = false; editingLabel = null }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+
+    if (creatingMilestone || editingMilestone != null) {
+        val milestone = editingMilestone
+        var title by remember(milestone?.number, creatingMilestone) { mutableStateOf(milestone?.title.orEmpty()) }
+        var description by remember(milestone?.number, creatingMilestone) { mutableStateOf(milestone?.description.orEmpty()) }
+        var dueDate by remember(milestone?.number, creatingMilestone) { mutableStateOf(milestone?.dueOn?.take(10).orEmpty()) }
+        var milestoneState by remember(milestone?.number, creatingMilestone) { mutableStateOf(milestone?.state ?: "open") }
+        AlertDialog(
+            onDismissRequest = { creatingMilestone = false; editingMilestone = null },
+            title = { Text(tr(if (milestone == null) "New milestone" else "Edit milestone")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text(tr("Title")) }, singleLine = true)
+                    OutlinedTextField(description, { description = it }, label = { Text(tr("Description")) })
+                    OutlinedTextField(dueDate, { dueDate = it.filter { ch -> ch.isDigit() || ch == '-' }.take(10) }, label = { Text(tr("Due date (YYYY-MM-DD, optional)")) }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = milestoneState == "open", onClick = { milestoneState = "open" }, label = { Text(tr("Open")) })
+                        FilterChip(selected = milestoneState == "closed", onClick = { milestoneState = "closed" }, label = { Text(tr("Closed")) })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.saveMilestone(milestone?.number, title, milestoneState, description, dueDate)
+                        creatingMilestone = false; editingMilestone = null
+                    },
+                    enabled = title.isNotBlank() && !state.actionLoading
+                ) { Text(tr("Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { creatingMilestone = false; editingMilestone = null }) { Text(tr("Cancel")) }
+            }
+        )
+    }
+
+    deletingLabel?.let { label ->
+        AlertDialog(
+            onDismissRequest = { deletingLabel = null },
+            title = { Text(tr("Delete label?")) },
+            text = { Text(tr("Delete") + " \"${label.name}\"? " + tr("It will be removed from all issues and pull requests.")) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.deleteLabel(label.name); deletingLabel = null }) { Text(tr("Delete")) }
+            },
+            dismissButton = { TextButton(onClick = { deletingLabel = null }) { Text(tr("Cancel")) } }
+        )
+    }
+    deletingMilestone?.let { milestone ->
+        AlertDialog(
+            onDismissRequest = { deletingMilestone = null },
+            title = { Text(tr("Delete milestone?")) },
+            text = { Text(tr("Delete") + " \"#${milestone.number} ${milestone.title}\"?") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.deleteMilestone(milestone.number); deletingMilestone = null }) { Text(tr("Delete")) }
+            },
+            dismissButton = { TextButton(onClick = { deletingMilestone = null }) { Text(tr("Cancel")) } }
+        )
     }
 }
 
