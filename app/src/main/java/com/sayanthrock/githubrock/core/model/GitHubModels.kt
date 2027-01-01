@@ -108,8 +108,24 @@ data class DashboardPayload(
 @Serializable data class ContentEntry(val name: String = "", val path: String = "", val sha: String = "", val size: Long = 0, val type: String = "file", @SerialName("download_url") val downloadUrl: String? = null, val content: String? = null, val encoding: String? = null)
 @Serializable data class GitHubIssue(val id: Long, @SerialName("node_id") val nodeId: String = "", val number: Int, val title: String, val state: String, val body: String? = null, val user: Owner, val labels: List<GitHubLabel> = emptyList(), val assignees: List<Owner> = emptyList(), val milestone: Milestone? = null, val reactions: IssueReactionSummary = IssueReactionSummary(), @SerialName("comments") val commentCount: Int = 0, @SerialName("updated_at") val updatedAt: String = "", @SerialName("pull_request") val pullRequest: PullRequestMarker? = null)
 @Serializable data class PullRequestMarker(@SerialName("html_url") val htmlUrl: String? = null)
-@Serializable data class GitHubLabel(val name: String, val color: String = "")
-@Serializable data class Milestone(val number: Int, val title: String, val state: String = "open")
+@Serializable data class GitHubLabel(
+    val name: String,
+    val color: String = "",
+    val id: Long = 0,
+    val description: String? = null,
+    val default: Boolean = false
+)
+@Serializable data class Milestone(
+    val number: Int,
+    val title: String,
+    val state: String = "open",
+    val id: Long = 0,
+    val description: String? = null,
+    @SerialName("open_issues") val openIssues: Int = 0,
+    @SerialName("closed_issues") val closedIssues: Int = 0,
+    @SerialName("due_on") val dueOn: String? = null,
+    @SerialName("html_url") val htmlUrl: String? = null
+)
 @Serializable data class IssueReactionSummary(@SerialName("+1") val plusOne: Int = 0, @SerialName("-1") val minusOne: Int = 0, val laugh: Int = 0, val hooray: Int = 0, val confused: Int = 0, val heart: Int = 0, val rocket: Int = 0, val eyes: Int = 0)
 @Serializable data class IssueReaction(val id: Long = 0, val content: String = "")
 @Serializable data class PullRequestSummary(val id: Long, @SerialName("node_id") val nodeId: String = "", val number: Int, val title: String, val state: String, val draft: Boolean = false, val user: Owner, val merged: Boolean? = null, val updatedAt: String = "", @SerialName("auto_merge") val autoMerge: PullRequestAutoMerge? = null)

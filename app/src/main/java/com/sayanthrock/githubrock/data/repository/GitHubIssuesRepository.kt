@@ -9,6 +9,7 @@ import com.sayanthrock.githubrock.core.model.IssueArtifactLinks
 import com.sayanthrock.githubrock.core.model.IssueArtifactRequest
 import com.sayanthrock.githubrock.core.model.IssueArtifactUpdateRequest
 import com.sayanthrock.githubrock.core.model.IssueReactionRequest
+import com.sayanthrock.githubrock.core.model.Milestone
 import com.sayanthrock.githubrock.core.model.ProjectSummary
 import com.sayanthrock.githubrock.core.network.GitHubGraphQlApi
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
@@ -138,6 +139,72 @@ class GitHubIssuesRepository @Inject constructor(
                 .getOrDefault(emptyList())
             IssueOrganiseOptions(labels, assignees, milestones, projects, projectError, optionsError)
         }
+
+    suspend fun repositoryLabels(owner: String, repo: String): List<GitHubLabel> =
+        withContext(Dispatchers.IO) { api.labels(owner, repo).sortedBy { it.name.lowercase() } }
+
+    suspend fun createLabel(owner: String, repo: String, name: String, color: String, description: String): GitHubLabel {
+        requireSignedIn()
+        val cleanName = name.trim()
+        check(cleanName.isNotEmpty()) { "Label name cannot be empty" }
+        return withContext(Dispatchers.IO) {
+            api.createLabel(owner, repo, PatchBodies.label(cleanName, normalizeLabelColor(color), description.trim()))
+        }
+    }
+
+    suspend fun updateLabel(owner: String, repo: String, currentName: String, name: String, color: String, description: String): GitHubLabel {
+        requireSignedIn()
+        val cleanName = name.trim()
+        check(cleanName.isNotEmpty()) { "Label name cannot be empty" }
+        return withContext(Dispatchers.IO) {
+            api.updateLabel(
+                owner, repo, encodePathSegment(currentName),
+                PatchBodies.label(cleanName, normalizeLabelColor(color), description.trim())
+            )
+        }
+    }
+
+    suspend fun deleteLabel(owner: String, repo: String, name: String) {
+        requireSignedIn()
+        withContext(Dispatchers.IO) {
+            val response = api.deleteLabel(owner, repo, encodePathSegment(name))
+            check(response.isSuccessful) { "GitHub could not delete this label (${response.code()})" }
+        }
+    }
+
+    suspend fun repositoryMilestones(owner: String, repo: String): List<Milestone> =
+        withContext(Dispatchers.IO) {
+            api.milestones(owner, repo, state = "all")
+                .sortedWith(compareBy<Milestone> { it.state != "open" }.thenBy { it.title.lowercase() })
+        }
+
+    suspend fun createMilestone(owner: String, repo: String, title: String, state: String, description: String, dueDate: String): Milestone {
+        requireSignedIn()
+        val cleanTitle = title.trim()
+        check(cleanTitle.isNotEmpty()) { "Milestone title cannot be empty" }
+        check(state == "open" || state == "closed") { "Milestone state must be open or closed" }
+        return withContext(Dispatchers.IO) {
+            api.createMilestone(owner, repo, PatchBodies.milestone(cleanTitle, state, description.trim(), milestoneDueOnIso(dueDate)))
+        }
+    }
+
+    suspend fun updateMilestone(owner: String, repo: String, number: Int, title: String, state: String, description: String, dueDate: String): Milestone {
+        requireSignedIn()
+        val cleanTitle = title.trim()
+        check(cleanTitle.isNotEmpty()) { "Milestone title cannot be empty" }
+        check(state == "open" || state == "closed") { "Milestone state must be open or closed" }
+        return withContext(Dispatchers.IO) {
+            api.updateMilestone(owner, repo, number, PatchBodies.milestone(cleanTitle, state, description.trim(), milestoneDueOnIso(dueDate)))
+        }
+    }
+
+    suspend fun deleteMilestone(owner: String, repo: String, number: Int) {
+        requireSignedIn()
+        withContext(Dispatchers.IO) {
+            val response = api.deleteMilestone(owner, repo, number)
+            check(response.isSuccessful) { "GitHub could not delete this milestone (${response.code()})" }
+        }
+    }
 
     suspend fun addToProject(issue: GitHubIssue, project: ProjectSummary) {
         requireSignedIn()
@@ -508,3 +575,23 @@ internal fun parseIssueReference(
     }
     return null
 }
+
+
+internal fun normalizeLabelColor(color: String): String {
+    val clean = color.trim().removePrefix("#").lowercase()
+    check(clean.matches(Regex("[0-9a-f]{6}"))) { "Label color must be 6 hex digits, for example d73a4a" }
+    return clean
+}
+
+internal fun milestoneDueOnIso(dueDate: String): String? {
+    val clean = dueDate.trim()
+    if (clean.isEmpty()) return null
+    check(clean.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Due date must use YYYY-MM-DD" }
+    val date = runCatching { java.time.LocalDate.parse(clean) }.getOrElse {
+        throw IllegalStateException("Due date is not a real date")
+    }
+    return date.atTime(23, 59, 59).toInstant(java.time.ZoneOffset.UTC).toString()
+}
+
+internal fun encodePathSegment(value: String): String =
+    java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")

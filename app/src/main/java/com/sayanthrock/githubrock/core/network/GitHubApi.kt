@@ -93,7 +93,13 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/issues/{issueNumber}") suspend fun issue(@Path("owner") owner: String, @Path("repo") repo: String, @Path("issueNumber") issueNumber: Int): GitHubIssue
     @POST("repos/{owner}/{repo}/issues/comments/{commentId}/reactions") suspend fun addIssueCommentReaction(@Path("owner") owner: String, @Path("repo") repo: String, @Path("commentId") commentId: Long, @Body request: IssueReactionRequest): IssueReaction
     @GET("repos/{owner}/{repo}/labels") suspend fun labels(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<GitHubLabel>
+    @POST("repos/{owner}/{repo}/labels") suspend fun createLabel(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: JsonObject): GitHubLabel
+    @PATCH("repos/{owner}/{repo}/labels/{name}") suspend fun updateLabel(@Path("owner") owner: String, @Path("repo") repo: String, @Path("name", encoded = true) name: String, @Body request: JsonObject): GitHubLabel
+    @DELETE("repos/{owner}/{repo}/labels/{name}") suspend fun deleteLabel(@Path("owner") owner: String, @Path("repo") repo: String, @Path("name", encoded = true) name: String): Response<Unit>
     @GET("repos/{owner}/{repo}/milestones") suspend fun milestones(@Path("owner") owner: String, @Path("repo") repo: String, @Query("state") state: String = "open", @Query("per_page") perPage: Int = 100): List<Milestone>
+    @POST("repos/{owner}/{repo}/milestones") suspend fun createMilestone(@Path("owner") owner: String, @Path("repo") repo: String, @Body request: JsonObject): Milestone
+    @PATCH("repos/{owner}/{repo}/milestones/{number}") suspend fun updateMilestone(@Path("owner") owner: String, @Path("repo") repo: String, @Path("number") number: Int, @Body request: JsonObject): Milestone
+    @DELETE("repos/{owner}/{repo}/milestones/{number}") suspend fun deleteMilestone(@Path("owner") owner: String, @Path("repo") repo: String, @Path("number") number: Int): Response<Unit>
     @GET("repos/{owner}/{repo}/assignees") suspend fun assignees(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): List<Owner>
     @GET("repos/{owner}/{repo}/pulls/{pullNumber}/commits") suspend fun pullCommits(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int, @Query("per_page") perPage: Int = 100): List<PullCommit>
     @GET("repos/{owner}/{repo}/pulls/{pullNumber}/files") suspend fun pullFiles(@Path("owner") owner: String, @Path("repo") repo: String, @Path("pullNumber") pullNumber: Int, @Query("per_page") perPage: Int = 100): List<PullRequestFile>
