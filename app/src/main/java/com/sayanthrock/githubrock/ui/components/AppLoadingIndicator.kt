@@ -30,9 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -75,6 +79,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 /** Consistent loader used by production screens and the customization preview. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppLoadingIndicator(
     modifier: Modifier = Modifier,
@@ -91,7 +96,7 @@ fun AppLoadingIndicator(
     val motion = LocalRockMotion.current
     val effectiveReduceMotion = reduceMotion || motion.reduceMotion
     val staticDecorative = effectiveReduceMotion || motion.lowPerformance
-    val height = if (compact) 32.dp else 44.dp
+    val height = if (compact) 36.dp else 48.dp
     val loadingSemantics = Modifier.clearAndSetSemantics {
         progressBarRangeInfo = normalizedProgress?.let {
             ProgressBarRangeInfo(current = it, range = 0f..1f)
@@ -127,9 +132,12 @@ fun AppLoadingIndicator(
                         strokeWidth = if (compact) 2.dp else 3.dp
                     )
                 } else {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(if (compact) 22.dp else 30.dp),
-                        strokeWidth = if (compact) 2.dp else 3.dp
+                    // Default style is the official Material 3 Expressive
+                    // contained loading indicator: it morphs between
+                    // shapes inside a tonal container. Reduce Motion above
+                    // keeps a static ring instead.
+                    ContainedLoadingIndicator(
+                        modifier = Modifier.size(if (compact) 34.dp else 44.dp)
                     )
                 }
             }
@@ -141,7 +149,7 @@ fun AppLoadingIndicator(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
 
@@ -201,6 +209,7 @@ private fun LoadingStyle.isBarFamily(): Boolean = when (this) {
     else -> false
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DeterminateLoader(
     style: LoadingStyle,
@@ -230,12 +239,21 @@ private fun DeterminateLoader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CircularProgressIndicator(
-                progress = { animated },
-                modifier = Modifier.size(if (compact) 24.dp else 34.dp),
-                strokeWidth = if (compact) 2.5.dp else 3.5.dp,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-            )
+            if (reduceMotion) {
+                CircularProgressIndicator(
+                    progress = { animated },
+                    modifier = Modifier.size(if (compact) 24.dp else 34.dp),
+                    strokeWidth = if (compact) 2.5.dp else 3.5.dp,
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                )
+            } else {
+                // Shape morphs with the measured progress value; the
+                // percentage text beside it stays the exact real value.
+                ContainedLoadingIndicator(
+                    progress = { animated },
+                    modifier = Modifier.size(if (compact) 34.dp else 44.dp),
+                )
+            }
             if (!compact) {
                 Text(
                     text = "${(animated * 100).toInt()}%",
@@ -254,6 +272,7 @@ private fun DeterminateLoader(
  * spring unless [animate] is false (caller already animated it) or reduced
  * motion is on. Only ever call this with measured progress.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RockDeterminateProgress(
     progress: Float,
@@ -282,7 +301,16 @@ fun RockDeterminateProgress(
         },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
+        if (!effectiveReduce) {
+            // Official Material 3 Expressive wavy determinate progress.
+            // The wave flattens as measured progress approaches complete;
+            // Reduce Motion keeps the flat bar below.
+            LinearWavyProgressIndicator(
+                progress = { shown },
+                modifier = Modifier.fillMaxWidth(),
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            )
+        } else Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (compact) 7.dp else 9.dp)

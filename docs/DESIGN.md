@@ -107,3 +107,40 @@ and applied across **Home**, **Repositories**, **Builds**, **Downloads**,
     a top safe-edge pill into a live card after booking or actions, then
     shrinks smoothly back.
 
+
+## Material 3 Expressive component follow-up (2026/27)
+
+The merged #684 redesign already provides the cobalt/violet/mint tonal roles,
+dynamic wallpaper colour, organic shapes, grouped containers, wavy build
+progress and the fluid-motion system above. This follow-up uses the official
+Compose Material 3 Expressive APIs for the remaining design-system pieces:
+
+- **Motion scheme:** `MaterialTheme` now uses `MotionScheme.expressive()`
+  spring physics for built-in components. Reduce Motion and the GitHub
+  (Primer) design style use `MotionScheme.standard()` instead; custom Rock
+  motion still honours Reduce Motion and low-performance settings.
+- **Emphasized typography:** every baseline type style has its Material 3
+  Expressive emphasized variant at the same compact size, line height and
+  tracking, one weight step stronger. Screen/section/hero headers and the
+  selected connected-button label use the emphasized styles, so hierarchy
+  improves without growing one-screen login/setup or dense lists.
+- **Connected button groups:** `RockSegmentedBar` is now the official
+  `ButtonGroup` with connected `ToggleButton`s (leading/middle/trailing
+  shapes, checked shape morphing, pressed-width animation, 48 dp targets and
+  an overflow menu for narrow screens/large fonts). Its API and mutually
+  exclusive selection behaviour are unchanged, so My/Public and every other
+  segmented option keep working exactly as before.
+- **Loading:** the default Spinner style is the official contained loading
+  indicator (shape morphing in a tonal container), determinate ring progress
+  morphs with the measured value, and Linear/determinate bars use the wavy
+  progress indicator. Reduce Motion keeps static/flat indicators, and every
+  other selectable loading style is preserved.
+- **Navigation stays GitHub Rock's own:** the transparent iOS-style capsule
+  navigation bar (no background band, content scrolling under it, search
+  returning when scrolling stops) is kept instead of replacing it with a
+  floating toolbar, because that behaviour is a standing product rule.
+- **Accessibility:** 48 dp minimum targets on connected buttons, selected
+  state is never colour-only (shape + emphasized label + checked semantics),
+  contrast-checked colour roles, and adaptive density/font scaling are
+  preserved. Expressive APIs are experimental in the current Compose
+  Material 3 version and are opted into explicitly at each use site.
