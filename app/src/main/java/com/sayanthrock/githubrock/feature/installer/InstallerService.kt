@@ -1,6 +1,8 @@
 package com.sayanthrock.githubrock.feature.installer
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,7 +41,7 @@ class InstallerPreferences @Inject constructor(
  */
 @Singleton
 class InstallerService @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val preferences: InstallerPreferences
 ) {
     private val standard = StandardPackageInstaller(context)
@@ -59,9 +61,13 @@ class InstallerService @Inject constructor(
 
     suspend fun install(request: InstallRequest): InstallOutcome {
         val preferred = preferences.mode
+        // Capture fresh-vs-update BEFORE the install starts: afterwards the
+        // package exists either way. Null when the package is unknown.
+        val wasInstalled = request.expectedPackage?.let(::isInstalled)
         // Standard install does its own IO prepare + Main launch internally.
-        if (preferred == InstallerMode.STANDARD) return standard.install(request)
-        return withContext(Dispatchers.IO) {
+        if (preferred == InstallerMode.STANDARD)
+            return withPermissionsNote(standard.install(request), wasInstalled)
+        val outcome = withContext(Dispatchers.IO) {
                 if (preferred == InstallerMode.THIRD_PARTY) {
                     return@withContext when (val outcome =
                         thirdParty.install(request, preferences.thirdPartyPackage)) {
@@ -84,7 +90,38 @@ class InstallerService @Inject constructor(
                     else -> outcome
                 }
             }
-        }
+        return withPermissionsNote(outcome, wasInstalled)
+    }
+
+    /** Attaches the fresh/update permissions note to a started install
+     *  (or to the fallback reason, which is what the user reads then).
+     *  Failures and authorization prompts are left unchanged. */
+    private fun withPermissionsNote(
+        outcome: InstallOutcome,
+        wasInstalled: Boolean?
+    ): InstallOutcome = when (outcome) {
+        is InstallOutcome.Started ->
+            outcome.copy(wasInstalledBeforeInstall = wasInstalled)
+        is InstallOutcome.FellBackToStandard -> outcome.copy(
+            reason = outcome.reason + " " +
+                InstallPermissionsNote.forInstall(wasInstalled))
+        else -> outcome
+    }
+
+    /** True/false when determinable, null on unexpected errors. */
+    private fun isInstalled(packageName: String): Boolean? = try {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= 33)
+            context.packageManager.getPackageInfo(
+                packageName, PackageManager.PackageInfoFlags.of(0))
+        else
+            context.packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    } catch (e: Exception) {
+        null
+    }
 
     /** Batch where permitted: privileged sessions run sequentially; standard
      *  mode also runs sequentially so system prompts never stack. Stops at

@@ -11,6 +11,7 @@ import com.sayanthrock.githubrock.data.local.TrackedAppEntity
 import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.feature.installer.InstallOutcome
+import com.sayanthrock.githubrock.feature.installer.InstallPermissionsNote
 import com.sayanthrock.githubrock.feature.installer.InstallRequest
 import com.sayanthrock.githubrock.feature.installer.InstallerService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -244,8 +245,8 @@ class DownloadsViewModel @Inject constructor(
      * Install from an explicit user tap only. Consults InstallGate first, then
      * routes through InstallerService so the chosen installer mode (standard /
      * Shizuku / Sui) is honoured. [onMessage] receives gate blocks, fallback
-     * reasons, authorization prompts and failures; a started install needs no
-     * message because the system installer UI appears.
+     * reasons, authorization prompts and failures; a started install shows
+     * the fresh-install vs update runtime-permissions note.
      */
     fun installDownload(download: DownloadEntity, onMessage: (String) -> Unit) {
         InstallGate.blockReason(download)?.let { onMessage(it); return }
@@ -258,7 +259,9 @@ class DownloadsViewModel @Inject constructor(
             when (val outcome = installer.install(
                 InstallRequest(file, download.packageName, userConfirmed = true)
             )) {
-                is InstallOutcome.Started -> Unit
+                is InstallOutcome.Started -> onMessage(
+                    InstallPermissionsNote.forInstall(
+                        outcome.wasInstalledBeforeInstall))
                 is InstallOutcome.FellBackToStandard -> onMessage(outcome.reason)
                 is InstallOutcome.NeedsAuthorization -> onMessage(outcome.message)
                 is InstallOutcome.Failed -> onMessage(outcome.message)

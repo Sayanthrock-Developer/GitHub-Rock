@@ -16,6 +16,7 @@ import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.repository.hasPendingAppUpdate
 import com.sayanthrock.githubrock.feature.installer.InstallOutcome
+import com.sayanthrock.githubrock.feature.installer.InstallPermissionsNote
 import com.sayanthrock.githubrock.feature.installer.InstallRequest
 import com.sayanthrock.githubrock.feature.installer.InstallerService
 import com.sayanthrock.githubrock.updates.OlderVersionOption
@@ -407,8 +408,10 @@ class TrackedAppsViewModel @Inject constructor(
                                 when (val outcome = installer.install(
                                     InstallRequest(file, existing.packageName ?: app.packageName, userConfirmed = true)
                                 )) {
-                                    is InstallOutcome.Started ->
-                                        _message.value = "Opening installer for ${app.repository} ${app.latestVersionName ?: ""}."
+                                                                        is InstallOutcome.Started ->
+                                        _message.value = "Opening installer for ${app.repository} ${app.latestVersionName ?: ""}. " +
+                                            InstallPermissionsNote.forInstall(
+                                                outcome.wasInstalledBeforeInstall)
                                     is InstallOutcome.FellBackToStandard -> _message.value = outcome.reason
                                     is InstallOutcome.NeedsAuthorization -> _message.value = outcome.message
                                     is InstallOutcome.Failed -> _message.value = outcome.message
