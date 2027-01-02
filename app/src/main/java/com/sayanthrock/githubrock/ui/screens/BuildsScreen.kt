@@ -47,7 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sayanthrock.githubrock.core.model.ActionsCache
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
+import com.sayanthrock.githubrock.core.model.formatActionsCacheSize
 import com.sayanthrock.githubrock.core.model.WorkflowArtifact
 import com.sayanthrock.githubrock.core.model.WorkflowDisplayState
 import com.sayanthrock.githubrock.core.model.WorkflowJob
@@ -117,6 +119,7 @@ fun BuildsScreen(
     LaunchedEffect(mode, selectedRepository?.id, requestedRunId) {
         if (mode == AppMode.Connected && selectedRepository != null) {
             viewModel.loadAndroidBuild(requireNotNull(selectedRepository), requestedRunId)
+            viewModel.loadActionsCaches(requireNotNull(selectedRepository))
         } else {
             viewModel.resetBuild()
         }
@@ -243,6 +246,19 @@ fun BuildsScreen(
                             downloadsViewModel.enqueue(artifact.archiveDownloadUrl, "${repo.name}-${artifact.name}-${artifact.id}.zip")
                         }
                     }
+                }
+            }
+            item { RockReveal(7) { BuildsSectionHeader("Actions caches") } }
+            item {
+                RockReveal(7) {
+                    ActionsCachesPanel(
+                        mode = mode,
+                        repository = selectedRepo,
+                        actionState = actionState,
+                        preferences = preferences,
+                        onRefresh = { selectedRepo?.let { viewModel.loadActionsCaches(it) } },
+                        onDelete = { cache -> selectedRepo?.let { viewModel.deleteActionsCache(it, cache) } }
+                    )
                 }
             }
             item { RockReveal(7) { BuildsSectionHeader("Activity") } }
@@ -761,6 +777,136 @@ private fun BuildExecutionPanel(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActionsCachesPanel(
+    mode: AppMode,
+    repository: GitHubRepositoryModel?,
+    actionState: BuildsActionState,
+    preferences: AppearancePreferences,
+    onRefresh: () -> Unit,
+    onDelete: (ActionsCache) -> Unit
+) {
+    var cacheToDelete by remember { mutableStateOf<ActionsCache?>(null) }
+    val usage = actionState.cacheUsage
+    val listedSize = actionState.caches.sumOf { it.sizeBytes }
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Repository caches"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            mode != AppMode.Connected -> tr("Connect GitHub to see Actions caches.")
+                            repository == null -> tr("Select a repository first.")
+                            usage != null -> "${usage.activeCachesCount} active · ${formatActionsCacheSize(usage.activeCachesSizeBytes)} used"
+                            actionState.caches.isNotEmpty() -> "${actionState.cachesTotalCount} caches · ${formatActionsCacheSize(listedSize)} listed"
+                            else -> tr("Real GitHub Actions cache usage for this repository.")
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                IconButton(onClick = onRefresh, enabled = mode == AppMode.Connected && repository != null && !actionState.cachesLoading) {
+                    Icon(Icons.Default.Refresh, tr("Refresh caches"))
+                }
+            }
+            when {
+                mode != AppMode.Connected || repository == null -> Unit
+                actionState.cachesLoading && actionState.caches.isEmpty() -> LoadingRow("Loading Actions caches…")
+                actionState.cachesError != null -> Text(
+                    actionState.cachesError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                actionState.caches.isEmpty() -> Text(
+                    tr("No Actions caches for this repository."),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                else -> {
+                    if (actionState.cachesTotalCount > actionState.caches.size) {
+                        Text(
+                            "Showing first ${actionState.caches.size} of ${actionState.cachesTotalCount} caches.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    actionState.caches.forEach { cache ->
+                        Surface(
+                            Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(RockRadius.md),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+                        ) {
+                            Column(
+                                Modifier.padding(RockSpacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)
+                            ) {
+                                Text(cache.key.ifBlank { "Cache #${cache.id}" }, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOf(
+                                        formatActionsCacheSize(cache.sizeBytes),
+                                        cache.ref.takeIf(String::isNotBlank),
+                                        cache.version.takeIf(String::isNotBlank)?.let { "Version $it" }
+                                    ).filterNotNull().joinToString(" · "),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    listOf(
+                                        cache.createdAt?.let { "Created ${it.take(10)}" },
+                                        cache.lastAccessedAt?.let { "Last used ${it.take(10)}" }
+                                    ).filterNotNull().joinToString(" · "),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                OutlinedButton(
+                                    onClick = { cacheToDelete = cache },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    enabled = preferences.actionsControls && actionState.deletingCacheId == null,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Icon(Icons.Default.Delete, null)
+                                    Spacer(Modifier.width(RockSpacing.xs))
+                                    Text(
+                                        when {
+                                            actionState.deletingCacheId == cache.id -> tr("Deleting…")
+                                            !preferences.actionsControls -> tr("Actions controls are off")
+                                            else -> tr("Delete cache")
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    cacheToDelete?.let { cache ->
+        AlertDialog(
+            onDismissRequest = { cacheToDelete = null },
+            title = { Text(tr("Delete this cache?")) },
+            text = {
+                Text(
+                    "GitHub will delete \"${cache.key.ifBlank { "Cache #${cache.id}" }}\" (${formatActionsCacheSize(cache.sizeBytes)}). " +
+                        "The next workflow run may need to download or rebuild it."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    cacheToDelete = null
+                    onDelete(cache)
+                }) { Text(tr("Delete")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { cacheToDelete = null }) { Text(tr("Cancel")) }
+            }
+        )
     }
 }
 

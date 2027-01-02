@@ -229,7 +229,9 @@ interface GitHubRestApi {
     @GET("repos/{owner}/{repo}/secret-scanning/alerts") suspend fun secretScanningAlerts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): Response<List<JsonObject>>
     @GET("repos/{owner}/{repo}/actions/artifacts") suspend fun actionsArtifacts(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @DELETE("repos/{owner}/{repo}/actions/artifacts/{artifactId}") suspend fun deleteActionsArtifact(@Path("owner") owner: String, @Path("repo") repo: String, @Path("artifactId") artifactId: Long): Response<Unit>
-    @GET("repos/{owner}/{repo}/actions/caches") suspend fun actionsCaches(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
+    @GET("repos/{owner}/{repo}/actions/caches") suspend fun actionsCaches(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): ActionsCachesResponse
+    @GET("repos/{owner}/{repo}/actions/cache/usage") suspend fun actionsCacheUsage(@Path("owner") owner: String, @Path("repo") repo: String): ActionsCacheUsage
+    @DELETE("repos/{owner}/{repo}/actions/caches/{cacheId}") suspend fun deleteActionsCache(@Path("owner") owner: String, @Path("repo") repo: String, @Path("cacheId") cacheId: Long): Response<Unit>
     @GET("repos/{owner}/{repo}/actions/secrets") suspend fun actionsSecrets(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @GET("repos/{owner}/{repo}/actions/variables") suspend fun actionsVariables(@Path("owner") owner: String, @Path("repo") repo: String, @Query("per_page") perPage: Int = 100): JsonObject
     @POST("repos/{owner}/{repo}/actions/runs/{runId}/rerun-failed-jobs") suspend fun rerunFailedJobs(@Path("owner") owner: String, @Path("repo") repo: String, @Path("runId") runId: Long): Response<Unit>

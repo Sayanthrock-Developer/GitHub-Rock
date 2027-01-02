@@ -50,3 +50,11 @@ Native Gists, reachable from Profile → All GitHub → Gists:
 The existing sign-in already requests the `gist` scope / `gists:write`
 app permission, so no broader permission is asked for. Do not authorize
 unrelated third-party apps that request full account control.
+
+## Actions caches update
+
+BGM behaviour reference only; no code or assets copied. GitHub-Rock now wires
+the previously unused repository Actions cache endpoints in Builds: real cache
+list, active count/size usage, refresh, and confirmed delete of one cache via
+GitHub REST. Variables, secret names, environments, deployments and runners
+remain separate later options and are not claimed here.

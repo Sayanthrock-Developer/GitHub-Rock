@@ -1133,6 +1133,20 @@ class GitHubRepository @Inject constructor(
     suspend fun workflowArtifacts(owner: String, repo: String, runId: Long) =
         api.workflowArtifacts(owner, repo, runId).artifacts
 
+    suspend fun actionsCaches(owner: String, repo: String): ActionsCachesResponse =
+        api.actionsCaches(owner, repo)
+
+    suspend fun actionsCacheUsage(owner: String, repo: String): ActionsCacheUsage =
+        api.actionsCacheUsage(owner, repo)
+
+    suspend fun deleteActionsCache(owner: String, repo: String, cacheId: Long) {
+        val response = api.deleteActionsCache(owner, repo, cacheId)
+        check(response.isSuccessful) {
+            "GitHub refused to delete this cache (HTTP ${response.code()}). " +
+                "Deleting caches needs Actions write access to the repository."
+        }
+    }
+
     suspend fun workflowJobLogs(owner: String, repo: String, jobId: Long): String {
         val response = api.workflowJobLogs(owner, repo, jobId)
         check(response.isSuccessful) { "Unable to load workflow logs (HTTP ${response.code()})" }
