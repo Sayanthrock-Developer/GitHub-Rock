@@ -42,13 +42,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.ui.motion.LocalRockMotion
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.motion.rockPressScale
-import com.sayanthrock.githubrock.ui.theme.LocalDisplayBackgroundStyle
-import com.sayanthrock.githubrock.ui.theme.LocalGlassBlur
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlassBeta
 import com.sayanthrock.githubrock.ui.theme.LocalReduceMotion
@@ -66,9 +62,8 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceTokens
  * is a clean tonal surface; with the Liquid glass design style it becomes a
  * translucent glass surface with a diagonal sheen, a specular top edge and a
  * refractive border. A surface-coloured scrim sits under the sheen so text
- * keeps readable contrast however translucent the glass tokens get, and when
- * glass blur is off the surface falls back toward opaque instead of washing
- * out over busy backgrounds.
+ * keeps readable contrast however translucent the glass tokens get, so the
+ * surface never washes out over busy backgrounds.
  *
  * [selected] lifts the card (brighter border, accent wash, deeper shadow,
  * full-width keyline) and is exposed to accessibility services; [enabled]
@@ -129,20 +124,13 @@ fun GlassCard(
         label = "glass card shadow",
     )
 
-    // Translucent fallback: with blur off (or on a light background, where
-    // white sheen disappears) raise the effective opacity toward the plain
+    // Readability floor: raise the effective opacity toward the plain
     // surface colour so content never sits on a washed-out pane.
     val baseColor = rockSurfaceColor(RockSurfaceRole.Card)
     val cardColor = if (!liquid) {
         baseColor
     } else {
-        val floor = when (LocalGlassBlur.current) {
-            GlassBlur.Off -> 0.94f
-            GlassBlur.Low -> 0.86f
-            GlassBlur.Medium -> 0.78f
-            GlassBlur.High -> 0.72f
-        }
-        baseColor.copy(alpha = maxOf(baseColor.alpha, floor))
+        baseColor.copy(alpha = maxOf(baseColor.alpha, 0.78f))
     }
 
     val washBrush = remember(scheme.primary, scheme.tertiary, selected) {
@@ -346,8 +334,7 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
 @Composable
 fun Modifier.rockBackground(): Modifier {
     val liquid = LocalLiquidGlass.current
-    val style = LocalDisplayBackgroundStyle.current
-    if (style == DisplayBackgroundStyle.Plain || (!liquid && style == DisplayBackgroundStyle.Auto)) {
+    if (!liquid) {
         return this
     }
     val scheme = MaterialTheme.colorScheme
@@ -355,9 +342,9 @@ fun Modifier.rockBackground(): Modifier {
         Brush.linearGradient(
             colors = listOf(
                 scheme.background,
-                scheme.primary.copy(alpha = if (liquid) 0.14f else 0.10f),
+                scheme.primary.copy(alpha = 0.14f),
                 scheme.background,
-                scheme.tertiary.copy(alpha = if (liquid) 0.08f else 0.04f),
+                scheme.tertiary.copy(alpha = 0.08f),
                 scheme.background
             )
         )
@@ -368,12 +355,11 @@ fun Modifier.rockBackground(): Modifier {
 private fun sheenAlpha(): Float {
     val betaBoost = if (LocalLiquidGlassBeta.current) 0.05f else 0f
     // On light backgrounds white sheen is invisible; keep a floor of accent
-    // tint instead by not dropping below the Low step.
+    // tint instead. Liquid Glass gets the stronger fixed sheen.
     val lightFloor = if (MaterialTheme.colorScheme.background.luminance() >= 0.5f) 0.04f else 0f
-    return when (LocalGlassBlur.current) {
-        GlassBlur.Off -> 0.05f
-        GlassBlur.Low -> 0.11f
-        GlassBlur.Medium -> 0.16f
-        GlassBlur.High -> 0.22f
-    } + betaBoost + lightFloor
+    val base = if (LocalLiquidGlass.current) 0.16f else 0.05f
+    // The Surface blur slider strengthens the sheen (simulated blur, no
+    // per-item real-time blur), so that control stays real in every theme.
+    val surfaceBlurBoost = (rockSurfaceTokens(RockSurfaceRole.Card).blur.value / 24f) * 0.08f
+    return base + betaBoost + lightFloor + surfaceBlurBoost
 }

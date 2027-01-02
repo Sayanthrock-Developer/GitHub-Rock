@@ -26,37 +26,26 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
 import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import kotlin.math.sin
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-internal fun resolvedDisplayBackgroundStyle(
-    style: DisplayBackgroundStyle,
-    liquidGlass: Boolean
-): DisplayBackgroundStyle = when (style) {
-    DisplayBackgroundStyle.Auto, DisplayBackgroundStyle.Plain ->
-        if (liquidGlass) DisplayBackgroundStyle.GlassCanvas else style
-    else -> style
-}
-
 /**
- * App-wide display background. Glow and glass-canvas treatments are static
- * radial gradients (one root canvas, no per-item blur), so they stay smooth.
- * Animated glow only reads the phase inside the draw phase so the root tree
- * never recomposes each frame.
+ * App-wide display background. The background follows the selected design
+ * style: Liquid Glass gets a static gradient plus radial glow canvas, other
+ * styles stay plain, and a gallery background image can sit over either.
+ * One root canvas and no per-item blur keep it smooth. Animated glow only
+ * reads the phase inside the draw phase so the root tree never recomposes
+ * each frame.
  */
 @Composable
 fun RockDisplayBackground(
-    style: DisplayBackgroundStyle,
     glowAnimated: Boolean,
     reduceMotion: Boolean,
     liquidGlass: Boolean,
     liquidGlassBeta: Boolean,
-    blur: GlassBlur,
     darkTheme: Boolean,
     backgroundImagePath: String? = null,
     backgroundImageDim: Float = 0.45f,
@@ -66,9 +55,7 @@ fun RockDisplayBackground(
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
-    val animate = glowAnimated && !reduceMotion &&
-        (resolved == DisplayBackgroundStyle.Glow || resolved == DisplayBackgroundStyle.GlassCanvas)
+    val animate = glowAnimated && !reduceMotion
     // A slow glow does not need a new full-screen draw every display frame.
     // Ten updates per second keeps the drift smooth while leaving the main
     // thread and GPU free for scrolling, typing and download progress.
@@ -88,24 +75,10 @@ fun RockDisplayBackground(
             }
         }
     }
-    val blurBoost = when (blur) {
-        GlassBlur.Off -> 0.55f
-        GlassBlur.Low -> 0.8f
-        GlassBlur.Medium -> 1f
-        GlassBlur.High -> 1.25f
-    }
-    val radiusScale = when (blur) {
-        GlassBlur.Off -> 0.7f
-        GlassBlur.Low -> 0.85f
-        GlassBlur.Medium -> 1f
-        GlassBlur.High -> 1.15f
-    }
     val betaBoost = if (liquidGlassBeta) 1.18f else 1f
-    val baseGlowAlpha = (if (darkTheme) 0.36f else 0.28f) * blurBoost * betaBoost
-    val showGradient = resolved == DisplayBackgroundStyle.Gradient ||
-        resolved == DisplayBackgroundStyle.GlassCanvas
-    val showGlow = resolved == DisplayBackgroundStyle.Glow ||
-        resolved == DisplayBackgroundStyle.GlassCanvas
+    val baseGlowAlpha = (if (darkTheme) 0.36f else 0.28f) * betaBoost
+    val showGradient = liquidGlass
+    val showGlow = liquidGlass || glowAnimated
     val bgOpaque = remember(colors.background) { colors.background.copy(alpha = 1f) }
     val gradientBrush = remember(showGradient, colors.background, colors.primary, colors.tertiary, darkTheme, betaBoost) {
         if (showGradient) {
@@ -157,7 +130,7 @@ fun RockDisplayBackground(
                 val glowAlpha = (baseGlowAlpha * pulse).coerceIn(0f, 0.54f)
                 fun glow(color: Color, x: Float, y: Float, radius: Float, alpha: Float) {
                     val center = Offset(size.width * x, size.height * y)
-                    val r = (size.minDimension * radius * radiusScale).coerceAtLeast(1f)
+                    val r = (size.minDimension * radius).coerceAtLeast(1f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(color.copy(alpha = alpha), Color.Transparent),
@@ -209,36 +182,21 @@ fun RockDisplayBackground(
 }
 
 /**
- * Alpha for screen/scaffold/header backgrounds. Translucent enough for the
- * root glow/gradient/glass canvas to show through every screen, while the
- * root canvas itself stays opaque and text contrast is validated in theme.
+ * Alpha for screen/scaffold/header backgrounds. Liquid Glass is translucent
+ * enough for the root gradient/glow canvas to show through every screen,
+ * while the root canvas itself stays opaque and text contrast is validated
+ * in theme. Other styles stay opaque unless a gallery background image is
+ * set, in which case screens let it show through.
  */
 internal fun displayBackgroundAlpha(
-    style: DisplayBackgroundStyle,
     liquidGlass: Boolean,
     liquidGlassBeta: Boolean,
-    blur: GlassBlur,
     hasBackgroundImage: Boolean = false
 ): Float {
-    val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
-    if (resolved == DisplayBackgroundStyle.Plain && !hasBackgroundImage) return 1f
-    if (hasBackgroundImage && resolved == DisplayBackgroundStyle.Plain) return 0.82f
-    val base = when (blur) {
-        GlassBlur.Off -> 0.92f
-        GlassBlur.Low -> 0.84f
-        GlassBlur.Medium -> 0.76f
-        GlassBlur.High -> 0.68f
-    }
-    return (base - if (liquidGlassBeta) 0.06f else 0f).coerceIn(0.62f, 1f)
+    if (liquidGlass) return (0.76f - if (liquidGlassBeta) 0.06f else 0f).coerceIn(0.62f, 1f)
+    return if (hasBackgroundImage) 0.82f else 1f
 }
 
 /** Surface alpha multiplier for cards, sheets, dialogs and navigation. */
-internal fun glassSurfaceAlphaFactor(blur: GlassBlur, liquidGlassBeta: Boolean): Float {
-    val blurFactor = when (blur) {
-        GlassBlur.Off -> 1.18f
-        GlassBlur.Low -> 1.08f
-        GlassBlur.Medium -> 1f
-        GlassBlur.High -> 0.92f
-    }
-    return blurFactor * if (liquidGlassBeta) 0.94f else 1f
-}
+internal fun glassSurfaceAlphaFactor(liquidGlassBeta: Boolean): Float =
+    if (liquidGlassBeta) 0.94f else 1f

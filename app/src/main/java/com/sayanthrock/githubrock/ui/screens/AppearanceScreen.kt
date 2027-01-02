@@ -119,9 +119,7 @@ import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
 import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
 import com.sayanthrock.githubrock.data.settings.DisplaySize
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
@@ -198,8 +196,6 @@ fun AppearanceScreen(
         onCustomAccentHex = viewModel::setCustomAccentHex,
         onSystemDynamicAccent = viewModel::setSystemDynamicAccent,
         onThemeStyle = viewModel::setThemeStyle,
-        onGlassBlur = viewModel::setGlassBlur,
-        onDisplayBackgroundStyle = viewModel::setDisplayBackgroundStyle,
         onGlowAnimated = viewModel::setGlowAnimated,
         onBackgroundImage = viewModel::setBackgroundImage,
         onRemoveBackgroundImage = viewModel::removeBackgroundImage,
@@ -272,8 +268,6 @@ fun AppearanceContent(
     onCustomAccentHex: (String) -> Unit = {},
     onSystemDynamicAccent: () -> Unit = {},
     onThemeStyle: (ThemeStyle) -> Unit = {},
-    onGlassBlur: (GlassBlur) -> Unit = {},
-    onDisplayBackgroundStyle: (DisplayBackgroundStyle) -> Unit = {},
     onGlowAnimated: (Boolean) -> Unit = {},
     onBackgroundImage: (Uri) -> Unit = {},
     onRemoveBackgroundImage: () -> Unit = {},
@@ -384,9 +378,7 @@ fun AppearanceContent(
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
             item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages, onRemoteImageQuality, onRemoteImageSize, onRemoteImageShape, onRemoteImagePlaceholder) }
             item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
-            item { AppearanceSectionHeader(tr("Liquid Glass (Beta)")) }
-            item { ChoiceCard(tr("Blur"), tr("Glass translucency and sheen intensity"), Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
-            item { ChoiceCard(tr("Display background style"), tr("Background shown behind every screen"), Icons.Default.Image, DisplayBackgroundStyle.entries.map { it to it.displayName }, state.displayBackgroundStyle, onDisplayBackgroundStyle) }
+            item { AppearanceSectionHeader(tr("Background")) }
             item {
                 BackgroundImageCard(
                     state = state,
@@ -1435,7 +1427,7 @@ private fun SurfaceAndShapeControls(
             AppearanceSlider(tr("Opacity"), state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
             AppearanceSlider(tr("Border"), state.surfaceBorder, 0f..1f, onSurfaceBorder)
             AppearanceSlider(tr("Elevation"), state.surfaceElevation, 0f..12f, onSurfaceElevation, showDp = true)
-            AppearanceSlider(tr("Blur"), state.surfaceBlur, 0f..24f, onSurfaceBlur, showDp = true)
+            AppearanceSlider(tr("Surface blur"), state.surfaceBlur, 0f..24f, onSurfaceBlur, showDp = true)
             AppearanceSlider(tr("Contrast"), state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
             AppearanceSlider(tr("Background depth"), state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
             Text(tr("Shape"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -1558,7 +1550,6 @@ private val NavigationBarStyle.displayName: String get() = when (this) { Navigat
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }
 
-private val DisplayBackgroundStyle.displayName: String get() = when (this) { DisplayBackgroundStyle.Auto -> "Auto"; DisplayBackgroundStyle.Glow -> "Glow"; DisplayBackgroundStyle.Gradient -> "Gradient"; DisplayBackgroundStyle.Plain -> "Plain"; DisplayBackgroundStyle.GlassCanvas -> "Glass canvas" }
 
 
 /** Lets the user choose where completed downloads are exported (Komi-style download location). */

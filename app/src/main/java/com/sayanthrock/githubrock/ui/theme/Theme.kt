@@ -448,7 +448,7 @@ private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.De
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Off, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Plain, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, backgroundImagePath: String? = null, backgroundImageDim: Float = 0.45f, backgroundImageBlur: Float = 0f, backgroundImageFit: BackgroundImageFit = BackgroundImageFit.Crop, backgroundImagePosition: BackgroundImagePosition = BackgroundImagePosition.Center, content: @Composable () -> Unit) {
+fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, backgroundImagePath: String? = null, backgroundImageDim: Float = 0.45f, backgroundImageBlur: Float = 0f, backgroundImageFit: BackgroundImageFit = BackgroundImageFit.Crop, backgroundImagePosition: BackgroundImagePosition = BackgroundImagePosition.Center, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -463,10 +463,9 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         customAccentHex,
         themeStyle,
         trueBlack,
-        displayBackgroundStyle,
         liquidGlass,
         liquidGlassBeta,
-        glassBlur,
+        backgroundImagePath,
     ) {
         val baseColors = when {
             systemColors && darkTheme -> dynamicDarkColorScheme(context)
@@ -487,7 +486,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         }
         styledColors
             .applyTrueBlack(darkTheme, trueBlack)
-            .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur, !backgroundImagePath.isNullOrBlank())
+            .withGlassTreatment(liquidGlass, liquidGlassBeta, !backgroundImagePath.isNullOrBlank())
             // Glass surfaces may blend with content beneath them, so validate the final
             // semantic text tokens after every theme/style transformation.
             .ensureTextContrast()
@@ -520,7 +519,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         safeSurfaceOpacity,
         safeSurfaceBorder,
         safeSurfaceElevation,
-        glassBlur,
+        surfaceBlur,
         safeSurfaceContrast,
         safeBackgroundDepth,
     ) {
@@ -528,7 +527,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
             opacity = safeSurfaceOpacity,
             borderAlpha = safeSurfaceBorder,
             elevation = safeSurfaceElevation.dp,
-            blur = glassBlurDp(glassBlur),
+            blur = surfaceBlur.safeFinite(0f, 0f, 24f).dp,
             contrast = safeSurfaceContrast,
             backgroundDepth = safeBackgroundDepth
         )
@@ -561,8 +560,6 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else if (gitHubTheme) RockSurfaceStyle.Solid else surfaceStyle,
         LocalLiquidGlass provides liquidGlass,
         LocalLiquidGlassBeta provides liquidGlassBeta,
-        LocalGlassBlur provides glassBlur,
-        LocalDisplayBackgroundStyle provides if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
         LocalGlowAnimated provides if (gitHubTheme) false else glowAnimated,
         LocalRockShapeScale provides safeShapeScale,
         LocalRockSurfaceCustomization provides surfaceCustomization,
@@ -571,12 +568,10 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     ) {
         MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, motionScheme = motionScheme) {
             RockDisplayBackground(
-                style = if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
                 glowAnimated = if (gitHubTheme) false else glowAnimated,
                 reduceMotion = reduceMotion,
                 liquidGlass = liquidGlass,
                 liquidGlassBeta = liquidGlassBeta,
-                blur = glassBlur,
                 darkTheme = darkTheme,
                 backgroundImagePath = backgroundImagePath,
                 backgroundImageDim = backgroundImageDim,
@@ -588,21 +583,19 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     }
 }
 /**
- * Full-application glass treatment: screen, scaffold and header backgrounds
- * become translucent over the root display canvas, and card/sheet/dialog/
- * navigation surface colours follow the Blur control. This reaches screens
+ * Full-application glass treatment: with Liquid Glass, screen, scaffold and
+ * header backgrounds become translucent over the root display canvas, and
+ * card/sheet/dialog/navigation surface colours follow. This reaches screens
  * that paint Material background/surface colours directly, without editing
  * every screen or using per-item real-time blur.
  */
 private fun ColorScheme.withGlassTreatment(
-    backgroundStyle: DisplayBackgroundStyle,
     liquidGlass: Boolean,
     liquidGlassBeta: Boolean,
-    blur: GlassBlur,
     hasBackgroundImage: Boolean = false
 ): ColorScheme {
-    val backgroundAlpha = displayBackgroundAlpha(backgroundStyle, liquidGlass, liquidGlassBeta, blur, hasBackgroundImage)
-    val surfaceFactor = glassSurfaceAlphaFactor(blur, liquidGlassBeta)
+    val backgroundAlpha = displayBackgroundAlpha(liquidGlass, liquidGlassBeta, hasBackgroundImage)
+    val surfaceFactor = glassSurfaceAlphaFactor(liquidGlassBeta)
     fun Color.scaled(): Color = copy(alpha = (alpha * surfaceFactor).coerceIn(0.62f, 1f))
     return copy(
         background = background.copy(alpha = backgroundAlpha),

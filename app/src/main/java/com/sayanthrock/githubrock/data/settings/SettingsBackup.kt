@@ -167,8 +167,6 @@ object SettingsBackup {
         floatIn("surface_contrast", "Surface contrast", 0.85f, 1.15f),
         floatIn("background_depth", "Background depth", 0f, 0.30f),
         enumText("theme_style", "Theme style", ThemeStyle.entries),
-        enumText("glass_blur", "Glass blur", GlassBlur.entries),
-        enumText("display_background_style", "Background style", DisplayBackgroundStyle.entries),
         floatIn("background_image_dim", "Background image dim", 0f, 0.85f),
         floatIn("background_image_blur", "Background image blur", 0f, 24f),
         enumText("background_image_fit", "Background image fit", BackgroundImageFit.entries),

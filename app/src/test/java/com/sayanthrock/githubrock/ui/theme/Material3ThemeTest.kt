@@ -37,9 +37,9 @@ class Material3ThemeTest {
 
     @Test fun typographyDefinesCompleteCompactDisplayScale() {
         val type = rockTypography()
-        assertEquals(36.sp, type.displayLarge.fontSize)
-        assertEquals(32.sp, type.displayMedium.fontSize)
-        assertEquals(27.sp, type.displaySmall.fontSize)
+        assertEquals(29.sp, type.displayLarge.fontSize)
+        assertEquals(27.sp, type.displayMedium.fontSize)
+        assertEquals(25.sp, type.displaySmall.fontSize)
         assertTrue(type.displayLarge.fontSize > type.displayMedium.fontSize)
         assertTrue(type.displayMedium.fontSize > type.displaySmall.fontSize)
         assertTrue(type.bodyMedium.fontSize > type.bodySmall.fontSize)
@@ -67,12 +67,12 @@ class Material3ThemeTest {
         // still scale with the user's Appearance shape preset.
         assertEquals(8.dp, RockRadius.xs)
         assertEquals(14.dp, RockRadius.sm)
-        assertEquals(20.dp, RockRadius.md)
-        assertEquals(28.dp, RockRadius.lg)
-        assertEquals(36.dp, RockRadius.xl)
+        assertEquals(18.dp, RockRadius.md)
+        assertEquals(24.dp, RockRadius.lg)
+        assertEquals(30.dp, RockRadius.xl)
         val shapes = shapesFor(0.50f)
         assertEquals(RoundedCornerShape(6.dp), shapes.extraSmall)
-        assertEquals(RoundedCornerShape(14.dp), shapes.medium)
-        assertEquals(RoundedCornerShape(28.dp), shapes.extraLarge)
+        assertEquals(RoundedCornerShape(12.dp), shapes.medium)
+        assertEquals(RoundedCornerShape(20.dp), shapes.extraLarge)
     }
 }

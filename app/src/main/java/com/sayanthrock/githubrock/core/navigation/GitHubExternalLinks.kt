@@ -6,9 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.content.ComponentName
 import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Bundle
-import android.os.PersistableBundle
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsServiceConnection

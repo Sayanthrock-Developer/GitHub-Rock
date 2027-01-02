@@ -7,8 +7,8 @@ all 20 theme styles, 10 navigation bar styles, fonts, and presets selectable.
 ## Default Tokens (`AppPreferences.kt` & `Theme.kt`)
 
 - **Theme style**: `ThemeStyle.LiquidGlass` (refined midnight-navy dark canvas `#060C18`, aurora-ice light canvas `#EEF6FF`, stepped translucent glass containers, indigo secondary, teal tertiary)
-- **Display background**: `DisplayBackgroundStyle.GlassCanvas` with `glowAnimated = true` (single root 3-orb radial wash; respects reduced-motion)
-- **Glass blur**: `GlassBlur.Medium` (`12dp` simulated translucency with readable contrast floors; zero per-item real-time blur)
+- **Background**: follows the design style; Liquid Glass always uses the glass canvas (single root 3-orb radial wash; respects reduced-motion). There is no separate Blur or Display background style option.
+- **Glass treatment**: fixed `12dp` simulated translucency with readable contrast floors; zero per-item real-time blur
 - **Shape preset**: `RockShapePreset.ExtraRounded` (`scale = 0.82f`)
 - **Navigation bar**: `NavigationBarStyle.GlassDock`
 
@@ -20,5 +20,5 @@ all 20 theme styles, 10 navigation bar styles, fonts, and presets selectable.
 
 ## Compatibility
 
-- All existing `ThemeStyle` (20), `NavigationBarStyle` (10), `DisplayBackgroundStyle` (5), `GlassBlur` (4), `RockShapePreset` (6), font, and preset choices remain intact and persisted.
+- All existing `ThemeStyle`, `NavigationBarStyle` (10), `RockShapePreset` (6), font, and preset choices remain intact and persisted.
 - Users with saved preferences keep their explicit choices; fresh installs and `resetAppearance()` inherit Liquid Aurora.

@@ -120,7 +120,7 @@ fun rockTypography(
     // unset would fall back to Compose's much larger baseline sizes and
     // break the one-screen layouts if a screen adopted them.
     val displayLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 29.sp, lineHeight = 35.sp, letterSpacing = trackingFor(36))
-    val displayMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = trackingFor(32))
+    val displayMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = trackingFor(27))
     val displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = trackingFor(27))
     val headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = trackingFor(24))
     val headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = trackingFor(21))

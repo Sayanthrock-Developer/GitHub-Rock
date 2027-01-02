@@ -151,9 +151,10 @@ Compose Material 3 Expressive APIs for the remaining design-system pieces:
 
 Appearance and setup present **Material 3 Expressive** and **Liquid Glass**
 first, in that order. Every existing design style remains available after
-them, and switching back restores the previous surface, shape and background
-choices. Liquid Glass uses the app-wide glass canvas even when the stored
-background is the default Plain choice, so translucent layered surfaces,
+them, and switching back restores the previous surface and shape choices.
+There is no separate Blur or Display background style option: the background
+follows the design style, and Liquid Glass always uses the app-wide glass
+canvas, so translucent layered surfaces,
 specular edges and depth are visible across screens in light and dark mode.
 It does not run a real-time blur for every list item; the root canvas,
 translucent surfaces and sheen provide the glass depth with a safe fallback,

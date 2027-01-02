@@ -183,8 +183,6 @@ class MainActivity : ComponentActivity() {
                 surfaceBlur = appearance.surfaceBlur,
                 surfaceContrast = appearance.surfaceContrast,
                 backgroundDepth = appearance.backgroundDepth,
-                glassBlur = appearance.glassBlur,
-                displayBackgroundStyle = appearance.displayBackgroundStyle,
                 glowAnimated = appearance.glowAnimated,
                 accentColor = appearance.accentColor,
                 customAccentHex = appearance.customAccentHex,

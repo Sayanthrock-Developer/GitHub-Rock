@@ -13,9 +13,7 @@ import com.sayanthrock.githubrock.data.settings.BackgroundImageStore
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.DisplaySize
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
@@ -95,8 +93,6 @@ class AppearanceViewModel @Inject constructor(
     fun setSurfaceContrast(value: Float) = launchSafe { preferences.setSurfaceContrast(value) }
     fun setBackgroundDepth(value: Float) = launchSafe { preferences.setBackgroundDepth(value) }
     fun setThemeStyle(style: ThemeStyle) = launchSafe { preferences.setThemeStyle(style) }
-    fun setGlassBlur(blur: GlassBlur) = launchSafe { preferences.setGlassBlur(blur) }
-    fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = launchSafe { preferences.setDisplayBackgroundStyle(style) }
     fun setGlowAnimated(enabled: Boolean) = launchSafe { preferences.setGlowAnimated(enabled) }
     fun setBackgroundImage(uri: Uri) = launchSafe {
         preferences.setBackgroundImagePath(backgroundImageStore.copyFromGallery(uri))
