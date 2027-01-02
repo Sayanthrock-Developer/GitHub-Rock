@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.data.settings.*
 import com.sayanthrock.githubrock.ui.layout.adaptiveDensityScale
 import com.sayanthrock.githubrock.ui.layout.adaptiveFontScale
+import com.wexpa.liquidglass.LiquidGlassTheme
 import kotlin.math.pow
 
 val LocalRemoteImagesEnabled = staticCompositionLocalOf { true }
@@ -49,6 +50,14 @@ fun ProvideLoadingLocation(location: LoadingLocation?, content: @Composable () -
     CompositionLocalProvider(LocalLoadingStyle provides (location?.let { byLocation[it] } ?: global)) { content() }
 }
 val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/**
+ * True only when the LiquidGlass 1.0.0 tab-bar refraction may run: Android 13+
+ * (AGSL shaders), Reduce Motion off, not a low-performance/battery-saver
+ * device, and not the flat GitHub theme. The navigation bar is the only
+ * consumer; repository/long lists never get glass refraction.
+ */
+val LocalLiquidGlassTabBar = staticCompositionLocalOf { false }
 val LocalCodeColorStyle = staticCompositionLocalOf { CodeColorStyle.Classic }
 val LocalLogDisplayStyle = staticCompositionLocalOf { LogDisplayStyle.Terminal }
 
@@ -448,7 +457,7 @@ private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.De
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, backgroundImagePath: String? = null, backgroundImageDim: Float = 0.45f, backgroundImageBlur: Float = 0f, backgroundImageFit: BackgroundImageFit = BackgroundImageFit.Crop, backgroundImagePosition: BackgroundImagePosition = BackgroundImagePosition.Center, content: @Composable () -> Unit) {
+fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, lowPerformance: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, backgroundImagePath: String? = null, backgroundImageDim: Float = 0.45f, backgroundImageBlur: Float = 0f, backgroundImageFit: BackgroundImageFit = BackgroundImageFit.Crop, backgroundImagePosition: BackgroundImagePosition = BackgroundImagePosition.Center, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -542,6 +551,14 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         if (reduceMotion || gitHubTheme) MotionScheme.standard() else MotionScheme.expressive()
     }
     val shapes = remember(safeShapeScale) { shapesFor(safeShapeScale) }
+    // LiquidGlass 1.0.0 is used for the tab bar only. Its theme records the
+    // backdrop once per frame, so it is only installed when refraction can
+    // actually run and stay smooth: Android 13+, Reduce Motion off, and not
+    // a low-performance/battery-saver device. The flat GitHub theme keeps
+    // its plain bar. Everywhere else the existing translucent capsule is
+    // the fallback, with no background band either way.
+    val liquidGlassTabBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !reduceMotion && !lowPerformance && !gitHubTheme
     CompositionLocalProvider(
         // Plain Compose Text defaults to LocalContentColor. Without a root value,
         // text outside Material Surface can fall back to black in dark mode.
@@ -554,6 +571,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalLoadingStyle provides loadingStyle,
         LocalLoadingStyleByLocation provides loadingStyleByLocation,
         LocalReduceMotion provides reduceMotion,
+        LocalLiquidGlassTabBar provides liquidGlassTabBar,
         LocalCodeColorStyle provides codeColorStyle,
         LocalLogDisplayStyle provides logDisplayStyle,
         LocalCodeColors provides resolvedCodeColors,
@@ -567,6 +585,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalTextSelectionColors provides selectionColors
     ) {
         MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, motionScheme = motionScheme) {
+            val displayBackground: @Composable () -> Unit = {
             RockDisplayBackground(
                 glowAnimated = if (gitHubTheme) false else glowAnimated,
                 reduceMotion = reduceMotion,
@@ -579,6 +598,18 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
                 backgroundImageFit = backgroundImageFit,
                 backgroundImagePosition = backgroundImagePosition
             ) { content() }
+            }
+            if (liquidGlassTabBar) {
+                LiquidGlassTheme(
+                    dark = darkTheme,
+                    background = colors.background.copy(alpha = 1f),
+                    // One glass piece (the tab bar): 0.85 keeps refraction
+                    // crisp while returning GPU time on scrolling lists.
+                    renderScale = 0.85f,
+                ) { displayBackground() }
+            } else {
+                displayBackground()
+            }
         }
     }
 }

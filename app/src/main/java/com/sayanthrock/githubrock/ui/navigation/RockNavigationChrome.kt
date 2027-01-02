@@ -93,6 +93,9 @@ import com.sayanthrock.githubrock.data.settings.NavigationBarStyle
 import com.sayanthrock.githubrock.ui.motion.RockMotion
 import com.sayanthrock.githubrock.ui.components.liquidGlassSpecular
 import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlass
+import com.sayanthrock.githubrock.ui.theme.LocalLiquidGlassTabBar
+import com.wexpa.liquidglass.Glass
+import com.wexpa.liquidglass.glassEffect
 import com.sayanthrock.githubrock.ui.theme.RockShapes
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.rockSurfaceBorder
@@ -328,6 +331,7 @@ fun RockNavigationChrome(
                     )
                     // Circular glass Search morph button (shrinks tabs to one on tap).
                     if (!compactOnScroll) {
+                        val refractSearchPill = LocalLiquidGlassTabBar.current && !reduceMotion && !lowPerformance
                         val searchA11y = tr("Search repositories")
                         Surface(
                             onClick = {
@@ -338,14 +342,21 @@ fun RockNavigationChrome(
                                 .size(barHeight)
                                 .zIndex(11f)
                                 .clip(CircleShape)
-                                .liquidGlassSpecular(CircleShape)
-                                .tiltGlassHighlight(strength = 1.1f)
+                                .then(
+                                    if (refractSearchPill) {
+                                        Modifier.glassEffect(Glass.TabBar, CircleShape)
+                                    } else {
+                                        Modifier.liquidGlassSpecular(CircleShape)
+                                            .tiltGlassHighlight(strength = 1.1f)
+                                    }
+                                )
                                 .semantics { contentDescription = searchA11y },
                             shape = CircleShape,
-                            color = rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.82f),
+                            color = if (refractSearchPill) Color.Transparent
+                                else rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.82f),
                             contentColor = MaterialTheme.colorScheme.primary,
-                            border = rockSurfaceBorder(RockSurfaceRole.Navigation),
-                            shadowElevation = 6.dp
+                            border = if (refractSearchPill) null else rockSurfaceBorder(RockSurfaceRole.Navigation),
+                            shadowElevation = if (refractSearchPill) 0.dp else 6.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -700,6 +711,12 @@ private fun PremiumBottomBar(
     // is never a full-width background band behind the bar.
     val isTransparentBar = false
     val liquidGlass = LocalLiquidGlass.current
+    // LiquidGlass 1.0.0 refraction for this tab-bar capsule only. The theme
+    // gate already requires Android 13+, Reduce Motion off, a capable
+    // device and a non-flat theme; re-checking motion here keeps the bar
+    // safe if it is ever composed outside that gate. Repository and other
+    // long lists never receive glass refraction.
+    val refractTabBar = LocalLiquidGlassTabBar.current && !reduceMotion && !lowPerformance
 
     Box(
         modifier = modifier
@@ -714,9 +731,15 @@ private fun PremiumBottomBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (style == NavigationBarStyle.GlassDock) Modifier.liquidGlassSpecular(barShape) else Modifier),
+                .then(
+                    when {
+                        refractTabBar -> Modifier.glassEffect(Glass.TabBar, barShape)
+                        style == NavigationBarStyle.GlassDock -> Modifier.liquidGlassSpecular(barShape)
+                        else -> Modifier
+                    }
+                ),
             shape = barShape,
-            color = when (style) {
+            color = if (refractTabBar) Color.Transparent else when (style) {
                 NavigationBarStyle.GlassDock -> rockSurfaceColor(RockSurfaceRole.Navigation).copy(alpha = 0.76f)
                 NavigationBarStyle.NeonGlow -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
                 NavigationBarStyle.GradientBar -> Color.Transparent
@@ -724,6 +747,7 @@ private fun PremiumBottomBar(
             },
             contentColor = MaterialTheme.colorScheme.onSurface,
             border = when {
+                refractTabBar -> null
                 style == NavigationBarStyle.GlassDock -> rockSurfaceBorder(RockSurfaceRole.Navigation)
                 style == NavigationBarStyle.GradientBar -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 style == NavigationBarStyle.NeonGlow -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
@@ -731,6 +755,7 @@ private fun PremiumBottomBar(
             },
             tonalElevation = 0.dp,
             shadowElevation = if (
+                refractTabBar ||
                 liquidGlass ||
                 style == NavigationBarStyle.GlassDock ||
                 style == NavigationBarStyle.NeonGlow ||

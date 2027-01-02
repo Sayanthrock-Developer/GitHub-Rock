@@ -142,13 +142,16 @@ fun GlassCard(
             )
         )
     }
-    val sheenBrush = remember(scheme.primary, scheme.tertiary, liquid) {
+    // sheenAlpha() reads composition locals, so resolve it in composition
+    // before remember; calling a @Composable inside remember does not compile.
+    val sheen = sheenAlpha()
+    val sheenBrush = remember(scheme.primary, scheme.tertiary, liquid, sheen) {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = sheenAlpha()),
-                scheme.primary.copy(alpha = sheenAlpha() * 0.45f),
+                Color.White.copy(alpha = sheen),
+                scheme.primary.copy(alpha = sheen * 0.45f),
                 Color.Transparent,
-                scheme.tertiary.copy(alpha = sheenAlpha() * 0.4f)
+                scheme.tertiary.copy(alpha = sheen * 0.4f)
             )
         )
     }

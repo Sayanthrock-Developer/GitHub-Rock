@@ -20,7 +20,14 @@ option stays — only the visual language changes.
   (`M3ExpressiveWavyProgress`).
 - **Transparent iOS-style navigation bar** stays: only the capsule itself,
   content scrolls under it, no full background band, and the last item on
-  every screen stays fully visible above it.
+  every screen stays fully visible above it. The capsule and its immediate
+  search pill use LiquidGlass 1.0.0 (`dev.shayxo.liquidglass:liquidglass`,
+  Apache-2.0) refraction on Android 13+ when Reduce Motion is off and the
+  device is not low-performance/battery-saver; below Android 13, with
+  Reduce Motion, on low-performance devices, and in the flat GitHub theme
+  the existing translucent capsule is the fallback. Glass refraction is
+  tab-bar-only: repository and other long lists never receive it, because
+  a few glass pieces are fine but long glass-card lists can struggle.
 - **Blue file names open readable pages.** Repository file names use the
   primary colour; tapping one opens that exact file in-app to read.
 - **Scaling first.** Phone-scaled spacing/type, 48 dp tap targets, adaptive

@@ -196,6 +196,7 @@ class MainActivity : ComponentActivity() {
                 codeColorStyle = appearance.codeColorStyle,
                 logDisplayStyle = appearance.logDisplayStyle,
                 reduceMotion = appearance.reduceMotion || motionCapabilities.animationsDisabled,
+                lowPerformance = motionCapabilities.lowPerformance,
                 showImages = appearance.showImages,
                 remoteImageShape = appearance.remoteImages.shape,
                 remoteImagePlaceholder = appearance.remoteImages.placeholder,

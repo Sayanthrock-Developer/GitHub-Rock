@@ -28,6 +28,7 @@ espresso = "3.6.1"
 mlkitTranslate = "17.0.3"
 mlkitLanguageId = "17.0.6"
 firebaseBom = "35.3.0"
+liquidglass = "1.0.0"
 googleServices = "4.6.0"
 
 [libraries]
@@ -84,6 +85,9 @@ mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "ml
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+# LiquidGlass 1.0.0 (Apache-2.0, shayann07/liquidglass): plain artifact only,
+# used solely for the navigation tab bar refraction; no Material 3 adoption.
+liquidglass = { module = "dev.shayxo.liquidglass:liquidglass", version.ref = "liquidglass" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
