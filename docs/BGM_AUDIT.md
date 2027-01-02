@@ -28,7 +28,7 @@ against the public BGM README feature list and the GitHub-Rock main branch.
 | Issue forms | Not present | Template parsing is a larger change |
 | Discussion polls / accepted answers | Not present | GraphQL discussion detail work |
 | Merge queue / auto-merge controls | Not present as controls | Needs branch-protection aware GraphQL mutations |
-| Actions job graph, runners | Runs/jobs/logs present; graph and runners not | Larger Actions screen work |
+| Actions job graph, runners | Runs/jobs/logs and job graph timeline present; runners not | Larger Actions screen work |
 | Projects table/board/roadmap editing | List/open only | Board editing stays on GitHub for now |
 | Repository insights, wiki | Not native | Wiki has no public write API |
 | Blame view | Not present | Needs blame data in the file viewer |
