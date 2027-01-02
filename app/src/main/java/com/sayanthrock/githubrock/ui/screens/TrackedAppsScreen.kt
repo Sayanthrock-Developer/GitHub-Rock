@@ -42,6 +42,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -94,7 +95,11 @@ import com.sayanthrock.githubrock.ui.components.RockExpressiveHeroCard
 import com.sayanthrock.githubrock.ui.components.RockFilterPill
 import com.sayanthrock.githubrock.ui.components.RockSearchBar
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import com.sayanthrock.githubrock.updates.ApkBadge
 import com.sayanthrock.githubrock.updates.ExodusPrivacy
+import com.sayanthrock.githubrock.updates.StarredPicker
+import com.sayanthrock.githubrock.updates.StarredPickerFilter
+import com.sayanthrock.githubrock.updates.StarredPickerItem
 import com.sayanthrock.githubrock.updates.UpdateHealth
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +130,9 @@ fun TrackedAppsScreen(
     val busyIds by viewModel.busyIds.collectAsStateWithLifecycle()
     val olderVersions by viewModel.olderVersions.collectAsStateWithLifecycle()
     val downgrade by viewModel.downgrade.collectAsStateWithLifecycle()
+    val starredPicker by viewModel.starredPicker.collectAsStateWithLifecycle()
+    var starredQuery by rememberSaveable { mutableStateOf("") }
+    var starredFilter by rememberSaveable { mutableStateOf(StarredPickerFilter.ALL.name) }
     val hideNonInstalled by viewModel.hideNonInstalledApps.collectAsStateWithLifecycle()
     val downloadRows by viewModel.downloadRows.collectAsStateWithLifecycle()
     val updateSession by viewModel.updateSession.collectAsStateWithLifecycle()
@@ -326,6 +334,180 @@ fun TrackedAppsScreen(
         }
     }
 
+    starredPicker?.let { state ->
+        val filter = runCatching { StarredPickerFilter.valueOf(starredFilter) }
+            .getOrDefault(StarredPickerFilter.ALL)
+        val visibleStarred = remember(state.items, starredQuery, filter) {
+            StarredPicker.filter(state.items, starredQuery, filter)
+        }
+        AlertDialog(
+            onDismissRequest = viewModel::dismissStarredPicker,
+            title = { Text("Add from starred") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Choose starred repositories to track for app updates. " +
+                            "The APK badge means the latest release really has an .apk file; " +
+                            "badges are checked ${StarredPicker.BADGE_BATCH_SIZE} at a time " +
+                            "to protect the GitHub rate limit.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    when {
+                        state.loading -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(Modifier.size(22.dp))
+                            Text("Loading all starred repositories…")
+                        }
+                        state.error != null -> Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(state.error)
+                            OutlinedButton(onClick = viewModel::reloadStarredPicker) {
+                                Text("Try again")
+                            }
+                        }
+                        state.items.isEmpty() -> Text(
+                            "No starred repositories found. Star an app repository on " +
+                                "GitHub, then open this again."
+                        )
+                        else -> {
+                            RockSearchBar(
+                                query = starredQuery,
+                                onQueryChange = { starredQuery = it },
+                                placeholder = "Search starred…"
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RockFilterPill(
+                                    selected = filter == StarredPickerFilter.ALL,
+                                    label = "All (${state.items.size})",
+                                    onClick = { starredFilter = StarredPickerFilter.ALL.name }
+                                )
+                                RockFilterPill(
+                                    selected = filter == StarredPickerFilter.APK_ONLY,
+                                    label = "APK (${state.items.count { it.badge == ApkBadge.HAS_APK }})",
+                                    onClick = { starredFilter = StarredPickerFilter.APK_ONLY.name }
+                                )
+                                RockFilterPill(
+                                    selected = filter == StarredPickerFilter.NOT_TRACKED,
+                                    label = "Not tracked",
+                                    onClick = { starredFilter = StarredPickerFilter.NOT_TRACKED.name }
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.selectVisibleStarred(visibleStarred) },
+                                    enabled = !state.adding &&
+                                        visibleStarred.any { !it.alreadyTracked }
+                                ) { Text("Select shown") }
+                                TextButton(
+                                    onClick = viewModel::clearStarredSelection,
+                                    enabled = !state.adding && state.selectedIds.isNotEmpty()
+                                ) { Text("Clear") }
+                                TextButton(onClick = viewModel::reloadStarredPicker, enabled = !state.adding) {
+                                    Text("Reload")
+                                }
+                            }
+                            if (state.unknownBadgeCount > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.checkStarredBadges(
+                                            visibleStarred.map { it.repository.id }
+                                        )
+                                    },
+                                    enabled = !state.checkingBadges && !state.adding,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        if (state.checkingBadges) {
+                                            "Checking APK badges…"
+                                        } else {
+                                            "Check APK for next " +
+                                                "${minOf(StarredPicker.BADGE_BATCH_SIZE, state.unknownBadgeCount)}" +
+                                                " (${state.unknownBadgeCount} not checked)"
+                                        }
+                                    )
+                                }
+                            } else if (state.checkingBadges) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(20.dp))
+                                    Text("Checking APK badges…")
+                                }
+                            }
+                            state.notice?.let { notice ->
+                                Text(
+                                    notice,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (visibleStarred.isEmpty()) {
+                                Text(
+                                    if (filter == StarredPickerFilter.APK_ONLY &&
+                                        state.unknownBadgeCount > 0
+                                    ) {
+                                        "No APK badge proven yet for this search. " +
+                                            "Tap Check APK above to check the next batch."
+                                    } else {
+                                        "Nothing matches this search/filter."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                LazyColumn(
+                                    Modifier.fillMaxWidth().heightIn(max = 380.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    items(
+                                        visibleStarred,
+                                        key = { it.repository.id }
+                                    ) { item ->
+                                        StarredPickerRow(
+                                            item = item,
+                                            selected = item.repository.id in state.selectedIds,
+                                            checking = state.checkingBadges,
+                                            enabled = !state.adding,
+                                            onToggle = { viewModel.toggleStarredSelection(item) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::addSelectedStarred,
+                    enabled = !state.loading && !state.adding && state.selectedIds.isNotEmpty()
+                ) {
+                    Text(
+                        if (state.adding) {
+                            "Adding…"
+                        } else {
+                            "Add selected (${state.selectedIds.size})"
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = viewModel::dismissStarredPicker,
+                    enabled = !state.adding
+                ) { Text("Close") }
+            }
+        )
+    }
+
     externalActionMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { externalActionMessage = null },
@@ -483,7 +665,7 @@ fun TrackedAppsScreen(
                                 })
                                 DropdownMenuItem(text = { Text("Add from starred") }, onClick = {
                                     showLibraryMenu = false
-                                    viewModel.addFromStarred()
+                                    viewModel.openStarredPicker()
                                 })
                                 DropdownMenuItem(text = { Text("Ignored updates") }, onClick = {
                                     showLibraryMenu = false
@@ -515,6 +697,10 @@ fun TrackedAppsScreen(
                 OutlinedButton(onClick = { showInstalledPicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Android, contentDescription = null)
                     Text(if (packageName.isBlank()) "Scan installed apps" else "Selected: $packageName")
+                }
+                OutlinedButton(onClick = viewModel::openStarredPicker, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Search, contentDescription = null)
+                    Text("Add from starred repositories")
                 }
                 OutlinedTextField(
                     value = sourceUrl,
@@ -1374,4 +1560,120 @@ private fun releaseDateLabel(publishedAt: String?): String? {
             .withZone(java.time.ZoneId.of("Asia/Kolkata"))
             .format(java.time.Instant.parse(publishedAt))
     }.getOrNull()
+}
+
+/** One starred repository row: select box, name, meta and proven APK badge. */
+@Composable
+private fun StarredPickerRow(
+    item: StarredPickerItem,
+    selected: Boolean,
+    checking: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit
+) {
+    val repository = item.repository
+    Surface(
+        onClick = onToggle,
+        enabled = enabled && !item.alreadyTracked,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(RockRadius.md),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) {
+                MaterialTheme.colorScheme.primary.copy(alpha = .55f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f)
+            }
+        )
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Checkbox(
+                checked = selected || item.alreadyTracked,
+                onCheckedChange = { onToggle() },
+                enabled = enabled && !item.alreadyTracked
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    item.fullName,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                repository.description?.takeIf(String::isNotBlank)?.let { description ->
+                    Text(
+                        description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    buildString {
+                        append("★ ${repository.stars}")
+                        repository.language?.takeIf(String::isNotBlank)?.let { append(" · $it") }
+                        item.latestTag?.takeIf(String::isNotBlank)?.let { append(" · $it") }
+                        if (repository.archived) append(" · Archived")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (item.alreadyTracked) {
+                    StarredBadgePill("Tracked", tracked = true)
+                }
+                when (item.badge) {
+                    ApkBadge.HAS_APK -> StarredBadgePill("APK", tracked = false)
+                    ApkBadge.NO_APK -> StarredBadgePill("No APK", tracked = false, muted = true)
+                    ApkBadge.NO_RELEASE -> StarredBadgePill("No release", tracked = false, muted = true)
+                    ApkBadge.FAILED -> StarredBadgePill("Check failed", tracked = false, muted = true)
+                    ApkBadge.UNKNOWN -> StarredBadgePill(
+                        if (checking) "Checking…" else "APK?",
+                        tracked = false,
+                        muted = true
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StarredBadgePill(label: String, tracked: Boolean, muted: Boolean = false) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = when {
+            tracked -> MaterialTheme.colorScheme.secondaryContainer
+            muted -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.primary
+        }
+    ) {
+        Text(
+            label,
+            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = when {
+                tracked -> MaterialTheme.colorScheme.onSecondaryContainer
+                muted -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onPrimary
+            },
+            maxLines = 1
+        )
+    }
 }
