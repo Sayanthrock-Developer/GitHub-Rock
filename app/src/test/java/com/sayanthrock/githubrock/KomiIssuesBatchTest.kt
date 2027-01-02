@@ -5,6 +5,8 @@ import com.sayanthrock.githubrock.core.navigation.MarketLink
 import com.sayanthrock.githubrock.data.repository.GitHubAppUpdateRepository
 import com.sayanthrock.githubrock.data.settings.NavigationItems
 import com.sayanthrock.githubrock.download.isEmptyPackageResponse
+import com.sayanthrock.githubrock.download.isUnexpectedTextResponse
+import com.sayanthrock.githubrock.download.shouldPublishDownloadProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -115,6 +117,17 @@ class KomiIssuesBatchTest {
         assertFalse(isEmptyPackageResponse(200, 1024L, isPackage = true))
         assertFalse(isEmptyPackageResponse(206, 0L, isPackage = true)) // resume judged by range
         assertFalse(isEmptyPackageResponse(200, 0L, isPackage = false))
+    }
+
+    @Test
+    fun downloadProgressIsThrottledAndTextFilesCanDownload() {
+        assertFalse(shouldPublishDownloadProgress(10_000_000L, 0L, 100_000_000L))
+        assertTrue(shouldPublishDownloadProgress(1_000L, 0L, 750_000_000L))
+        assertFalse(shouldPublishDownloadProgress(1_000L, 1_000L, 2_000_000_000L))
+        assertFalse(isUnexpectedTextResponse("package.json", "application/json; charset=utf-8"))
+        assertFalse(isUnexpectedTextResponse("index.html", "text/html"))
+        assertTrue(isUnexpectedTextResponse("app.apk", "text/html"))
+        assertTrue(isUnexpectedTextResponse("source.zip", "application/json"))
     }
 
     @Test

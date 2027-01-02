@@ -177,6 +177,8 @@ dependencies {
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.androidx.browser)
+    // LiquidGlass 1.0.0: tab-bar-only refraction (see RockNavigationChrome).
+    implementation(libs.liquidglass)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
     implementation(platform(libs.firebase.bom))

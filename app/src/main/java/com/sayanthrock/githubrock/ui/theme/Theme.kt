@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.sayanthrock.githubrock.data.settings.*
 import com.sayanthrock.githubrock.ui.layout.adaptiveDensityScale
 import com.sayanthrock.githubrock.ui.layout.adaptiveFontScale
+import com.wexpa.liquidglass.LiquidGlassTheme
 import kotlin.math.pow
 
 val LocalRemoteImagesEnabled = staticCompositionLocalOf { true }
@@ -49,6 +50,14 @@ fun ProvideLoadingLocation(location: LoadingLocation?, content: @Composable () -
     CompositionLocalProvider(LocalLoadingStyle provides (location?.let { byLocation[it] } ?: global)) { content() }
 }
 val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/**
+ * True only when the LiquidGlass 1.0.0 tab-bar refraction may run: Android 13+
+ * (AGSL shaders), Reduce Motion off, not a low-performance/battery-saver
+ * device, and not the flat GitHub theme. The navigation bar is the only
+ * consumer; repository/long lists never get glass refraction.
+ */
+val LocalLiquidGlassTabBar = staticCompositionLocalOf { false }
 val LocalCodeColorStyle = staticCompositionLocalOf { CodeColorStyle.Classic }
 val LocalLogDisplayStyle = staticCompositionLocalOf { LogDisplayStyle.Terminal }
 
@@ -188,9 +197,9 @@ internal fun shapesFor(scale: Float): Shapes {
     return Shapes(
         extraSmall = RoundedCornerShape(radius(12f)),
         small = RoundedCornerShape(radius(20f)),
-        medium = RoundedCornerShape(radius(28f)),
-        large = RoundedCornerShape(radius(40f)),
-        extraLarge = RoundedCornerShape(radius(56f))
+        medium = RoundedCornerShape(radius(24f)),
+        large = RoundedCornerShape(radius(32f)),
+        extraLarge = RoundedCornerShape(radius(40f))
     )
 }
 
@@ -448,7 +457,7 @@ private fun FontSize.scale() = when (this) { FontSize.Small -> .90f; FontSize.De
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glassBlur: GlassBlur = GlassBlur.Off, displayBackgroundStyle: DisplayBackgroundStyle = DisplayBackgroundStyle.Plain, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, content: @Composable () -> Unit) {
+fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, trueBlack: Boolean = false, surfaceStyle: RockSurfaceStyle = RockSurfaceStyle.Adaptive, shapePreset: RockShapePreset = RockShapePreset.Rounded, shapeScale: Float = shapePreset.scale, surfaceOpacity: Float = 1f, surfaceBorder: Float = 0.38f, surfaceElevation: Float = 2f, surfaceBlur: Float = 0f, surfaceContrast: Float = 1f, backgroundDepth: Float = 0.08f, glowAnimated: Boolean = false, accentColor: AccentColor = AccentColor.DefaultGitHubRock, customAccentHex: String? = null, themeStyle: ThemeStyle = ThemeStyle.Clean, displaySize: DisplaySize = DisplaySize.Standard, fontSize: FontSize = FontSize.Default, fontWeight: FontWeightStyle = FontWeightStyle.Default, fontFamily: AppFontFamily = AppFontFamily.SystemSans, loadingStyle: LoadingStyle = LoadingStyle.Spinner, loadingStyleByLocation: Map<LoadingLocation, LoadingStyle> = emptyMap(), codeColorStyle: CodeColorStyle = CodeColorStyle.Classic, logDisplayStyle: LogDisplayStyle = LogDisplayStyle.Terminal, reduceMotion: Boolean = false, lowPerformance: Boolean = false, showImages: Boolean = true, remoteImageShape: RemoteImageShape = RemoteImageShape.Rounded, remoteImagePlaceholder: RemoteImagePlaceholder = RemoteImagePlaceholder.Initials, backgroundImagePath: String? = null, backgroundImageDim: Float = 0.45f, backgroundImageBlur: Float = 0f, backgroundImageFit: BackgroundImageFit = BackgroundImageFit.Crop, backgroundImagePosition: BackgroundImagePosition = BackgroundImagePosition.Center, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val baseDensity = LocalDensity.current
     val systemColors = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -463,10 +472,9 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         customAccentHex,
         themeStyle,
         trueBlack,
-        displayBackgroundStyle,
         liquidGlass,
         liquidGlassBeta,
-        glassBlur,
+        backgroundImagePath,
     ) {
         val baseColors = when {
             systemColors && darkTheme -> dynamicDarkColorScheme(context)
@@ -487,7 +495,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         }
         styledColors
             .applyTrueBlack(darkTheme, trueBlack)
-            .withGlassTreatment(displayBackgroundStyle, liquidGlass, liquidGlassBeta, glassBlur)
+            .withGlassTreatment(liquidGlass, liquidGlassBeta, !backgroundImagePath.isNullOrBlank())
             // Glass surfaces may blend with content beneath them, so validate the final
             // semantic text tokens after every theme/style transformation.
             .ensureTextContrast()
@@ -495,7 +503,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
     // Liquid glass uses large refractive radii so the whole app looks new.
-    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.86f) else if (liquidGlass) maxOf(it, 0.72f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else if (gitHubTheme) minOf(it, 0.28f) else it }
+    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.72f) else if (liquidGlass) maxOf(it, 0.62f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else if (gitHubTheme) minOf(it, 0.28f) else it }
     val safeSurfaceOpacity = if (gitHubTheme) 1f else surfaceOpacity.safeFinite(1f, 0.55f, 1f)
     val safeSurfaceBorder = if (gitHubTheme) 0.85f else surfaceBorder.safeFinite(0.38f, 0f, 1f)
     val safeSurfaceElevation = if (gitHubTheme) 0f else surfaceElevation.safeFinite(2f, 0f, 12f)
@@ -520,7 +528,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         safeSurfaceOpacity,
         safeSurfaceBorder,
         safeSurfaceElevation,
-        glassBlur,
+        surfaceBlur,
         safeSurfaceContrast,
         safeBackgroundDepth,
     ) {
@@ -528,7 +536,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
             opacity = safeSurfaceOpacity,
             borderAlpha = safeSurfaceBorder,
             elevation = safeSurfaceElevation.dp,
-            blur = glassBlurDp(glassBlur),
+            blur = surfaceBlur.safeFinite(0f, 0f, 24f).dp,
             contrast = safeSurfaceContrast,
             backgroundDepth = safeBackgroundDepth
         )
@@ -543,6 +551,14 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         if (reduceMotion || gitHubTheme) MotionScheme.standard() else MotionScheme.expressive()
     }
     val shapes = remember(safeShapeScale) { shapesFor(safeShapeScale) }
+    // LiquidGlass 1.0.0 is used for the tab bar only. Its theme records the
+    // backdrop once per frame, so it is only installed when refraction can
+    // actually run and stay smooth: Android 13+, Reduce Motion off, and not
+    // a low-performance/battery-saver device. The flat GitHub theme keeps
+    // its plain bar. Everywhere else the existing translucent capsule is
+    // the fallback, with no background band either way.
+    val liquidGlassTabBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !reduceMotion && !lowPerformance && !gitHubTheme
     CompositionLocalProvider(
         // Plain Compose Text defaults to LocalContentColor. Without a root value,
         // text outside Material Surface can fall back to black in dark mode.
@@ -555,14 +571,13 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalLoadingStyle provides loadingStyle,
         LocalLoadingStyleByLocation provides loadingStyleByLocation,
         LocalReduceMotion provides reduceMotion,
+        LocalLiquidGlassTabBar provides liquidGlassTabBar,
         LocalCodeColorStyle provides codeColorStyle,
         LocalLogDisplayStyle provides logDisplayStyle,
         LocalCodeColors provides resolvedCodeColors,
         LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else if (gitHubTheme) RockSurfaceStyle.Solid else surfaceStyle,
         LocalLiquidGlass provides liquidGlass,
         LocalLiquidGlassBeta provides liquidGlassBeta,
-        LocalGlassBlur provides glassBlur,
-        LocalDisplayBackgroundStyle provides if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
         LocalGlowAnimated provides if (gitHubTheme) false else glowAnimated,
         LocalRockShapeScale provides safeShapeScale,
         LocalRockSurfaceCustomization provides surfaceCustomization,
@@ -570,33 +585,48 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalTextSelectionColors provides selectionColors
     ) {
         MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, motionScheme = motionScheme) {
+            val displayBackground: @Composable () -> Unit = {
             RockDisplayBackground(
-                style = if (gitHubTheme) DisplayBackgroundStyle.Plain else displayBackgroundStyle,
                 glowAnimated = if (gitHubTheme) false else glowAnimated,
                 reduceMotion = reduceMotion,
                 liquidGlass = liquidGlass,
                 liquidGlassBeta = liquidGlassBeta,
-                blur = glassBlur,
-                darkTheme = darkTheme
+                darkTheme = darkTheme,
+                backgroundImagePath = backgroundImagePath,
+                backgroundImageDim = backgroundImageDim,
+                backgroundImageBlur = backgroundImageBlur,
+                backgroundImageFit = backgroundImageFit,
+                backgroundImagePosition = backgroundImagePosition
             ) { content() }
+            }
+            if (liquidGlassTabBar) {
+                LiquidGlassTheme(
+                    dark = darkTheme,
+                    background = colors.background.copy(alpha = 1f),
+                    // One glass piece (the tab bar): 0.85 keeps refraction
+                    // crisp while returning GPU time on scrolling lists.
+                    renderScale = 0.85f,
+                ) { displayBackground() }
+            } else {
+                displayBackground()
+            }
         }
     }
 }
 /**
- * Full-application glass treatment: screen, scaffold and header backgrounds
- * become translucent over the root display canvas, and card/sheet/dialog/
- * navigation surface colours follow the Blur control. This reaches screens
+ * Full-application glass treatment: with Liquid Glass, screen, scaffold and
+ * header backgrounds become translucent over the root display canvas, and
+ * card/sheet/dialog/navigation surface colours follow. This reaches screens
  * that paint Material background/surface colours directly, without editing
  * every screen or using per-item real-time blur.
  */
 private fun ColorScheme.withGlassTreatment(
-    backgroundStyle: DisplayBackgroundStyle,
     liquidGlass: Boolean,
     liquidGlassBeta: Boolean,
-    blur: GlassBlur
+    hasBackgroundImage: Boolean = false
 ): ColorScheme {
-    val backgroundAlpha = displayBackgroundAlpha(backgroundStyle, liquidGlass, liquidGlassBeta, blur)
-    val surfaceFactor = glassSurfaceAlphaFactor(blur, liquidGlassBeta)
+    val backgroundAlpha = displayBackgroundAlpha(liquidGlass, liquidGlassBeta, hasBackgroundImage)
+    val surfaceFactor = glassSurfaceAlphaFactor(liquidGlassBeta)
     fun Color.scaled(): Color = copy(alpha = (alpha * surfaceFactor).coerceIn(0.62f, 1f))
     return copy(
         background = background.copy(alpha = backgroundAlpha),

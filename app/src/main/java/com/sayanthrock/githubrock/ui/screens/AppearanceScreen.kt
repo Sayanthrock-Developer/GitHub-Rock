@@ -5,13 +5,17 @@ import com.sayanthrock.githubrock.ui.theme.RockRadius
 import com.sayanthrock.githubrock.core.translation.tr
 
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
@@ -80,6 +84,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +94,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -109,10 +117,10 @@ import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppLanguages
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
+import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
 import com.sayanthrock.githubrock.data.settings.DisplaySize
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
@@ -149,7 +157,10 @@ import com.sayanthrock.githubrock.ui.theme.RockLightText
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
 import com.sayanthrock.githubrock.ui.theme.parseAccentHex
 import com.sayanthrock.githubrock.ui.motion.RockDropSwitch
+import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AppearanceScreen(
@@ -186,9 +197,13 @@ fun AppearanceScreen(
         onCustomAccentHex = viewModel::setCustomAccentHex,
         onSystemDynamicAccent = viewModel::setSystemDynamicAccent,
         onThemeStyle = viewModel::setThemeStyle,
-        onGlassBlur = viewModel::setGlassBlur,
-        onDisplayBackgroundStyle = viewModel::setDisplayBackgroundStyle,
         onGlowAnimated = viewModel::setGlowAnimated,
+        onBackgroundImage = viewModel::setBackgroundImage,
+        onRemoveBackgroundImage = viewModel::removeBackgroundImage,
+        onBackgroundImageDim = viewModel::setBackgroundImageDim,
+        onBackgroundImageBlur = viewModel::setBackgroundImageBlur,
+        onBackgroundImageFit = viewModel::setBackgroundImageFit,
+        onBackgroundImagePosition = viewModel::setBackgroundImagePosition,
         onDisplaySize = viewModel::setDisplaySize,
         onRefreshRate = viewModel::setRefreshRate,
         onFontSize = viewModel::setFontSize,
@@ -254,9 +269,13 @@ fun AppearanceContent(
     onCustomAccentHex: (String) -> Unit = {},
     onSystemDynamicAccent: () -> Unit = {},
     onThemeStyle: (ThemeStyle) -> Unit = {},
-    onGlassBlur: (GlassBlur) -> Unit = {},
-    onDisplayBackgroundStyle: (DisplayBackgroundStyle) -> Unit = {},
     onGlowAnimated: (Boolean) -> Unit = {},
+    onBackgroundImage: (Uri) -> Unit = {},
+    onRemoveBackgroundImage: () -> Unit = {},
+    onBackgroundImageDim: (Float) -> Unit = {},
+    onBackgroundImageBlur: (Float) -> Unit = {},
+    onBackgroundImageFit: (BackgroundImageFit) -> Unit = {},
+    onBackgroundImagePosition: (BackgroundImagePosition) -> Unit = {},
     onDisplaySize: (DisplaySize) -> Unit = {},
     onRefreshRate: (DisplayRefreshRate) -> Unit = {},
     onFontSize: (FontSize) -> Unit = {},
@@ -356,13 +375,22 @@ fun AppearanceContent(
             item { LanguageSettingCard(state.appLanguageTag) { showLanguagePicker = true } }
             item { AppearanceSectionHeader(tr("Theme")) }
             item { ThemePreview(state) }
-            item { ChoiceCard(tr("Design style"), tr("Complete surface and shape system · Liquid Glass (Beta) = stronger app-wide glass"), Icons.Default.Palette, ThemeStyle.entries.map { it to it.displayName }, state.themeStyle, onThemeStyle) }
+            item { ChoiceCard(tr("Design style"), tr("Material 3 Expressive or Liquid Glass first · every existing style stays available"), Icons.Default.Palette, (listOf(ThemeStyle.Clean, ThemeStyle.LiquidGlass) + ThemeStyle.entries.filter { it != ThemeStyle.Clean && it != ThemeStyle.LiquidGlass }).map { it to it.displayName }, state.themeStyle, onThemeStyle) }
             item { AccentPicker(state, onAccentColor, onSystemDynamicAccent, onCustomAccentHex) { showAccentPicker = true } }
             item { ThemeControls(state, onThemeMode, onDynamicColor, onTrueBlack, onShowImages, onRemoteImageQuality, onRemoteImageSize, onRemoteImageShape, onRemoteImagePlaceholder) }
             item { SurfaceAndShapeControls(state, onSurfaceStyle, onShapePreset, onShapeScale, onSurfaceOpacity, onSurfaceBorder, onSurfaceElevation, onSurfaceBlur, onSurfaceContrast, onBackgroundDepth) }
-            item { AppearanceSectionHeader(tr("Liquid Glass (Beta)")) }
-            item { ChoiceCard(tr("Blur"), tr("Glass translucency and sheen intensity"), Icons.Default.Palette, GlassBlur.entries.map { it to it.name }, state.glassBlur, onGlassBlur) }
-            item { ChoiceCard(tr("Display background style"), tr("Background shown behind every screen"), Icons.Default.Image, DisplayBackgroundStyle.entries.map { it to it.displayName }, state.displayBackgroundStyle, onDisplayBackgroundStyle) }
+            item { AppearanceSectionHeader(tr("Background")) }
+            item {
+                BackgroundImageCard(
+                    state = state,
+                    onPick = onBackgroundImage,
+                    onRemove = onRemoveBackgroundImage,
+                    onDim = onBackgroundImageDim,
+                    onBlur = onBackgroundImageBlur,
+                    onFit = onBackgroundImageFit,
+                    onPosition = onBackgroundImagePosition
+                )
+            }
             item { GlassCard { ToggleRow(Icons.Default.PlayArrow, tr("Glow animated"), tr("Slow animated background glow · off with reduce motion"), state.glowAnimated, onGlowAnimated) } }
             item { AppearanceSectionHeader(tr("Navigation")) }
             item { NavigationBarStyleControl(state.navigationBarStyle, onNavigationBarStyle) }
@@ -1400,7 +1428,7 @@ private fun SurfaceAndShapeControls(
             AppearanceSlider(tr("Opacity"), state.surfaceOpacity, 0.55f..1f, onSurfaceOpacity)
             AppearanceSlider(tr("Border"), state.surfaceBorder, 0f..1f, onSurfaceBorder)
             AppearanceSlider(tr("Elevation"), state.surfaceElevation, 0f..12f, onSurfaceElevation, showDp = true)
-            AppearanceSlider(tr("Blur"), state.surfaceBlur, 0f..24f, onSurfaceBlur, showDp = true)
+            AppearanceSlider(tr("Surface blur"), state.surfaceBlur, 0f..24f, onSurfaceBlur, showDp = true)
             AppearanceSlider(tr("Contrast"), state.surfaceContrast, 0.85f..1.15f, onSurfaceContrast)
             AppearanceSlider(tr("Background depth"), state.backgroundDepth, 0f..0.30f, onBackgroundDepth)
             Text(tr("Shape"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -1517,13 +1545,12 @@ private val LoadingLocation.displayName: String get() = when (this) {
 
 private val LoadingStyle.displayName: String get() = when (this) { LoadingStyle.Spinner -> "Spinner"; LoadingStyle.Linear -> "Linear"; LoadingStyle.Pulse -> "Pulse"; LoadingStyle.Skeleton -> "Skeleton"; LoadingStyle.Liquid -> "Liquid"; LoadingStyle.Orbit -> "Orbit"; LoadingStyle.Shimmer -> "Shimmer"; LoadingStyle.Morph -> "Morph"; LoadingStyle.RockRing -> "Rock Ring"; LoadingStyle.AuroraWave -> "Aurora wave"; LoadingStyle.CometTrail -> "Comet trail"; LoadingStyle.Ripple -> "Ripple"; LoadingStyle.Helix -> "Helix"; LoadingStyle.Prism -> "Prism"; LoadingStyle.SignatureDots -> "Signature dots"; LoadingStyle.WaveRing -> "Wave ring"; LoadingStyle.FinishRing -> "Finish ring"; LoadingStyle.LeapfrogDots -> "Leapfrog dots"; LoadingStyle.InchwormBar -> "Inchworm bar"; LoadingStyle.SkeletonReveal -> "Skeleton reveal" }
 private val AnimationStyle.displayName: String get() = when (this) { AnimationStyle.Liquid -> "Liquid"; AnimationStyle.Spring -> "Spring"; AnimationStyle.Cinematic -> "Cinematic"; AnimationStyle.Magnetic -> "Magnetic"; AnimationStyle.RockFlow -> "Rock Flow" }
-private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Primer"; ThemeStyle.RockSignature -> "iPhone style"; ThemeStyle.LiquidGlass -> "Liquid glass"; ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime"; ThemeStyle.Monochrome -> "Monochrome"; ThemeStyle.GitHub -> "GitHub" }
+private val ThemeStyle.displayName: String get() = when (this) { ThemeStyle.Clean -> "Material 3 Expressive"; ThemeStyle.RockSignature -> "iPhone style"; ThemeStyle.LiquidGlass -> "Liquid Glass"; ThemeStyle.LiquidGlassBeta -> "Liquid Glass (Beta)"; ThemeStyle.Studio -> "Studio"; ThemeStyle.Midnight -> "Midnight"; ThemeStyle.Aurora -> "Aurora"; ThemeStyle.HighContrast -> "High contrast"; ThemeStyle.Obsidian -> "Obsidian"; ThemeStyle.Nebula -> "Nebula"; ThemeStyle.SolarFlare -> "Solar flare"; ThemeStyle.OceanDepth -> "Ocean depth"; ThemeStyle.Sakura -> "Sakura"; ThemeStyle.RoyalGold -> "Royal gold"; ThemeStyle.EmeraldForest -> "Emerald forest"; ThemeStyle.CrimsonNoir -> "Crimson noir"; ThemeStyle.ArcticIce -> "Arctic ice"; ThemeStyle.SunsetDune -> "Sunset dune"; ThemeStyle.ElectricLime -> "Electric lime"; ThemeStyle.Monochrome -> "Monochrome"; ThemeStyle.GitHub -> "GitHub" }
 private val AppFontFamily.displayName: String get() = when (this) { AppFontFamily.SystemSans -> "System sans"; AppFontFamily.Serif -> "Serif"; AppFontFamily.Monospace -> "Monospace"; AppFontFamily.Inter -> "Inter"; AppFontFamily.Poppins -> "Poppins"; AppFontFamily.SpaceGrotesk -> "Space Grotesk"; AppFontFamily.PlayfairDisplay -> "Playfair Display"; AppFontFamily.JetBrainsMono -> "JetBrains Mono" }
 private val NavigationBarStyle.displayName: String get() = when (this) { NavigationBarStyle.Signature -> "Signature"; NavigationBarStyle.Premium -> "Premium"; NavigationBarStyle.Classic -> "Classic"; NavigationBarStyle.Compact -> "Compact"; NavigationBarStyle.IconOnly -> "Icon only"; NavigationBarStyle.GlassDock -> "Glass Dock"; NavigationBarStyle.NeonGlow -> "Neon Glow"; NavigationBarStyle.PillLabel -> "Pill Label"; NavigationBarStyle.DotIndicator -> "Dot Indicator"; NavigationBarStyle.GradientBar -> "Gradient Bar" }
 private val AccentColor.displayName: String get() = when (this) { AccentColor.DefaultGitHubRock -> "Default GitHub Rock"; AccentColor.Red -> "Red"; AccentColor.Orange -> "Orange"; AccentColor.Yellow -> "Yellow"; AccentColor.Green -> "Green"; AccentColor.Teal -> "Teal"; AccentColor.Cyan -> "Cyan"; AccentColor.Blue -> "Blue"; AccentColor.Indigo -> "Indigo"; AccentColor.Purple -> "Purple"; AccentColor.Pink -> "Pink"; AccentColor.Custom -> "Custom"; AccentColor.Violet -> "Violet"; AccentColor.Emerald -> "Emerald"; AccentColor.Rose -> "Rose"; AccentColor.Coral -> "Coral"; AccentColor.Amber -> "Amber" }
 private val AccentColor.previewColor: Color get() = when (this) { AccentColor.DefaultGitHubRock -> Color(0xFF52D3DC); AccentColor.Red -> Color(0xFFFF4D4D); AccentColor.Orange -> Color(0xFFFFA657); AccentColor.Yellow -> Color(0xFFF2CC60); AccentColor.Green -> Color(0xFF56D364); AccentColor.Teal -> Color(0xFF5DD6C7); AccentColor.Cyan -> Color(0xFF52D3DC); AccentColor.Blue -> Color(0xFF79B8FF); AccentColor.Indigo -> Color(0xFFB7A1FF); AccentColor.Purple -> Color(0xFFD0A8FF); AccentColor.Pink -> Color(0xFFFF9BC1); AccentColor.Custom -> Color(0xFF52D3DC); AccentColor.Violet -> Color(0xFFBC8CFF); AccentColor.Emerald -> Color(0xFF56D364); AccentColor.Rose -> Color(0xFFFF8FB3); AccentColor.Coral -> Color(0xFFFF9B8F); AccentColor.Amber -> Color(0xFFF2CC60) }
 
-private val DisplayBackgroundStyle.displayName: String get() = when (this) { DisplayBackgroundStyle.Auto -> "Auto"; DisplayBackgroundStyle.Glow -> "Glow"; DisplayBackgroundStyle.Gradient -> "Gradient"; DisplayBackgroundStyle.Plain -> "Plain"; DisplayBackgroundStyle.GlassCanvas -> "Glass canvas" }
 
 
 /** Lets the user choose where completed downloads are exported (Komi-style download location). */
@@ -1558,6 +1585,105 @@ private fun DownloadFolderCard(folderUri: String?, saveToPublicFolder: Boolean, 
                 Button(onClick = { picker.launch(null) }) { Text(tr("Choose folder")) }
                 if (!folderUri.isNullOrBlank()) {
                     OutlinedButton(onClick = { releaseGrant(folderUri); onFolderUri(null) }) { Text(tr("Use default")) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundImageCard(
+    state: AppearancePreferences,
+    onPick: (Uri) -> Unit,
+    onRemove: () -> Unit,
+    onDim: (Float) -> Unit,
+    onBlur: (Float) -> Unit,
+    onFit: (BackgroundImageFit) -> Unit,
+    onPosition: (BackgroundImagePosition) -> Unit
+) {
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri -> uri?.let(onPick) }
+    val preview by produceState<ImageBitmap?>(initialValue = null, state.backgroundImagePath) {
+        value = state.backgroundImagePath?.let { path ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(path)
+                    if (!file.isFile) return@runCatching null
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 720) sample *= 2
+                    BitmapFactory.decodeFile(
+                        file.absolutePath,
+                        BitmapFactory.Options().apply { inSampleSize = sample }
+                    )?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
+            Text(tr("Background image"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                tr("Choose a photo from your gallery. A smaller private copy is saved, so no broad storage permission is needed."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            preview?.let { bitmap ->
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = tr("Background image preview"),
+                    modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(RockRadius.md)),
+                    contentScale = if (state.backgroundImageFit == BackgroundImageFit.Crop) {
+                        ContentScale.Crop
+                    } else {
+                        ContentScale.Fit
+                    }
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                Button(onClick = {
+                    picker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }) {
+                    Icon(Icons.Default.Image, contentDescription = null)
+                    Spacer(Modifier.width(RockSpacing.xxs))
+                    Text(tr(if (state.backgroundImagePath == null) "Choose from gallery" else "Change image"))
+                }
+                if (state.backgroundImagePath != null) {
+                    OutlinedButton(onClick = onRemove) { Text(tr("Remove")) }
+                }
+            }
+            if (state.backgroundImagePath != null) {
+                Text(tr("Dim for readability") + " ${(state.backgroundImageDim * 100).toInt()}%")
+                Slider(
+                    value = state.backgroundImageDim,
+                    onValueChange = onDim,
+                    valueRange = 0f..0.85f
+                )
+                Text(tr("Image blur") + " ${state.backgroundImageBlur.toInt()} dp")
+                Slider(
+                    value = state.backgroundImageBlur,
+                    onValueChange = onBlur,
+                    valueRange = 0f..24f
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)) {
+                    BackgroundImageFit.entries.forEach { fit ->
+                        FilterChip(
+                            selected = state.backgroundImageFit == fit,
+                            onClick = { onFit(fit) },
+                            label = { Text(tr(fit.name)) }
+                        )
+                    }
+                    BackgroundImagePosition.entries.forEach { position ->
+                        FilterChip(
+                            selected = state.backgroundImagePosition == position,
+                            onClick = { onPosition(position) },
+                            label = { Text(tr(position.name)) }
+                        )
+                    }
                 }
             }
         }

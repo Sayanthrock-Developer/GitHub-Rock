@@ -1,17 +1,19 @@
 package com.sayanthrock.githubrock.ui.screens
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.data.settings.AccentColor
 import com.sayanthrock.githubrock.data.settings.AnimationStyle
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppPreferences
+import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
+import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
+import com.sayanthrock.githubrock.data.settings.BackgroundImageStore
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
 import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.DisplaySize
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
@@ -43,6 +45,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AppearanceViewModel @Inject constructor(
     private val preferences: AppPreferences,
+    private val backgroundImageStore: BackgroundImageStore,
     private val updateCheckScheduler: UpdateCheckScheduler
 ) : ViewModel() {
     // A failed settings write (corrupted store, disk full) must not close
@@ -90,9 +93,20 @@ class AppearanceViewModel @Inject constructor(
     fun setSurfaceContrast(value: Float) = launchSafe { preferences.setSurfaceContrast(value) }
     fun setBackgroundDepth(value: Float) = launchSafe { preferences.setBackgroundDepth(value) }
     fun setThemeStyle(style: ThemeStyle) = launchSafe { preferences.setThemeStyle(style) }
-    fun setGlassBlur(blur: GlassBlur) = launchSafe { preferences.setGlassBlur(blur) }
-    fun setDisplayBackgroundStyle(style: DisplayBackgroundStyle) = launchSafe { preferences.setDisplayBackgroundStyle(style) }
     fun setGlowAnimated(enabled: Boolean) = launchSafe { preferences.setGlowAnimated(enabled) }
+    fun setBackgroundImage(uri: Uri) = launchSafe {
+        preferences.setBackgroundImagePath(backgroundImageStore.copyFromGallery(uri))
+    }
+    fun removeBackgroundImage() = launchSafe {
+        backgroundImageStore.remove()
+        preferences.setBackgroundImagePath(null)
+    }
+    fun setBackgroundImageDim(value: Float) = launchSafe { preferences.setBackgroundImageDim(value) }
+    fun setBackgroundImageBlur(value: Float) = launchSafe { preferences.setBackgroundImageBlur(value) }
+    fun setBackgroundImageFit(fit: BackgroundImageFit) = launchSafe { preferences.setBackgroundImageFit(fit) }
+    fun setBackgroundImagePosition(position: BackgroundImagePosition) = launchSafe {
+        preferences.setBackgroundImagePosition(position)
+    }
     fun setAccentColor(color: AccentColor) = launchSafe { preferences.setAccentColor(color) }
     fun setSystemDynamicAccent() = launchSafe { preferences.setSystemDynamicAccent() }
     fun setCustomAccentHex(hex: String) = launchSafe { preferences.setCustomAccentHex(hex) }
@@ -143,5 +157,5 @@ class AppearanceViewModel @Inject constructor(
     fun setCompactCards(enabled: Boolean) = launchSafe { preferences.setCompactCards(enabled) }
     fun setReduceMotion(enabled: Boolean) = launchSafe { preferences.setReduceMotion(enabled) }
 
-    fun resetAppearance() = launchSafe { preferences.resetAppearance() }
+    fun resetAppearance() = launchSafe { backgroundImageStore.remove(); preferences.resetAppearance() }
 }

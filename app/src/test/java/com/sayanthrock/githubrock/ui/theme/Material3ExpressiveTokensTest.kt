@@ -10,15 +10,15 @@ class Material3ExpressiveTokensTest {
     fun expressiveRadiusScaleIsOrderedAndGenerous() {
         assertEquals(8.dp, RockRadius.xs)
         assertEquals(14.dp, RockRadius.sm)
-        assertEquals(20.dp, RockRadius.md)
-        assertEquals(28.dp, RockRadius.lg)
-        assertEquals(36.dp, RockRadius.xl)
+        assertEquals(18.dp, RockRadius.md)
+        assertEquals(24.dp, RockRadius.lg)
+        assertEquals(30.dp, RockRadius.xl)
         assertTrue(RockRadius.pill > RockRadius.xl)
     }
 
     @Test
     fun expressiveSpacingKeepsPhoneScaling() {
-        assertEquals(18.dp, RockSpacing.screen)
+        assertEquals(16.dp, RockSpacing.screen)
         assertTrue(RockSpacing.md < RockSpacing.lg)
         assertTrue(RockSpacing.lg < RockSpacing.xl)
         assertTrue(RockSpacing.xl < RockSpacing.xxl)

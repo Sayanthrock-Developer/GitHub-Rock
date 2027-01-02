@@ -1,10 +1,16 @@
 package com.sayanthrock.githubrock.core.navigation
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GitHubUrlPolicyTest {
+    @Test fun partialBrowserSheetUsesMinimizedHeight() {
+        assertEquals(1440, partialCustomTabHeightPx(2000))
+        assertEquals(720, partialCustomTabHeightPx(1000))
+    }
+
     @Test fun deviceAuthorizationAndAccountLoginAreNotRepositoryLinks() {
         assertFalse(GitHubUrlPolicy.isRepositoryUrl("https://github.com/login/device"))
         assertFalse(GitHubUrlPolicy.isRepositoryUrl("https://github.com/login?add_account=1"))

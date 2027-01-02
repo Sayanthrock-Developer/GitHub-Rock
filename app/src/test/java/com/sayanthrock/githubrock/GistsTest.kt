@@ -24,7 +24,7 @@ class GistsTest {
               "html_url": "https://gist.github.com/abc123",
               "updated_at": "2026-12-29T10:00:00Z",
               "files": {
-                "b.txt": {"filename": "b.txt", "language": "Text", "size": 5, "content": "hello"},
+                "b.txt": {"filename": "b.txt", "language": "Text", "size": 5, "content": "hello", "raw_url": "https://gist.githubusercontent.com/raw/b.txt"},
                 "a.kt": {"filename": "a.kt", "language": "Kotlin", "size": 3}
               }
             }
@@ -36,6 +36,7 @@ class GistsTest {
         assertFalse(gist!!.public)
         assertEquals(listOf("a.kt", "b.txt"), gist.files.map { it.filename })
         assertEquals("hello", gist.files[1].content)
+        assertEquals("https://gist.githubusercontent.com/raw/b.txt", gist.files[1].rawUrl)
     }
 
     @Test fun parsesGistCommentAndOwner() {

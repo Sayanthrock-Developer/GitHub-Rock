@@ -3,6 +3,9 @@ package com.sayanthrock.githubrock.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -141,6 +144,17 @@ private enum class LoginScreenStage {
  * 5-level concentric tonal layering and spring click-burst controls — while
  * staying fixed full-screen with zero scrolling and honouring reduce motion.
  */
+private fun copyVerificationCode(context: Context, userCode: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = ClipData.newPlainText("GitHub verification code", userCode)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+    }
+    clipboard.setPrimaryClip(clip)
+}
+
 @Composable
 fun LoginScreenV2(
     configured: Boolean,
@@ -169,8 +183,7 @@ fun LoginScreenV2(
         manualCopied = false
         if (copiedDeviceCode == deviceCode) return@LaunchedEffect
         val userCode = code.userCode.takeIf(String::isNotBlank) ?: return@LaunchedEffect
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("GitHub verification code", userCode))
+        copyVerificationCode(context, userCode)
         copiedDeviceCode = deviceCode
     }
 
@@ -191,6 +204,15 @@ fun LoginScreenV2(
         auth.error != null -> LoginScreenStage.Error
         tokenExpanded -> LoginScreenStage.Token
         else -> LoginScreenStage.Welcome
+    }
+
+    BackHandler(enabled = stage != LoginScreenStage.Welcome) {
+        when (stage) {
+            LoginScreenStage.Token -> tokenExpanded = false
+            LoginScreenStage.DeviceCode, LoginScreenStage.BrowserAuth, LoginScreenStage.Error ->
+                onCancelBrowserLogin()
+            LoginScreenStage.Welcome -> Unit
+        }
     }
 
     BoxWithConstraints(
@@ -252,13 +274,13 @@ fun LoginScreenV2(
                         remainingSeconds = remainingSeconds,
                         scale = scale,
                         onCopyCode = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("GitHub verification code", code.userCode))
+                            copyVerificationCode(context, code.userCode)
                             manualCopied = true
                         },
                         onCheckAuthorization = onCheckAuthorization,
                         onOpenGitHubUrl = onOpenGitHubUrl,
                         onRestart = onDeviceCodeLogin,
+                        onCancel = onCancelBrowserLogin,
                         onGuest = onGuest
                     )
                 }
@@ -1151,6 +1173,7 @@ private fun DeviceCodeStage(
     onCheckAuthorization: () -> Unit,
     onOpenGitHubUrl: (String) -> Unit,
     onRestart: () -> Unit,
+    onCancel: () -> Unit,
     onGuest: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -1317,7 +1340,7 @@ private fun DeviceCodeStage(
         Spacer(Modifier.height(RockSpacing.sm))
 
         Text(
-            tr("Tap Open GitHub authorization, approve there, then return. Sign-in finishes automatically. If GitHub asks you to sign in, do it only on github.com."),
+            tr("Tap Open GitHub authorization. A small browser sheet opens when supported; this code stays here and is copied. Approve, close the sheet, and sign-in finishes automatically. If GitHub asks you to sign in, do it only on github.com."),
             color = colors.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
@@ -1334,6 +1357,7 @@ private fun DeviceCodeStage(
             ) {
                 ExpressiveActionButton(
                     onClick = { onOpenGitHubUrl(code.directVerificationUri) },
+                    enabled = !expired,
                     variant = ExpressiveButtonVariant.Primary,
                     minHeight = scale.primaryButtonHeight,
                     description = "Open GitHub authorization page",
@@ -1359,7 +1383,7 @@ private fun DeviceCodeStage(
 
                 ExpressiveActionButton(
                     onClick = onCheckAuthorization,
-                    enabled = !loading,
+                    enabled = !loading && !expired,
                     loading = loading,
                     variant = ExpressiveButtonVariant.Outlined,
                     minHeight = scale.secondaryButtonHeight,
@@ -1382,6 +1406,7 @@ private fun DeviceCodeStage(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
+                    ExpressiveTextAction(text = tr("Cancel"), onClick = onCancel)
                     ExpressiveTextAction(text = tr("Start over"), onClick = onRestart)
                     ExpressiveTextAction(
                         text = tr("Continue without an account"),

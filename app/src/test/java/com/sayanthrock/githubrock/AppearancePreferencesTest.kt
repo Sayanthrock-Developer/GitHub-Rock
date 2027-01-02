@@ -3,12 +3,13 @@ package com.sayanthrock.githubrock
 import com.sayanthrock.githubrock.data.settings.AccentColor
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
+import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
+import com.sayanthrock.githubrock.data.settings.backgroundImageSampleSize
 import com.sayanthrock.githubrock.data.settings.CodeColorStyle
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
 import com.sayanthrock.githubrock.data.settings.DesignPreset
 import com.sayanthrock.githubrock.data.settings.DisplaySize
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.FontSize
 import com.sayanthrock.githubrock.data.settings.FontWeightStyle
 import com.sayanthrock.githubrock.data.settings.LoadingLocation
@@ -22,10 +23,8 @@ import com.sayanthrock.githubrock.data.settings.ThemeMode
 import com.sayanthrock.githubrock.data.settings.ThemeStyle
 import com.sayanthrock.githubrock.ui.theme.RockSurfaceRole
 import com.sayanthrock.githubrock.ui.theme.displayBackgroundAlpha
-import com.sayanthrock.githubrock.ui.theme.glassBlurOpacityDelta
 import com.sayanthrock.githubrock.ui.theme.glassSurfaceAlphaFactor
 import com.sayanthrock.githubrock.ui.theme.liquidGlassSurfaceTokens
-import com.sayanthrock.githubrock.ui.theme.resolvedDisplayBackgroundStyle
 import com.sayanthrock.githubrock.ui.theme.safeFinite
 import com.sayanthrock.githubrock.ui.theme.shapesFor
 import org.junit.Assert.assertEquals
@@ -83,27 +82,26 @@ class AppearancePreferencesTest {
         assertTrue(liquidGlassSurfaceTokens(RockSurfaceRole.Card, beta = true).opacity < liquidGlassSurfaceTokens(RockSurfaceRole.Card).opacity)
     }
 
-    @Test fun glassBlurBackgroundAndGlowOptionsPersistSafely() {
-        assertEquals(GlassBlur.Off, AppearancePreferences().glassBlur)
-        assertEquals(DisplayBackgroundStyle.Plain, AppearancePreferences().displayBackgroundStyle)
+    @Test fun liquidGlassBackgroundAndGlowFollowDesignStyle() {
         assertFalse(AppearancePreferences().glowAnimated)
-        assertEquals(GlassBlur.Off, GlassBlur.fromStored("Off"))
-        assertEquals(GlassBlur.High, GlassBlur.fromStored("High"))
-        assertEquals(GlassBlur.Off, GlassBlur.fromStored("unknown"))
-        assertEquals(4, GlassBlur.entries.size)
-        assertEquals(DisplayBackgroundStyle.Glow, DisplayBackgroundStyle.fromStored("Glow"))
-        assertEquals(DisplayBackgroundStyle.GlassCanvas, DisplayBackgroundStyle.fromStored("GlassCanvas"))
-        assertEquals(DisplayBackgroundStyle.Plain, DisplayBackgroundStyle.fromStored(null))
-        assertEquals(5, DisplayBackgroundStyle.entries.size)
-        assertTrue(glassBlurOpacityDelta(GlassBlur.Off) > glassBlurOpacityDelta(GlassBlur.High))
-        assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = true))
-        assertEquals(DisplayBackgroundStyle.Plain, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = false))
-        assertEquals(DisplayBackgroundStyle.Gradient, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Gradient, liquidGlass = true))
-        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Plain, true, true, GlassBlur.High), 0f)
-        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Auto, false, false, GlassBlur.High), 0f)
-        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.High) < displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.Off))
-        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, true, GlassBlur.Medium) < displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, false, GlassBlur.Medium))
-        assertTrue(glassSurfaceAlphaFactor(GlassBlur.Off, false) > glassSurfaceAlphaFactor(GlassBlur.High, false))
+        // Liquid Glass screens are translucent over the glass canvas; the
+        // beta style is a little more translucent again.
+        assertTrue(displayBackgroundAlpha(liquidGlass = true, liquidGlassBeta = true) < 1f)
+        assertTrue(
+            displayBackgroundAlpha(liquidGlass = true, liquidGlassBeta = true) <
+                displayBackgroundAlpha(liquidGlass = true, liquidGlassBeta = false)
+        )
+        // Other design styles stay opaque unless a gallery background image
+        // is set, in which case screens let it show through.
+        assertEquals(1f, displayBackgroundAlpha(liquidGlass = false, liquidGlassBeta = false), 0f)
+        assertTrue(
+            displayBackgroundAlpha(
+                liquidGlass = false,
+                liquidGlassBeta = false,
+                hasBackgroundImage = true
+            ) < 1f
+        )
+        assertTrue(glassSurfaceAlphaFactor(liquidGlassBeta = true) < glassSurfaceAlphaFactor(liquidGlassBeta = false))
     }
 
     @Test fun storedAccentValuesSupportCompletePaletteAndSafeFallback() {
@@ -280,6 +278,17 @@ class AppearancePreferencesTest {
         assertEquals(0.5f, Float.NEGATIVE_INFINITY.safeFinite(0.5f, 0.1f, 1f), 0f)
         assertEquals(1f, 5f.safeFinite(0.5f, 0.1f, 1f), 0f)
         assertEquals(0.1f, (-5f).safeFinite(0.5f, 0.1f, 1f), 0f)
+    }
+
+    @Test fun galleryBackgroundDefaultsAndSamplingAreSafe() {
+        val preferences = AppearancePreferences()
+        assertEquals(null, preferences.backgroundImagePath)
+        assertEquals(0.45f, preferences.backgroundImageDim, 0f)
+        assertEquals(BackgroundImageFit.Crop, preferences.backgroundImageFit)
+        assertEquals(BackgroundImagePosition.Center, preferences.backgroundImagePosition)
+        assertEquals(1, backgroundImageSampleSize(1200, 800))
+        assertEquals(4, backgroundImageSampleSize(6000, 4000))
+        assertTrue(displayBackgroundAlpha(liquidGlass = false, liquidGlassBeta = false, hasBackgroundImage = true) < 1f)
     }
 
 }

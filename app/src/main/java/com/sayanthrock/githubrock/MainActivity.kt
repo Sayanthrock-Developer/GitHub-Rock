@@ -183,8 +183,6 @@ class MainActivity : ComponentActivity() {
                 surfaceBlur = appearance.surfaceBlur,
                 surfaceContrast = appearance.surfaceContrast,
                 backgroundDepth = appearance.backgroundDepth,
-                glassBlur = appearance.glassBlur,
-                displayBackgroundStyle = appearance.displayBackgroundStyle,
                 glowAnimated = appearance.glowAnimated,
                 accentColor = appearance.accentColor,
                 customAccentHex = appearance.customAccentHex,
@@ -198,9 +196,15 @@ class MainActivity : ComponentActivity() {
                 codeColorStyle = appearance.codeColorStyle,
                 logDisplayStyle = appearance.logDisplayStyle,
                 reduceMotion = appearance.reduceMotion || motionCapabilities.animationsDisabled,
+                lowPerformance = motionCapabilities.lowPerformance,
                 showImages = appearance.showImages,
                 remoteImageShape = appearance.remoteImages.shape,
-                remoteImagePlaceholder = appearance.remoteImages.placeholder
+                remoteImagePlaceholder = appearance.remoteImages.placeholder,
+                backgroundImagePath = appearance.backgroundImagePath,
+                backgroundImageDim = appearance.backgroundImageDim,
+                backgroundImageBlur = appearance.backgroundImageBlur,
+                backgroundImageFit = appearance.backgroundImageFit,
+                backgroundImagePosition = appearance.backgroundImagePosition
             ) {
                 SideEffect {
                     // Keep the system bottom navigation bar hidden (transient swipe to reveal)

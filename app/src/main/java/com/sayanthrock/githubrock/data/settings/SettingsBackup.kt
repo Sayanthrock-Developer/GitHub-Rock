@@ -100,7 +100,8 @@ object SettingsBackup {
         "biometric_lock",
         "forge_hosts",
         "download_mirror_prefix",
-        "download_mirror_custom_prefix"
+        "download_mirror_custom_prefix",
+        "background_image_path"
     )
 
     private val json = Json { prettyPrint = true }
@@ -166,8 +167,10 @@ object SettingsBackup {
         floatIn("surface_contrast", "Surface contrast", 0.85f, 1.15f),
         floatIn("background_depth", "Background depth", 0f, 0.30f),
         enumText("theme_style", "Theme style", ThemeStyle.entries),
-        enumText("glass_blur", "Glass blur", GlassBlur.entries),
-        enumText("display_background_style", "Background style", DisplayBackgroundStyle.entries),
+        floatIn("background_image_dim", "Background image dim", 0f, 0.85f),
+        floatIn("background_image_blur", "Background image blur", 0f, 24f),
+        enumText("background_image_fit", "Background image fit", BackgroundImageFit.entries),
+        enumText("background_image_position", "Background image position", BackgroundImagePosition.entries),
         bool("glow_animated", "Animated glow"),
         enumText("accent_color", "Accent color", AccentColor.entries),
         text("custom_accent_hex", "Custom accent color") { raw ->

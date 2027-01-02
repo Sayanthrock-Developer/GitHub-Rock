@@ -101,7 +101,11 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(downloads, refreshKey) {
+    val completedApkSignature = remember(downloads) {
+        downloads.filter { it.isApkDownload() && it.status in setOf("completed", "installable") && it.localPath != null }
+            .joinToString("|") { "${it.id}:${it.localPath}:${it.sha256}:${it.downloadedBytes}" }
+    }
+    LaunchedEffect(completedApkSignature, refreshKey) {
         val apkItems = downloads.filter { it.isApkDownload() && it.status in setOf("completed", "installable") && it.localPath != null }
         appStates = withContext(Dispatchers.IO) {
             apkItems.mapNotNull { item ->
@@ -112,7 +116,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
     }
 
     val selectedFilter = ApplicationFilter.entries.firstOrNull { it.name == filterName } ?: ApplicationFilter.All
-    val visible = downloads.filter { item ->
+    val visible = remember(downloads, selectedFilter, appStates) { downloads.filter { item ->
         when (selectedFilter) {
             ApplicationFilter.All -> true
             ApplicationFilter.Apps -> item.isApkDownload()
@@ -120,7 +124,7 @@ fun DownloadsApplicationsScreen(viewModel: DownloadsViewModel = hiltViewModel())
             ApplicationFilter.Active -> item.status in setOf("queued", "downloading", "retrying", "paused")
             ApplicationFilter.Installed -> appStates[item.id]?.installed == true
         }
-    }
+    } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

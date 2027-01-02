@@ -5,8 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
-import com.sayanthrock.githubrock.data.settings.GlassBlur
 import com.sayanthrock.githubrock.data.settings.RockShapePreset
 import com.sayanthrock.githubrock.data.settings.RockSurfaceStyle
 
@@ -30,8 +28,6 @@ val LocalRockSurfaceStyle = staticCompositionLocalOf { RockSurfaceStyle.Adaptive
 /** True when the Liquid glass design style is selected: app-wide visible glass. */
 val LocalLiquidGlass = staticCompositionLocalOf { false }
 val LocalLiquidGlassBeta = staticCompositionLocalOf { false }
-val LocalGlassBlur = staticCompositionLocalOf { GlassBlur.Medium }
-val LocalDisplayBackgroundStyle = staticCompositionLocalOf { DisplayBackgroundStyle.Auto }
 val LocalGlowAnimated = staticCompositionLocalOf { false }
 val LocalRockShapeScale = staticCompositionLocalOf { RockShapePreset.Rounded.scale }
 val LocalRockSurfaceCustomization = staticCompositionLocalOf {
@@ -54,8 +50,9 @@ private fun resolvedSurfaceStyle(style: RockSurfaceStyle, dark: Boolean): RockSu
 /**
  * Resolves one semantic surface role into a stable token set.
  *
- * Blur is a simulated glass treatment (translucency, sheen and background
- * softness), never per-item real-time blur, so lists stay smooth.
+ * The glass treatment is fixed by the selected design style (translucency,
+ * sheen and background softness), never per-item real-time blur, so lists
+ * stay smooth.
  */
 @Composable
 fun rockSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens {
@@ -112,7 +109,6 @@ fun rockSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens {
     }
 
     val customization = LocalRockSurfaceCustomization.current
-    val blur = LocalGlassBlur.current
     if (LocalLiquidGlass.current) {
         // Liquid glass must be clearly visible app-wide, not a near-opaque tint:
         // translucent surfaces over the themed gradient/glow background, bright
@@ -120,18 +116,18 @@ fun rockSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens {
         // stay smooth; readability is kept by the alpha floor per role.
         val glass = liquidGlassSurfaceTokens(role, LocalLiquidGlassBeta.current)
         return glass.copy(
-            opacity = (glass.opacity * customization.opacity + glassBlurOpacityDelta(blur)).coerceIn(0.62f, 1f),
-            blur = glassBlurDp(blur),
+            opacity = (glass.opacity * customization.opacity).coerceIn(0.62f, 1f),
+            blur = maxOf(12.dp, customization.blur),
             borderAlpha = maxOf(glass.borderAlpha * customization.borderAlpha, 0.75f).coerceIn(0f, 1f),
             contrast = customization.contrast,
             backgroundDepth = customization.backgroundDepth
         )
     }
     return base.copy(
-        opacity = (base.opacity * customization.opacity + glassBlurOpacityDelta(blur) / 2f).coerceIn(0.62f, 1f),
+        opacity = (base.opacity * customization.opacity).coerceIn(0.62f, 1f),
         borderAlpha = (base.borderAlpha * customization.borderAlpha).coerceIn(0f, 1f),
         elevation = customization.elevation,
-        blur = glassBlurDp(blur),
+        blur = customization.blur,
         contrast = customization.contrast,
         backgroundDepth = customization.backgroundDepth
     )
@@ -142,20 +138,6 @@ fun rockSurfaceTokens(role: RockSurfaceRole): RockSurfaceTokens {
  * Alpha is low enough for the background gradient/glows to show through
  * (the blur/glass look) while staying readable over that background.
  */
-internal fun glassBlurOpacityDelta(blur: GlassBlur): Float = when (blur) {
-    GlassBlur.Off -> 0.18f
-    GlassBlur.Low -> 0.08f
-    GlassBlur.Medium -> 0f
-    GlassBlur.High -> -0.06f
-}
-
-internal fun glassBlurDp(blur: GlassBlur): Dp = when (blur) {
-    GlassBlur.Off -> 0.dp
-    GlassBlur.Low -> 6.dp
-    GlassBlur.Medium -> 12.dp
-    GlassBlur.High -> 20.dp
-}
-
 internal fun liquidGlassSurfaceTokens(role: RockSurfaceRole, beta: Boolean = false): RockSurfaceTokens {
     val base = when (role) {
     RockSurfaceRole.Background -> RockSurfaceTokens(1f, 0f, 0.dp, 0.dp, 1f, 0.16f)

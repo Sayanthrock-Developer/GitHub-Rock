@@ -244,9 +244,9 @@ fun PremiumSetupScreen(
         else -> SetupThemeChoice.Dark
     }
     val designChoices = listOf(
-        Triple("Signature", ThemeStyle.RockSignature, "High-contrast surfaces and crisp accents"),
+        Triple("Material 3 Expressive", ThemeStyle.Clean, "Google Material 3 Expressive design"),
         Triple("Liquid Glass", ThemeStyle.LiquidGlass, "Translucent glass layers over soft glow"),
-        Triple("Clean", ThemeStyle.Clean, "Neutral Material 3 with GitHub Primer roles")
+        Triple("Signature", ThemeStyle.RockSignature, "High-contrast surfaces and crisp accents")
     )
     val designLabel = designChoices.firstOrNull { it.second == appearance.themeStyle }?.first
         ?: appearance.themeStyle.name
