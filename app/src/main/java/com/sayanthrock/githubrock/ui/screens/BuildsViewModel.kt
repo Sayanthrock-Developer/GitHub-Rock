@@ -3,6 +3,8 @@ package com.sayanthrock.githubrock.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.build.WorkflowMonitorScheduler
+import com.sayanthrock.githubrock.core.model.ActionsCache
+import com.sayanthrock.githubrock.core.model.ActionsCacheUsage
 import com.sayanthrock.githubrock.core.model.GitHubRepositoryModel
 import com.sayanthrock.githubrock.core.model.Workflow
 import com.sayanthrock.githubrock.core.model.WorkflowArtifact
@@ -44,7 +46,14 @@ data class BuildsActionState(
     val workflowSourceError: String? = null,
     val run: WorkflowRun? = null,
     val jobs: List<WorkflowJob> = emptyList(),
-    val artifacts: List<WorkflowArtifact> = emptyList()
+    val artifacts: List<WorkflowArtifact> = emptyList(),
+    val cacheRepositoryId: Long? = null,
+    val caches: List<ActionsCache> = emptyList(),
+    val cachesTotalCount: Int = 0,
+    val cacheUsage: ActionsCacheUsage? = null,
+    val cachesLoading: Boolean = false,
+    val cachesError: String? = null,
+    val deletingCacheId: Long? = null
 )
 
 @HiltViewModel
@@ -55,6 +64,7 @@ class BuildsViewModel @Inject constructor(
     private val _state = MutableStateFlow(BuildsActionState())
     val state: StateFlow<BuildsActionState> = _state.asStateFlow()
     private var trackingJob: Job? = null
+    private var cachesJob: Job? = null
 
     fun loadAndroidBuild(selected: GitHubRepositoryModel, requestedRunId: Long? = null) {
         trackingJob?.cancel()
@@ -162,9 +172,78 @@ class BuildsViewModel @Inject constructor(
             .onFailure { error -> if (error !is CancellationException) _state.update { it.copy(loading = false, error = error.message ?: "Unable to load build details") } }
     }
 
+    fun loadActionsCaches(selected: GitHubRepositoryModel) {
+        cachesJob?.cancel()
+        cachesJob = viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    cacheRepositoryId = selected.id,
+                    caches = if (it.cacheRepositoryId == selected.id) it.caches else emptyList(),
+                    cachesTotalCount = if (it.cacheRepositoryId == selected.id) it.cachesTotalCount else 0,
+                    cacheUsage = if (it.cacheRepositoryId == selected.id) it.cacheUsage else null,
+                    cachesLoading = true,
+                    cachesError = null
+                )
+            }
+            try {
+                val owner = selected.owner.login
+                val repo = selected.name
+                val response = repository.actionsCaches(owner, repo)
+                val usage = runCatching { repository.actionsCacheUsage(owner, repo) }.getOrNull()
+                _state.update {
+                    if (it.cacheRepositoryId == selected.id) {
+                        it.copy(
+                            caches = response.caches,
+                            cachesTotalCount = response.totalCount,
+                            cacheUsage = usage,
+                            cachesLoading = false,
+                            cachesError = null
+                        )
+                    } else it
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _state.update {
+                    if (it.cacheRepositoryId == selected.id) {
+                        it.copy(cachesLoading = false, cachesError = actionsCacheError(error, "load"))
+                    } else it
+                }
+            }
+        }
+    }
+
+    fun deleteActionsCache(selected: GitHubRepositoryModel, cache: ActionsCache) {
+        if (_state.value.deletingCacheId != null) return
+        viewModelScope.launch {
+            _state.update { it.copy(deletingCacheId = cache.id, cachesError = null, message = null) }
+            try {
+                repository.deleteActionsCache(selected.owner.login, selected.name, cache.id)
+                _state.update {
+                    if (it.cacheRepositoryId == selected.id) {
+                        it.copy(
+                            caches = it.caches.filterNot { item -> item.id == cache.id },
+                            cachesTotalCount = (it.cachesTotalCount - 1).coerceAtLeast(0),
+                            deletingCacheId = null,
+                            message = "Cache deleted"
+                        )
+                    } else it.copy(deletingCacheId = null)
+                }
+                loadActionsCaches(selected)
+            } catch (cancelled: CancellationException) {
+                _state.update { it.copy(deletingCacheId = null) }
+                throw cancelled
+            } catch (error: Throwable) {
+                _state.update {
+                    it.copy(deletingCacheId = null, cachesError = actionsCacheError(error, "delete"))
+                }
+            }
+        }
+    }
+
     fun resetBuild() {
         trackingJob?.cancel(); trackingJob = null
-        _state.update { it.copy(loading = false, runsLoading = false, creatingPullRequest = false, tracking = false, message = null, error = null, pullRequestUrl = null, selectedRepositoryId = null, recentRuns = emptyList(), workflow = null, workflowSource = null, workflowSourcePath = null, workflowSourceLoading = false, workflowSourceError = null, run = null, jobs = emptyList(), artifacts = emptyList()) }
+        _state.update { it.copy(loading = false, runsLoading = false, creatingPullRequest = false, tracking = false, message = null, error = null, pullRequestUrl = null, selectedRepositoryId = null, recentRuns = emptyList(), workflow = null, workflowSource = null, workflowSourcePath = null, workflowSourceLoading = false, workflowSourceError = null, run = null, jobs = emptyList(), artifacts = emptyList(), cacheRepositoryId = null, caches = emptyList(), cachesTotalCount = 0, cacheUsage = null, cachesLoading = false, cachesError = null, deletingCacheId = null) }
     }
 
     fun createWorkflowPullRequest(selected: GitHubRepositoryModel, featureBranch: String, yaml: String, artifact: AndroidArtifactType) = viewModelScope.launch {
@@ -210,6 +289,16 @@ class BuildsViewModel @Inject constructor(
     private suspend fun awaitArtifacts(selected: GitHubRepositoryModel, runId: Long): List<WorkflowArtifact> {
         repeat(ARTIFACT_DISCOVERY_ATTEMPTS) { attempt -> val artifacts = repository.workflowArtifacts(selected.owner.login, selected.name, runId); if (artifacts.isNotEmpty()) return artifacts; if (attempt < ARTIFACT_DISCOVERY_ATTEMPTS - 1) delay(ARTIFACT_DISCOVERY_INTERVAL_MS) }
         return emptyList()
+    }
+
+    private fun actionsCacheError(error: Throwable, action: String): String {
+        val code = (error as? retrofit2.HttpException)?.code()
+        return when (code) {
+            401 -> "Sign in again to $action Actions caches."
+            403 -> "GitHub refused to $action Actions caches (HTTP 403). This needs Actions access to the repository; deleting also needs write access."
+            404 -> "Actions caches were not found for this repository (HTTP 404), or your sign-in cannot access them."
+            else -> error.message?.takeIf(String::isNotBlank) ?: "Unable to $action Actions caches."
+        }
     }
 
     private companion object { const val RUN_DISCOVERY_ATTEMPTS = 24; const val RUN_DISCOVERY_INTERVAL_MS = 2_500L; const val RUN_POLL_INTERVAL_MS = 8_000L; const val MAX_CONSECUTIVE_POLL_FAILURES = 3; const val ARTIFACT_DISCOVERY_ATTEMPTS = 4; const val ARTIFACT_DISCOVERY_INTERVAL_MS = 2_000L }

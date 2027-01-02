@@ -285,6 +285,39 @@ fun WorkflowStep.runTime(now: Instant = Instant.now()): Duration? {
     @SerialName("expires_at") val expiredAt: String? = null
 )
 @Serializable data class WorkflowArtifactsResponse(@SerialName("total_count") val totalCount: Int = 0, val artifacts: List<WorkflowArtifact> = emptyList())
+@Serializable data class ActionsCache(
+    val id: Long,
+    val key: String = "",
+    val ref: String = "",
+    val version: String = "",
+    @SerialName("size_in_bytes") val sizeBytes: Long = 0,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("last_accessed_at") val lastAccessedAt: String? = null
+)
+@Serializable data class ActionsCachesResponse(
+    @SerialName("total_count") val totalCount: Int = 0,
+    @SerialName("actions_caches") val caches: List<ActionsCache> = emptyList()
+)
+@Serializable data class ActionsCacheUsage(
+    @SerialName("full_name") val fullName: String = "",
+    @SerialName("active_caches_size_in_bytes") val activeCachesSizeBytes: Long = 0,
+    @SerialName("active_caches_count") val activeCachesCount: Int = 0
+)
+
+fun formatActionsCacheSize(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = "B"
+    for (next in units) {
+        value /= 1024.0
+        unit = next
+        if (value < 1024.0) break
+    }
+    val text = if (value >= 100) "%.0f".format(java.util.Locale.US, value)
+    else "%.1f".format(java.util.Locale.US, value).removeSuffix(".0")
+    return "$text $unit"
+}
 @Serializable data class MergeResponse(val sha: String? = null, val merged: Boolean, val message: String)
 enum class WorkflowDisplayState { Queued, Running, Success, Failed, Cancelled, Unknown }
 fun WorkflowRun.displayState(): WorkflowDisplayState = when { status == "queued" || status == "waiting" || status == "pending" -> WorkflowDisplayState.Queued; status == "in_progress" -> WorkflowDisplayState.Running; conclusion == "success" -> WorkflowDisplayState.Success; conclusion == "failure" || conclusion == "timed_out" || conclusion == "action_required" -> WorkflowDisplayState.Failed; conclusion == "cancelled" || conclusion == "skipped" -> WorkflowDisplayState.Cancelled; else -> WorkflowDisplayState.Unknown }
