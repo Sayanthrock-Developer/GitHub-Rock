@@ -1,33 +1,45 @@
 package com.sayanthrock.githubrock.ui.theme
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
+import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
 import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.GlassBlur
 import kotlin.math.sin
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 internal fun resolvedDisplayBackgroundStyle(
     style: DisplayBackgroundStyle,
     liquidGlass: Boolean
 ): DisplayBackgroundStyle = when (style) {
-    DisplayBackgroundStyle.Auto ->
-        if (liquidGlass) DisplayBackgroundStyle.GlassCanvas else DisplayBackgroundStyle.Plain
+    DisplayBackgroundStyle.Auto, DisplayBackgroundStyle.Plain ->
+        if (liquidGlass) DisplayBackgroundStyle.GlassCanvas else style
     else -> style
 }
 
@@ -46,25 +58,35 @@ fun RockDisplayBackground(
     liquidGlassBeta: Boolean,
     blur: GlassBlur,
     darkTheme: Boolean,
+    backgroundImagePath: String? = null,
+    backgroundImageDim: Float = 0.45f,
+    backgroundImageBlur: Float = 0f,
+    backgroundImageFit: BackgroundImageFit = BackgroundImageFit.Crop,
+    backgroundImagePosition: BackgroundImagePosition = BackgroundImagePosition.Center,
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
     val animate = glowAnimated && !reduceMotion &&
         (resolved == DisplayBackgroundStyle.Glow || resolved == DisplayBackgroundStyle.GlassCanvas)
-    val phaseState: State<Float>? = if (animate) {
-        val transition = rememberInfiniteTransition(label = "glowAnimated")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "glowPhase"
-        )
-    } else {
-        null
+    // A slow glow does not need a new full-screen draw every display frame.
+    // Ten updates per second keeps the drift smooth while leaving the main
+    // thread and GPU free for scrolling, typing and download progress.
+    var glowPhase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(animate) {
+        if (!animate) {
+            glowPhase = 0f
+            return@LaunchedEffect
+        }
+        var direction = 1f
+        while (true) {
+            delay(100L)
+            glowPhase += direction * (0.1f / 18f)
+            if (glowPhase >= 1f || glowPhase <= 0f) {
+                glowPhase = glowPhase.coerceIn(0f, 1f)
+                direction = -direction
+            }
+        }
     }
     val blurBoost = when (blur) {
         GlassBlur.Off -> 0.55f
@@ -100,6 +122,28 @@ fun RockDisplayBackground(
         }
     }
 
+    val backgroundBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        backgroundImagePath
+    ) {
+        value = backgroundImagePath?.let { path ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(path)
+                    if (!file.isFile) return@runCatching null
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1440) sample *= 2
+                    BitmapFactory.decodeFile(
+                        file.absolutePath,
+                        BitmapFactory.Options().apply { inSampleSize = sample }
+                    )?.asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -107,7 +151,7 @@ fun RockDisplayBackground(
             .then(if (gradientBrush != null) Modifier.background(gradientBrush) else Modifier)
             .drawBehind {
                 if (!showGlow) return@drawBehind
-                val phase = phaseState?.value ?: 0f
+                val phase = glowPhase
                 val drift = sin(phase * Math.PI.toFloat()) * 0.045f
                 val pulse = 1f + sin(phase * Math.PI.toFloat() * 2f) * 0.12f
                 val glowAlpha = (baseGlowAlpha * pulse).coerceIn(0f, 0.54f)
@@ -124,11 +168,44 @@ fun RockDisplayBackground(
                         center = center
                     )
                 }
-                glow(colors.secondary, 0.12f + drift, 0.08f, 0.85f, glowAlpha)
-                glow(colors.tertiary, 0.92f - drift, 0.30f + drift / 2f, 0.80f, glowAlpha * 0.9f)
-                glow(colors.primary, 0.55f + drift / 2f, 0.96f, 0.90f, glowAlpha * 0.85f)
+                glow(colors.secondary, 0.12f + drift, 0.08f, 0.62f, glowAlpha)
+                glow(colors.tertiary, 0.92f - drift, 0.30f + drift / 2f, 0.58f, glowAlpha * 0.9f)
+                glow(colors.primary, 0.55f + drift / 2f, 0.96f, 0.64f, glowAlpha * 0.85f)
             }
-    ) { content() }
+    ) {
+        backgroundBitmap?.let { bitmap ->
+            val alignment = when (backgroundImagePosition) {
+                BackgroundImagePosition.Center -> Alignment.Center
+                BackgroundImagePosition.Top -> Alignment.TopCenter
+                BackgroundImagePosition.Bottom -> Alignment.BottomCenter
+            }
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (backgroundImageBlur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Modifier.blur(backgroundImageBlur.dp)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentScale = if (backgroundImageFit == BackgroundImageFit.Crop) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
+                alignment = alignment
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(colors.background.copy(alpha = backgroundImageDim.coerceIn(0f, 0.85f)))
+            )
+        }
+        content()
+    }
 }
 
 /**
@@ -140,10 +217,12 @@ internal fun displayBackgroundAlpha(
     style: DisplayBackgroundStyle,
     liquidGlass: Boolean,
     liquidGlassBeta: Boolean,
-    blur: GlassBlur
+    blur: GlassBlur,
+    hasBackgroundImage: Boolean = false
 ): Float {
     val resolved = resolvedDisplayBackgroundStyle(style, liquidGlass)
-    if (resolved == DisplayBackgroundStyle.Plain) return 1f
+    if (resolved == DisplayBackgroundStyle.Plain && !hasBackgroundImage) return 1f
+    if (hasBackgroundImage && resolved == DisplayBackgroundStyle.Plain) return 0.82f
     val base = when (blur) {
         GlassBlur.Off -> 0.92f
         GlassBlur.Low -> 0.84f

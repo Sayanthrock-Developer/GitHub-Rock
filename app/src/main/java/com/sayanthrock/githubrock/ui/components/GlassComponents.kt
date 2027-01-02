@@ -79,7 +79,7 @@ import com.sayanthrock.githubrock.ui.theme.rockSurfaceTokens
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     onClick: (() -> Unit)? = null,
     selected: Boolean = false,
     enabled: Boolean = true,
@@ -145,12 +145,32 @@ fun GlassCard(
         baseColor.copy(alpha = maxOf(baseColor.alpha, floor))
     }
 
+    val washBrush = remember(scheme.primary, scheme.tertiary, selected) {
+        Brush.linearGradient(
+            colors = listOf(
+                scheme.primary.copy(alpha = if (selected) 0.11f else 0.05f),
+                Color.Transparent,
+                scheme.tertiary.copy(alpha = if (selected) 0.08f else 0.035f)
+            )
+        )
+    }
+    val sheenBrush = remember(scheme.primary, scheme.tertiary, liquid) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = sheenAlpha()),
+                scheme.primary.copy(alpha = sheenAlpha() * 0.45f),
+                Color.Transparent,
+                scheme.tertiary.copy(alpha = sheenAlpha() * 0.4f)
+            )
+        )
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(interactionModifier)
             .then(if (selected) Modifier.semantics { this.selected = true } else Modifier)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
+            .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.55f })
             .rockPressScale(enabled = onClick != null && enabled, shape = shape),
         shape = shape,
         color = cardColor,
@@ -182,28 +202,13 @@ fun GlassCard(
                     // Rock 2.0 card wash: a soft accent-to-tertiary diagonal
                     // tint on every card, in every theme. Gradient only,
                     // never per-item blur, so lists stay smooth.
-                    Brush.linearGradient(
-                        colors = listOf(
-                            scheme.primary.copy(alpha = if (selected) 0.11f else 0.05f),
-                            Color.Transparent,
-                            scheme.tertiary.copy(alpha = if (selected) 0.08f else 0.035f)
-                        )
-                    )
+                    washBrush
                 )
                 .then(
                     if (liquid) {
                         // Diagonal sheen: bright top-left highlight fading to a soft
                         // tint, giving the liquid-glass refraction feel without blur.
-                        Modifier.background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = sheenAlpha()),
-                                    scheme.primary.copy(alpha = sheenAlpha() * 0.45f),
-                                    Color.Transparent,
-                                    scheme.tertiary.copy(alpha = sheenAlpha() * 0.4f)
-                                )
-                            )
-                        )
+                        Modifier.background(sheenBrush)
                     } else Modifier
                 )
                 .liquidGlassSpecular(shape = shape, selected = selected)
@@ -253,7 +258,6 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
     // White specular reads on dark glass; on light glass a surface-tinted
     // highlight keeps the edge visible without blowing out contrast.
     val specular = if (dark) Color.White else scheme.surfaceContainerHighest
-    val tiltState = com.sayanthrock.githubrock.ui.motion.LocalTiltSpecular.current
     return this.drawWithCache {
         val edgeBrush = Brush.verticalGradient(
             colors = listOf(
@@ -278,8 +282,8 @@ fun Modifier.liquidGlassSpecular(shape: Shape, selected: Boolean = false): Modif
             }
         }
         val bloomCenter = Offset(
-            size.width * (0.5f + tiltState.x * 0.44f).coerceIn(0.02f, 0.98f),
-            size.height * (0.14f + tiltState.y * 0.28f).coerceIn(0f, 0.65f),
+            size.width * (0.5f + 0.18f * 0.44f).coerceIn(0.02f, 0.98f),
+            size.height * (0.14f - 0.22f * 0.28f).coerceIn(0f, 0.65f),
         )
         val bloomRadius = size.minDimension * 0.95f
         val bloomBrush = if (bloomRadius > 0f) {

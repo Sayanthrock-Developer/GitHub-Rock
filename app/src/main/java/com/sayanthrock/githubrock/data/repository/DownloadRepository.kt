@@ -183,6 +183,12 @@ class DownloadRepository @Inject constructor(
             // updates impossible to download. A changed digest or release
             // name means supersede and re-download.
             val superseded = existing.status in TERMINAL_STATES && (
+                // Branch archives, raw repository files and other stable
+                // URLs have no immutable asset id, digest or release name.
+                // Their bytes can change at the same URL, so an explicit
+                // new download must fetch the current file instead of
+                // returning the old completed copy forever.
+                (resolvedAssetId == null && resolvedExpectedSha256 == null && releaseName.isNullOrBlank()) ||
                 (resolvedExpectedSha256 != null &&
                     !resolvedExpectedSha256.equals(existing.sha256, ignoreCase = true) &&
                     !resolvedExpectedSha256.equals(existing.expectedSha256, ignoreCase = true)) ||
@@ -325,6 +331,10 @@ class DownloadRepository @Inject constructor(
     }
 
     suspend fun pause(download: DownloadEntity) {
+        // Verifying/finalizing is deliberately not pausable: pausing there
+        // used to delete the fully downloaded file and leave no partial to
+        // resume. It finishes quickly, then the completed file can be removed.
+        if (download.status == DownloadState.VERIFYING.wireValue) return
         if (download.status !in ACTIVE_STATES) return
         // Persist PAUSED first: guarded worker updates can then no longer overwrite
         // it while WorkManager cancellation is still in flight.

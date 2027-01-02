@@ -110,7 +110,7 @@ class DownloadWorker @AssistedInject constructor(
 
             while (true) {
                 resolvedResponse?.close()
-                val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing, isPackageAsset(name))
+                val attempt = executeDownloadWithFallback(url, fallbackUrl, apiFallbackUrl, existing, isPackageAsset(name), name)
                 resolvedResponse = attempt
                 when {
                     attempt.code == 416 && existing > 0L -> {
@@ -169,7 +169,7 @@ class DownloadWorker @AssistedInject constructor(
                     error("Server returned an empty file (0 B). Try again or pick another release asset.")
                 }
                 val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
-                if (contentType.contains("text/html") || contentType.contains("application/json")) {
+                if (isUnexpectedTextResponse(name, contentType)) {
                     error("GitHub returned a non-binary response ($contentType)")
                 }
                 // text/plain is NOT rejected for APKs: several forges/CDNs
@@ -321,7 +321,7 @@ class DownloadWorker @AssistedInject constructor(
 
             if (final.exists()) final.delete()
             check(partial.renameTo(final)) { "Unable to finalize download" }
-            check(final.isFile && final.length() > 0L) { "Final download file is unavailable" }
+            check(final.isFile && (final.length() > 0L || !isPackageAsset(name))) { "Final download file is unavailable" }
 
             // The installable state is granted only after the exact finalized file is
             // re-read and validated. This catches stale/replaced/corrupt output between
@@ -405,7 +405,8 @@ class DownloadWorker @AssistedInject constructor(
         fallbackUrl: String?,
         apiFallbackUrl: String?,
         existing: Long,
-        isPackage: Boolean
+        isPackage: Boolean,
+        fileName: String
     ): Response {
         // Mirror -> public browser URL -> authenticated API asset URL. The
         // API candidate is what makes private-repository downloads succeed
@@ -427,7 +428,7 @@ class DownloadWorker @AssistedInject constructor(
                 // (Komi #1479/#1453): fail over to the next URL immediately
                 // instead of sitting at 0 B until a timeout.
                 val hasUsableBinaryHeaders = response.isSuccessful && response.body != null &&
-                    !response.isNonBinaryResponse() &&
+                    !response.isNonBinaryResponse(fileName) &&
                     !isEmptyPackageResponse(response.code, response.body?.contentLength() ?: -1L, isPackage)
                 if (hasUsableBinaryHeaders || index == candidates.lastIndex) return response
                 response.close()
@@ -442,9 +443,9 @@ class DownloadWorker @AssistedInject constructor(
         throw lastError ?: IOException("Download failed")
     }
 
-    private fun Response.isNonBinaryResponse(): Boolean {
+    private fun Response.isNonBinaryResponse(fileName: String): Boolean {
         val type = body?.contentType()?.toString()?.lowercase().orEmpty()
-        return type.contains("text/html") || type.contains("application/json")
+        return isUnexpectedTextResponse(fileName, type)
     }
 
     private suspend fun executeDownload(url: String, existing: Long): Response {
@@ -506,8 +507,8 @@ class DownloadWorker @AssistedInject constructor(
         var lastPublished = startingBytes
         var lastSampleBytes = startingBytes
         var lastSampleAt = System.nanoTime()
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        FileOutputStream(target, append).buffered().use { output ->
+        val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+        FileOutputStream(target, append).buffered(DOWNLOAD_BUFFER_BYTES).use { output ->
             body.use { input ->
                 while (true) {
                     currentCoroutineContext().ensureActive()
@@ -515,7 +516,7 @@ class DownloadWorker @AssistedInject constructor(
                     if (count < 0) break
                     output.write(buffer, 0, count)
                     downloaded += count
-                    if (downloaded - lastPublished >= PROGRESS_UPDATE_BYTES || System.nanoTime() - lastSampleAt >= PROGRESS_UPDATE_NANOS) {
+                    if (shouldPublishDownloadProgress(downloaded, lastPublished, System.nanoTime() - lastSampleAt)) {
                         val now = System.nanoTime()
                         val elapsedSeconds = (now - lastSampleAt) / 1_000_000_000.0
                         val speed = if (elapsedSeconds > 0.0) ((downloaded - lastSampleBytes) / elapsedSeconds).toLong() else 0L
@@ -733,11 +734,39 @@ class DownloadWorker @AssistedInject constructor(
         const val KEY_EXPECTED_PACKAGE = "download_expected_package"
         const val KEY_DELIBERATE_DOWNGRADE = "download_deliberate_downgrade"
         private const val DOWNLOAD_CHANNEL_ID = "github_rock_downloads"
-        private const val PROGRESS_UPDATE_BYTES = 256 * 1024L
-        private const val PROGRESS_UPDATE_NANOS = 1_000_000_000L
+        private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
         private const val MAX_AUTOMATIC_RETRIES = 2
         fun workName(id: Long): String = "github-rock-download-$id"
     }
+}
+
+/**
+ * Progress is published at most about once per 750 ms. The old OR condition
+ * published every 256 KiB, so a fast connection wrote Room and rebuilt the
+ * notification dozens of times per second and made the whole Downloads list
+ * recompose continuously. The final state is always published by the caller.
+ */
+internal fun shouldPublishDownloadProgress(
+    downloadedBytes: Long,
+    lastPublishedBytes: Long,
+    elapsedNanos: Long
+): Boolean = downloadedBytes > lastPublishedBytes && elapsedNanos >= 750_000_000L
+
+/**
+ * HTML/JSON is an error page for a package or archive, but it is the real
+ * file content for repository and gist text files. Only reject it when the
+ * requested file name says binary content is expected.
+ */
+internal fun isUnexpectedTextResponse(fileName: String, contentType: String): Boolean {
+    val type = contentType.lowercase()
+    if (!type.contains("text/html") && !type.contains("application/json")) return false
+    val lowerName = fileName.lowercase()
+    val textExtensions = listOf(
+        ".json", ".html", ".htm", ".txt", ".md", ".markdown", ".xml", ".csv",
+        ".yml", ".yaml", ".toml", ".ini", ".log", ".kt", ".kts", ".java",
+        ".js", ".ts", ".css", ".py", ".rb", ".go", ".rs", ".c", ".h", ".cpp"
+    )
+    return textExtensions.none(lowerName::endsWith)
 }
 
 /** Deterministic failure: retrying would re-download and fail identically. */

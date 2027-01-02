@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -51,6 +52,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sayanthrock.githubrock.core.network.GitHubRestApi
+import com.sayanthrock.githubrock.data.repository.DownloadEnqueueResult
+import com.sayanthrock.githubrock.data.repository.DownloadRepository
 import com.sayanthrock.githubrock.ui.components.AppLoadingIndicator
 import com.sayanthrock.githubrock.ui.components.RockSkeletonList
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -74,7 +77,8 @@ data class GistFileSummary(
     val language: String? = null,
     val size: Long? = null,
     val content: String? = null,
-    val truncated: Boolean = false
+    val truncated: Boolean = false,
+    val rawUrl: String = ""
 )
 
 data class GistSummary(
@@ -119,7 +123,8 @@ internal fun parseGistSummary(json: JsonObject): GistSummary? {
             language = file?.get("language")?.jsonPrimitive?.contentOrNull,
             size = file?.get("size")?.jsonPrimitive?.contentOrNull?.toLongOrNull(),
             content = file?.get("content")?.jsonPrimitive?.contentOrNull,
-            truncated = file?.get("truncated")?.jsonPrimitive?.booleanOrNull == true
+            truncated = file?.get("truncated")?.jsonPrimitive?.booleanOrNull == true,
+            rawUrl = file?.get("raw_url")?.jsonPrimitive?.contentOrNull.orEmpty()
         )
     }.sortedBy { it.filename.lowercase() }
     return GistSummary(
@@ -168,7 +173,8 @@ data class GistsUiState(
 
 @HiltViewModel
 class GistsViewModel @Inject constructor(
-    private val api: GitHubRestApi
+    private val api: GitHubRestApi,
+    private val downloads: DownloadRepository
 ) : ViewModel() {
     private val _state = MutableStateFlow(GistsUiState())
     val state: StateFlow<GistsUiState> = _state.asStateFlow()
@@ -350,6 +356,31 @@ class GistsViewModel @Inject constructor(
                     )
                 }
             }.onFailure { e -> _state.update { it.copy(error = friendly(e)) } }
+        }
+    }
+
+    fun downloadFile(file: GistFileSummary) {
+        val rawUrl = file.rawUrl.trim()
+        if (rawUrl.isBlank()) {
+            _state.update { it.copy(error = "GitHub did not provide a raw download URL for this gist file.") }
+            return
+        }
+        viewModelScope.launch {
+            val result = runCatching { downloads.enqueue(rawUrl, file.filename) }
+            _state.update { state ->
+                result.fold(
+                    onSuccess = { enqueueResult ->
+                        when (enqueueResult) {
+                            DownloadEnqueueResult.Queued -> state.copy(message = "Added to Downloads", error = null)
+                            DownloadEnqueueResult.AlreadyActive -> state.copy(message = "Already downloading", error = null)
+                            is DownloadEnqueueResult.AlreadyDownloaded -> state.copy(message = "Already downloaded", error = null)
+                            DownloadEnqueueResult.InvalidUrl -> state.copy(error = "GitHub returned an invalid raw download URL.")
+                            is DownloadEnqueueResult.NotEnoughStorage -> state.copy(error = "Not enough storage for this download.")
+                        }
+                    },
+                    onFailure = { state.copy(error = friendly(it)) }
+                )
+            }
         }
     }
 
@@ -546,6 +577,12 @@ fun GistsScreen(
                             val meta = listOfNotNull(file.language, file.size?.let { "$it bytes" }).joinToString(" · ")
                             if (meta.isNotBlank()) {
                                 Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (file.rawUrl.isNotBlank()) {
+                                OutlinedButton(onClick = { viewModel.downloadFile(file) }) {
+                                    Icon(Icons.Default.Download, contentDescription = null)
+                                    Text(tr("Download file"))
+                                }
                             }
                             val content = file.content
                             if (content != null) {

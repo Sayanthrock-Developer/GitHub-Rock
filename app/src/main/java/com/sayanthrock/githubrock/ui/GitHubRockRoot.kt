@@ -79,6 +79,9 @@ fun GitHubRockRoot(
         speed = appearanceState.animationSpeed,
     )
     val verificationUri = state.auth.code?.verificationUri
+    LaunchedEffect(state.auth.code?.deviceCode) {
+        if (state.auth.code != null) GitHubExternalLinkLauncher.prepareAuthentication(context)
+    }
     val authorizationUrl = state.auth.authorizationUrl
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val isTv = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
@@ -350,7 +353,7 @@ fun GitHubRockRoot(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        GitHubExternalLinkLauncher.openAuthenticationUrl(context, reauthCode.verificationUri)
+                        GitHubExternalLinkLauncher.openAuthenticationUrl(context, reauthCode.directVerificationUri)
                     }) { Text("Open GitHub") }
                 },
                 dismissButton = {

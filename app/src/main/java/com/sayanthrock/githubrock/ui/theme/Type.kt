@@ -119,16 +119,16 @@ fun rockTypography(
     // dense GitHub client and phone scaling; leaving displayLarge/Medium
     // unset would fall back to Compose's much larger baseline sizes and
     // break the one-screen layouts if a screen adopted them.
-    val displayLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = trackingFor(36))
+    val displayLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 29.sp, lineHeight = 35.sp, letterSpacing = trackingFor(36))
     val displayMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = trackingFor(32))
-    val displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = trackingFor(27))
-    val headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = trackingFor(24))
-    val headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 21.sp, lineHeight = 27.sp, letterSpacing = trackingFor(21))
-    val headlineSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = trackingFor(18))
-    val titleLarge = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = trackingFor(18))
+    val displaySmall = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 25.sp, lineHeight = 31.sp, letterSpacing = trackingFor(27))
+    val headlineLarge = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = trackingFor(24))
+    val headlineMedium = TextStyle(fontFamily = family, fontWeight = weights.display, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = trackingFor(21))
+    val headlineSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 17.sp, lineHeight = 23.sp, letterSpacing = trackingFor(18))
+    val titleLarge = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 17.sp, lineHeight = 23.sp, letterSpacing = trackingFor(18))
     val titleMedium = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 16.sp, lineHeight = 21.sp)
     val titleSmall = TextStyle(fontFamily = family, fontWeight = weights.title, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.05.sp)
-    val bodyLarge = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 15.5.sp, lineHeight = 22.sp)
+    val bodyLarge = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 15.sp, lineHeight = 21.sp)
     val bodyMedium = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 14.sp, lineHeight = 20.sp)
     val bodySmall = TextStyle(fontFamily = family, fontWeight = weights.body, fontSize = 12.5.sp, lineHeight = 17.5.sp)
     val labelLarge = TextStyle(fontFamily = family, fontWeight = weights.label, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.1.sp)

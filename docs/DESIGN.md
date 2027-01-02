@@ -146,3 +146,44 @@ Compose Material 3 Expressive APIs for the remaining design-system pieces:
   the previous BOM's Material 3 1.4.0 kept the Expressive components
   internal/absent; the still-experimental loading-indicator APIs are opted
   into explicitly at each use site.
+
+## Material 3 Expressive / Liquid Glass and compact smoothness
+
+Appearance and setup present **Material 3 Expressive** and **Liquid Glass**
+first, in that order. Every existing design style remains available after
+them, and switching back restores the previous surface, shape and background
+choices. Liquid Glass uses the app-wide glass canvas even when the stored
+background is the default Plain choice, so translucent layered surfaces,
+specular edges and depth are visible across screens in light and dark mode.
+It does not run a real-time blur for every list item; the root canvas,
+translucent surfaces and sheen provide the glass depth with a safe fallback,
+and Reduce Motion removes animated glow and decorative motion.
+
+The default scale is more compact and neat: screen gutter 16 dp, large
+spacing 20/24/30 dp, card radii 18/24/30 dp, smaller display/headline type,
+and lower Liquid Glass shape floors. Body text and 48 dp interactive targets
+stay readable and accessible; adaptive density/font caps still protect
+small screens, large fonts and one-screen login/setup.
+
+Performance rules for this design: animated background glow updates at most
+ten times per second with smaller glow areas; download progress publishes at
+most about once per 750 ms; completed APK parsing is keyed by completed-file
+identity instead of every progress tick; download filter counts use one pass;
+active download cards do not run continuous icon-float or determinate shimmer
+animations. Phone testing is still required before claiming a lag-free feel.
+
+One-time-code login opens GitHub authorization in a minimized
+partial-height Custom Tab browser sheet (about 72% of screen height,
+adjustable, background interaction enabled) when the installed browser
+supports Partial Custom Tabs. The code remains visible in GitHub-Rock, is
+copied automatically, and polling continues behind the sheet; closing it
+returns to the same login state. Browsers without partial-height support open
+a normal Custom Tab, and devices without a Custom Tabs provider fall back to
+the GitHub app/browser for the validated device-verification URL.
+
+Gallery background images use the system photo picker (no broad storage
+permission). The chosen image is copied privately at a maximum 1440 px side
+with sampled decoding and EXIF rotation, then shown behind Material 3
+Expressive and Liquid Glass with preview, Crop/Fit, Center/Top/Bottom,
+dim-for-readability and blur controls, plus Remove/reset. Blur uses the
+platform blur on Android 12+ and safely falls back to dim-only below that.

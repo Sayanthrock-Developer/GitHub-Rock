@@ -73,7 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -137,7 +137,7 @@ import kotlin.math.roundToInt
 // ---------------------------------------------------------------------------
 
 /** Normalized device tilt vector `(-1..1, -1..1)` driving glass highlights. */
-val LocalTiltSpecular = staticCompositionLocalOf { Offset(0.18f, -0.22f) }
+val LocalTiltSpecular = compositionLocalOf<State<Offset>> { mutableStateOf(Offset(0.18f, -0.22f)) }
 
 /**
  * Registers one lifecycle-aware gravity/accelerometer listener at the app root
@@ -179,7 +179,7 @@ fun ProvideTiltSpecular(
                 )
                 val nextX = FluidDesignMath.smoothTilt(smoothX, nx)
                 val nextY = FluidDesignMath.smoothTilt(smoothY, ny)
-                if (abs(nextX - smoothX) > 0.004f || abs(nextY - smoothY) > 0.004f) {
+                if (abs(nextX - smoothX) > 0.01f || abs(nextY - smoothY) > 0.01f) {
                     smoothX = nextX
                     smoothY = nextY
                     tiltState.value = Offset(nextX, nextY)
@@ -192,7 +192,7 @@ fun ProvideTiltSpecular(
         fun register() {
             if (!registered) {
                 registered = runCatching {
-                    manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+                    manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
                 }.getOrDefault(false)
             }
         }
@@ -221,7 +221,7 @@ fun ProvideTiltSpecular(
         }
     }
 
-    CompositionLocalProvider(LocalTiltSpecular provides tiltState.value, content = content)
+    CompositionLocalProvider(LocalTiltSpecular provides tiltState, content = content)
 }
 
 /** Draw-phase specular glass sheen that glides with the phone's tilt sensor. */
@@ -230,7 +230,7 @@ fun Modifier.tiltGlassHighlight(
     strength: Float = 1f,
 ): Modifier = composed {
     if (!enabled) return@composed this
-    val tilt = LocalTiltSpecular.current
+    val tiltState = LocalTiltSpecular.current
     val liquid = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
@@ -239,6 +239,7 @@ fun Modifier.tiltGlassHighlight(
     drawWithContent {
         drawContent()
         if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+        val tilt = tiltState.value
         val cx = size.width * (0.5f + tilt.x * 0.42f)
         val cy = size.height * (0.34f + tilt.y * 0.34f)
         val radius = size.maxDimension * 0.82f
@@ -278,8 +279,21 @@ fun RockProgressiveBlurHeaderBox(
     val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
-    val canHardwareBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !motion.lowPerformance
-    val bands = FluidDesignMath.HEADER_BLUR_BANDS
+    val liquidGlass = LocalLiquidGlass.current
+    val canHardwareBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        !motion.lowPerformance && !motion.reduceMotion && liquidGlass
+    val bands = 2
+    val blurEffects = remember {
+        listOf(5f, 10f, 15f, 20f).associateWith { radius ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                android.graphics.RenderEffect
+                    .createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+                    .asComposeRenderEffect()
+            } else {
+                null
+            }
+        }
+    }
 
     var headerHeightPx by remember { mutableFloatStateOf(0f) }
     val contentLayer = if (canHardwareBlur) androidx.compose.runtime.key(canHardwareBlur) { rememberGraphicsLayer() } else null
@@ -290,7 +304,7 @@ fun RockProgressiveBlurHeaderBox(
     } else {
         emptyList()
     }
-    val tilt = LocalTiltSpecular.current
+    val tiltState = LocalTiltSpecular.current
 
     Box(modifier = modifier.fillMaxSize()) {
         // Scrollable screen body (recorded into contentLayer for API 31+ progressive blur).
@@ -331,9 +345,13 @@ fun RockProgressiveBlurHeaderBox(
                                 val top = i * bandHeight
                                 val sliceLayer = bandLayers[i]
                                 sliceLayer.clip = true
-                                sliceLayer.renderEffect = android.graphics.RenderEffect
-                                    .createBlurEffect(r, r, Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
+                                val quantizedRadius = when {
+                                    r <= 7.5f -> 5f
+                                    r <= 12.5f -> 10f
+                                    r <= 17.5f -> 15f
+                                    else -> 20f
+                                }
+                                sliceLayer.renderEffect = blurEffects[quantizedRadius]
                                 clipRect(left = 0f, top = top, right = size.width, bottom = top + bandHeight + 1f) {
                                     sliceLayer.record {
                                         drawLayer(contentLayer)
@@ -352,6 +370,7 @@ fun RockProgressiveBlurHeaderBox(
                             )
                         )
                         // Subtle bottom specular hairline driven by tilt light.
+                        val tilt = tiltState.value
                         val hairlineCenter = (0.5f + tilt.x * 0.35f).coerceIn(0.15f, 0.85f)
                         drawLine(
                             brush = Brush.horizontalGradient(
@@ -730,7 +749,7 @@ fun RockDropSwitch(
     val motion = LocalRockMotion.current
     val reduceMotion = LocalReduceMotion.current || motion.reduceMotion
     val progress = remember { Animatable(if (checked) 1f else 0f) }
-    val tilt = LocalTiltSpecular.current
+    val tiltState = LocalTiltSpecular.current
     val scheme = MaterialTheme.colorScheme
 
     LaunchedEffect(checked, reduceMotion) {
@@ -826,6 +845,7 @@ fun RockDropSwitch(
                     .drawWithContent {
                         drawContent()
                         // Subtle droplet specular highlight tracking phone tilt.
+                        val tilt = tiltState.value
                         val hx = size.width * (0.42f + tilt.x * 0.22f)
                         val hy = size.height * (0.34f + tilt.y * 0.22f)
                         drawCircle(

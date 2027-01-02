@@ -3,6 +3,9 @@ package com.sayanthrock.githubrock
 import com.sayanthrock.githubrock.data.settings.AccentColor
 import com.sayanthrock.githubrock.data.settings.AppFontFamily
 import com.sayanthrock.githubrock.data.settings.AppearancePreferences
+import com.sayanthrock.githubrock.data.settings.BackgroundImageFit
+import com.sayanthrock.githubrock.data.settings.BackgroundImagePosition
+import com.sayanthrock.githubrock.data.settings.backgroundImageSampleSize
 import com.sayanthrock.githubrock.data.settings.CodeColorStyle
 import com.sayanthrock.githubrock.data.settings.DisplayBackgroundStyle
 import com.sayanthrock.githubrock.data.settings.DisplayRefreshRate
@@ -99,7 +102,9 @@ class AppearancePreferencesTest {
         assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = true))
         assertEquals(DisplayBackgroundStyle.Plain, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Auto, liquidGlass = false))
         assertEquals(DisplayBackgroundStyle.Gradient, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Gradient, liquidGlass = true))
-        assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Plain, true, true, GlassBlur.High), 0f)
+        assertEquals(DisplayBackgroundStyle.GlassCanvas, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Plain, liquidGlass = true))
+        assertEquals(DisplayBackgroundStyle.Plain, resolvedDisplayBackgroundStyle(DisplayBackgroundStyle.Plain, liquidGlass = false))
+        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Plain, true, true, GlassBlur.High) < 1f)
         assertEquals(1f, displayBackgroundAlpha(DisplayBackgroundStyle.Auto, false, false, GlassBlur.High), 0f)
         assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.High) < displayBackgroundAlpha(DisplayBackgroundStyle.Auto, true, false, GlassBlur.Off))
         assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, true, GlassBlur.Medium) < displayBackgroundAlpha(DisplayBackgroundStyle.Glow, false, false, GlassBlur.Medium))
@@ -280,6 +285,17 @@ class AppearancePreferencesTest {
         assertEquals(0.5f, Float.NEGATIVE_INFINITY.safeFinite(0.5f, 0.1f, 1f), 0f)
         assertEquals(1f, 5f.safeFinite(0.5f, 0.1f, 1f), 0f)
         assertEquals(0.1f, (-5f).safeFinite(0.5f, 0.1f, 1f), 0f)
+    }
+
+    @Test fun galleryBackgroundDefaultsAndSamplingAreSafe() {
+        val preferences = AppearancePreferences()
+        assertEquals(null, preferences.backgroundImagePath)
+        assertEquals(0.45f, preferences.backgroundImageDim, 0f)
+        assertEquals(BackgroundImageFit.Crop, preferences.backgroundImageFit)
+        assertEquals(BackgroundImagePosition.Center, preferences.backgroundImagePosition)
+        assertEquals(1, backgroundImageSampleSize(1200, 800))
+        assertEquals(4, backgroundImageSampleSize(6000, 4000))
+        assertTrue(displayBackgroundAlpha(DisplayBackgroundStyle.Plain, false, false, GlassBlur.Off, true) < 1f)
     }
 
 }

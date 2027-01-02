@@ -4,8 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.PersistableBundle
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.browser.customtabs.CustomTabsServiceConnection
+import androidx.browser.customtabs.CustomTabsSession
 import java.net.URI
 
 const val GITHUB_ACCOUNT_SECURITY_URL = "https://github.com/settings/security"
@@ -75,7 +82,42 @@ object GitHubUrlPolicy {
 
 internal fun isExternalBrowserPackage(candidatePackage: String?, applicationPackage: String): Boolean = !candidatePackage.isNullOrBlank() && candidatePackage != applicationPackage
 
+/** Partial Custom Tab height: a minimized browser sheet, never a fake overlay. */
+internal fun partialCustomTabHeightPx(screenHeightPx: Int): Int =
+    (screenHeightPx * 0.72f).toInt().coerceIn(screenHeightPx / 2, (screenHeightPx * 0.9f).toInt().coerceAtLeast(screenHeightPx / 2))
+
 object GitHubExternalLinkLauncher {
+    @Volatile private var customTabsSession: CustomTabsSession? = null
+    @Volatile private var bindingCustomTabs = false
+
+    /**
+     * Binds the browser Custom Tabs service before the user taps Open.
+     * Partial-height sheets need a bound session on supporting browsers;
+     * without one the same intent safely degrades to a full Custom Tab.
+     * No verification URL or code is sent during warmup.
+     */
+    fun prepareAuthentication(context: Context) {
+        if (customTabsSession != null || bindingCustomTabs) return
+        val browserPackage = findCustomTabsPackage(context) ?: return
+        bindingCustomTabs = true
+        val connection = object : CustomTabsServiceConnection() {
+            override fun onCustomTabsServiceConnected(name: ComponentName, client: CustomTabsClient) {
+                runCatching { client.warmup(0L) }
+                customTabsSession = runCatching { client.newSession(null) }.getOrNull()
+                bindingCustomTabs = false
+            }
+
+            override fun onServiceDisconnected(name: ComponentName) {
+                customTabsSession = null
+                bindingCustomTabs = false
+            }
+        }
+        val bound = runCatching {
+            CustomTabsClient.bindCustomTabsService(context.applicationContext, browserPackage, connection)
+        }.getOrDefault(false)
+        if (!bound) bindingCustomTabs = false
+    }
+
     fun open(context: Context, rawUrl: String): Boolean = if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) false else openStandard(context, rawUrl)
 
     /**
@@ -86,20 +128,27 @@ object GitHubExternalLinkLauncher {
      */
     fun openAuthenticationUrl(context: Context, rawUrl: String): Boolean {
         if (!GitHubUrlPolicy.isGitHubHttpsUrl(rawUrl)) return false
-        // Device verification: a plain VIEW intent first, so the signed-in
-        // GitHub app can handle the exact github.com/login/device link
-        // when installed instead of forcing a browser Custom Tab that may
-        // have no GitHub session and demand password/one-time password.
-        // The URL is strictly validated above; fall back to Custom Tab /
-        // browser when nothing handles the plain intent.
-        if (GitHubUrlPolicy.isGitHubDeviceVerificationUrl(rawUrl) &&
-            launchViewIntent(context, rawUrl)
-        ) return true
         val customTabsPackage = findCustomTabsPackage(context)
+        val isDeviceVerification = GitHubUrlPolicy.isGitHubDeviceVerificationUrl(rawUrl)
+        // One-time-code login opens as a minimized partial-height browser
+        // sheet when the browser supports Partial Custom Tabs. GitHub-Rock
+        // and its code stay behind it, polling continues, and closing the
+        // sheet returns to the same login state. Browsers that ignore the
+        // partial height open a normal Custom Tab instead; that is a real
+        // platform fallback, not a fake minimize.
         if (isExternalBrowserPackage(customTabsPackage, context.packageName) &&
-            launchCustomTab(context, rawUrl, requireNotNull(customTabsPackage), false)
+            launchCustomTab(
+                context,
+                rawUrl,
+                requireNotNull(customTabsPackage),
+                false,
+                partialHeight = isDeviceVerification
+            )
         ) return true
-        return GitHubUrlPolicy.isGitHubDeviceVerificationUrl(rawUrl) && launchBrowserIntent(context, rawUrl)
+        // No Custom Tabs provider: the signed-in GitHub app or browser can
+        // still handle the strictly validated device-verification link.
+        if (isDeviceVerification && launchViewIntent(context, rawUrl)) return true
+        return isDeviceVerification && launchBrowserIntent(context, rawUrl)
     }
 
     fun openOAuthUrl(context: Context, rawUrl: String, configuredBackendBaseUrl: String? = null): Boolean {
@@ -140,11 +189,26 @@ object GitHubExternalLinkLauncher {
             ?.activityInfo
             ?.packageName
 
-        return providers.firstOrNull { it == defaultBrowser } ?: providers.first()
+        return CustomTabsClient.getPackageName(context, providers) ?: providers.firstOrNull { it == defaultBrowser } ?: providers.first()
     }
 
-    private fun launchCustomTab(context: Context, rawUrl: String, browserPackage: String, ephemeral: Boolean): Boolean {
-        val customTab = CustomTabsIntent.Builder().setShowTitle(true).setShareState(CustomTabsIntent.SHARE_STATE_OFF).apply { if (ephemeral) setEphemeralBrowsingEnabled(true) }.build().apply {
+    private fun launchCustomTab(
+        context: Context,
+        rawUrl: String,
+        browserPackage: String,
+        ephemeral: Boolean,
+        partialHeight: Boolean = false
+    ): Boolean {
+        val customTab = CustomTabsIntent.Builder(if (partialHeight) customTabsSession else null).setShowTitle(true).setShareState(CustomTabsIntent.SHARE_STATE_OFF).apply {
+            if (ephemeral) setEphemeralBrowsingEnabled(true)
+            if (partialHeight) {
+                setInitialActivityHeightPx(
+                    partialCustomTabHeightPx(context.resources.displayMetrics.heightPixels),
+                    CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE
+                )
+                setBackgroundInteractionEnabled(true)
+            }
+        }.build().apply {
             intent.addCategory(Intent.CATEGORY_BROWSABLE)
             intent.setPackage(browserPackage)
             if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

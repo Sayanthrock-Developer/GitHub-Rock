@@ -227,7 +227,17 @@ fun DownloadsRedesignScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(downloads, resumeTick) {
+    // Progress ticks replace the whole list many times. Key APK parsing only
+    // on completed APK identity, so active progress never re-parses every
+    // completed package or restarts PackageManager work.
+    val completedApkSignature = remember(downloads) {
+        downloads.filter {
+            it.isApkDownload() &&
+                (it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE) &&
+                it.localPath != null
+        }.joinToString("|") { "${it.id}:${it.localPath}:${it.sha256}:${it.downloadedBytes}" }
+    }
+    LaunchedEffect(completedApkSignature, resumeTick) {
         val apkItems = downloads.filter {
             it.isApkDownload() &&
                 (it.state == DownloadState.COMPLETED || it.state == DownloadState.INSTALLABLE) &&
@@ -777,7 +787,32 @@ private fun DownloadFilterRow(
     onSelect: (DownloadListFilter) -> Unit
 ) {
     val counts = remember(downloads) {
-        DownloadListFilter.entries.associateWith { filterDownloads(downloads, it).size }
+        // One pass instead of filtering the full list once per chip on every
+        // progress emission.
+        val result = DownloadListFilter.entries.associateWith { 0 }.toMutableMap()
+        downloads.forEach { item ->
+            result[DownloadListFilter.All] = (result[DownloadListFilter.All] ?: 0) + 1
+            if (item.isApkDownload()) {
+                result[DownloadListFilter.Applications] = (result[DownloadListFilter.Applications] ?: 0) + 1
+            } else {
+                result[DownloadListFilter.Files] = (result[DownloadListFilter.Files] ?: 0) + 1
+            }
+            when (item.state) {
+                DownloadState.DOWNLOADING, DownloadState.RETRYING ->
+                    result[DownloadListFilter.Active] =
+                    (result[DownloadListFilter.Active] ?: 0) + 1
+                DownloadState.COMPLETED, DownloadState.INSTALLABLE ->
+                    result[DownloadListFilter.Completed] = (result[DownloadListFilter.Completed] ?: 0) + 1
+                DownloadState.FAILED, DownloadState.CANCELLED ->
+                    result[DownloadListFilter.Failed] = (result[DownloadListFilter.Failed] ?: 0) + 1
+                DownloadState.PAUSED -> result[DownloadListFilter.Paused] =
+                    (result[DownloadListFilter.Paused] ?: 0) + 1
+            }
+            if (item.state == DownloadState.QUEUED) {
+                result[DownloadListFilter.Queued] = (result[DownloadListFilter.Queued] ?: 0) + 1
+            }
+        }
+        result
     }
     // Keep non-empty filters + All + Applications + Active visible cleanly without clipping
     val displayFilters = remember(downloads, selected) {
@@ -945,7 +980,7 @@ private fun BentoDownloadCard(
     val isTransferActive = state == DownloadState.DOWNLOADING || state == DownloadState.QUEUED ||
         state == DownloadState.RETRYING || state == DownloadState.VERIFYING
     val isApk = item.isApkDownload()
-    val localFileExists = item.localPath?.let(::File)?.isFile == true
+    val localFileExists = remember(item.localPath, item.status, item.downloadedBytes) { item.localPath?.let(::File)?.isFile == true }
     val isInstalled = apkState?.installed == true
     val canUninstall = isTerminal && isApk && isInstalled &&
         (apkState?.packageName ?: item.packageName).orEmpty().let { it.isNotBlank() && it != selfPackageName }
@@ -967,18 +1002,7 @@ private fun BentoDownloadCard(
     val repoOwner = repoFullName.substringBefore('/', "").trim()
     val repoName = repoFullName.substringAfter('/', "").trim()
     val canOpenRepo = repoOwner.isNotBlank() && repoName.isNotBlank()
-    val iconFloatOffsetState = if (isTransferActive && !reduceMotion) {
-        val infiniteTransition = rememberInfiniteTransition(label = "downloadCardMotion")
-        infiniteTransition.animateFloat(
-            initialValue = -2f,
-            targetValue = 2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 700, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "downloadIconFloat"
-        )
-    } else null
+    val iconFloatOffsetState: androidx.compose.runtime.State<Float>? = null
 
     BentoSurface(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -1360,7 +1384,7 @@ private fun AnimatedMovingDownloadBar(
     accent: Color,
     reduceMotion: Boolean
 ) {
-    val sweepState = if (active && !reduceMotion) {
+    val sweepState = if (active && indeterminate && !reduceMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "movingDownloadBar")
         infiniteTransition.animateFloat(
             initialValue = -0.35f,
@@ -1495,7 +1519,7 @@ private fun DownloadActionsSheet(
     onApproveSigningChange: () -> Unit = {}
 ) {
     val state = item.state
-    val localFileExists = item.localPath?.let(::File)?.isFile == true
+    val localFileExists = remember(item.localPath, item.status, item.downloadedBytes) { item.localPath?.let(::File)?.isFile == true }
     val terminal = state == DownloadState.COMPLETED || state == DownloadState.INSTALLABLE
     Column(
         Modifier

@@ -758,7 +758,7 @@ private fun PremiumBottomBar(
             ) {
                 val itemWidth = maxWidth / destinations.size
                 val density = LocalDensity.current
-                val tilt = LocalTiltSpecular.current
+                val tiltState = LocalTiltSpecular.current
                 val isClearGlassLens = style == NavigationBarStyle.GlassDock || style == NavigationBarStyle.Premium
                 val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 val treatment = selectedDestination?.let(::signatureTabTreatment) ?: SignatureTabTreatment.Pill
@@ -885,6 +885,7 @@ private fun PremiumBottomBar(
                                         cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
                                     )
                                     // Tilt-reactive specular crescent inside the lens dome.
+                                    val tilt = tiltState.value
                                     val gx = size.width * (0.5f + tilt.x * 0.36f)
                                     val gy = size.height * (0.28f + tilt.y * 0.26f)
                                     drawCircle(
