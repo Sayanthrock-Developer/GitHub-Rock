@@ -47,6 +47,7 @@ class AppearancePreferencesTest {
     }
 
     @Test fun storedStyleValuesFallBackToPrimer() {
+        assertEquals(ThemeStyle.ObsidianBlueprint, ThemeStyle.fromStored("ObsidianBlueprint"))
         assertEquals(ThemeStyle.RockSignature, ThemeStyle.fromStored("RockSignature"))
         assertEquals(ThemeStyle.LiquidGlass, ThemeStyle.fromStored("LiquidGlass"))
         assertEquals(ThemeStyle.LiquidGlassBeta, ThemeStyle.fromStored("LiquidGlassBeta"))
@@ -64,7 +65,7 @@ class AppearancePreferencesTest {
         assertEquals(ThemeStyle.ElectricLime, ThemeStyle.fromStored("ElectricLime"))
         assertEquals(ThemeStyle.Monochrome, ThemeStyle.fromStored("Monochrome"))
         assertEquals(ThemeStyle.GitHub, ThemeStyle.fromStored("GitHub"))
-        assertEquals(21, ThemeStyle.entries.size)
+        assertEquals(22, ThemeStyle.entries.size)
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored("unknown"))
         assertEquals(ThemeStyle.Clean, ThemeStyle.fromStored(null))
     }

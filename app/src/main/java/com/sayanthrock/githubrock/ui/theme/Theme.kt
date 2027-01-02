@@ -58,6 +58,7 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
  * consumer; repository/long lists never get glass refraction.
  */
 val LocalLiquidGlassTabBar = staticCompositionLocalOf { false }
+val LocalObsidianBlueprint = staticCompositionLocalOf { false }
 val LocalCodeColorStyle = staticCompositionLocalOf { CodeColorStyle.Classic }
 val LocalLogDisplayStyle = staticCompositionLocalOf { LogDisplayStyle.Terminal }
 
@@ -326,6 +327,42 @@ internal fun ColorScheme.ensureTextContrast(): ColorScheme {
     )
 }
 
+/**
+ * Obsidian Blueprint (2027) palette: matte carbon or warm paper canvas with
+ * crisp hairline surfaces and a single high-contrast acid-lime/forest signal.
+ */
+internal fun obsidianBlueprintColors(base: ColorScheme, dark: Boolean): ColorScheme = base.copy(
+    background = if (dark) Color(0xFF0A0B0D) else Color(0xFFF5F5F0),
+    surface = if (dark) Color(0xFF121417) else Color(0xFFFFFFFF),
+    surfaceVariant = if (dark) Color(0xFF191C21) else Color(0xFFECECE5),
+    surfaceContainerLowest = if (dark) Color(0xFF08090B) else Color(0xFFFFFFFF),
+    surfaceContainerLow = if (dark) Color(0xFF121417) else Color(0xFFFFFFFF),
+    surfaceContainer = if (dark) Color(0xFF191C21) else Color(0xFFECECE5),
+    surfaceContainerHigh = if (dark) Color(0xFF22262D) else Color(0xFFE1E1D8),
+    surfaceContainerHighest = if (dark) Color(0xFF2B3038) else Color(0xFFD6D6CB),
+    outline = if (dark) Color(0xFF3D434D) else Color(0xFF767B82),
+    outlineVariant = if (dark) Color(0xFF262A31) else Color(0xFFCECEC4),
+    onBackground = if (dark) Color(0xFFF2F3EE) else Color(0xFF121316),
+    onSurface = if (dark) Color(0xFFF2F3EE) else Color(0xFF121316),
+    onSurfaceVariant = if (dark) Color(0xFF9BA1AA) else Color(0xFF565B63),
+    primary = if (dark) Color(0xFFC2F84F) else Color(0xFF2D5A00),
+    onPrimary = if (dark) Color(0xFF0B1200) else Color(0xFFFFFFFF),
+    primaryContainer = if (dark) Color(0xFF243308) else Color(0xFFDFF4B8),
+    onPrimaryContainer = if (dark) Color(0xFFD6FF80) else Color(0xFF152E00),
+    secondary = if (dark) Color(0xFFE5E7E0) else Color(0xFF2F343C),
+    onSecondary = if (dark) Color(0xFF141618) else Color(0xFFFFFFFF),
+    secondaryContainer = if (dark) Color(0xFF252930) else Color(0xFFE3E4DD),
+    onSecondaryContainer = if (dark) Color(0xFFF2F3EE) else Color(0xFF171A1F),
+    tertiary = if (dark) Color(0xFF5AE48A) else Color(0xFF0E7A3D),
+    onTertiary = if (dark) Color(0xFF042912) else Color(0xFFFFFFFF),
+    tertiaryContainer = if (dark) Color(0xFF103A21) else Color(0xFFC8F4D8),
+    onTertiaryContainer = if (dark) Color(0xFFA9F7C5) else Color(0xFF06381A),
+    error = if (dark) Color(0xFFFF6E6A) else Color(0xFFB91C1C),
+    onError = if (dark) Color(0xFF2B0706) else Color(0xFFFFFFFF),
+    errorContainer = if (dark) Color(0xFF4A1C1A) else Color(0xFFFDE2E1),
+    onErrorContainer = if (dark) Color(0xFFFFDAD8) else Color(0xFF5B0F0F)
+)
+
 private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorScheme = when (style) {
     ThemeStyle.Clean -> copy(
         // 2027 Material 3 Expressive (default design language): vibrant cobalt,
@@ -348,6 +385,7 @@ private fun ColorScheme.applyStyle(style: ThemeStyle, dark: Boolean): ColorSchem
         secondary = if (dark) Color(0xFFCBB8FF) else Color(0xFF6941C6),
         tertiary = if (dark) Color(0xFF6FE39A) else Color(0xFF0B875B)
     )
+    ThemeStyle.ObsidianBlueprint -> obsidianBlueprintColors(this, dark)
     ThemeStyle.RockSignature -> copy(background = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7), surface = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceVariant = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA), surfaceContainerLowest = if (dark) Color(0xFF000000) else Color.White, surfaceContainerLow = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainer = if (dark) Color(0xFF1C1C1E) else Color.White, surfaceContainerHigh = if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7), surfaceContainerHighest = if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA), outline = if (dark) Color(0xFF48484A) else Color(0xFFC7C7CC), outlineVariant = if (dark) Color(0xFF38383A) else Color(0xFFD1D1D6), onBackground = if (dark) Color.White else Color(0xFF1C1C1E), onSurface = if (dark) Color.White else Color(0xFF1C1C1E), onSurfaceVariant = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366), primary = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = if (dark) Color(0xFF0A3D66) else Color(0xFFD6EBFF), onPrimaryContainer = if (dark) Color(0xFFD6EBFF) else Color(0xFF003A66), secondary = if (dark) Color(0xFF30D158) else Color(0xFF248A3D), tertiary = if (dark) Color(0xFFFF9F0A) else Color(0xFFB25000))
     ThemeStyle.LiquidGlass, ThemeStyle.LiquidGlassBeta -> copy(
         // Liquid Aurora: layered translucent glass surfaces over a luminous
@@ -464,6 +502,7 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     val liquidGlassBeta = themeStyle == ThemeStyle.LiquidGlassBeta
     val liquidGlass = themeStyle == ThemeStyle.LiquidGlass || liquidGlassBeta
     val gitHubTheme = themeStyle == ThemeStyle.GitHub
+    val obsidianBlueprint = themeStyle == ThemeStyle.ObsidianBlueprint
     val colors = remember(
         context,
         systemColors,
@@ -503,10 +542,10 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
     // Persisted appearance values can outlive app versions. Keep malformed floats
     // out of Compose Density, Shapes, and surface calculations.
     // Liquid glass uses large refractive radii so the whole app looks new.
-    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.72f) else if (liquidGlass) maxOf(it, 0.62f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else if (gitHubTheme) minOf(it, 0.28f) else it }
-    val safeSurfaceOpacity = if (gitHubTheme) 1f else surfaceOpacity.safeFinite(1f, 0.55f, 1f)
-    val safeSurfaceBorder = if (gitHubTheme) 0.85f else surfaceBorder.safeFinite(0.38f, 0f, 1f)
-    val safeSurfaceElevation = if (gitHubTheme) 0f else surfaceElevation.safeFinite(2f, 0f, 12f)
+    val safeShapeScale = shapeScale.safeFinite(shapePreset.scale, 0.08f, 1f).let { if (liquidGlassBeta) maxOf(it, 0.72f) else if (liquidGlass) maxOf(it, 0.62f) else if (themeStyle == ThemeStyle.RockSignature) maxOf(it, 0.78f) else if (gitHubTheme) minOf(it, 0.28f) else if (obsidianBlueprint) minOf(it, 0.56f) else it }
+    val safeSurfaceOpacity = if (gitHubTheme || obsidianBlueprint) 1f else surfaceOpacity.safeFinite(1f, 0.55f, 1f)
+    val safeSurfaceBorder = if (gitHubTheme) 0.85f else if (obsidianBlueprint) 0.68f else surfaceBorder.safeFinite(0.38f, 0f, 1f)
+    val safeSurfaceElevation = if (gitHubTheme || obsidianBlueprint) 0f else surfaceElevation.safeFinite(2f, 0f, 12f)
     val safeSurfaceContrast = surfaceContrast.safeFinite(1f, 0.85f, 1.15f)
     val safeBackgroundDepth = backgroundDepth.safeFinite(0.08f, 0f, 0.30f)
     // DPI fit: cap combined display/font scaling for the actual screen width
@@ -572,13 +611,14 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         LocalLoadingStyleByLocation provides loadingStyleByLocation,
         LocalReduceMotion provides reduceMotion,
         LocalLiquidGlassTabBar provides liquidGlassTabBar,
+        LocalObsidianBlueprint provides obsidianBlueprint,
         LocalCodeColorStyle provides codeColorStyle,
         LocalLogDisplayStyle provides logDisplayStyle,
         LocalCodeColors provides resolvedCodeColors,
-        LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else if (gitHubTheme) RockSurfaceStyle.Solid else surfaceStyle,
+        LocalRockSurfaceStyle provides if (liquidGlass) RockSurfaceStyle.Glass else if (gitHubTheme || obsidianBlueprint) RockSurfaceStyle.Solid else surfaceStyle,
         LocalLiquidGlass provides liquidGlass,
         LocalLiquidGlassBeta provides liquidGlassBeta,
-        LocalGlowAnimated provides if (gitHubTheme) false else glowAnimated,
+        LocalGlowAnimated provides if (gitHubTheme || obsidianBlueprint) false else glowAnimated,
         LocalRockShapeScale provides safeShapeScale,
         LocalRockSurfaceCustomization provides surfaceCustomization,
         LocalDensity provides density,
@@ -587,11 +627,12 @@ fun GitHubRockTheme(darkTheme: Boolean = true, dynamicColor: Boolean = false, tr
         MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, motionScheme = motionScheme) {
             val displayBackground: @Composable () -> Unit = {
             RockDisplayBackground(
-                glowAnimated = if (gitHubTheme) false else glowAnimated,
+                glowAnimated = if (gitHubTheme || obsidianBlueprint) false else glowAnimated,
                 reduceMotion = reduceMotion,
                 liquidGlass = liquidGlass,
                 liquidGlassBeta = liquidGlassBeta,
                 darkTheme = darkTheme,
+                obsidianBlueprint = obsidianBlueprint,
                 backgroundImagePath = backgroundImagePath,
                 backgroundImageDim = backgroundImageDim,
                 backgroundImageBlur = backgroundImageBlur,

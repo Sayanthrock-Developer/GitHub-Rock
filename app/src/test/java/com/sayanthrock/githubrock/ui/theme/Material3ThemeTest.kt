@@ -75,4 +75,21 @@ class Material3ThemeTest {
         assertEquals(RoundedCornerShape(12.dp), shapes.medium)
         assertEquals(RoundedCornerShape(20.dp), shapes.extraLarge)
     }
+
+    @Test fun obsidianBlueprintUsesMatteCarbonAndSignalAccent() {
+        val dark = obsidianBlueprintColors(darkColors(AccentColor.DefaultGitHubRock, null), dark = true)
+            .completeMaterial3Roles(dark = true)
+            .ensureTextContrast()
+        val light = obsidianBlueprintColors(lightColors(AccentColor.DefaultGitHubRock, null), dark = false)
+            .completeMaterial3Roles(dark = false)
+            .ensureTextContrast()
+
+        assertEquals(Color(0xFF0A0B0D), dark.background)
+        assertEquals(Color(0xFFC2F84F), dark.primary)
+        assertEquals(Color(0xFFF5F5F0), light.background)
+        assertEquals(Color(0xFF2D5A00), light.primary)
+        assertNotEquals(dark.primaryContainer, light.primaryContainer)
+        assertNotEquals(dark.surfaceContainerLow, dark.surfaceContainerHigh)
+        assertNotEquals(light.surfaceContainerLow, light.surfaceContainerHigh)
+    }
 }

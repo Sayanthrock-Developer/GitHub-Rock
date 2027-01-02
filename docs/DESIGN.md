@@ -195,3 +195,28 @@ with sampled decoding and EXIF rotation, then shown behind Material 3
 Expressive and Liquid Glass with preview, Crop/Fit, Center/Top/Bottom,
 dim-for-readability and blur controls, plus Remove/reset. Blur uses the
 platform blur on Android 12+ and safely falls back to dim-only below that.
+
+## Obsidian Blueprint (2027) — Profile & Settings
+
+- **Selectable preset (`ThemeStyle.ObsidianBlueprint`)**: matte carbon
+  (`#0A0B0D`) in dark mode and warm paper (`#F5F5F0`) in light mode, subtle
+  28 dp hairline grid drawn on the single root canvas (`RockDisplayBackground`),
+  crisp 1 dp outlines, flat elevation, acid-lime (`#C2F84F`) / forest
+  (`#2D5A00`) signal accent, and balanced radii (shape scale capped at `0.56f`).
+  Material 3 Expressive (`ThemeStyle.Clean`) remains the default; every existing
+  style remains selectable.
+- **Developer Passport Profile (`ProfileScreen.kt`)**: horizontal hero card
+  with mode pill, handle, bio, organic/rounded avatar and tabular 3-cell
+  metric strip (`Repos`, `Followers`, `Following`); asymmetric `3:2` / `2:3`
+  Bento `Library` grid; compact 2-column `Updates` pair; and indexed hairline
+  `App` / `Account` directory (`01`..`04`) without duplicating `Tweaks` and
+  `GitHub settings`.
+- **Command Settings (`GitHubSettingsScreen.kt`)**: search-first settings
+  index with live filtering and inline quick toggles, honest 3-cell trust &
+  sync strip (`Alerts`, `Sync`, `Account`), blocked-permission banner,
+  undo-safe quick-control switches (`SnackbarHost` Undo), and 5 indexed
+  collapsible modules (`01` Identity & Forges, `02` Surface & Optics,
+  `03` Signals & Workflows, `04` Runtime & Storage, `05` Security, Backup &
+  About). Modules `01` and `02` start expanded so account and `App customization`
+  stay immediately reachable.
+

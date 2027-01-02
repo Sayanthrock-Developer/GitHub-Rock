@@ -47,6 +47,7 @@ fun RockDisplayBackground(
     liquidGlass: Boolean,
     liquidGlassBeta: Boolean,
     darkTheme: Boolean,
+    obsidianBlueprint: Boolean = false,
     backgroundImagePath: String? = null,
     backgroundImageDim: Float = 0.45f,
     backgroundImageBlur: Float = 0f,
@@ -55,7 +56,7 @@ fun RockDisplayBackground(
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val animate = glowAnimated && !reduceMotion
+    val animate = glowAnimated && !reduceMotion && !obsidianBlueprint
     // A slow glow does not need a new full-screen draw every display frame.
     // Ten updates per second keeps the drift smooth while leaving the main
     // thread and GPU free for scrolling, typing and download progress.
@@ -78,8 +79,11 @@ fun RockDisplayBackground(
     val betaBoost = if (liquidGlassBeta) 1.18f else 1f
     val baseGlowAlpha = (if (darkTheme) 0.36f else 0.28f) * betaBoost
     val showGradient = liquidGlass
-    val showGlow = liquidGlass || glowAnimated
+    val showGlow = (liquidGlass || glowAnimated) && !obsidianBlueprint
     val bgOpaque = remember(colors.background) { colors.background.copy(alpha = 1f) }
+    val gridLineColor = remember(colors.onBackground, darkTheme) {
+        colors.onBackground.copy(alpha = if (darkTheme) 0.04f else 0.045f)
+    }
     val gradientBrush = remember(showGradient, colors.background, colors.primary, colors.tertiary, darkTheme, betaBoost) {
         if (showGradient) {
             Brush.verticalGradient(
@@ -123,6 +127,30 @@ fun RockDisplayBackground(
             .background(bgOpaque)
             .then(if (gradientBrush != null) Modifier.background(gradientBrush) else Modifier)
             .drawBehind {
+                if (obsidianBlueprint) {
+                    val stepPx = 28.dp.toPx().coerceAtLeast(1f)
+                    val strokePx = 1.dp.toPx()
+                    var x = 0f
+                    while (x <= size.width) {
+                        drawLine(
+                            color = gridLineColor,
+                            start = Offset(x, 0f),
+                            end = Offset(x, size.height),
+                            strokeWidth = strokePx
+                        )
+                        x += stepPx
+                    }
+                    var y = 0f
+                    while (y <= size.height) {
+                        drawLine(
+                            color = gridLineColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = strokePx
+                        )
+                        y += stepPx
+                    }
+                }
                 if (!showGlow) return@drawBehind
                 val phase = glowPhase
                 val drift = sin(phase * Math.PI.toFloat()) * 0.045f

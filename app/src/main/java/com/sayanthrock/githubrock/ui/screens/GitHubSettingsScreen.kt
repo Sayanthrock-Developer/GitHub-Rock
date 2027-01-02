@@ -1,86 +1,104 @@
 package com.sayanthrock.githubrock.ui.screens
 
-import com.sayanthrock.githubrock.ui.theme.RockRadius
-
-import com.sayanthrock.githubrock.notifications.NotificationPermission
-import com.sayanthrock.githubrock.core.translation.tr
-
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayanthrock.githubrock.core.model.GitHubUser
+import com.sayanthrock.githubrock.core.translation.tr
 import com.sayanthrock.githubrock.data.auth.GitHubAppConfig
-import java.util.Locale
-import com.sayanthrock.githubrock.ui.components.GlassCard
-import com.sayanthrock.githubrock.ui.components.StandardSectionHeader
-import com.sayanthrock.githubrock.ui.components.StandardSettingsDivider
-import com.sayanthrock.githubrock.ui.components.StandardSettingsGroup
-import com.sayanthrock.githubrock.ui.components.StandardSettingsRow
-import com.sayanthrock.githubrock.ui.components.rockTopAppBarColors
+import com.sayanthrock.githubrock.notifications.NotificationPermission
 import com.sayanthrock.githubrock.ui.icons.RockIcon
+import com.sayanthrock.githubrock.ui.icons.vector
 import com.sayanthrock.githubrock.ui.motion.ProvideNoPlatformOverscroll
 import com.sayanthrock.githubrock.ui.motion.RockDropSwitch
 import com.sayanthrock.githubrock.ui.motion.RockFloatingHeaderBar
 import com.sayanthrock.githubrock.ui.motion.RockProgressiveBlurHeaderBox
 import com.sayanthrock.githubrock.ui.motion.elasticOverscroll
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.coerceAtLeast
+import com.sayanthrock.githubrock.ui.motion.rockPressScale
+import com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset
+import com.sayanthrock.githubrock.ui.theme.LocalObsidianBlueprint
+import com.sayanthrock.githubrock.ui.theme.RockRadius
 import com.sayanthrock.githubrock.ui.theme.RockSpacing
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+private data class SettingsEntry(
+    val moduleCode: String,
+    val moduleTitle: String,
+    val icon: RockIcon,
+    val title: String,
+    val subtitle: String,
+    val keywords: String = "",
+    val badge: String? = null,
+    val onClick: () -> Unit
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,6 +126,9 @@ fun GitHubSettingsScreen(
     val appearance by appearanceViewModel.state.collectAsStateWithLifecycle()
     val appNotificationsEnabled by notificationSettingsViewModel.enabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
     // Real Android state behind the switch: runtime permission plus the
     // app-level system toggle. The saved preference alone must not claim
     // notifications are on while Android blocks every one of them.
@@ -147,8 +168,30 @@ fun GitHubSettingsScreen(
             }
         }
     }
+    fun showUndoSnackbar(label: String, onUndo: () -> Unit) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = label,
+                actionLabel = tr("Undo"),
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onUndo()
+            }
+        }
+    }
+
     var showBuildSettings by remember { mutableStateOf(false) }
     var showEnterpriseInstallations by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // Modules 01 and 02 stay expanded by default so account and App customization
+    // are immediately reachable without hiding primary controls behind taps.
+    var identityExpanded by rememberSaveable { mutableStateOf(true) }
+    var opticsExpanded by rememberSaveable { mutableStateOf(true) }
+    var signalsExpanded by rememberSaveable { mutableStateOf(false) }
+    var runtimeExpanded by rememberSaveable { mutableStateOf(false) }
+    var securityExpanded by rememberSaveable { mutableStateOf(false) }
 
     if (showEnterpriseInstallations) {
         EnterpriseInstallationsScreen(
@@ -158,321 +201,600 @@ fun GitHubSettingsScreen(
         return
     }
 
+    val batteryUnrestricted = remember(notificationState) {
+        NotificationPermission.isIgnoringBatteryOptimizations(context)
+    }
+
+    val identityEntries = listOf(
+        SettingsEntry("01", "Identity & Forges", RockIcon.Person, "Profile", profile?.let { "${it.name ?: it.login} · @${it.login}" } ?: "Sign in to load your GitHub profile", "profile user name") {
+            profile?.login?.let(onOpenProfile) ?: onOpenAccounts()
+        },
+        SettingsEntry("01", "Identity & Forges", RockIcon.AccountCircle, "Profile fields", profileSummary(profile), "bio location website social fields") {
+            profile?.htmlUrl?.takeIf(String::isNotBlank)?.let(onOpenGitHubUrl) ?: onOpenAccounts()
+        },
+        SettingsEntry("01", "Identity & Forges", RockIcon.Person, "Email", profile?.email ?: "Manage email addresses on GitHub", "email address commit", badge = "WEB") {
+            onOpenGitHubUrl("https://github.com/settings/emails")
+        },
+        SettingsEntry("01", "Identity & Forges", RockIcon.AccountCircle, "Connected GitHub accounts", "Add, switch, and remove signed-in identities", "accounts multiple switch login sign out") {
+            onOpenAccounts()
+        },
+        SettingsEntry("01", "Identity & Forges", RockIcon.AccountCircle, "Forge Connections", "Codeberg, Gitea and Forgejo tokens, per host", "forge codeberg gitea forgejo token host") {
+            onOpenForgeConnections()
+        },
+        SettingsEntry("01", "Identity & Forges", RockIcon.Repositories, "Custom properties", "Organization repository metadata: properties, values and search", "organization org metadata properties") {
+            onOpenCustomProperties()
+        },
+        SettingsEntry("01", "Identity & Forges", RockIcon.PrivacyTip, "GitHub privacy settings", "Open supported GitHub privacy controls", "privacy visibility", badge = "WEB") {
+            onOpenGitHubUrl("https://github.com/settings/profile")
+        }
+    )
+
+    val opticsEntries = listOf(
+        SettingsEntry("02", "Surface & Optics", RockIcon.Palette, "App customization", "Theme, Obsidian Blueprint, Liquid Glass, accents, fonts & scaling", "theme obsidian blueprint liquid glass accent color font scale dark light") {
+            onOpenAppearance()
+        },
+        SettingsEntry("02", "Surface & Optics", RockIcon.ViewCompact, "Navigation bar", "Customize the floating navigation bar style and presentation", "navigation bar capsule tab bar") {
+            onOpenNavigationBar()
+        }
+    )
+
+    val signalsEntries = listOf(
+        SettingsEntry("03", "Signals & Workflows", RockIcon.Notifications, "GitHub notifications", "Manage inbox, alerts, and notification preferences in-app", "notifications alerts inbox preferences") {
+            onOpenNotifications()
+        },
+        SettingsEntry("03", "Signals & Workflows", RockIcon.Builds, "Builds & Actions", "Workflow preview, job details, status colors, controls, and repository selection", "builds actions workflow ci jobs graph") {
+            showBuildSettings = true
+        }
+    )
+
+    val runtimeEntries = listOf(
+        SettingsEntry("04", "Runtime & Storage", RockIcon.Tune, "Translator", "Free translation model, target language and auto-translate", "translator translate language auto") {
+            onOpenTranslator()
+        },
+        SettingsEntry("04", "Runtime & Storage", RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku, Sui or third-party installation", "installer shizuku sui apk root") {
+            onOpenAdvancedInstaller()
+        },
+        SettingsEntry("04", "Runtime & Storage", RockIcon.CloudDownload, "Downloads & library", "Downloaded releases, artifacts, and APKs", "downloads library apk files storage") {
+            onOpenDownloads()
+        }
+    )
+
+    val securityEntries = buildList {
+        add(SettingsEntry("05", "Security, Backup & About", RockIcon.Security, "Authentication & sessions", "Manage GitHub sessions and authorized access", "security 2fa sessions auth", badge = "WEB") {
+            onOpenGitHubUrl("https://github.com/settings/security")
+        })
+        GitHubAppConfig.reviewAccessUrl?.let { reviewUrl ->
+            add(SettingsEntry("05", "Security, Backup & About", RockIcon.Security, "Review app access", "Review or revoke GitHub Rock access on GitHub", "oauth revoke permissions review access", badge = "WEB") {
+                onOpenGitHubUrl(reviewUrl)
+            })
+        }
+        add(SettingsEntry("05", "Security, Backup & About", RockIcon.Security, "Organization access", "Grant organization access on GitHub", "organization grant access", badge = "WEB") {
+            onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl)
+        })
+        add(SettingsEntry("05", "Security, Backup & About", RockIcon.Security, "Install app on organizations", "Install or manage Sayanth Rock Mobile on your account and organizations", "install app github app org", badge = "WEB") {
+            onOpenGitHubUrl(GitHubAppConfig.installUrl)
+        })
+        add(SettingsEntry("05", "Security, Backup & About", RockIcon.Security, "Enterprise & app installations", "Your installations and repositories, plus a read-only enterprise check", "enterprise installations") {
+            showEnterpriseInstallations = true
+        })
+        add(SettingsEntry("05", "Security, Backup & About", RockIcon.Lock, "Re-authentication", "Manage two-factor authentication and sessions on GitHub", "2fa password passkey re-authentication", badge = "WEB") {
+            onOpenGitHubUrl("https://github.com/settings/security")
+        })
+        add(SettingsEntry("05", "Security, Backup & About", RockIcon.Info, "GitHub Rock", "Version, clear cache, logs, bug reports, and licenses", "about version cache logs licenses backup json") {
+            onOpenAbout()
+        })
+    }
+
+    val allEntries = identityEntries + opticsEntries + signalsEntries + runtimeEntries + securityEntries
+    val query = searchQuery.trim().lowercase(Locale.ROOT)
+    val matchingEntries = if (query.isEmpty()) emptyList() else {
+        allEntries.filter { entry ->
+            "${entry.moduleTitle} ${entry.title} ${entry.subtitle} ${entry.keywords}"
+                .lowercase(Locale.ROOT)
+                .contains(query)
+        }
+    }
+    val matchesSeparateSwitch = query.length >= 2 &&
+        listOf("separate", "my", "public", "repositories", "home", "feed", "split", "owned")
+            .any { it.contains(query) || query.contains(it) }
+    val matchesNotifSwitch = query.length >= 2 &&
+        listOf("notification", "notifications", "alerts", "notify", "battery", "quiet")
+            .any { it.contains(query) || query.contains(it) }
+
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     var headerHeightPx by remember { mutableFloatStateOf(0f) }
     val topHeaderPadding = with(density) { headerHeightPx.toDp() }.coerceAtLeast(74.dp)
+    val bottomInset = LocalNavigationBottomInset.current
     val scrollOffsetPx = {
         if (listState.firstVisibleItemIndex > 0) 240f
         else listState.firstVisibleItemScrollOffset.toFloat()
     }
 
-    RockProgressiveBlurHeaderBox(
-        scrollOffsetPx = scrollOffsetPx,
-        headerContent = {
-            RockFloatingHeaderBar(
-                title = tr("Settings"),
-                eyebrow = tr("PREFERENCES · 2027"),
-                subtitle = tr("Account, customization, motion & security"),
-                scrollOffsetPx = scrollOffsetPx,
-                modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
-                leading = {
-                    Surface(
-                        onClick = onBack,
-                        modifier = Modifier.size(44.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(RockIcon.Back.vector(), contentDescription = tr("Back"), modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-            )
-        },
-        bodyContent = {
-            ProvideNoPlatformOverscroll {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .elasticOverscroll(Orientation.Vertical),
-                    contentPadding = PaddingValues(
-                        start = RockSpacing.screen,
-                        top = topHeaderPadding + RockSpacing.xs,
-                        end = RockSpacing.screen,
-                        bottom = RockSpacing.md + com.sayanthrock.githubrock.ui.navigation.LocalNavigationBottomInset.current
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(RockSpacing.md)
-                ) {
-                    item { ProfileHeader(profile = profile, onOpen = { profile?.login?.let(onOpenProfile) }) }
+    val notifBlocked = appNotificationsEnabled && notificationState != NotificationPermission.State.ALLOWED
 
-            item { StandardSectionHeader("Public Profile") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Person, "Profile", profile?.let { "${it.name ?: it.login} · @${it.login}" } ?: "Sign in to load your GitHub profile") {
-                        profile?.login?.let(onOpenProfile)
-                    }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.AccountCircle, "Profile fields", profileSummary(profile)) {
-                        profile?.htmlUrl?.takeIf(String::isNotBlank)?.let(onOpenGitHubUrl)
-                    }
-                }
-            }
-
-            item { StandardSectionHeader("Account") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.AccountCircle, "Username", profile?.let { "@${it.login}" } ?: "Not signed in") { profile?.login?.let(onOpenProfile) }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Person, "Email", profile?.email ?: "Manage email addresses on GitHub") { onOpenGitHubUrl("https://github.com/settings/emails") }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Settings, "Connected GitHub accounts", "Add, switch, and remove accounts") { onOpenAccounts() }
-                }
-            }
-
-            item { StandardSectionHeader("Home") }
-            item {
-                StandardSettingsGroup {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(tr("Separate My and Public repositories"), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                tr("On: My shows only your repositories and Public shows only other people's. Off: one combined list."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        RockDropSwitch(
-                            checked = separateMyPublic,
-                            onCheckedChange = homeScopeViewModel::setSeparateMyPublic
-                        )
-                    }
-                }
-            }
-
-            item { StandardSectionHeader("Organization") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Repositories, "Custom properties", "Organization repository metadata: properties, values and search") { onOpenCustomProperties() }
-                }
-            }
-
-            item { StandardSectionHeader("Accounts") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.AccountCircle, "Multiple GitHub accounts", "Manage signed-in identities and active account") { onOpenAccounts() }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.AccountCircle, "Forge Connections", "Codeberg, Gitea and Forgejo tokens, per host") { onOpenForgeConnections() }
-                }
-            }
-
-            item { StandardSectionHeader("Builds & Actions") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(
-                        RockIcon.Builds,
-                        "Builds & Actions",
-                        "Workflow preview, job details, status colors, controls, and repository selection"
-                    ) { showBuildSettings = true }
-                }
-            }
-
-            item { StandardSectionHeader("Privacy") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.PrivacyTip, "GitHub privacy settings", "Open supported GitHub privacy controls") {
-                        onOpenGitHubUrl("https://github.com/settings/profile")
-                    }
-                }
-            }
-
-            item { StandardSectionHeader("Notifications") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Notifications, "GitHub notifications", "Open notifications and notification preferences") {
-                        onOpenNotifications()
-                    }
-                    StandardSettingsDivider()
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(tr("App notifications"), fontWeight = FontWeight.SemiBold)
-                            Text(tr("Notify this device about new GitHub notifications"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        RockDropSwitch(checked = appNotificationsEnabled, onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                pendingNotificationEnable = false
-                                notificationSettingsViewModel.setEnabled(false)
-                            } else if (notificationState == NotificationPermission.State.ALLOWED) {
-                                notificationSettingsViewModel.setEnabled(true)
-                            } else {
-                                // Do not save "on" yet: Android would block
-                                // every notification. Ask first; the result
-                                // (or returning from system settings) turns
-                                // the preference on for real.
-                                requestNotifications()
-                            }
-                        })
-                    }
-                    if (appNotificationsEnabled && notificationState != NotificationPermission.State.ALLOWED) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+    Box(Modifier.fillMaxSize()) {
+        RockProgressiveBlurHeaderBox(
+            scrollOffsetPx = scrollOffsetPx,
+            headerContent = {
+                RockFloatingHeaderBar(
+                    title = tr("Settings"),
+                    eyebrow = tr("COMMAND INDEX · 01–05"),
+                    subtitle = tr("Account settings"),
+                    scrollOffsetPx = scrollOffsetPx,
+                    modifier = Modifier.onSizeChanged { headerHeightPx = it.height.toFloat() },
+                    leading = {
+                        Surface(
+                            onClick = onBack,
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                         ) {
-                            Text(
-                                tr("Android is blocking notifications for GitHub Rock, so none will arrive."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { requestNotifications() }) {
-                                Text(
-                                    tr(
-                                        if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
-                                            "Open settings"
-                                        } else {
-                                            "Allow"
-                                        }
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(RockIcon.Back.vector(), contentDescription = tr("Back"), modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                )
+            },
+            bodyContent = {
+                ProvideNoPlatformOverscroll {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .elasticOverscroll(Orientation.Vertical),
+                        contentPadding = PaddingValues(
+                            start = RockSpacing.screen,
+                            top = topHeaderPadding + RockSpacing.xs,
+                            end = RockSpacing.screen,
+                            bottom = RockSpacing.md + bottomInset + 56.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                    ) {
+                        // Intent-aware command / search bar
+                        item {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(RockRadius.pill),
+                                leadingIcon = {
+                                    Icon(
+                                        RockIcon.Search.vector(),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
                                     )
+                                },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(RockIcon.Close.vector(), contentDescription = tr("Clear search"), modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                },
+                                placeholder = {
+                                    Text(
+                                        tr("Search settings (obsidian, shizuku, forge, backup…)"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                )
+                            )
+                        }
+
+                        if (query.isNotEmpty()) {
+                            // Live filtered command results with inline toggles
+                            item {
+                                Text(
+                                    "${matchingEntries.size + (if (matchesSeparateSwitch) 1 else 0) + (if (matchesNotifSwitch) 1 else 0)} RESULTS",
+                                    modifier = Modifier.padding(horizontal = RockSpacing.xxs),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                    }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Notifications, "Notification preferences", "Manage app notifications, alerts, and announcements in-app") {
-                        onOpenNotifications()
-                    }
-                    StandardSettingsDivider()
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(tr("Background checks"), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            tr("GitHub Rock checks about every 15 minutes in the background (Android minimum). It is not instant push: Android battery saving can delay it. GitHub notification checks use your signed-in account and its API limits."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (NotificationPermission.isIgnoringBatteryOptimizations(context)) {
-                            Text(
-                                tr("Battery optimisation is off for GitHub Rock, so background checks can run on time."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            if (matchingEntries.isEmpty() && !matchesSeparateSwitch && !matchesNotifSwitch) {
+                                item {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(RockRadius.lg),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = settingsCardBorder()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(RockSpacing.lg),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                                        ) {
+                                            Text(tr("No matching settings"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                tr("Try keywords like obsidian, shizuku, forge, battery, or backup."),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            TextButton(onClick = { searchQuery = "" }) {
+                                                Text(tr("Clear search"))
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                item {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(RockRadius.lg),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = settingsCardBorder()
+                                    ) {
+                                        Column {
+                                            var renderedAny = false
+                                            if (matchesSeparateSwitch) {
+                                                SettingsToggleRow(
+                                                    title = tr("Separate My and Public repositories"),
+                                                    subtitle = tr("On: My shows only your repositories and Public shows only other people's."),
+                                                    checked = separateMyPublic,
+                                                    onCheckedChange = { next ->
+                                                        val prev = separateMyPublic
+                                                        homeScopeViewModel.setSeparateMyPublic(next)
+                                                        showUndoSnackbar(tr(if (next) "My & Public separated" else "Combined repository list")) {
+                                                            homeScopeViewModel.setSeparateMyPublic(prev)
+                                                        }
+                                                    }
+                                                )
+                                                renderedAny = true
+                                            }
+                                            if (matchesNotifSwitch) {
+                                                if (renderedAny) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                                SettingsToggleRow(
+                                                    title = tr("App notifications"),
+                                                    subtitle = tr("Notify this device about new GitHub notifications (~15m checks)"),
+                                                    checked = appNotificationsEnabled && !notifBlocked,
+                                                    onCheckedChange = { enabled ->
+                                                        if (!enabled) {
+                                                            pendingNotificationEnable = false
+                                                            notificationSettingsViewModel.setEnabled(false)
+                                                            showUndoSnackbar(tr("App notifications paused")) {
+                                                                if (notificationState == NotificationPermission.State.ALLOWED) {
+                                                                    notificationSettingsViewModel.setEnabled(true)
+                                                                }
+                                                            }
+                                                        } else if (notificationState == NotificationPermission.State.ALLOWED) {
+                                                            notificationSettingsViewModel.setEnabled(true)
+                                                        } else {
+                                                            requestNotifications()
+                                                        }
+                                                    }
+                                                )
+                                                renderedAny = true
+                                            }
+                                            matchingEntries.forEachIndexed { index, entry ->
+                                                if (renderedAny || index > 0) {
+                                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                                }
+                                                DirectorySettingRow(entry = entry, showModuleTag = true)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         } else {
-                            TextButton(onClick = { NotificationPermission.openBatterySettings(context) }) {
-                                Text(tr("Open battery settings"))
+                            // Honest System Trust & Sync Strip
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                                ) {
+                                    TrustStatusTile(
+                                        label = tr("Alerts"),
+                                        value = when {
+                                            notifBlocked -> tr("Blocked")
+                                            appNotificationsEnabled -> tr("Active")
+                                            else -> tr("Paused")
+                                        },
+                                        dotColor = when {
+                                            notifBlocked -> MaterialTheme.colorScheme.error
+                                            appNotificationsEnabled -> MaterialTheme.colorScheme.tertiary
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        onClick = onOpenNotifications
+                                    )
+                                    TrustStatusTile(
+                                        label = tr("Sync"),
+                                        value = if (batteryUnrestricted) tr("~15m OK") else tr("Battery opt."),
+                                        dotColor = if (batteryUnrestricted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { NotificationPermission.openBatterySettings(context) }
+                                    )
+                                    TrustStatusTile(
+                                        label = tr("Account"),
+                                        value = profile?.login?.let { "@$it" } ?: tr("Guest"),
+                                        dotColor = if (profile != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = onOpenAccounts
+                                    )
+                                }
+                            }
+
+                            // Real Android permission warning when blocked
+                            if (notifBlocked) {
+                                item {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(RockRadius.md),
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(RockSpacing.xs)
+                                        ) {
+                                            Text(
+                                                tr("Android is blocking notifications for GitHub Rock, so none will arrive."),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { requestNotifications() }) {
+                                                Text(
+                                                    tr(
+                                                        if (notificationAction == NotificationPermission.Action.OPEN_SETTINGS) {
+                                                            "Open settings"
+                                                        } else {
+                                                            "Allow"
+                                                        }
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Quick Controls Bento Matrix (thumb-level reversible switches)
+                            item {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(RockRadius.lg),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = settingsCardBorder()
+                                ) {
+                                    Column {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = RockSpacing.md, vertical = RockSpacing.xs),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                tr("QUICK CONTROLS"),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                tr("UNDO-SAFE"),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        SettingsToggleRow(
+                                            title = tr("Separate My and Public repositories"),
+                                            subtitle = tr("On: My shows only your repositories and Public shows only other people's. Off: one combined list."),
+                                            checked = separateMyPublic,
+                                            onCheckedChange = { next ->
+                                                val prev = separateMyPublic
+                                                homeScopeViewModel.setSeparateMyPublic(next)
+                                                showUndoSnackbar(tr(if (next) "My & Public separated" else "Combined repository list")) {
+                                                    homeScopeViewModel.setSeparateMyPublic(prev)
+                                                }
+                                            }
+                                        )
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        SettingsToggleRow(
+                                            title = tr("App notifications"),
+                                            subtitle = tr("Notify this device about new GitHub notifications"),
+                                            checked = appNotificationsEnabled && !notifBlocked,
+                                            onCheckedChange = { enabled ->
+                                                if (!enabled) {
+                                                    pendingNotificationEnable = false
+                                                    notificationSettingsViewModel.setEnabled(false)
+                                                    showUndoSnackbar(tr("App notifications paused")) {
+                                                        if (notificationState == NotificationPermission.State.ALLOWED) {
+                                                            notificationSettingsViewModel.setEnabled(true)
+                                                        }
+                                                    }
+                                                } else if (notificationState == NotificationPermission.State.ALLOWED) {
+                                                    notificationSettingsViewModel.setEnabled(true)
+                                                } else {
+                                                    requestNotifications()
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Module 01: Identity & Forges
+                            item {
+                                SettingsModuleCard(
+                                    code = "01",
+                                    title = tr("Identity & Forges"),
+                                    subtitle = tr("Profile, emails, connected accounts, Forgejo & privacy"),
+                                    count = identityEntries.size,
+                                    expanded = identityExpanded,
+                                    onToggle = { identityExpanded = !identityExpanded }
+                                ) {
+                                    identityEntries.forEachIndexed { index, entry ->
+                                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        DirectorySettingRow(entry)
+                                    }
+                                }
+                            }
+
+                            // Module 02: Surface & Optics (expanded by default)
+                            item {
+                                SettingsModuleCard(
+                                    code = "02",
+                                    title = tr("Surface & Optics"),
+                                    subtitle = tr("Design styles, Obsidian Blueprint, Liquid Glass & nav bar"),
+                                    count = opticsEntries.size,
+                                    expanded = opticsExpanded,
+                                    onToggle = { opticsExpanded = !opticsExpanded }
+                                ) {
+                                    opticsEntries.forEachIndexed { index, entry ->
+                                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        DirectorySettingRow(entry)
+                                    }
+                                }
+                            }
+
+                            // Module 03: Signals & Workflows
+                            item {
+                                SettingsModuleCard(
+                                    code = "03",
+                                    title = tr("Signals & Workflows"),
+                                    subtitle = tr("Notification inbox, 15m sync & Builds/Actions"),
+                                    count = signalsEntries.size,
+                                    expanded = signalsExpanded,
+                                    onToggle = { signalsExpanded = !signalsExpanded }
+                                ) {
+                                    signalsEntries.forEachIndexed { index, entry ->
+                                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        DirectorySettingRow(entry)
+                                    }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(tr("Background checks"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            tr("GitHub Rock checks about every 15 minutes in the background (Android minimum). It is not instant push: Android battery saving can delay it. GitHub notification checks use your signed-in account and its API limits."),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (batteryUnrestricted) {
+                                            Text(
+                                                tr("Battery optimisation is off for GitHub Rock, so background checks can run on time."),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            TextButton(onClick = { NotificationPermission.openBatterySettings(context) }) {
+                                                Text(tr("Open battery settings"))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Module 04: Runtime & Storage
+                            item {
+                                SettingsModuleCard(
+                                    code = "04",
+                                    title = tr("Runtime & Storage"),
+                                    subtitle = tr("Translator, Shizuku/Sui installer & downloads"),
+                                    count = runtimeEntries.size,
+                                    expanded = runtimeExpanded,
+                                    onToggle = { runtimeExpanded = !runtimeExpanded }
+                                ) {
+                                    runtimeEntries.forEachIndexed { index, entry ->
+                                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        DirectorySettingRow(entry)
+                                    }
+                                }
+                            }
+
+                            // Module 05: Security, Backup & About
+                            item {
+                                SettingsModuleCard(
+                                    code = "05",
+                                    title = tr("Security, Backup & About"),
+                                    subtitle = tr("Sessions, 2FA, OAuth access, JSON backup & app info"),
+                                    count = securityEntries.size + 2,
+                                    expanded = securityExpanded,
+                                    onToggle = { securityExpanded = !securityExpanded }
+                                ) {
+                                    securityEntries.forEachIndexed { index, entry ->
+                                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                        DirectorySettingRow(entry)
+                                    }
+                                    SettingsBackupRows()
+                                }
+                            }
+
+                            // Selected account footer card (honest multi-account sign-out note)
+                            item {
+                                Surface(
+                                    onClick = onOpenAccounts,
+                                    modifier = Modifier.fillMaxWidth().rockPressScale(),
+                                    shape = RoundedCornerShape(RockRadius.lg),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = settingsCardBorder()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(RockSpacing.md),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(tr("Selected account"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                profile?.let { "@${it.login}" } ?: tr("No authenticated account"),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                tr("Account sign-out is managed from the account switcher so other connected accounts can remain signed in."),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(RockRadius.pill),
+                                            color = MaterialTheme.colorScheme.primaryContainer
+                                        ) {
+                                            Text(
+                                                tr("Accounts"),
+                                                modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = 6.dp),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        )
 
-            item { StandardSectionHeader("Security") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Security, "Authentication & sessions", "Manage GitHub sessions and authorized access") {
-                        onOpenGitHubUrl("https://github.com/settings/security")
-                    }
-                    GitHubAppConfig.reviewAccessUrl?.let { reviewUrl ->
-                        StandardSettingsDivider()
-                        SettingsRow(RockIcon.Security, "Review app access", "Review or revoke GitHub Rock access on GitHub") {
-                            onOpenGitHubUrl(reviewUrl)
-                        }
-                    }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Security, "Organization access", "Grant organization access (for example Sayanthrock-Developer) on GitHub") {
-                        onOpenGitHubUrl(GitHubAppConfig.organizationAccessUrl)
-                    }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Security, "Install app on organizations", "Install or manage Sayanth Rock Mobile on your account and organizations") {
-                        onOpenGitHubUrl(GitHubAppConfig.installUrl)
-                    }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Security, "Enterprise & app installations", "Your installations and repositories, plus a read-only enterprise check") {
-                        showEnterpriseInstallations = true
-                    }
-                    StandardSettingsDivider()
-                    SettingsRow(RockIcon.Lock, "Re-authentication", "Manage two-factor authentication and sessions on GitHub") { onOpenGitHubUrl("https://github.com/settings/security") }
-                }
-            }
-
-            item { StandardSectionHeader("Customization") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(
-                        RockIcon.Palette,
-                        "App customization",
-                        "Personalize theme, accent colors, surfaces, shapes, typography, display, and navigation"
-                    ) { onOpenAppearance() }
-                }
-            }
-
-            item { StandardSectionHeader("Translator") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Settings, "Translator", "Free translation model, target language and auto-translate") { onOpenTranslator() }
-                }
-            }
-
-            item { StandardSectionHeader("Navigation") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.ViewCompact, "Navigation bar", "Customize the navigation bar style and presentation") { onOpenNavigationBar() }
-                }
-            }
-
-            item { StandardSectionHeader("Data & Storage") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.CloudDownload, "Downloads & library", "Downloaded releases, artifacts, and APKs") { onOpenDownloads() }
-                    SettingsBackupRows()
-                }
-            }
-
-            item { StandardSectionHeader("Installation") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Downloads, "Advanced Installer", "Standard, Shizuku, Sui or third-party installation") { onOpenAdvancedInstaller() }
-                }
-            }
-
-            item { StandardSectionHeader("About") }
-            item {
-                StandardSettingsGroup {
-                    SettingsRow(RockIcon.Info, "GitHub Rock", "Version, clear cache, logs, bug reports, and licenses") { onOpenAbout() }
-                }
-            }
-
-            item { StandardSectionHeader("Sign Out") }
-            item {
-                GlassCard(onClick = onOpenAccounts) {
-                    Column(verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                        Text(tr("Selected account"), fontWeight = FontWeight.Bold)
-                        Text(profile?.let { "@${it.login}" } ?: "No authenticated account", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(tr("Account sign-out is managed from the account switcher so other connected accounts can remain signed in."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(RockIcon.ChevronRight.vector(), null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.size(RockSpacing.xxs))
-                            Text(tr("Open Accounts"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-                }
-            }
-        }
-    )
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = RockSpacing.md, vertical = bottomInset + RockSpacing.xs)
+        )
+    }
 
     if (showBuildSettings) {
         BuildSettingsDialog(
@@ -492,6 +814,210 @@ fun GitHubSettingsScreen(
             onCompactCards = appearanceViewModel::setCompactCards,
             onDismiss = { showBuildSettings = false }
         )
+    }
+}
+
+@Composable
+private fun settingsCardBorder(): BorderStroke {
+    val isBlueprint = LocalObsidianBlueprint.current
+    val alpha = if (isBlueprint) 0.85f else 0.45f
+    return BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha))
+}
+
+@Composable
+private fun TrustStatusTile(
+    label: String,
+    value: String,
+    dotColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 58.dp).rockPressScale(),
+        shape = RoundedCornerShape(RockRadius.md),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = settingsCardBorder()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = RockSpacing.sm, vertical = RockSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                value,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        RockDropSwitch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingsModuleCard(
+    code: String,
+    title: String,
+    subtitle: String,
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(RockRadius.lg),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = settingsCardBorder()
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
+            ) {
+                Text(
+                    code,
+                    modifier = Modifier.width(24.dp),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    "%02d".format(Locale.ROOT, count),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(
+                    if (expanded) RockIcon.ExpandLess.vector() else RockIcon.ExpandMore.vector(),
+                    contentDescription = tr(if (expanded) "Collapse $title" else "Expand $title"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectorySettingRow(
+    entry: SettingsEntry,
+    showModuleTag: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .clickable(role = Role.Button, onClick = entry.onClick)
+            .padding(horizontal = RockSpacing.md, vertical = RockSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            modifier = Modifier.size(34.dp),
+            shape = RoundedCornerShape(RockRadius.sm),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    entry.icon.vector(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(tr(entry.title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (showModuleTag) "${entry.moduleCode} · ${tr(entry.subtitle)}" else tr(entry.subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        val badge = entry.badge
+        if (badge != null) {
+            Surface(
+                shape = RoundedCornerShape(RockRadius.pill),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Text(
+                    badge,
+                    modifier = Modifier.padding(horizontal = RockSpacing.xs, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else {
+            Icon(
+                RockIcon.ChevronRight.vector(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -539,53 +1065,11 @@ private fun BuildSettingSwitch(title: String, subtitle: String, checked: Boolean
         horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(title), fontWeight = FontWeight.SemiBold)
+            Text(tr(subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         RockDropSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
-}
-
-@Composable
-private fun ProfileHeader(profile: GitHubUser?, onOpen: () -> Unit) {
-    Surface(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(RockRadius.xl),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
-    ) {
-        Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .75f), MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = .55f))))) {
-            Box(Modifier.align(Alignment.TopEnd).size(130.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f)))
-            Row(Modifier.fillMaxWidth().padding(RockSpacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RockSpacing.sm)) {
-                Surface(Modifier.size(64.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = .16f), border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = .45f))) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text((profile?.login ?: "GR").take(2).uppercase(Locale.ROOT), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RockSpacing.xxs)) {
-                    Text(tr("ACCOUNT"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    Text(profile?.name ?: "GitHub account", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(profile?.let { "@${it.login}" } ?: "Connect a GitHub account", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                    profile?.bio?.takeIf(String::isNotBlank)?.let {
-                        Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Surface(Modifier.size(34.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = .65f)) {
-                    Box(contentAlignment = Alignment.Center) { Icon(RockIcon.ChevronRight.vector(), "Open profile", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsRow(icon: RockIcon, title: String, subtitle: String, onClick: () -> Unit) {
-    StandardSettingsRow(icon = icon.vector(), title = title, subtitle = subtitle, onClick = onClick, trailing = {
-        Surface(Modifier.size(30.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .65f)) {
-            Box(contentAlignment = Alignment.Center) { Icon(RockIcon.ChevronRight.vector(), "Open $title", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp)) }
-        }
-    })
 }
 
 private fun profileSummary(profile: GitHubUser?): String = profile?.let {
