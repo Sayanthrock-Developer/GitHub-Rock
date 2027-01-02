@@ -807,9 +807,9 @@ private fun DownloadFilterRow(
                     result[DownloadListFilter.Failed] = (result[DownloadListFilter.Failed] ?: 0) + 1
                 DownloadState.PAUSED -> result[DownloadListFilter.Paused] =
                     (result[DownloadListFilter.Paused] ?: 0) + 1
-            }
-            if (item.state == DownloadState.QUEUED) {
-                result[DownloadListFilter.Queued] = (result[DownloadListFilter.Queued] ?: 0) + 1
+                DownloadState.QUEUED -> result[DownloadListFilter.Queued] =
+                    (result[DownloadListFilter.Queued] ?: 0) + 1
+                DownloadState.VERIFYING -> Unit
             }
         }
         result

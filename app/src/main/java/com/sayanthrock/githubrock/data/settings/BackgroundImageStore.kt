@@ -39,9 +39,12 @@ class BackgroundImageStore @Inject constructor(
 
     suspend fun copyFromGallery(uri: Uri): String = withContext(Dispatchers.IO) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { input ->
+        val boundsStream = context.contentResolver.openInputStream(uri)
+            ?: error("The selected image could not be opened.")
+        boundsStream.use { input ->
+            // inJustDecodeBounds returns null by design; bounds are filled.
             BitmapFactory.decodeStream(input, null, bounds)
-        } ?: error("The selected image could not be opened.")
+        }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             error("The selected file is not a readable image.")
         }
